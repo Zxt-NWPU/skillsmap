@@ -1,0 +1,17 @@
+# SkillsMap
+
+SkillsMap 是根据个人目标、当前能力和学习边界动态生成、持续扩展的技能地图 Web 项目。
+
+当前完成需求与项目结构设计；目录中尚无可运行应用。算法方案由算法团队编写，不将研究候选视为已实现。
+
+- [需求与设计基线](docs/设计阶段/SkillsMap产品设计理念.md)
+- [目录与命名规范](docs/开发协作/项目结构与命名规范.md)
+- [Git 协作规范](docs/开发协作/Git协作规范.md)
+- [全部目录职责](docs/开发协作/目录职责清单.md)
+- [完整项目树](docs/开发协作/完整项目树.txt)
+- [讨论记录](docs/设计阶段/SkillsMap设计理念讨论稿.md)
+- [算法设计交接模板](docs/算法设计/算法设计交接模板.md)
+
+前端放 `apps/web/`，业务后端放 `apps/api/`，算法实现和实验放 `algorithms/`，共享契约放 `packages/contracts/`。所有团队成员遵守 [AGENTS.md](AGENTS.md)。
+
+恢复缺失目录可运行 `python scripts/dev/bootstrap_structure.py`；脚本不覆盖现有 README，不安装依赖。

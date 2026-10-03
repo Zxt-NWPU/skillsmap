@@ -1,0 +1,231 @@
+skillsmap/
+├── algorithms/
+│   ├── baselines/
+│   │   └── README.md
+│   ├── configs/
+│   │   └── README.md
+│   ├── evaluation/
+│   │   └── README.md
+│   ├── experiments/
+│   │   └── README.md
+│   ├── notebooks/
+│   │   └── README.md
+│   ├── src/
+│   │   ├── skillsmap_algorithms/
+│   │   │   ├── assessment/
+│   │   │   │   └── README.md
+│   │   │   ├── goal_understanding/
+│   │   │   │   └── README.md
+│   │   │   ├── graph_evolution/
+│   │   │   │   └── README.md
+│   │   │   ├── graph_generation/
+│   │   │   │   └── README.md
+│   │   │   ├── learner_modeling/
+│   │   │   │   └── README.md
+│   │   │   ├── planning/
+│   │   │   │   └── README.md
+│   │   │   ├── resource_ranking/
+│   │   │   │   └── README.md
+│   │   │   ├── wiki_compilation/
+│   │   │   │   └── README.md
+│   │   │   └── README.md
+│   │   └── README.md
+│   ├── tests/
+│   │   └── README.md
+│   └── README.md
+├── apps/
+│   ├── api/
+│   │   ├── migrations/
+│   │   │   └── README.md
+│   │   ├── src/
+│   │   │   ├── skillsmap/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── core/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── integrations/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── models/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── repositories/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── services/
+│   │   │   │   │   └── README.md
+│   │   │   │   └── README.md
+│   │   │   └── README.md
+│   │   ├── tests/
+│   │   │   └── README.md
+│   │   └── README.md
+│   ├── web/
+│   │   ├── public/
+│   │   │   └── README.md
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   └── README.md
+│   │   │   ├── assets/
+│   │   │   │   └── README.md
+│   │   │   ├── features/
+│   │   │   │   ├── assessment/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── auth/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── goals/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── graph-changes/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── learner/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── resources/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── skill-map/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── tutor/
+│   │   │   │   │   └── README.md
+│   │   │   │   └── README.md
+│   │   │   ├── shared/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── components/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── lib/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── types/
+│   │   │   │   │   └── README.md
+│   │   │   │   └── README.md
+│   │   │   ├── styles/
+│   │   │   │   └── README.md
+│   │   │   └── README.md
+│   │   ├── tests/
+│   │   │   └── README.md
+│   │   └── README.md
+│   └── README.md
+├── artifacts/
+│   ├── exports/
+│   │   └── README.md
+│   ├── figures/
+│   │   └── README.md
+│   ├── models/
+│   │   └── README.md
+│   ├── reports/
+│   │   └── README.md
+│   └── README.md
+├── content/
+│   ├── prompts/
+│   │   └── README.md
+│   ├── sources/
+│   │   └── README.md
+│   ├── wiki/
+│   │   ├── examples/
+│   │   │   └── README.md
+│   │   ├── templates/
+│   │   │   └── README.md
+│   │   └── README.md
+│   └── README.md
+├── data/
+│   ├── fixtures/
+│   │   └── README.md
+│   ├── processed/
+│   │   └── README.md
+│   ├── raw/
+│   │   └── README.md
+│   └── README.md
+├── deploy/
+│   ├── containers/
+│   │   └── README.md
+│   ├── environments/
+│   │   └── README.md
+│   ├── local/
+│   │   └── README.md
+│   └── README.md
+├── docs/
+│   ├── assets/
+│   │   └── README.md
+│   ├── 前端设计/
+│   │   └── README.md
+│   ├── 开发协作/
+│   │   ├── Git协作规范.md
+│   │   ├── README.md
+│   │   ├── 完整项目树.txt
+│   │   ├── 目录职责清单.md
+│   │   ├── 需求变更记录.md
+│   │   └── 项目结构与命名规范.md
+│   ├── 架构设计/
+│   │   ├── decisions/
+│   │   │   └── README.md
+│   │   └── README.md
+│   ├── 比赛材料/
+│   │   ├── 2026/
+│   │   │   ├── aic/
+│   │   │   │   └── README.md
+│   │   │   ├── software-innovation/
+│   │   │   │   └── README.md
+│   │   │   └── README.md
+│   │   ├── templates/
+│   │   │   └── README.md
+│   │   └── README.md
+│   ├── 测试验收/
+│   │   ├── README.md
+│   │   └── 首版验收清单.md
+│   ├── 算法设计/
+│   │   ├── README.md
+│   │   └── 算法设计交接模板.md
+│   ├── 设计阶段/
+│   │   ├── README.md
+│   │   ├── SkillsMap产品设计理念.md
+│   │   └── SkillsMap设计理念讨论稿.md
+│   ├── 资源资料/
+│   │   └── README.md
+│   ├── 选题阶段/
+│   │   ├── C8_SkillMap完整选题设计.md
+│   │   ├── C8相关论文与开源资料集合.md
+│   │   ├── README.md
+│   │   └── 选题草案(1).md
+│   ├── 部署运维/
+│   │   └── README.md
+│   └── README.md
+├── packages/
+│   ├── contracts/
+│   │   ├── api/
+│   │   │   └── README.md
+│   │   ├── events/
+│   │   │   └── README.md
+│   │   ├── examples/
+│   │   │   └── README.md
+│   │   ├── schemas/
+│   │   │   └── README.md
+│   │   └── README.md
+│   └── README.md
+├── runtime/
+│   ├── cache/
+│   │   └── README.md
+│   ├── logs/
+│   │   └── README.md
+│   ├── storage/
+│   │   └── README.md
+│   └── README.md
+├── scripts/
+│   ├── data/
+│   │   └── README.md
+│   ├── dev/
+│   │   ├── bootstrap_structure.py
+│   │   ├── README.md
+│   │   └── verify_structure.py
+│   ├── release/
+│   │   └── README.md
+│   └── README.md
+├── tests/
+│   ├── contracts/
+│   │   └── README.md
+│   ├── e2e/
+│   │   └── README.md
+│   ├── integration/
+│   │   └── README.md
+│   ├── performance/
+│   │   └── README.md
+│   └── README.md
+├── .gitattributes
+├── .gitignore
+├── AGENTS.md
+└── README.md
