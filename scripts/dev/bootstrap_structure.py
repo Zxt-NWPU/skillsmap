@@ -146,7 +146,7 @@ def main() -> None:
     def walk(folder: Path, prefix: str = "") -> None:
         entries = sorted(
             (entry for entry in folder.iterdir()
-             if entry.name not in {".git", "node_modules", ".venv", "__pycache__"}),
+             if not entry.name.startswith(".") and entry.name not in {"node_modules", "__pycache__", "dist", "build", "coverage"}),
             key=lambda entry: (not entry.is_dir(), entry.name.casefold()),
         )
         for index, entry in enumerate(entries):

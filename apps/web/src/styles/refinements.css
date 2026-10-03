@@ -1,0 +1,675 @@
+/* Fixed-width content: reveal the container, never squeeze or scale its text. */
+.water-theme .sidebar,
+.water-theme.nav-expanded .sidebar {
+  width: 228px;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(0 calc(228px - 65px) 0 0 round 23px);
+  transition: clip-path 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 12px 35px #345e431b;
+  backdrop-filter: blur(14px);
+  contain: layout style;
+}
+.water-theme.nav-expanded .sidebar {
+  clip-path: inset(0 0 0 0 round 23px);
+}
+.water-theme .sidebar .brand,
+.water-theme.nav-expanded .sidebar .brand {
+  position: absolute;
+  left: 14px;
+  top: 18px;
+  margin: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 204px;
+  white-space: nowrap;
+}
+.water-theme .sidebar .brand > span:last-child,
+.water-theme.nav-expanded .sidebar .brand > span:last-child {
+  display: block;
+  font-size: 21px;
+  color: #315638;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-7px);
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s ease;
+}
+.water-theme .sidebar .brand small {
+  font-size: 9px;
+  color: #5b7f60;
+  letter-spacing: 1px;
+}
+.water-theme .sidebar .brand-icon {
+  flex-shrink: 0;
+}
+.water-theme .sidebar .new-goal,
+.water-theme.nav-expanded .sidebar .new-goal {
+  position: absolute;
+  left: 11px;
+  top: 80px;
+  width: 206px;
+  height: 39px;
+  min-height: 39px;
+  margin: 0;
+  padding: 0 12px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  border-color: transparent;
+  background: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.water-theme .sidebar .new-goal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #c2dfbbc0, #e9f6dbc0);
+  border: 1px solid #a1c49d;
+  border-radius: 12px;
+  z-index: -1;
+  transform-origin: left center;
+  transform: scaleX(0.204);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.water-theme.nav-expanded .sidebar .new-goal::before {
+  transform: scaleX(0.98);
+}
+.sidebar .new-goal-label {
+  opacity: 0;
+  transform: translateX(-7px);
+  transition:
+    opacity 0.16s,
+    transform 0.22s;
+}
+.water-theme .sidebar .rail-toggle,
+.water-theme.nav-expanded .sidebar .rail-toggle {
+  position: absolute;
+  left: 14px;
+  right: auto;
+  top: 131px;
+  margin: 0;
+  width: 36px;
+  height: 32px;
+  transform: none;
+  transition: background 0.2s;
+}
+.sidebar .rail-toggle svg {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-expanded .sidebar .rail-toggle svg {
+  transform: rotate(180deg);
+}
+.water-theme .sidebar > nav,
+.water-theme.nav-expanded .sidebar > nav {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 175px;
+  margin: 0;
+}
+.water-theme .sidebar .nav-item,
+.water-theme.nav-expanded .sidebar .nav-item {
+  position: relative;
+  width: 212px;
+  min-height: 43px;
+  padding: 12px 16px;
+  justify-content: flex-start;
+  gap: 13px;
+  background: none;
+  margin: 5px 0;
+}
+.water-theme .sidebar .nav-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: #dcebd4;
+  opacity: 0;
+  transform-origin: left;
+  transform: scaleX(0.24);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s;
+  z-index: -1;
+}
+.water-theme .sidebar .nav-item:hover::before,
+.water-theme .sidebar .nav-item.active::before {
+  opacity: 1;
+}
+.water-theme.nav-expanded .sidebar .nav-item::before {
+  transform: scaleX(1);
+}
+.water-theme .sidebar .nav-item > span,
+.water-theme.nav-expanded .sidebar .nav-item > span {
+  display: block;
+  width: 140px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-7px);
+  transition:
+    opacity 0.16s,
+    transform 0.22s;
+}
+.water-theme .sidebar .nav-item > .nav-dot {
+  display: none;
+}
+.water-theme .sidebar .goal-heading,
+.water-theme.nav-expanded .sidebar .goal-heading {
+  display: flex;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 386px;
+  margin: 0;
+  opacity: 0;
+  transition: opacity 0.16s;
+  white-space: nowrap;
+}
+.water-theme .sidebar .goal-heading .nav-label {
+  display: block;
+  margin: 0 13px;
+  color: #5a785e;
+  font-size: 10px;
+}
+.water-theme .sidebar .goal-list,
+.water-theme.nav-expanded .sidebar .goal-list {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 414px;
+  bottom: 83px;
+  margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.water-theme .sidebar .goal-item,
+.water-theme.nav-expanded .sidebar .goal-item {
+  width: 212px;
+  min-height: 55px;
+  justify-content: flex-start;
+  padding: 10px 9px;
+  gap: 10px;
+  margin: 3px 0;
+  background: none;
+  position: relative;
+}
+.water-theme .sidebar .goal-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: #d6e8ccb0;
+  opacity: 0;
+  transform-origin: left;
+  transform: scaleX(0.24);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s;
+  z-index: -1;
+}
+.water-theme .sidebar .goal-item:hover::before,
+.water-theme .sidebar .goal-item.active::before {
+  opacity: 1;
+}
+.water-theme.nav-expanded .sidebar .goal-item::before {
+  transform: scaleX(1);
+}
+.water-theme .sidebar .goal-item > span:nth-child(2),
+.water-theme.nav-expanded .sidebar .goal-item > span:nth-child(2) {
+  display: block;
+  flex: none;
+  width: 145px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-7px);
+  transition:
+    opacity 0.16s,
+    transform 0.22s;
+}
+.water-theme .sidebar .goal-item strong {
+  max-width: 145px;
+  font-size: 11px;
+  color: #31583c;
+  white-space: nowrap;
+}
+.water-theme .sidebar .goal-item small {
+  font-size: 9px;
+  color: #668568;
+  white-space: nowrap;
+}
+.water-theme .sidebar .goal-marker {
+  flex-shrink: 0;
+}
+.water-theme .sidebar .sidebar-bottom {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 14px;
+  margin: 0;
+}
+.water-theme .sidebar .profile,
+.water-theme.nav-expanded .sidebar .profile {
+  width: 212px;
+  padding: 12px 9px;
+  justify-content: flex-start;
+  gap: 10px;
+  white-space: nowrap;
+}
+.water-theme .sidebar .profile > span:nth-child(2),
+.water-theme.nav-expanded .sidebar .profile > span:nth-child(2) {
+  display: block;
+  width: 145px;
+  flex: none;
+  opacity: 0;
+  transform: translateX(-7px);
+  transition:
+    opacity 0.16s,
+    transform 0.22s;
+}
+.water-theme .sidebar .profile strong {
+  color: #3e674b;
+}
+.water-theme .sidebar .profile small {
+  color: #678465;
+}
+.water-theme.nav-expanded .sidebar .brand > span:last-child,
+.water-theme.nav-expanded .sidebar .new-goal-label,
+.water-theme.nav-expanded .sidebar .nav-item > span:not(.nav-dot),
+.water-theme.nav-expanded .sidebar .goal-item > span:nth-child(2),
+.water-theme.nav-expanded .sidebar .profile > span:nth-child(2) {
+  opacity: 1;
+  transform: translateX(0);
+  transition-delay: 0.1s;
+}
+.water-theme.nav-expanded .sidebar .goal-heading {
+  opacity: 1;
+  transition-delay: 0.13s;
+}
+.glass-tooltip {
+  position: fixed;
+  z-index: 110;
+  transform: translateY(-50%);
+  max-width: 150px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fafff1ed;
+  color: #3b6846;
+  border: 1px solid #fff;
+  box-shadow: 0 8px 24px #36633d22;
+  backdrop-filter: blur(12px);
+  font:
+    11px/1.6 "Microsoft YaHei UI",
+    sans-serif;
+  pointer-events: none;
+  animation: tooltip-arrive 0.18s ease-out;
+}
+.glass-tooltip::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  background: #fafff1;
+  transform: rotate(45deg);
+}
+@keyframes tooltip-arrive {
+  from {
+    opacity: 0;
+    translate: -5px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+/* Pointer light is confined to controls; typography stays stable. */
+.water-theme .resource-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    border-color 0.22s,
+    box-shadow 0.22s,
+    translate 0.22s;
+}
+.water-theme .resource-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    130px circle at var(--glow-x, 50%) var(--glow-y, 0%),
+    #ffffffed,
+    transparent 75%
+  );
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.water-theme .resource-card:hover::before {
+  opacity: 1;
+}
+.water-theme .resource-card:hover {
+  translate: 0 -2px;
+  box-shadow: 0 7px 20px #517c5020;
+  border-color: #91b992;
+}
+.water-theme .primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    background 0.2s,
+    box-shadow 0.25s,
+    translate 0.2s;
+  transform: none;
+}
+.water-theme .primary::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    #ffffff77 50%,
+    transparent 65%
+  );
+  translate: -90% 0;
+  pointer-events: none;
+}
+.water-theme .primary:hover {
+  translate: 0 -1px;
+  transform: none;
+}
+.water-theme .primary:hover::after {
+  animation: button-sheen 0.8s ease-out;
+}
+.water-theme .primary:active {
+  translate: 0 1px;
+}
+.water-theme .secondary:active {
+  transform: translateY(1px);
+}
+@keyframes button-sheen {
+  to {
+    translate: 90% 0;
+  }
+}
+.water-theme .view-tabs button {
+  transition:
+    background 0.22s,
+    color 0.22s,
+    box-shadow 0.22s;
+}
+.water-theme .view-tabs button.selected {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 7px #6d9b5820;
+}
+.water-theme .map-search {
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+.water-theme .map-search:focus-within {
+  box-shadow:
+    0 0 0 3px #b9d7ad50,
+    0 6px 20px #70906b15;
+  border-color: #94b485;
+}
+.water-theme .map-search input:focus-visible {
+  outline: none;
+}
+.water-theme .detail-panel {
+  box-shadow:
+    0 18px 55px #34583f1c,
+    inset 0 1px 0 #fff;
+}
+.water-theme .detail-top {
+  background: linear-gradient(110deg, #ffffff80, #e8f6de20);
+}
+.water-theme .expand-section {
+  position: relative;
+  overflow: hidden;
+}
+.water-theme .expand-section::before {
+  content: "";
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  top: -35px;
+  right: -30px;
+  border-radius: 50%;
+  background: #e8ffd88c;
+  filter: blur(12px);
+  pointer-events: none;
+}
+.water-theme .filter-chips button {
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.water-theme .filter-chips button.active {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 6px #5e8b4a1a;
+}
+.water-theme .toast {
+  animation: toast-arrive 0.3s cubic-bezier(0.2, 1, 0.3, 1);
+}
+@keyframes toast-arrive {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.water-theme .modal-backdrop {
+  animation: veil-arrive 0.2s ease-out;
+}
+@keyframes veil-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.water-theme .path-glimmer {
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px #f7ffd9);
+}
+.water-theme .skill-button:hover .orb-halo {
+  border-color: #d5eda5;
+  box-shadow: 0 0 16px #edffd688;
+}
+.water-theme .canvas-controls button {
+  transition:
+    background 0.18s,
+    scale 0.18s;
+}
+.water-theme .canvas-controls button:active {
+  scale: 0.9;
+}
+@media (max-width: 1000px) {
+  .water-theme .sidebar {
+    clip-path: inset(0 calc(228px - 57px) 0 0 round 20px);
+  }
+  .water-theme.nav-expanded .sidebar {
+    clip-path: inset(0 0 0 0 round 20px);
+  }
+  .water-theme .sidebar .brand {
+    left: 10px;
+  }
+  .water-theme .sidebar .new-goal {
+    left: 7px;
+  }
+  .water-theme .sidebar .rail-toggle {
+    left: 10px;
+  }
+  .water-theme .sidebar > nav,
+  .water-theme .sidebar .goal-list,
+  .water-theme .sidebar .sidebar-bottom {
+    left: 3px;
+    right: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .water-theme .sidebar,
+  .water-theme.nav-expanded .sidebar {
+    width: 228px;
+    clip-path: inset(0 calc(228px - 48px) 0 0 round 17px);
+  }
+  .water-theme.nav-expanded .sidebar {
+    clip-path: inset(0 0 0 0 round 17px);
+  }
+  .water-theme .sidebar .brand {
+    left: 9px;
+    top: 14px;
+    gap: 13px;
+  }
+  .water-theme .sidebar .new-goal {
+    left: 3px;
+    top: 65px;
+    height: 35px;
+    min-height: 35px;
+    padding: 0 11px;
+  }
+  .water-theme .sidebar .rail-toggle {
+    left: 9px;
+    top: 110px;
+    width: 31px;
+    height: 30px;
+  }
+  .water-theme .sidebar > nav {
+    left: 0;
+    top: 149px;
+  }
+  .water-theme .sidebar .nav-item {
+    padding: 11px 14px;
+    min-height: 40px;
+    margin: 3px 0;
+  }
+  .water-theme .sidebar .goal-heading {
+    top: 336px;
+  }
+  .water-theme .sidebar .goal-list {
+    left: 1px;
+    top: 363px;
+    bottom: 77px;
+  }
+  .water-theme .sidebar .goal-item {
+    padding: 8px 9px;
+    min-height: 49px;
+  }
+  .water-theme .sidebar .sidebar-bottom {
+    left: 1px;
+    bottom: 8px;
+  }
+  .water-theme .sidebar .profile {
+    padding: 10px 9px;
+  }
+  .water-theme .sidebar .brand > span:last-child {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-tooltip {
+    animation: none !important;
+  }
+  .water-theme .path-glimmer {
+    display: none;
+  }
+  .water-theme .primary::after {
+    display: none;
+  }
+}
+.water-theme.reduced-motion .path-glimmer,
+.water-theme.reduced-motion .primary::after {
+  display: none;
+}
+/* Compact controls keep their hit areas within the visible rail. Text has its own fixed geometry. */
+.water-theme .sidebar .new-goal,
+.water-theme .sidebar .nav-item,
+.water-theme .sidebar .goal-item,
+.water-theme .sidebar .profile {
+  isolation: isolate;
+  flex-shrink: 0;
+}
+.water-theme:not(.nav-expanded) .sidebar .new-goal {
+  width: 42px;
+  overflow: visible;
+}
+.water-theme:not(.nav-expanded) .sidebar .nav-item,
+.water-theme:not(.nav-expanded) .sidebar .goal-item,
+.water-theme:not(.nav-expanded) .sidebar .profile {
+  width: 51px;
+  overflow: visible;
+}
+.water-theme .sidebar .new-goal-label {
+  display: block;
+  position: absolute;
+  left: 40px;
+  width: 145px;
+  white-space: nowrap;
+}
+.water-theme .sidebar .nav-item > span:not(.nav-dot) {
+  position: absolute;
+  left: 47px;
+  width: 140px;
+}
+.water-theme .sidebar .goal-item > span:nth-child(2),
+.water-theme .sidebar .profile > span:nth-child(2) {
+  position: absolute;
+  left: 49px;
+  width: 145px;
+}
+.water-theme .sidebar .new-goal::before {
+  width: 206px;
+  right: auto;
+}
+.water-theme .sidebar .nav-item::before,
+.water-theme .sidebar .goal-item::before {
+  width: 212px;
+  right: auto;
+}
+.water-theme .sidebar button > svg,
+.water-theme .sidebar .avatar {
+  flex-shrink: 0;
+}
+.water-theme .sidebar .goal-item > svg,
+.water-theme .sidebar .profile > svg {
+  position: absolute;
+  right: 8px;
+  opacity: 0;
+}
+.water-theme.nav-expanded .sidebar .goal-item > svg,
+.water-theme.nav-expanded .sidebar .profile > svg {
+  opacity: 1;
+}
+@media (max-width: 1000px) {
+  .water-theme:not(.nav-expanded) .sidebar .nav-item,
+  .water-theme:not(.nav-expanded) .sidebar .goal-item,
+  .water-theme:not(.nav-expanded) .sidebar .profile {
+    width: 43px;
+  }
+}
+@media (max-width: 760px) {
+  .water-theme:not(.nav-expanded) .sidebar .nav-item,
+  .water-theme:not(.nav-expanded) .sidebar .goal-item,
+  .water-theme:not(.nav-expanded) .sidebar .profile {
+    width: 40px;
+  }
+  .water-theme:not(.nav-expanded) .sidebar .new-goal {
+    width: 36px;
+  }
+}

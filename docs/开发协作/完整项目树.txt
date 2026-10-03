@@ -61,6 +61,7 @@ skillsmap/
 │   │   │   └── README.md
 │   │   ├── src/
 │   │   │   ├── app/
+│   │   │   │   ├── App.tsx
 │   │   │   │   └── README.md
 │   │   │   ├── assets/
 │   │   │   │   └── README.md
@@ -78,28 +79,48 @@ skillsmap/
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── skill-map/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── LuminousEdge.tsx
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── skill-graph.ts
+│   │   │   │   │   ├── SkillNode.tsx
+│   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
 │   │   │   │   │   └── README.md
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
 │   │   │   │   ├── api/
+│   │   │   │   │   ├── mock-service.ts
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── components/
+│   │   │   │   │   ├── HoverTooltip.tsx
+│   │   │   │   │   ├── Modal.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── hooks/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── lib/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── workspace-storage.ts
 │   │   │   │   ├── types/
 │   │   │   │   │   └── README.md
 │   │   │   │   └── README.md
 │   │   │   ├── styles/
-│   │   │   │   └── README.md
-│   │   │   └── README.md
+│   │   │   │   ├── base.css
+│   │   │   │   ├── README.md
+│   │   │   │   ├── refinements.css
+│   │   │   │   └── water-theme.css
+│   │   │   ├── main.tsx
+│   │   │   ├── README.md
+│   │   │   └── vite-env.d.ts
 │   │   ├── tests/
-│   │   │   └── README.md
-│   │   └── README.md
+│   │   │   ├── inspect.mjs
+│   │   │   ├── README.md
+│   │   │   ├── refinements.mjs
+│   │   │   └── smoke.mjs
+│   │   ├── index.html
+│   │   ├── package-lock.json
+│   │   ├── package.json
+│   │   ├── README.md
+│   │   └── tsconfig.json
 │   └── README.md
 ├── artifacts/
 │   ├── exports/
@@ -109,6 +130,18 @@ skillsmap/
 │   ├── models/
 │   │   └── README.md
 │   ├── reports/
+│   │   ├── web-prototype/
+│   │   │   ├── screenshots/
+│   │   │   │   ├── mobile.png
+│   │   │   │   ├── patch-preview.png
+│   │   │   │   ├── sidebar-expanded.png
+│   │   │   │   ├── sidebar-mobile.png
+│   │   │   │   ├── sidebar-tooltip.png
+│   │   │   │   ├── tree.png
+│   │   │   │   ├── tutor.png
+│   │   │   │   └── water-motion.png
+│   │   │   ├── refinement-results.json
+│   │   │   └── smoke-results.json
 │   │   └── README.md
 │   └── README.md
 ├── content/
@@ -149,7 +182,8 @@ skillsmap/
 │   │   │   ├── 前端原型制作路线.md
 │   │   │   ├── 开源组件选型.md
 │   │   │   └── 页面风格与模板推荐.md
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── 前端原型实现说明.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
@@ -161,6 +195,7 @@ skillsmap/
 │   │   └── 项目结构与命名规范.md
 │   ├── 架构设计/
 │   │   ├── decisions/
+│   │   │   ├── 0001-frontend-prototype.md
 │   │   │   └── README.md
 │   │   └── README.md
 │   ├── 比赛材料/
@@ -175,6 +210,7 @@ skillsmap/
 │   │   └── README.md
 │   ├── 测试验收/
 │   │   ├── README.md
+│   │   ├── 前端原型验收记录.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
 │   │   ├── C8_SkillMap完整选题设计.md
@@ -237,8 +273,5 @@ skillsmap/
 │   ├── performance/
 │   │   └── README.md
 │   └── README.md
-├── .gitattributes
-├── .gitignore
-├── .gitmessage
 ├── AGENTS.md
 └── README.md

@@ -1,0 +1,31 @@
+import { BaseEdge, getBezierPath, type EdgeProps } from "@xyflow/react";
+export default function LuminousEdge(props: EdgeProps) {
+  const [path, labelX, labelY] = getBezierPath(props);
+  return (
+    <>
+      <BaseEdge
+        id={props.id}
+        path={path}
+        style={props.style}
+        markerEnd={props.markerEnd}
+        label={props.label}
+        labelX={labelX}
+        labelY={labelY}
+        labelStyle={props.labelStyle}
+        labelBgStyle={props.labelBgStyle}
+        labelBgPadding={props.labelBgPadding}
+        labelBgBorderRadius={props.labelBgBorderRadius}
+      />
+      {props.data?.active && (
+        <g className="path-glimmer" aria-hidden="true">
+          <circle r="6" fill="#ffffdf" opacity=".3">
+            <animateMotion dur="3.8s" repeatCount="indefinite" path={path} />
+          </circle>
+          <circle r="2.3" fill="#f8ffcf">
+            <animateMotion dur="3.8s" repeatCount="indefinite" path={path} />
+          </circle>
+        </g>
+      )}
+    </>
+  );
+}
