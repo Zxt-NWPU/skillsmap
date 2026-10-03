@@ -22,6 +22,10 @@ def main() -> None:
         ROOT / "docs/算法设计/算法设计交接模板.md",
         ROOT / "docs/测试验收/首版验收清单.md",
     ])
+    documents.extend(sorted(
+        path for path in (ROOT / "docs/前端设计/参考资料").glob("*.md")
+        if path.name != "README.md"
+    ))
     for document in documents:
         if not document.is_file():
             issues.append(f"Missing file: {document.relative_to(ROOT)}")
