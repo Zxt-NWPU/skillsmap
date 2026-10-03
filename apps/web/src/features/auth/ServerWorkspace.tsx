@@ -1,3 +1,4 @@
+import { getTheme } from "../../themes/registry";
 import { organicLayout } from "../skill-map/organic-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -48,6 +49,8 @@ const RELATIONS = {
 };
 function Workspace({ onClose }: { onClose: () => void }) {
   const { theme } = useTheme();
+  const themeDefinition = getTheme(theme);
+  const skin = themeDefinition.base;
   const [api] = useState(() => new BusinessClient());
   const [session, setSession] = useState<AuthSession | null>(null),
     [goals, setGoals] = useState<GoalSpec[]>([]),
@@ -224,7 +227,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
   const automaticPositions = useMemo(
     () =>
       graph
-        ? theme === "water"
+        ? skin === "water"
           ? serverLayout(graph)
           : organicLayout(
               graph.nodes.map((n) => ({ id: n.node_id, kind: n.kind })),
@@ -297,19 +300,19 @@ function Workspace({ onClose }: { onClose: () => void }) {
             active: e.source_id === selected || e.target_id === selected,
           },
           style: {
-            stroke:
-              e.relation === "application"
-                ? "#67aca1"
-                : e.relation === "composition"
-                  ? "#a2bbae"
-                  : "#78a15c",
+            stroke: themeDefinition.relations[e.relation],
             strokeWidth: 2,
             strokeDasharray: e.relation === "composition" ? "5 7" : undefined,
           },
-          markerEnd: { type: MarkerType.ArrowClosed, color: "#719a72" },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: themeDefinition.relations[e.relation],
+          },
+          labelStyle: { fill: themeDefinition.edgeLabel.text },
+          labelBgStyle: { fill: themeDefinition.edgeLabel.background },
         })) ?? []
     );
-  }, [graph, nodes, selected]);
+  }, [graph, nodes, selected, themeDefinition]);
   const active = graph?.nodes.find((n) => n.node_id === selected);
   async function refresh() {
     const fresh = await api.session();
@@ -391,7 +394,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
   const jobRunning = !!job && ["queued", "running"].includes(job.status);
   return (
     <div
-      className={`server-workspace water-theme ${theme}-theme ${reduced ? "reduced-motion" : ""}`}
+      className={`server-workspace water-theme ${skin}-theme ${reduced ? "reduced-motion" : ""}`}
     >
       <header className="server-header">
         <ThemeSwitcher />
@@ -566,6 +569,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
                 edges={edges}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
+                colorMode={themeDefinition.colorScheme}
                 defaultViewport={viewport.current}
                 fitView={!view?.positions.length}
                 minZoom={0.25}

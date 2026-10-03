@@ -86,11 +86,53 @@ skillsmap/
 │   │   └── requirements.txt
 │   ├── web/
 │   │   ├── public/
+│   │   │   ├── game-icons/
+│   │   │   │   ├── display/
+│   │   │   │   │   ├── abacus.svg
+│   │   │   │   │   ├── brain.svg
+│   │   │   │   │   ├── compass.svg
+│   │   │   │   │   ├── crystal-eye.svg
+│   │   │   │   │   ├── database.svg
+│   │   │   │   │   ├── gears.svg
+│   │   │   │   │   ├── magnet.svg
+│   │   │   │   │   ├── mesh-network.svg
+│   │   │   │   │   ├── orbital.svg
+│   │   │   │   │   ├── processor.svg
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── scroll-quill.svg
+│   │   │   │   │   ├── spell-book.svg
+│   │   │   │   │   └── vintage-robot.svg
+│   │   │   │   ├── abacus.svg
+│   │   │   │   ├── brain.svg
+│   │   │   │   ├── compass.svg
+│   │   │   │   ├── crystal-eye.svg
+│   │   │   │   ├── database.svg
+│   │   │   │   ├── gears.svg
+│   │   │   │   ├── magnet.svg
+│   │   │   │   ├── manifest.json
+│   │   │   │   ├── mesh-network.svg
+│   │   │   │   ├── orbital.svg
+│   │   │   │   ├── processor.svg
+│   │   │   │   ├── README.md
+│   │   │   │   ├── scroll-quill.svg
+│   │   │   │   ├── spell-book.svg
+│   │   │   │   └── vintage-robot.svg
+│   │   │   ├── licenses/
+│   │   │   │   ├── arwes.txt
+│   │   │   │   ├── game-icons.txt
+│   │   │   │   ├── radix-tooltip.txt
+│   │   │   │   └── README.md
+│   │   │   ├── credits.html
+│   │   │   └── README.md
+│   │   ├── scripts/
+│   │   │   ├── create-theme.mjs
 │   │   │   └── README.md
 │   │   ├── src/
 │   │   │   ├── app/
 │   │   │   │   ├── App.tsx
-│   │   │   │   └── README.md
+│   │   │   │   ├── GameChrome.tsx
+│   │   │   │   ├── README.md
+│   │   │   │   └── ThemeProvider.tsx
 │   │   │   ├── assets/
 │   │   │   │   └── README.md
 │   │   │   ├── features/
@@ -104,15 +146,18 @@ skillsmap/
 │   │   │   │   ├── graph-changes/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── learner/
+│   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── skill-map/
 │   │   │   │   │   ├── LuminousEdge.tsx
+│   │   │   │   │   ├── organic-layout.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── server-layout.ts
 │   │   │   │   │   ├── skill-graph.ts
 │   │   │   │   │   ├── SkillNode.tsx
+│   │   │   │   │   ├── ThemeBackdrop.tsx
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
 │   │   │   │   │   └── README.md
@@ -124,11 +169,14 @@ skillsmap/
 │   │   │   │   │   ├── mock-service.ts
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── components/
+│   │   │   │   │   ├── GameIcon.tsx
 │   │   │   │   │   ├── HoverTooltip.tsx
 │   │   │   │   │   ├── Modal.tsx
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── ThemeFrame.tsx
 │   │   │   │   ├── hooks/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── useThemeView.ts
 │   │   │   │   ├── lib/
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   └── workspace-storage.ts
@@ -138,19 +186,105 @@ skillsmap/
 │   │   │   ├── styles/
 │   │   │   │   ├── base.css
 │   │   │   │   ├── README.md
-│   │   │   │   ├── refinements.css
-│   │   │   │   ├── server-workspace.css
-│   │   │   │   └── water-theme.css
+│   │   │   │   └── server-workspace.css
+│   │   │   ├── themes/
+│   │   │   │   ├── galaxy/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── theme.ts
+│   │   │   │   │   └── tokens.css
+│   │   │   │   ├── game/
+│   │   │   │   │   ├── atlas.css
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── theme.ts
+│   │   │   │   │   └── tokens.css
+│   │   │   │   ├── shared/
+│   │   │   │   │   ├── journey.css
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── refinements.css
+│   │   │   │   │   └── surfaces.css
+│   │   │   │   ├── templates/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── theme.ts.example
+│   │   │   │   ├── water/
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── styles.css
+│   │   │   │   │   ├── theme.ts
+│   │   │   │   │   └── tokens.css
+│   │   │   │   ├── index.css
+│   │   │   │   ├── README.md
+│   │   │   │   ├── registry.ts
+│   │   │   │   └── theme-types.ts
 │   │   │   ├── main.tsx
 │   │   │   ├── README.md
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
 │   │   │   ├── experience.mjs
 │   │   │   ├── inspect.mjs
+│   │   │   ├── journey.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
 │   │   │   ├── server-workspace.mjs
-│   │   │   └── smoke.mjs
+│   │   │   ├── smoke.mjs
+│   │   │   ├── theme-extension.mjs
+│   │   │   └── themes.mjs
+│   │   ├── index.html
+│   │   ├── package-lock.json
+│   │   ├── package.json
+│   │   ├── README.md
+│   │   ├── tsconfig.json
+│   │   └── vite.config.ts
+│   ├── web_B/
+│   │   ├── public/
+│   │   │   ├── favicon.svg
+│   │   │   └── README.md
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── App.tsx
+│   │   │   │   └── README.md
+│   │   │   ├── assets/
+│   │   │   │   └── README.md
+│   │   │   ├── features/
+│   │   │   │   ├── assessment/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── auth/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── goals/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── graph-changes/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── learner/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── resources/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── skill-map/
+│   │   │   │   │   ├── GalaxyCanvas.tsx
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── skill-model.ts
+│   │   │   │   ├── tutor/
+│   │   │   │   │   └── README.md
+│   │   │   │   └── README.md
+│   │   │   ├── shared/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── components/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── lib/
+│   │   │   │   │   └── README.md
+│   │   │   │   ├── types/
+│   │   │   │   │   └── README.md
+│   │   │   │   └── README.md
+│   │   │   ├── styles/
+│   │   │   │   ├── app.css
+│   │   │   │   ├── README.md
+│   │   │   │   └── tokens.css
+│   │   │   ├── main.tsx
+│   │   │   └── README.md
+│   │   ├── tests/
+│   │   │   ├── frontend.e2e.mjs
+│   │   │   ├── README.md
+│   │   │   └── skill-model.test.ts
 │   │   ├── index.html
 │   │   ├── package-lock.json
 │   │   ├── package.json
@@ -182,7 +316,8 @@ skillsmap/
 │   └── README.md
 ├── data/
 │   ├── fixtures/
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── skillsmap-demo.json
 │   ├── processed/
 │   │   └── README.md
 │   ├── raw/
@@ -207,10 +342,16 @@ skillsmap/
 │   │   │   ├── 交互示例与原型参考.md
 │   │   │   ├── 前端原型制作路线.md
 │   │   │   ├── 开源组件选型.md
+│   │   │   ├── 星空地图与图谱视觉参考.md
+│   │   │   ├── 游戏风格技能树与地图参考.md
 │   │   │   └── 页面风格与模板推荐.md
 │   │   ├── README.md
+│   │   ├── skillsmap-design-dna.json
+│   │   ├── 主题开发与接入规范.md
 │   │   ├── 前端原型实现说明.md
-│   │   └── 地图体验优化.md
+│   │   ├── 地图体验优化.md
+│   │   ├── 星系技能地图原型说明.md
+│   │   └── 游戏主题与多主题实现.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
@@ -225,6 +366,9 @@ skillsmap/
 │   │   │   ├── 0001-frontend-prototype.md
 │   │   │   ├── 0002-contracts-and-business-transactions.md
 │   │   │   ├── 0003-business-persistence.md
+│   │   │   ├── 0004-game-theme-and-layout.md
+│   │   │   ├── 0005-frontend-galaxy-prototype.md
+│   │   │   ├── 0006-theme-registry-and-workbench-pages.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -243,6 +387,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── 前端原型验收记录.md
 │   │   ├── 契约与后端准备验收.md
+│   │   ├── 星系前端验证记录.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/

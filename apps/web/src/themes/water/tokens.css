@@ -1,0 +1,19 @@
+:root[data-theme="water"] {
+  --bg: #e1f3e7;
+  --panel: rgba(250, 255, 250, 0.72);
+  --border: #a9cbb7;
+  --muted: #4d7464;
+  --mint: #277c5b;
+  --purple: #756c9e;
+  --theme-text: #244d3d;
+  --theme-heading: #244d3d;
+  --theme-accent: #277c5b;
+  --theme-panel: rgba(250, 255, 250, 0.85);
+  --theme-soft: #277c5b12;
+  --theme-stroke: #a9cbb7;
+  --theme-input: #ffffff80;
+  color-scheme: light;
+  color: var(--theme-text);
+  background: #e1f3e7;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+}

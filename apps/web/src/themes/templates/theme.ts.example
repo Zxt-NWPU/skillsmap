@@ -1,0 +1,12 @@
+import base from "../__BASE__/theme";
+import type { ThemeDefinition } from "../theme-types";
+import "./tokens.css";
+import "./styles.css";
+
+export default {
+  ...base,
+  id: __ID_JSON__,
+  label: __LABEL_JSON__,
+  order: 100,
+  // Override relations, edgeLabel and minimapMask when the palette changes.
+} satisfies ThemeDefinition;

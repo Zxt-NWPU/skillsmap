@@ -62,6 +62,7 @@ export default function GameChrome(p: Props) {
               key={n.id}
               className={p.tab === n.id ? "active" : ""}
               aria-label={n.label}
+              aria-current={p.tab === n.id ? "page" : undefined}
               onClick={() => p.onTab(n.id)}
             >
               <n.icon size={15} />

@@ -1,3 +1,4 @@
+import { getTheme } from "../../themes/registry";
 import { useEffect, useRef } from "react";
 import { useTheme } from "../../app/ThemeProvider";
 import WaterSurface from "./WaterSurface";
@@ -72,10 +73,11 @@ function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
 
 export default function ThemeBackdrop({ reduced }: { reduced: boolean }) {
   const { theme } = useTheme();
-  if (theme === "water") return <WaterSurface reduced={reduced} />;
+  const skin = getTheme(theme).base;
+  if (skin === "water") return <WaterSurface reduced={reduced} />;
   return (
     <div className="theme-backdrop" aria-hidden="true" data-reduced={reduced}>
-      <Stars reduced={reduced} warm={theme === "game"} />
+      <Stars reduced={reduced} warm={skin === "game"} />
       <div className="theme-nebula" />
       <div className="theme-seal" />
     </div>

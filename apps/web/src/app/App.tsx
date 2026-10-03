@@ -1,3 +1,5 @@
+import { getTheme } from "../themes/registry";
+import JourneyViews from "../features/learner/JourneyViews";
 import GameChrome from "./GameChrome";
 import { organicLayout } from "../features/skill-map/organic-layout";
 import useThemeView from "../shared/hooks/useThemeView";
@@ -87,11 +89,6 @@ import LuminousEdge from "../features/skill-map/LuminousEdge";
 
 const nodeTypes = { skill: SkillNode };
 const edgeTypes = { luminous: LuminousEdge };
-const waterColors = {
-  prerequisite: "#6b9574",
-  composition: "#ad9765",
-  application: "#9b89af",
-};
 const initial = loadWorkspace();
 type Tab = "map" | "route" | "memory" | "history";
 type NewGoalInput = {
@@ -104,20 +101,9 @@ type NewGoalInput = {
 
 export default function App() {
   const { theme } = useTheme();
-  const colors =
-    theme === "water"
-      ? waterColors
-      : theme === "game"
-        ? {
-            prerequisite: "#bd9d61",
-            composition: "#7b947e",
-            application: "#839c8d",
-          }
-        : {
-            prerequisite: "#b4a1e0",
-            composition: "#829eca",
-            application: "#7fc1b8",
-          };
+  const themeDefinition = getTheme(theme);
+  const skin = themeDefinition.base;
+  const colors = themeDefinition.relations;
   const [serverOpen, setServerOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>(initial.workspace);
   const goal =
@@ -149,6 +135,9 @@ export default function App() {
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
   const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 760);
+  useEffect(() => {
+    if (tab !== "map") setRightOpen(false);
+  }, [tab]);
   const [navExpanded, setNavExpanded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -260,7 +249,7 @@ export default function App() {
     previousTheme.current = theme;
     fittingTheme.current = true;
     const frame = requestAnimationFrame(() => {
-      if (theme !== "water" && themeView.viewport)
+      if (skin !== "water" && themeView.viewport)
         void flow.setViewport(themeView.viewport, { duration: 0 });
       else void flow.fitView({ padding: 0.18, maxZoom: 0.9, duration: 0 });
     });
@@ -275,7 +264,7 @@ export default function App() {
   const positionFor = useCallback(
     (s: Skill) => {
       if (layout === "map")
-        return theme === "water"
+        return skin === "water"
           ? s.position
           : (themeView.positions?.[s.id] ?? atlasPositions[s.id] ?? s.position);
       const root = goal.skills.filter((n) => n.kind !== "detail");
@@ -308,7 +297,7 @@ export default function App() {
     [goal.skills, layout, theme, themeView.positions, atlasPositions],
   );
   useEffect(() => {
-    if (theme !== "game" || layout !== "map" || tab !== "map" || asList) return;
+    if (skin !== "game" || layout !== "map" || tab !== "map" || asList) return;
     const focus = () => {
       if (window.innerWidth > 760) return;
       const position = positionFor(selected);
@@ -391,11 +380,11 @@ export default function App() {
               ? relationLabels[l.relation]
               : undefined,
           labelStyle: {
-            fill: theme === "water" ? "#476b50" : "#d9c9a6",
+            fill: themeDefinition.edgeLabel.text,
             fontSize: 12,
           },
           labelBgStyle: {
-            fill: theme === "water" ? "#f2faed" : "#1c2822",
+            fill: themeDefinition.edgeLabel.background,
             fillOpacity: 0.9,
           },
           labelBgPadding: [6, 4],
@@ -683,7 +672,7 @@ export default function App() {
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
     if (layout === "tree" || fittingTheme.current) return;
-    if (theme !== "water") {
+    if (skin !== "water") {
       updateThemeView({ viewport: v });
       return;
     }
@@ -699,13 +688,13 @@ export default function App() {
     return <ServerWorkspace onClose={() => setServerOpen(false)} />;
   return (
     <div
-      className={`app water-theme ${theme}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
+      className={`app water-theme ${skin}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
       data-view={tab}
       data-list={asList}
       data-details={rightOpen}
     >
       <HoverTooltip reduced={reduced} />
-      {theme === "game" && (
+      {skin === "game" && (
         <GameChrome
           goal={goal}
           goals={workspace.goals}
@@ -949,7 +938,7 @@ export default function App() {
             </button>
           </div>
           <div className="view-options">
-            {theme !== "game" && <ThemeSwitcher />}
+            {skin !== "game" && <ThemeSwitcher />}
             <button
               className={showDetails ? "text-button on" : "text-button"}
               onClick={() => setShowDetails((v) => !v)}
@@ -1007,13 +996,13 @@ export default function App() {
                   edgeTypes={edgeTypes}
                   fitView={
                     layout === "tree" ||
-                    (theme !== "water"
+                    (skin !== "water"
                       ? !themeView.viewport
                       : goal.viewStyle !== "water-v1" || !goal.viewport)
                   }
                   defaultViewport={
                     layout === "map"
-                      ? theme !== "water"
+                      ? skin !== "water"
                         ? themeView.viewport
                         : goal.viewStyle === "water-v1"
                           ? goal.viewport
@@ -1034,7 +1023,7 @@ export default function App() {
                   onMoveEnd={updateViewport}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
-                    if (theme !== "water") {
+                    if (skin !== "water") {
                       updateThemeView({
                         positions: {
                           ...themeView.positions,
@@ -1061,7 +1050,7 @@ export default function App() {
                   }}
                   nodesConnectable={false}
                   deleteKeyCode={null}
-                  colorMode={theme === "water" ? "light" : "dark"}
+                  colorMode={themeDefinition.colorScheme}
                   onPaneClick={() => setQuery("")}
                 >
                   <MiniMap
@@ -1070,11 +1059,7 @@ export default function App() {
                         ? "#9581c1"
                         : "#508c91"
                     }
-                    maskColor={
-                      theme === "water"
-                        ? "rgba(224,244,232,.65)"
-                        : "rgba(18,27,23,.8)"
-                    }
+                    maskColor={themeDefinition.minimapMask}
                     pannable
                     zoomable
                     ariaLabel="技能地图缩略图"
@@ -1140,148 +1125,26 @@ export default function App() {
                 </div>
               </>
             )}
-            {((asList && tab === "map") || tab === "route") && (
-              <div className="list-view">
-                <div className="section-heading">
-                  <span className="eyebrow">
-                    {tab === "route"
-                      ? "下一步，清晰一点"
-                      : "无需拖动，也能探索"}
-                  </span>
-                  <h2>{tab === "route" ? "你的学习路线" : "知识节点列表"}</h2>
-                  <p>
-                    {tab === "route"
-                      ? "模拟的先修顺序，后续由算法按能力与边界调整。"
-                      : "各节点的自述、检查与未开始状态分别显示。"}
-                  </p>
-                </div>
-                {goal.skills
-                  .filter((s) => (tab === "route" ? s.kind !== "detail" : true))
-                  .map((s, i) => (
-                    <button
-                      className={`route-item ${selected.id === s.id ? "active" : ""}`}
-                      key={s.id}
-                      onClick={() => select(s.id)}
-                    >
-                      <span className="route-index">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <span>
-                        <strong>{s.title}</strong>
-                        <small>
-                          {s.kind === "application"
-                            ? "可选发展，不是额外必修"
-                            : s.kind === "detail"
-                              ? "组成知识点"
-                              : s.subtitle}
-                        </small>
-                      </span>
-                      <span className={`state-tag ${stateFor(s)}`}>
-                        {stateFor(s) === "new"
-                          ? "待探索"
-                          : stateFor(s) === "reported"
-                            ? "自述未验证"
-                            : "局部检查通过"}
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                  ))}
-              </div>
-            )}
-            {tab === "memory" && (
-              <div className="list-view">
-                <div className="section-heading">
-                  <span className="eyebrow">一个你，多个学习目标</span>
-                  <h2>个人能力与证据</h2>
-                  <p>
-                    在所有领域树之间共享；只有标题与范围精确匹配的演示节点复用状态。
-                  </p>
-                </div>
-                {workspace.events.length === 0 ? (
-                  <div className="empty-state">
-                    <Fingerprint size={32} />
-                    <h3>从一次学习记录开始</h3>
-                    <p>记录自述或完成可选检查，形成你的能力证据。</p>
-                  </div>
-                ) : (
-                  workspace.events
-                    .slice()
-                    .reverse()
-                    .map((e) => (
-                      <article className="evidence-card" key={e.id}>
-                        <span
-                          className={`evidence-icon ${e.type === "check" ? "purple" : ""}`}
-                        >
-                          <CircleDot size={19} />
-                        </span>
-                        <div>
-                          <strong>{e.title}</strong>
-                          <small>
-                            {e.type === "self-report"
-                              ? "自述 · 未独立验证"
-                              : e.result
-                                ? "模拟检查 · 本题通过"
-                                : "模拟检查 · 需要回顾"}
-                            <span>覆盖：{e.coverage ?? e.scope}</span>
-                          </small>
-                          <p>{e.note}</p>
-                          <time>{new Date(e.at).toLocaleString("zh-CN")}</time>
-                        </div>
-                      </article>
-                    ))
-                )}
-              </div>
-            )}
-            {tab === "history" && (
-              <div className="list-view">
-                <div className="section-heading">
-                  <span className="eyebrow">每一次调整，都有来处</span>
-                  <h2>学习与图调整历史</h2>
-                  <p>图结构回退不会删除你真实发生过的学习记录。</p>
-                  <button className="secondary" onClick={rollback}>
-                    <RotateCcw size={15} />
-                    预览回退上一版
-                  </button>
-                </div>
-                {workspace.history.filter((h) => h.goalId === goal.id)
-                  .length === 0 && (
-                  <div className="empty-state">
-                    <HistoryIcon size={32} />
-                    <h3>这张地图刚刚开始</h3>
-                    <p>接受或拒绝一次扩展后，调整历史会出现在这里。</p>
-                  </div>
-                )}
-                {workspace.history
-                  .filter((h) => h.goalId === goal.id)
-                  .map((h) => (
-                    <article className="history-row" key={h.id}>
-                      <span className="timeline-dot" />
-                      <div>
-                        <strong>{h.text}</strong>
-                        <time>{new Date(h.at).toLocaleString("zh-CN")}</time>
-                      </div>
-                    </article>
-                  ))}
-                {workspace.events
-                  .filter((e) => e.goalId === goal.id)
-                  .slice()
-                  .reverse()
-                  .map((e) => (
-                    <article className="history-row" key={e.id}>
-                      <span className="timeline-dot learning" />
-                      <div>
-                        <strong>
-                          {e.title} ·{" "}
-                          {e.type === "self-report"
-                            ? "记录自述"
-                            : "完成模拟检查"}
-                        </strong>
-                        <p>{e.note}</p>
-                        <time>{new Date(e.at).toLocaleString("zh-CN")}</time>
-                      </div>
-                    </article>
-                  ))}
-              </div>
+            {(tab !== "map" || asList) && (
+              <JourneyViews
+                key={`${goal.id}-${tab}`}
+                view={tab === "map" ? "nodes" : tab}
+                workspace={workspace}
+                goal={goal}
+                selectedId={selected.id}
+                stateFor={stateFor}
+                onSelect={select}
+                onMap={() => {
+                  setAsList(false);
+                  setTab("map");
+                }}
+                onRollback={rollback}
+                onContinue={(id) => {
+                  setAsList(false);
+                  select(id);
+                  setTab("map");
+                }}
+              />
             )}
             {!rightOpen && tab === "map" && !asList && (
               <button
@@ -1302,7 +1165,7 @@ export default function App() {
           </section>
           {rightOpen && (
             <aside className="detail-panel">
-              {theme === "game" && <ThemeFrame />}
+              {skin === "game" && <ThemeFrame />}
               <div className="detail-top">
                 <span>
                   <span className="live-dot" />
@@ -1409,7 +1272,7 @@ export default function App() {
               ) : (
                 <>
                   <div className="node-summary">
-                    {theme === "game" && (
+                    {skin === "game" && (
                       <div className="detail-game-emblem">
                         <GameIcon skill={selected} />
                       </div>

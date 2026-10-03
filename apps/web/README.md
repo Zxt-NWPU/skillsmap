@@ -1,6 +1,6 @@
 # SkillsMap Web
 
-React 19 + TypeScript + Vite + React Flow 的前端 v0.6。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面和星空仍可切换。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
+React 19 + TypeScript + Vite + React Flow 的前端 v0.7。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面和星空仍可切换。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
 
 ## 运行
 
@@ -54,3 +54,9 @@ JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-a
 正式页面采用游戏原型布局，保留原版菱形/圆形节点框，并接入全部既有功能。默认地图按先修、应用和组成关系错落展开，层级视图仍可选。ThemeProvider 提供 game/water/galaxy，主题及游戏/星空的显示坐标单独保存在 UI 偏好中，不修改学习事件。手机初次打开收起详情，点击节点使用底部面板。
 
 下载 Game Icons 13 个 SVG、原生 Arwes frames/tools 和 Radix Tooltip，保存素材出处、哈希与许可，署名页 `/credits.html`。临时 React 18 原型仍在 temp 本地保留；正式项目不降级 React 19。详见 [游戏主题与多主题实现](../../docs/前端设计/游戏主题与多主题实现.md)。
+
+## v0.7 工作台页面与主题开发
+
+学习路线、个人能力和学习历史已改为共享游戏风格的阶段卡片、证据档案与日期时间线，并兼容浅绿/星空。筛选不改变学习数据；模拟检查仍非真实算法。
+
+正式主题统一存储在 src/themes，使用 `npm run theme:add -- aurora "极光" galaxy` 创建，选择器自动注册。接入规范见 [主题开发与接入规范](../../docs/前端设计/主题开发与接入规范.md)。新增验收：`npm run verify:journey` 和 `npm run verify:theme-extension`；创建新主题后仍需人工检查所有页面、手机与减少动效。

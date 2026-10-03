@@ -7,30 +7,35 @@ import {
 } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 
-export type Theme = "game" | "water" | "galaxy";
+import {
+  DEFAULT_THEME,
+  getTheme,
+  isTheme,
+  themes,
+  type Theme,
+} from "../themes/registry";
+export { themes } from "../themes/registry";
+export type { Theme } from "../themes/registry";
 const KEY = "skillsmap.ui.theme.v1";
-export const themes: { id: Theme; label: string }[] = [
-  { id: "game", label: "游戏天赋图" },
-  { id: "water", label: "浅绿水面" },
-  { id: "galaxy", label: "知识星空" },
-];
 const ThemeContext = createContext<{
   theme: Theme;
   setTheme: (theme: Theme) => void;
-}>({ theme: "game", setTheme: () => {} });
+}>({ theme: DEFAULT_THEME, setTheme: () => {} });
 export const useTheme = () => useContext(ThemeContext);
 
 export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const value = localStorage.getItem(KEY);
-      return themes.some((t) => t.id === value) ? (value as Theme) : "game";
+      return isTheme(value) ? value : DEFAULT_THEME;
     } catch {
-      return "game";
+      return DEFAULT_THEME;
     }
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.themeBase = getTheme(theme).base;
+    document.documentElement.dataset.colorScheme = getTheme(theme).colorScheme;
     try {
       localStorage.setItem(KEY, theme);
     } catch {
@@ -38,7 +43,14 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        setTheme: (value) => {
+          if (isTheme(value)) setTheme(value);
+        },
+      }}
+    >
       <Tooltip.Provider delayDuration={500}>{children}</Tooltip.Provider>
     </ThemeContext.Provider>
   );

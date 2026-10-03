@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Viewport } from "@xyflow/react";
-import type { Theme } from "../../app/ThemeProvider";
+import type { Theme } from "../../themes/registry";
 type View = {
   positions?: Record<string, { x: number; y: number }>;
   viewport?: Viewport;

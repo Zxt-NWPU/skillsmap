@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -11,7 +11,10 @@
     "verify:ui": "node tests/refinements.mjs",
     "verify:experience": "node tests/experience.mjs",
     "verify:server": "node tests/server-workspace.mjs",
-    "verify:themes": "node tests/themes.mjs"
+    "verify:themes": "node tests/themes.mjs",
+    "verify:journey": "node tests/journey.mjs",
+    "theme:add": "node scripts/create-theme.mjs",
+    "verify:theme-extension": "node tests/theme-extension.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",

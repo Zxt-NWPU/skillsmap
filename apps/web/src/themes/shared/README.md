@@ -1,0 +1,5 @@
+# 主题公共样式
+
+`surfaces.css` 管理主题选择器、工具提示、深色表面与基础节点皮肤；`refinements.css` 保留已有交互动效；`journey.css` 管理路线、能力档案和历史时间线，颜色使用主题 token。
+
+公共选择器按 `data-theme-base` 或 `data-color-scheme` 定义兼容能力。专属配色/装饰放成员自己的主题目录。不要在此加入新的学习业务状态或数据写入。

@@ -1,14 +1,3 @@
-:root {
-  --bg: #e1f3e7;
-  --panel: rgba(250, 255, 250, 0.72);
-  --border: #a9cbb7;
-  --muted: #4d7464;
-  --mint: #277c5b;
-  --purple: #756c9e;
-  color: #244d3d;
-  background: #e1f3e7;
-  font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-}
 .resource-notes {
   padding: 10px 12px;
   background: #ffffff65;
@@ -40,7 +29,7 @@
 .water-theme .react-flow {
   background: transparent !important;
 }
-body {
+:root[data-theme-base="water"] body {
   background: linear-gradient(135deg, #edf8e5, #d7efe1 50%, #dff0ed);
 }
 .water-theme {

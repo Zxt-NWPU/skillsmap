@@ -7,3 +7,5 @@
 当前已实现技能图内部模型与模拟样例、SkillNode、LuminousEdge、WaterSurface；其他业务域仍待接入真实接口。
 
 v0.6：ThemeBackdrop 提供三主题背景；organic-layout 根据关系为游戏/星空生成错落环绕坐标，层级视图保留。SkillNode 保留原版菱形/圆形外框，图标、状态、事件和回调仍来自业务层。
+
+v0.7：展示能力根据主题配置 base 选择；地图连线、标签和遮罩从主题配置读取。正式主题文件统一位于 src/themes，新增主题不改变学习图。

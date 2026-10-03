@@ -1,3 +1,4 @@
+import { getTheme } from "../../themes/registry";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import {
   Braces,
@@ -28,6 +29,7 @@ export type SkillNodeData = {
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
 export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
   const { theme } = useTheme();
+  const skin = getTheme(theme).base;
   const { skill, state, active, vertical, density, arrival, onSelect } = data;
   const previousState = useRef(state);
   const [pulse, setPulse] = useState(false);
@@ -83,7 +85,7 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
               {pulse && <span className="state-ripple" aria-hidden="true" />}
               <span className="orb-halo" />
               <span className="orb-shine" />
-              {theme === "game" ? (
+              {skin === "game" ? (
                 <GameIcon skill={skill} />
               ) : (
                 <Icon size={skill.kind === "goal" ? 33 : 27} />

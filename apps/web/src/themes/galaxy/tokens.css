@@ -1,0 +1,18 @@
+:root[data-theme="galaxy"] {
+  --bg: #10162b;
+  --panel: #19213cea;
+  --border: #a096d94d;
+  --muted: #a2aac5;
+  --mint: #c4b2ed;
+  --purple: #91c8c1;
+  --theme-text: #cdd2e5;
+  --theme-heading: #ece3ff;
+  --theme-accent: #c4afea;
+  --theme-panel: #19203bef;
+  --theme-soft: #a596d828;
+  --theme-stroke: #9b90cb50;
+  --theme-input: #121b32e6;
+  color-scheme: dark;
+  color: var(--theme-text);
+  background: var(--bg);
+}
