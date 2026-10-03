@@ -5,12 +5,13 @@ export default {
   label: "知识星空",
   order: 20,
   base: "galaxy",
+  layout: "atlas",
   colorScheme: "dark",
   relations: {
     prerequisite: "#b4a1e0",
     composition: "#829eca",
     application: "#7fc1b8",
   },
-  edgeLabel: { text: "#d9c9a6", background: "#1c2822" },
-  minimapMask: "rgba(18,27,23,.8)",
+  edgeLabel: { text: "#dcd0f5", background: "#19213c" },
+  minimapMask: "rgba(16,22,43,.8)",
 } satisfies ThemeDefinition;

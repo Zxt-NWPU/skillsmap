@@ -7,3 +7,5 @@
 当前 Modal.tsx 提供焦点管理，HoverTooltip.tsx 提供折叠图标提示。
 
 GameIcon：带来源的游戏徽章，只进行外观映射，不用于能力对齐。ThemeFrame：使用原生 Arwes 生成面板装饰裁剪，节点不用多边形外框。
+
+SkillGlyph：统一浅绿、星空及粒子星系的节点/详情 Lucide 图标映射。仅负责展示，不判断能力或改变知识节点。

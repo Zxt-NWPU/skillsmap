@@ -8,6 +8,7 @@ import {
 } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { flushSync } from "react-dom";
+import { resolveThemeLayout } from "../themes/theme-types";
 
 import {
   DEFAULT_THEME,
@@ -41,6 +42,9 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.themeBase = getTheme(theme).base;
+    document.documentElement.dataset.themeLayout = resolveThemeLayout(
+      getTheme(theme),
+    );
     document.documentElement.dataset.colorScheme = getTheme(theme).colorScheme;
     try {
       localStorage.setItem(KEY, theme);

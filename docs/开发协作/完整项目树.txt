@@ -175,6 +175,7 @@ skillsmap/
 │   │   │   │   │   ├── HoverTooltip.tsx
 │   │   │   │   │   ├── Modal.tsx
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── SkillGlyph.tsx
 │   │   │   │   │   └── ThemeFrame.tsx
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── README.md
@@ -209,6 +210,7 @@ skillsmap/
 │   │   │   │   │   └── tokens.css
 │   │   │   │   ├── shared/
 │   │   │   │   │   ├── agent.css
+│   │   │   │   │   ├── atlas.css
 │   │   │   │   │   ├── journey.css
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── refinements.css
@@ -384,6 +386,7 @@ skillsmap/
 │   │   │   ├── 0005-frontend-galaxy-prototype.md
 │   │   │   ├── 0006-theme-registry-and-workbench-pages.md
 │   │   │   ├── 0007-cosmos-theme-and-agent-split.md
+│   │   │   ├── 0008-shared-atlas-layout.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md

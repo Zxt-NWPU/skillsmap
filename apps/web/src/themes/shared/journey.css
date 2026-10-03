@@ -533,25 +533,25 @@
   font-size: 14px;
 }
 /* In atlas layouts the archive fills the area released by map-only tools. */
-:root[data-theme-base="game"]
-  .water-theme.game-theme:not([data-view="map"])
+:root[data-theme-layout="atlas"]
+  .water-theme.atlas-layout:not([data-view="map"])
   .viewbar {
   display: none;
 }
-:root[data-theme-base="game"] .water-theme.game-theme .journey-view {
+:root[data-theme-layout="atlas"] .water-theme.atlas-layout .journey-view {
   top: 122px;
   bottom: 38px;
   right: 30px;
   left: 300px;
   max-width: none;
 }
-:root[data-theme-base="game"]
-  .water-theme.game-theme[data-details="true"]
+:root[data-theme-layout="atlas"]
+  .water-theme.atlas-layout[data-details="true"]
   .journey-view {
   right: 335px;
 }
-:root[data-theme-base="game"]
-  .water-theme.game-theme:not([data-view="map"])
+:root[data-theme-layout="atlas"]
+  .water-theme.atlas-layout:not([data-view="map"])
   .prototype-indicator {
   display: none;
 }
@@ -570,7 +570,7 @@
   }
 }
 @media (max-width: 1250px) {
-  :root[data-theme-base="game"] .water-theme.game-theme .journey-view {
+  :root[data-theme-layout="atlas"] .water-theme.atlas-layout .journey-view {
     left: 225px;
   }
   .journey-stage-items {
@@ -597,23 +597,23 @@
   :root[data-theme] .water-theme .list-view.journey-view {
     padding: 20px 16px;
   }
-  :root[data-theme-base="game"] .water-theme.game-theme .journey-view,
-  :root[data-theme-base="game"]
-    .water-theme.game-theme[data-details="true"]
+  :root[data-theme-layout="atlas"] .water-theme.atlas-layout .journey-view,
+  :root[data-theme-layout="atlas"]
+    .water-theme.atlas-layout[data-details="true"]
     .journey-view {
     left: 15px;
     right: 15px;
     top: 247px;
     bottom: 22px;
   }
-  :root[data-theme-base="game"]
-    .water-theme.game-theme:not([data-view="map"])
+  :root[data-theme-layout="atlas"]
+    .water-theme.atlas-layout:not([data-view="map"])
     .atlas-domains,
-  :root[data-theme-base="game"]
-    .water-theme.game-theme:not([data-view="map"])
+  :root[data-theme-layout="atlas"]
+    .water-theme.atlas-layout:not([data-view="map"])
     .atlas-journey,
-  :root[data-theme-base="game"]
-    .water-theme.game-theme:not([data-view="map"])
+  :root[data-theme-layout="atlas"]
+    .water-theme.atlas-layout:not([data-view="map"])
     .atlas-plan {
     display: none;
   }

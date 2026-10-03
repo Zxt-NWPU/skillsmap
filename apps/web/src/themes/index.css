@@ -2,6 +2,7 @@
 @import "./shared/refinements.css";
 @import "./shared/surfaces.css";
 @import "./game/atlas.css";
+@import "./shared/atlas.css";
 @import "./shared/journey.css";
 @import "./shared/transition.css";
 @import "./shared/agent.css";

@@ -40,7 +40,7 @@ await writeFile(
 );
 await writeFile(
   resolve(directory, "README.md"),
-  `# ${label.trim()} (${id})\n\n继承 ${base} 的页面布局、节点与背景。theme.ts 是自动注册入口，tokens.css 是配色，styles.css 是专属覆盖。\n\n修改配色后同步 theme.ts 的 relations、edgeLabel 与 minimapMask。素材来源、作者、许可证和修改记录写在此处；当前未新增素材。\n\n接入流程见 [主题规范](../README.md)。新增目录后同步 scripts/dev/bootstrap_structure.py 的目录清单与项目树。\n`,
+  `# ${label.trim()} (${id})\n\n继承 ${base} 的皮肤、节点与背景，以及基础配置的 atlas 布局。base 与 layout 独立；首版主题统一使用 atlas。theme.ts 是自动注册入口，tokens.css 是配色，styles.css 是专属覆盖。\n\n修改配色后同步 theme.ts 的 relations、edgeLabel 与 minimapMask。素材来源、作者、许可证和修改记录写在此处；当前未新增素材。\n\n接入流程见 [主题规范](../README.md)。新增目录后同步 scripts/dev/bootstrap_structure.py 的目录清单与项目树。\n`,
   { flag: "wx" },
 );
 console.log(

@@ -5,6 +5,7 @@ export default {
   label: "浅绿水面",
   order: 10,
   base: "water",
+  layout: "atlas",
   colorScheme: "light",
   relations: {
     prerequisite: "#6b9574",

@@ -13,3 +13,5 @@
 - [主题注册与工作台页面](0006-theme-registry-and-workbench-pages.md)。
 
 - [成员星系渲染接入与 AI 分屏](0007-cosmos-theme-and-agent-split.md)。
+
+- [天赋图布局与主题皮肤分离](0008-shared-atlas-layout.md)。

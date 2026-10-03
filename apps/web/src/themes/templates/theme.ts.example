@@ -8,5 +8,6 @@ export default {
   id: __ID_JSON__,
   label: __LABEL_JSON__,
   order: 100,
+  layout: "atlas",
   // Override relations, edgeLabel and minimapMask when the palette changes.
 } satisfies ThemeDefinition;

@@ -1,6 +1,7 @@
 import AgentPane from "../features/tutor/AgentPane";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
+import { resolveThemeLayout } from "../themes/theme-types";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
 import GameChrome from "./GameChrome";
@@ -87,6 +88,7 @@ import ThemeBackdrop from "../features/skill-map/ThemeBackdrop";
 import { useTheme, ThemeSwitcher } from "./ThemeProvider";
 import ThemeFrame from "../shared/components/ThemeFrame";
 import GameIcon from "../shared/components/GameIcon";
+import SkillGlyph from "../shared/components/SkillGlyph";
 import HoverTooltip from "../shared/components/HoverTooltip";
 import LuminousEdge from "../features/skill-map/LuminousEdge";
 
@@ -107,6 +109,8 @@ export default function App() {
   const agentSplit = useAgentSplit();
   const themeDefinition = getTheme(theme);
   const skin = themeDefinition.base;
+  const atlasLayout = resolveThemeLayout(themeDefinition) === "atlas";
+  const separateView = atlasLayout || skin !== "water";
   const colors = themeDefinition.relations;
   const [serverOpen, setServerOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>(initial.workspace);
@@ -253,7 +257,7 @@ export default function App() {
     previousTheme.current = theme;
     fittingTheme.current = true;
     const frame = requestAnimationFrame(() => {
-      if (skin !== "water" && themeView.viewport)
+      if (separateView && themeView.viewport)
         void flow.setViewport(themeView.viewport, { duration: 0 });
       else void flow.fitView({ padding: 0.18, maxZoom: 0.9, duration: 0 });
     });
@@ -264,11 +268,11 @@ export default function App() {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [theme, flow, themeView.viewport]);
+  }, [theme, flow, themeView.viewport, separateView]);
   const positionFor = useCallback(
     (s: Skill) => {
       if (layout === "map")
-        return skin === "water"
+        return !separateView
           ? s.position
           : (themeView.positions?.[s.id] ?? atlasPositions[s.id] ?? s.position);
       const root = goal.skills.filter((n) => n.kind !== "detail");
@@ -298,10 +302,17 @@ export default function App() {
             180,
       };
     },
-    [goal.skills, layout, theme, themeView.positions, atlasPositions],
+    [
+      goal.skills,
+      layout,
+      theme,
+      themeView.positions,
+      atlasPositions,
+      separateView,
+    ],
   );
   useEffect(() => {
-    if (skin !== "game" || layout !== "map" || tab !== "map" || asList) return;
+    if (!atlasLayout || layout !== "map" || tab !== "map" || asList) return;
     const focus = () => {
       if (window.innerWidth > 760) return;
       const position = positionFor(selected);
@@ -316,7 +327,7 @@ export default function App() {
       clearTimeout(timer);
       window.removeEventListener("resize", focus);
     };
-  }, [theme, layout, tab, asList, selected, positionFor, flow]);
+  }, [theme, layout, tab, asList, selected, positionFor, flow, atlasLayout]);
   const nodes = useMemo<FlowSkillNode[]>(
     () =>
       visible.map((s) => ({
@@ -698,7 +709,7 @@ export default function App() {
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
     if (layout === "tree" || fittingTheme.current) return;
-    if (skin !== "water") {
+    if (separateView) {
       updateThemeView({ viewport: v });
       return;
     }
@@ -714,7 +725,7 @@ export default function App() {
     return <ServerWorkspace onClose={() => setServerOpen(false)} />;
   return (
     <div
-      className={`app water-theme ${skin}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""}`}
+      className={`app water-theme ${skin}-theme ${atlasLayout ? "atlas-layout" : ""} ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""}`}
       style={{ "--agent-width": `${agentSplit.width}px` } as CSSProperties}
       data-agent={chatOpen}
       data-view={tab}
@@ -723,7 +734,7 @@ export default function App() {
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
-      {skin === "game" && (
+      {atlasLayout && (
         <GameChrome
           goal={goal}
           goals={workspace.goals}
@@ -1031,13 +1042,13 @@ export default function App() {
                   edgeTypes={edgeTypes}
                   fitView={
                     layout === "tree" ||
-                    (skin !== "water"
+                    (separateView
                       ? !themeView.viewport
                       : goal.viewStyle !== "water-v1" || !goal.viewport)
                   }
                   defaultViewport={
                     layout === "map"
-                      ? skin !== "water"
+                      ? separateView
                         ? themeView.viewport
                         : goal.viewStyle === "water-v1"
                           ? goal.viewport
@@ -1058,7 +1069,7 @@ export default function App() {
                   onMoveEnd={updateViewport}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
-                    if (skin !== "water") {
+                    if (separateView) {
                       updateThemeView({
                         positions: {
                           ...themeView.positions,
@@ -1216,9 +1227,20 @@ export default function App() {
               </div>
               <>
                 <div className="node-summary">
-                  {skin === "game" && themeDefinition.nodeIcons !== "glyph" && (
-                    <div className="detail-game-emblem">
-                      <GameIcon skill={selected} />
+                  {atlasLayout && (
+                    <div
+                      className={
+                        skin === "game" && themeDefinition.nodeIcons !== "glyph"
+                          ? "detail-game-emblem"
+                          : "detail-atlas-emblem"
+                      }
+                    >
+                      {skin === "game" &&
+                      themeDefinition.nodeIcons !== "glyph" ? (
+                        <GameIcon skill={selected} />
+                      ) : (
+                        <SkillGlyph skill={selected} />
+                      )}
                     </div>
                   )}
                   <span className="node-category">

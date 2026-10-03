@@ -1,17 +1,7 @@
 import { getTheme } from "../../themes/registry";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import {
-  Braces,
-  Sigma,
-  Layers3,
-  Network,
-  Orbit,
-  Sparkles,
-  Wrench,
-  Boxes,
-  Check,
-  CircleDot,
-} from "lucide-react";
+import { Check, CircleDot } from "lucide-react";
+import SkillGlyph from "../../shared/components/SkillGlyph";
 import type { Skill } from "./skill-graph";
 import { useTheme } from "../../app/ThemeProvider";
 import GameIcon from "../../shared/components/GameIcon";
@@ -40,22 +30,6 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
     const timer = setTimeout(() => setPulse(false), 1400);
     return () => clearTimeout(timer);
   }, [state]);
-  const Icon =
-    skill.kind === "goal"
-      ? Orbit
-      : skill.kind === "application"
-        ? Wrench
-        : skill.kind === "detail"
-          ? Boxes
-          : /Python|JavaScript|TypeScript/.test(skill.title)
-            ? Braces
-            : /代数/.test(skill.title)
-              ? Sigma
-              : /Transformer/.test(skill.title)
-                ? Network
-                : skill.kind === "topic"
-                  ? Layers3
-                  : Sparkles;
   return (
     <div
       className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
@@ -89,7 +63,7 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
                 (skin === "game" ? "game" : "glyph")) === "game" ? (
                 <GameIcon skill={skill} />
               ) : (
-                <Icon size={skill.kind === "goal" ? 33 : 27} />
+                <SkillGlyph skill={skill} />
               )}
               {state !== "new" && (
                 <span className="node-state">

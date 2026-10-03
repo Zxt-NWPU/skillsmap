@@ -6,6 +6,8 @@ export type ThemeDefinition = {
   order: number;
   base: ThemeBase;
   colorScheme: "light" | "dark";
+  /** Page geometry is independent from the visual skin. */
+  layout?: "atlas" | "workbench";
   backdrop?: "stars" | "water" | "particle-galaxy";
   nodeIcons?: "game" | "glyph";
   relations: {
@@ -16,3 +18,6 @@ export type ThemeDefinition = {
   edgeLabel: { text: string; background: string };
   minimapMask: string;
 };
+
+export const resolveThemeLayout = (theme: ThemeDefinition) =>
+  theme.layout ?? (theme.base === "game" ? "atlas" : "workbench");

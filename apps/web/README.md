@@ -1,6 +1,6 @@
 # SkillsMap Web
 
-React 19 + TypeScript + Vite + React Flow 的前端 v0.8。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面、知识星空及成员粒子星系可切换。AI 对话支持半屏和拖动调宽。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
+React 19 + TypeScript + Vite + React Flow 的前端 v0.9。四种内置主题共用游戏天赋图的导航、目标、错落地图、详情和三个工作台页面布局，保留各自配色、节点及背景。AI 对话支持半屏和拖动调宽。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
 
 ## 运行
 
@@ -70,3 +70,9 @@ JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-a
 成员 web_B 的真实 Three.js 渲染器以 cosmos 主题按需加载，继承游戏外壳并复用全部主应用业务；独立 web_B 保留。主界面主题选择器固定同一位置，左向右切换期间禁止操作，提供 API 降级和减少动效路径。
 
 AI 面板默认半屏，支持拖动/键盘调宽、恢复半屏、独立滚动与 Enter 发送；宽度刷新保留，手机全宽。图及学习记录格式不变，对话仍为模拟。详见 [主题融合与Agent分屏](../../docs/前端设计/主题融合与Agent分屏.md)；专项命令 `npm run verify:theme-agent`。
+
+## v0.9 统一布局
+
+base 保留皮肤语义，新增 layout 独立选择 atlas/workbench；内置浅绿与知识星空显式选 atlas，生成器默认 atlas。公共外壳几何提取为 themes/shared/atlas.css，旧 game/atlas.css 只保留节点字体。四主题的导航、地图、搜索、详情、三个页面、AI 分屏和手机入口位置一致；背景和节点形状保持各自风格。
+
+浅绿 atlas 的显示坐标/视口单独存入 skillsmap.ui.map-views.v1，旧浏览器业务 position/viewport/water-v1 不迁移、不覆盖。首次显示自动适配，可重新调整。`verify:ui` 更新为六组跨主题几何及旧数据保护检查；工程选择见 [ADR 0008](../../docs/架构设计/decisions/0008-shared-atlas-layout.md)。
