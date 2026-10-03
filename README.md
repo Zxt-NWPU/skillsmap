@@ -12,6 +12,10 @@ SkillsMap 是根据个人目标、当前能力和学习边界动态生成、持�
 - [讨论记录](docs/设计阶段/SkillsMap设计理念讨论稿.md)
 - [算法设计交接模板](docs/算法设计/算法设计交接模板.md)
 - [前端组件与原型参考](docs/前端设计/参考资料/README.md)
+- [C8 完整选题与算法设计](docs/算法设计/C8_SkillMap完整选题设计.md)
+- [C8 论文与公开代码资料集合](docs/选题阶段/C8相关论文与开源资料集合.md)
+- [三篇本地论文与来源说明](docs/资源资料/README.md)
+- [两人任务分工](docs/开发协作/两人任务分工.md)
 
 前端放 `apps/web/`，业务后端放 `apps/api/`，算法实现和实验放 `algorithms/`，共享契约放 `packages/contracts/`。所有团队成员遵守 [AGENTS.md](AGENTS.md)。
 
