@@ -10,6 +10,7 @@ themes/
   game/                   游戏天赋图：theme.ts、tokens.css、atlas.css
   water/                  浅绿水面：theme.ts、tokens.css、styles.css
   galaxy/                 知识星空：theme.ts、tokens.css
+  cosmos/                 成员粒子星系：配置、配色、按需渲染和降级
   shared/                 通用表面、兼容样式、三个工作台页面
   templates/              生成器模板，不参与运行时注册
   <theme-id>/             成员新增主题：theme.ts、tokens.css、styles.css、README.md
@@ -27,5 +28,7 @@ npm run verify:themes
 修改生成的配色与描述后即可使用，**不用修改 App.tsx、ThemeProvider.tsx、选择器或 main.tsx**。目录名与 `id` 必须相同，采用唯一的英文小写 kebab-case；生成器拒绝覆盖已有目录。`base` 决定继承布局、节点图标及背景：game 为天赋图，water 为浅色水面工作台，galaxy 为深色星空工作台。
 
 新增主题的 CSS 必须使用 `:root[data-theme="<theme-id>"]` 作用域；只覆盖视觉变量和展示，不改学习数据、事件、API、节点 ID、关系类型或持久化键。公共样式用 `data-theme-base` 或 `data-color-scheme`，避免为每个主题在业务层加条件。当前复用三个基础布局；全新布局/背景需要扩展基础展示能力并另记 ADR，不承诺只靠配色文件实现任意布局。
+
+v0.8 可选能力 backdrop（stars/water/particle-galaxy）与 nodeIcons（game/glyph）可覆盖基础默认展示。cosmos 继承 game，采用成员的真实粒子背景；新主题可复用已有能力。公共 transition/agent 样式统一选择器位置、锁定过渡与分屏尺寸，专属主题不要改写锁定和宽度规则。
 
 素材随构建放 `<theme-id>/assets/`，保留 README 和来源/作者/许可证/修改说明。已有下载图标仍在 `public/game-icons/` 共享，不复制许可证或素材。不要提交私人素材、运行截图和临时验证主题。

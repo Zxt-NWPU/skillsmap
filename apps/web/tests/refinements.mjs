@@ -17,6 +17,9 @@ try {
   await page
     .getByRole("combobox", { name: "界面主题", exact: true })
     .selectOption("water");
+  await page.waitForFunction(
+    () => !document.documentElement.dataset.themeSwitching,
+  );
   const geometry = () =>
     page.evaluate(() => {
       const side = document.querySelector(".sidebar");

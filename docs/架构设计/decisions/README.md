@@ -9,3 +9,7 @@
 - [共享契约与持久化边界](0002-contracts-and-business-transactions.md)
 
 - [默认游戏主题与业务分离](0004-game-theme-and-layout.md)。
+
+- [主题注册与工作台页面](0006-theme-registry-and-workbench-pages.md)。
+
+- [成员星系渲染接入与 AI 分屏](0007-cosmos-theme-and-agent-split.md)。

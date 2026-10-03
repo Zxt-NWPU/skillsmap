@@ -1,0 +1,144 @@
+:root[data-theme="cosmos"] .water-theme.game-theme .map-region,
+:root[data-theme="cosmos"] .server-map {
+  background: #050609;
+}
+:root[data-theme="cosmos"] .particle-galaxy {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+:root[data-theme="cosmos"] .game-header {
+  background: #050609f2;
+  border-color: var(--theme-stroke);
+}
+:root[data-theme="cosmos"]
+  :is(.game-brand, .game-intro h1, .atlas-goal h2, .journey-heading h2) {
+  color: var(--theme-heading);
+  font-family: Inter, "Microsoft YaHei", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+:root[data-theme="cosmos"]
+  :is(
+    .atlas-eyebrow,
+    .game-brand > span,
+    .atlas-goal > svg,
+    .atlas-domain-icon,
+    .atlas-section-label,
+    .atlas-add,
+    .atlas-plan,
+    .atlas-journey strong,
+    .game-header-actions > button
+  ) {
+  color: var(--theme-accent);
+  border-color: var(--theme-stroke);
+}
+:root[data-theme="cosmos"]
+  :is(
+    .game-intro > p,
+    .atlas-goal small,
+    .atlas-domains button small,
+    .game-brand small,
+    .game-workbench button
+  ) {
+  color: var(--muted);
+}
+:root[data-theme="cosmos"]
+  :is(
+    .game-workbench,
+    .atlas-domains,
+    .atlas-journey,
+    .atlas-domains > button.active
+  ) {
+  border-color: var(--theme-stroke);
+  background: var(--theme-soft);
+}
+:root[data-theme="cosmos"] .game-workbench button.active {
+  color: var(--theme-accent);
+  border-color: var(--theme-stroke);
+  background: var(--theme-soft);
+}
+:root[data-theme="cosmos"] .atlas-domains button strong {
+  color: var(--theme-text);
+}
+:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-orb {
+  width: 43px;
+  height: 43px;
+  transform: none;
+  border-radius: 50%;
+  background: #080d19df;
+  border: 1px solid #92b4ff50;
+  box-shadow: 0 0 18px #4e74ff21;
+  color: #b5d3ff;
+}
+:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .orb-halo {
+  inset: -7px;
+  border: 1px solid #8294eb29;
+  border-radius: 50%;
+  transform: none;
+  box-shadow: none;
+}
+:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-orb svg {
+  width: 19px;
+  height: 19px;
+  transform: none;
+}
+:root[data-theme="cosmos"]
+  .water-theme.game-theme
+  .skill-node.active
+  .node-orb {
+  border-color: #66dfff;
+  box-shadow: 0 0 28px #66dfff40;
+}
+:root[data-theme="cosmos"] .water-theme.game-theme .skill-node.goal .node-orb {
+  width: 67px;
+  height: 67px;
+  border-color: #a28fff88;
+  background: #111529df;
+}
+:root[data-theme="cosmos"]
+  .water-theme.game-theme
+  .skill-node.goal
+  .node-orb
+  svg {
+  width: 30px;
+  height: 30px;
+}
+:root[data-theme="cosmos"]
+  .water-theme.game-theme
+  .skill-node.detail
+  .node-orb {
+  width: 31px;
+  height: 31px;
+}
+:root[data-theme="cosmos"]
+  .water-theme.game-theme
+  .skill-node
+  :is(strong, small) {
+  text-shadow:
+    0 1px 12px #000,
+    0 2px 5px #000;
+}
+:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-state {
+  transform: none;
+  right: -4px;
+  bottom: -4px;
+}
+:root[data-theme="cosmos"]
+  .water-theme.game-theme
+  .skill-node
+  :is(.orb-shine, .detail-game-emblem) {
+  display: none;
+}
+:root[data-theme="cosmos"] .theme-frame {
+  opacity: 0.35;
+}
+
+:root[data-theme="cosmos"] .agent-open .particle-galaxy {
+  right: calc(var(--agent-width) + 40px);
+}
+@media (max-width: 760px) {
+  :root[data-theme="cosmos"] .agent-open .particle-galaxy {
+    right: 0;
+  }
+}

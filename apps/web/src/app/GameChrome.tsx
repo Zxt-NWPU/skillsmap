@@ -12,7 +12,6 @@ import {
   Settings2,
   Sparkles,
 } from "lucide-react";
-import { ThemeSwitcher } from "./ThemeProvider";
 import type { Goal, Skill } from "../features/skill-map/skill-graph";
 type Tab = "map" | "route" | "memory" | "history";
 type Props = {
@@ -71,7 +70,6 @@ export default function GameChrome(p: Props) {
           ))}
         </nav>
         <div className="game-header-actions">
-          <ThemeSwitcher />
           <button aria-label="账号空间" onClick={p.onAccount}>
             <Fingerprint size={19} />
           </button>

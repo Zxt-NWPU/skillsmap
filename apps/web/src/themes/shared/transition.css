@@ -1,0 +1,111 @@
+.theme-app {
+  display: contents;
+}
+@property --theme-reveal {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+::view-transition-group(root) {
+  animation-duration: 950ms;
+}
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-wipe 950ms cubic-bezier(0.35, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+  mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--theme-reveal) - 8%),
+    transparent calc(var(--theme-reveal) + 8%)
+  );
+}
+@keyframes theme-wipe {
+  from {
+    --theme-reveal: -10%;
+  }
+  to {
+    --theme-reveal: 110%;
+  }
+}
+.theme-transition-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  cursor: wait;
+  pointer-events: all;
+}
+.theme-transition-lock > span {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--theme-text);
+  background: var(--theme-panel);
+  border: 1px solid var(--theme-stroke);
+  padding: 9px 16px;
+  border-radius: 20px;
+}
+.theme-transition-lock:is(.curtain-cover, .curtain-reveal)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+.curtain-cover::before {
+  animation: theme-cover 350ms ease-out both;
+}
+.curtain-reveal::before {
+  animation: theme-uncover 350ms ease-in both;
+}
+@keyframes theme-cover {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes theme-uncover {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+/* One anchor across all skins; the atlas header already supplies its game position. */
+:root[data-theme] .app .theme-switcher {
+  position: fixed;
+  top: 31px;
+  right: 154px;
+  width: 158px;
+  justify-content: flex-end;
+  z-index: 70;
+}
+:root[data-theme] .app .theme-switcher select {
+  width: 116px;
+  max-width: none;
+}
+:root[data-theme] .theme-switcher {
+  color: var(--theme-text);
+}
+@media (max-width: 760px) {
+  :root[data-theme] .app .theme-switcher {
+    top: 93px;
+    right: 17px;
+  }
+  :root[data-theme] .app .theme-switcher > span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-new(root),
+  ::view-transition-old(root) {
+    animation-duration: 0s !important;
+  }
+}

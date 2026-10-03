@@ -6,6 +6,8 @@ export type ThemeDefinition = {
   order: number;
   base: ThemeBase;
   colorScheme: "light" | "dark";
+  backdrop?: "stars" | "water" | "particle-galaxy";
+  nodeIcons?: "game" | "glyph";
   relations: {
     prerequisite: string;
     composition: string;

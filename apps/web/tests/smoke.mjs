@@ -273,6 +273,7 @@ try {
     await page
       .getByRole("button", { name: "与 AI 一起规划", exact: true })
       .click();
+    await page.locator(".agent-preferences summary").click();
     await page.getByLabel("自定义讲解方式").fill("用厨房做饭的例子");
     await page
       .getByRole("textbox", { name: "向 AI 提问" })
@@ -283,7 +284,7 @@ try {
       path: "../../artifacts/reports/web-prototype/screenshots/tutor.png",
     });
     await page
-      .getByRole("button", { name: "返回节点学习详情", exact: true })
+      .getByRole("button", { name: "关闭 AI 对话", exact: true })
       .click();
   });
   await run("JSON 与 Markdown 导出可读且标记原型", async () => {
@@ -429,6 +430,9 @@ try {
     await p
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption("water");
+    await p.waitForFunction(
+      () => !document.documentElement.dataset.themeSwitching,
+    );
     await p.waitForFunction(
       () =>
         Number(document.querySelector(".water-caustics")?.dataset.frames) > 2,

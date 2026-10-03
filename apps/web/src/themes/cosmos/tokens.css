@@ -1,0 +1,18 @@
+:root[data-theme="cosmos"] {
+  --bg: #050609;
+  --panel: #0b101be8;
+  --border: #ffffff24;
+  --muted: #a4aebf;
+  --mint: #66dfff;
+  --purple: #a28fff;
+  --theme-text: #dce5f5;
+  --theme-heading: #f0f4ff;
+  --theme-accent: #66dfff;
+  --theme-panel: #0b101bee;
+  --theme-soft: #66dfff14;
+  --theme-stroke: #92b4ff37;
+  --theme-input: #101521ee;
+  color-scheme: dark;
+  color: var(--theme-text);
+  background: var(--bg);
+}

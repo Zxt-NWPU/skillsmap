@@ -2,6 +2,7 @@ import { getTheme } from "../../themes/registry";
 import { useEffect, useRef } from "react";
 import { useTheme } from "../../app/ThemeProvider";
 import WaterSurface from "./WaterSurface";
+import ParticleBackdrop from "../../themes/cosmos/Backdrop";
 
 function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -73,8 +74,13 @@ function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
 
 export default function ThemeBackdrop({ reduced }: { reduced: boolean }) {
   const { theme } = useTheme();
-  const skin = getTheme(theme).base;
-  if (skin === "water") return <WaterSurface reduced={reduced} />;
+  const definition = getTheme(theme);
+  const skin = definition.base;
+  const backdrop =
+    definition.backdrop ?? (skin === "water" ? "water" : "stars");
+  if (backdrop === "particle-galaxy")
+    return <ParticleBackdrop reduced={reduced} />;
+  if (backdrop === "water") return <WaterSurface reduced={reduced} />;
   return (
     <div className="theme-backdrop" aria-hidden="true" data-reduced={reduced}>
       <Stars reduced={reduced} warm={skin === "game"} />

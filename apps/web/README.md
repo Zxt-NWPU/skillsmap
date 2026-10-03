@@ -1,6 +1,6 @@
 # SkillsMap Web
 
-React 19 + TypeScript + Vite + React Flow 的前端 v0.7。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面和星空仍可切换。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
+React 19 + TypeScript + Vite + React Flow 的前端 v0.8。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面、知识星空及成员粒子星系可切换。AI 对话支持半屏和拖动调宽。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
 
 ## 运行
 
@@ -21,6 +21,10 @@ npm run build
 npm run smoke
 npm run verify:ui
 npm run verify:experience
+npm run verify:themes
+npm run verify:journey
+npm run verify:theme-agent
+npm run verify:theme-extension
 ```
 
 UI 验收需要先启动开发服务。脚本在独立无头浏览器上下文中使用合成模拟数据，不访问个人登录状态。默认 Windows Chrome；其他机器设置 `SKILLSMAP_BROWSER_PATH` 为 Chrome/Edge 可执行文件，`SKILLSMAP_TEST_URL` 可更换测试地址。结果与截图写入 `artifacts/reports/web-prototype`，不提交生成产物。
@@ -31,7 +35,7 @@ UI 验收需要先启动开发服务。脚本在独立无头浏览器上下文�
 - `src/features/skill-map`：内部图类型及模拟样例、技能节点、路径流光、水面效果。内部 camelCase 类型不是跨工程 API；未来契约放 `packages/contracts`。
 - `src/shared/api/mock-service.ts`：延迟、超时、版本冲突、来源不足的模拟服务，后续真实 API 替换入口。
 - `src/shared/lib/workspace-storage.ts`：浏览器保存及 JSON/Markdown 导出。
-- `src/shared/components`：焦点管理弹窗和图标提示；`src/styles`：基础、水面和细节样式。
+- `src/shared/components`：焦点管理弹窗和图标提示；`src/styles`：基础结构；正式皮肤放 `src/themes`。
 
 所有生成与自查都不是实际 AI 结论；资源为示例候选／检索入口，未逐项实时核验。图扩展须预览后接受；退回只改变结构，保留独立的学习事件。支持减少动效和列表替代地图。
 
@@ -60,3 +64,9 @@ JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-a
 学习路线、个人能力和学习历史已改为共享游戏风格的阶段卡片、证据档案与日期时间线，并兼容浅绿/星空。筛选不改变学习数据；模拟检查仍非真实算法。
 
 正式主题统一存储在 src/themes，使用 `npm run theme:add -- aurora "极光" galaxy` 创建，选择器自动注册。接入规范见 [主题开发与接入规范](../../docs/前端设计/主题开发与接入规范.md)。新增验收：`npm run verify:journey` 和 `npm run verify:theme-extension`；创建新主题后仍需人工检查所有页面、手机与减少动效。
+
+## v0.8 粒子星系与 AI 分屏
+
+成员 web_B 的真实 Three.js 渲染器以 cosmos 主题按需加载，继承游戏外壳并复用全部主应用业务；独立 web_B 保留。主界面主题选择器固定同一位置，左向右切换期间禁止操作，提供 API 降级和减少动效路径。
+
+AI 面板默认半屏，支持拖动/键盘调宽、恢复半屏、独立滚动与 Enter 发送；宽度刷新保留，手机全宽。图及学习记录格式不变，对话仍为模拟。详见 [主题融合与Agent分屏](../../docs/前端设计/主题融合与Agent分屏.md)；专项命令 `npm run verify:theme-agent`。

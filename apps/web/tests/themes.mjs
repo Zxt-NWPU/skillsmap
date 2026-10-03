@@ -28,11 +28,13 @@ try {
   await page.waitForTimeout(350);
   const before = await read();
   assert.equal(before.events.at(-1).type, "self-report");
-  for (const theme of ["game", "water", "galaxy"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
     await page
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption(theme);
-    await page.waitForTimeout(400);
+    await page.waitForFunction(
+      () => !document.documentElement.dataset.themeSwitching,
+    );
     assert.deepEqual(
       await read(),
       before,
@@ -45,7 +47,7 @@ try {
   }
   await page.reload();
   await page.locator(".react-flow__node").first().waitFor();
-  assert.equal(await page.locator("html").getAttribute("data-theme"), "galaxy");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "cosmos");
   assert.deepEqual(await read(), before);
   await page
     .getByRole("combobox", { name: "界面主题", exact: true })
@@ -93,7 +95,7 @@ try {
   assert.deepEqual(errors, []);
   const results = [
     "游戏为默认主题",
-    "三主题切换保留图、事件、视口及选中节点",
+    "四主题切换保留图、事件、视口及选中节点",
     "主题偏好刷新后保留",
     "手机无横向溢出",
     "账号空间共享主题且保留本地数据",

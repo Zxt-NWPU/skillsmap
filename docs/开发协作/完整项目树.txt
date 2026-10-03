@@ -121,7 +121,8 @@ skillsmap/
 │   │   │   │   ├── arwes.txt
 │   │   │   │   ├── game-icons.txt
 │   │   │   │   ├── radix-tooltip.txt
-│   │   │   │   └── README.md
+│   │   │   │   ├── README.md
+│   │   │   │   └── three-MIT.txt
 │   │   │   ├── credits.html
 │   │   │   └── README.md
 │   │   ├── scripts/
@@ -160,6 +161,7 @@ skillsmap/
 │   │   │   │   │   ├── ThemeBackdrop.tsx
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
+│   │   │   │   │   ├── AgentPane.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
@@ -176,6 +178,7 @@ skillsmap/
 │   │   │   │   │   └── ThemeFrame.tsx
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── useAgentSplit.ts
 │   │   │   │   │   └── useThemeView.ts
 │   │   │   │   ├── lib/
 │   │   │   │   │   ├── README.md
@@ -188,6 +191,13 @@ skillsmap/
 │   │   │   │   ├── README.md
 │   │   │   │   └── server-workspace.css
 │   │   │   ├── themes/
+│   │   │   │   ├── cosmos/
+│   │   │   │   │   ├── Backdrop.tsx
+│   │   │   │   │   ├── ParticleGalaxy.tsx
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── styles.css
+│   │   │   │   │   ├── theme.ts
+│   │   │   │   │   └── tokens.css
 │   │   │   │   ├── galaxy/
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── theme.ts
@@ -198,10 +208,12 @@ skillsmap/
 │   │   │   │   │   ├── theme.ts
 │   │   │   │   │   └── tokens.css
 │   │   │   │   ├── shared/
+│   │   │   │   │   ├── agent.css
 │   │   │   │   │   ├── journey.css
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── refinements.css
-│   │   │   │   │   └── surfaces.css
+│   │   │   │   │   ├── surfaces.css
+│   │   │   │   │   └── transition.css
 │   │   │   │   ├── templates/
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   └── theme.ts.example
@@ -225,6 +237,7 @@ skillsmap/
 │   │   │   ├── refinements.mjs
 │   │   │   ├── server-workspace.mjs
 │   │   │   ├── smoke.mjs
+│   │   │   ├── theme-agent.mjs
 │   │   │   ├── theme-extension.mjs
 │   │   │   └── themes.mjs
 │   │   ├── index.html
@@ -348,6 +361,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── skillsmap-design-dna.json
 │   │   ├── 主题开发与接入规范.md
+│   │   ├── 主题融合与Agent分屏.md
 │   │   ├── 前端原型实现说明.md
 │   │   ├── 地图体验优化.md
 │   │   ├── 星系技能地图原型说明.md
@@ -369,6 +383,7 @@ skillsmap/
 │   │   │   ├── 0004-game-theme-and-layout.md
 │   │   │   ├── 0005-frontend-galaxy-prototype.md
 │   │   │   ├── 0006-theme-registry-and-workbench-pages.md
+│   │   │   ├── 0007-cosmos-theme-and-agent-split.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md

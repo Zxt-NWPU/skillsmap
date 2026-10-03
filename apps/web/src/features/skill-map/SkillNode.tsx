@@ -85,7 +85,8 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
               {pulse && <span className="state-ripple" aria-hidden="true" />}
               <span className="orb-halo" />
               <span className="orb-shine" />
-              {skin === "game" ? (
+              {(getTheme(theme).nodeIcons ??
+                (skin === "game" ? "game" : "glyph")) === "game" ? (
                 <GameIcon skill={skill} />
               ) : (
                 <Icon size={skill.kind === "goal" ? 33 : 27} />

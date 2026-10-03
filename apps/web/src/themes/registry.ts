@@ -16,6 +16,10 @@ export const themes = Object.entries(modules)
       !Number.isFinite(definition.order) ||
       !["game", "water", "galaxy"].includes(definition.base) ||
       !["light", "dark"].includes(definition.colorScheme) ||
+      (definition.backdrop !== undefined &&
+        !["stars", "water", "particle-galaxy"].includes(definition.backdrop)) ||
+      (definition.nodeIcons !== undefined &&
+        !["game", "glyph"].includes(definition.nodeIcons)) ||
       !definition.relations?.prerequisite ||
       !definition.relations?.composition ||
       !definition.relations?.application ||

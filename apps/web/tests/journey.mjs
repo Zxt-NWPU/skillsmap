@@ -135,10 +135,13 @@ try {
     path: `${out}/screenshots/journey-history-desktop.png`,
   });
   results.push("学习/图调整按日期统一倒序、分组与筛选正常");
-  for (const theme of ["game", "water", "galaxy"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
     await page
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption(theme);
+    await page.waitForFunction(
+      () => !document.documentElement.dataset.themeSwitching,
+    );
     for (const [name, view] of [
       ["学习路线", "route"],
       ["个人能力", "memory"],
@@ -149,7 +152,7 @@ try {
       assert.deepEqual(await read(), before);
     }
   }
-  results.push("三个页面切换三种主题均不改写图结构和学习证据");
+  results.push("三个页面切换四种主题均不改写图结构和学习证据");
   await page
     .getByRole("combobox", { name: "界面主题", exact: true })
     .selectOption("game");

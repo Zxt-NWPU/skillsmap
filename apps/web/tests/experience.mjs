@@ -89,6 +89,9 @@ try {
   await page
     .getByRole("combobox", { name: "界面主题", exact: true })
     .selectOption("water");
+  await page.waitForFunction(
+    () => !document.documentElement.dataset.themeSwitching,
+  );
   assert.equal(
     await page.locator(".water-caustics").getAttribute("data-quality"),
     "compact",

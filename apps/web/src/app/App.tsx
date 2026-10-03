@@ -1,3 +1,6 @@
+import AgentPane from "../features/tutor/AgentPane";
+import useAgentSplit from "../shared/hooks/useAgentSplit";
+import type { CSSProperties } from "react";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
 import GameChrome from "./GameChrome";
@@ -101,6 +104,7 @@ type NewGoalInput = {
 
 export default function App() {
   const { theme } = useTheme();
+  const agentSplit = useAgentSplit();
   const themeDefinition = getTheme(theme);
   const skin = themeDefinition.base;
   const colors = themeDefinition.relations;
@@ -399,6 +403,28 @@ export default function App() {
       theme,
     ],
   );
+  const wasChatOpen = useRef(chatOpen);
+  useEffect(() => {
+    if (wasChatOpen.current === chatOpen) return;
+    wasChatOpen.current = chatOpen;
+    if (tab !== "map" || asList) return;
+    fittingTheme.current = true;
+    const fitTimer = setTimeout(() => {
+      void flow.fitView({
+        padding: 0.18,
+        maxZoom: 0.8,
+        duration: reduced ? 0 : 180,
+      });
+    }, 60);
+    const release = setTimeout(() => {
+      fittingTheme.current = false;
+    }, 350);
+    return () => {
+      clearTimeout(fitTimer);
+      clearTimeout(release);
+      fittingTheme.current = false;
+    };
+  }, [chatOpen, tab, asList, flow, reduced]);
   const recordHistory = (text: string, goalId = goal.id) =>
     setWorkspace((w) => ({
       ...w,
@@ -688,12 +714,15 @@ export default function App() {
     return <ServerWorkspace onClose={() => setServerOpen(false)} />;
   return (
     <div
-      className={`app water-theme ${skin}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
+      className={`app water-theme ${skin}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""}`}
+      style={{ "--agent-width": `${agentSplit.width}px` } as CSSProperties}
+      data-agent={chatOpen}
       data-view={tab}
       data-list={asList}
-      data-details={rightOpen}
+      data-details={rightOpen && !chatOpen}
     >
       <HoverTooltip reduced={reduced} />
+      <ThemeSwitcher />
       {skin === "game" && (
         <GameChrome
           goal={goal}
@@ -938,7 +967,6 @@ export default function App() {
             </button>
           </div>
           <div className="view-options">
-            {skin !== "game" && <ThemeSwitcher />}
             <button
               className={showDetails ? "text-button on" : "text-button"}
               onClick={() => setShowDetails((v) => !v)}
@@ -967,7 +995,14 @@ export default function App() {
         </section>
         <div className="content-layout">
           <section className="map-region" aria-label="学习工作区">
-            <ThemeBackdrop reduced={reduced || tab !== "map" || asList} />
+            <ThemeBackdrop
+              reduced={
+                reduced ||
+                tab !== "map" ||
+                asList ||
+                (chatOpen && window.innerWidth <= 760)
+              }
+            />
             {tab === "map" && !asList && (
               <>
                 <div className="map-search">
@@ -1163,7 +1198,7 @@ export default function App() {
               </div>
             )}
           </section>
-          {rightOpen && (
+          {rightOpen && !chatOpen && (
             <aside className="detail-panel">
               {skin === "game" && <ThemeFrame />}
               <div className="detail-top">
@@ -1179,383 +1214,306 @@ export default function App() {
                   <PanelRightClose size={17} />
                 </button>
               </div>
-              {chatOpen ? (
-                <>
-                  <div className="chat-heading">
-                    <span className="feature-icon">
-                      <Sparkles size={22} />
-                    </span>
-                    <h2>一起想清楚</h2>
-                    <p>提问、梳理路线，或换一种讲解方式。</p>
-                    <span className="tag amber">模拟对话 · 未接入模型</span>
+              <>
+                <div className="node-summary">
+                  {skin === "game" && themeDefinition.nodeIcons !== "glyph" && (
+                    <div className="detail-game-emblem">
+                      <GameIcon skill={selected} />
+                    </div>
+                  )}
+                  <span className="node-category">
+                    {selected.kind === "application"
+                      ? "发展与应用"
+                      : selected.kind === "detail"
+                        ? "组成知识点"
+                        : selected.kind === "goal"
+                          ? "你的学习目标"
+                          : "当前学习主题"}
+                  </span>
+                  <h2>{selected.title}</h2>
+                  <p>{selected.description}</p>
+                  <div className="node-meta">
+                    <Clock3 size={13} />
+                    {selected.minutes}
+                    <span>·</span>
+                    <Link2 size={13} />
+                    {
+                      goal.links.filter(
+                        (l) =>
+                          l.source === selected.id || l.target === selected.id,
+                      ).length
+                    }{" "}
+                    个关联
                   </div>
-                  <label className="field-label">
-                    你想怎样听讲？
-                    <select
-                      value={style}
-                      onChange={(e) => setStyle(e.target.value)}
-                    >
-                      <option>用直觉和类比</option>
-                      <option>先看代码示例</option>
-                      <option>从公式推导</option>
-                      <option>苏格拉底式提问</option>
-                    </select>
-                  </label>
-                  <input
-                    className="custom-style"
-                    aria-label="自定义讲解方式"
-                    placeholder="也可以写下自己的讲解偏好"
-                    onChange={(e) => {
-                      if (e.target.value) setStyle(e.target.value);
-                    }}
-                  />
-                  <div className="chat-messages" aria-live="polite">
-                    {messages.length === 0 ? (
-                      <div className="chat-welcome">
-                        <p>
-                          当前讨论：<strong>{selected.title}</strong>
-                        </p>
-                        <button
-                          onClick={() =>
-                            setMessage("这个知识点应该怎么开始学？")
-                          }
-                        >
-                          这个知识点应该怎么开始学？
-                          <ArrowUpRight size={14} />
-                        </button>
-                        <button
-                          onClick={() => setMessage("我已有的基础足够吗？")}
-                        >
-                          我已有的基础足够吗？
-                          <ArrowUpRight size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      messages.map((m, i) => (
-                        <div key={i} className={`chat-bubble ${m.role}`}>
-                          <span>
-                            {m.role === "assistant" ? "SkillsMap · 模拟" : "你"}
-                          </span>
-                          <p>{m.text}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  <form
-                    className="chat-input"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void send();
-                    }}
-                  >
-                    <textarea
-                      aria-label="向 AI 提问"
-                      placeholder="告诉我，你卡在哪里了…"
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                    />
-                    <button
-                      className="primary"
-                      aria-label="发送问题"
-                      disabled={busy || !message.trim()}
-                    >
-                      <Send size={16} />
-                    </button>
-                  </form>
+                </div>
+                <div className="detail-tabs">
                   <button
-                    className="text-button back-to-details"
-                    onClick={() => setChatOpen(false)}
+                    className={detailTab === "learn" ? "selected" : ""}
+                    onClick={() => setDetailTab("learn")}
                   >
-                    返回节点学习详情
+                    学习与资源
                   </button>
-                </>
-              ) : (
-                <>
-                  <div className="node-summary">
-                    {skin === "game" && (
-                      <div className="detail-game-emblem">
-                        <GameIcon skill={selected} />
-                      </div>
-                    )}
-                    <span className="node-category">
-                      {selected.kind === "application"
-                        ? "发展与应用"
-                        : selected.kind === "detail"
-                          ? "组成知识点"
-                          : selected.kind === "goal"
-                            ? "你的学习目标"
-                            : "当前学习主题"}
-                    </span>
-                    <h2>{selected.title}</h2>
-                    <p>{selected.description}</p>
-                    <div className="node-meta">
-                      <Clock3 size={13} />
-                      {selected.minutes}
-                      <span>·</span>
-                      <Link2 size={13} />
-                      {
-                        goal.links.filter(
-                          (l) =>
-                            l.source === selected.id ||
-                            l.target === selected.id,
-                        ).length
-                      }{" "}
-                      个关联
-                    </div>
-                  </div>
-                  <div className="detail-tabs">
-                    <button
-                      className={detailTab === "learn" ? "selected" : ""}
-                      onClick={() => setDetailTab("learn")}
-                    >
-                      学习与资源
-                    </button>
-                    <button
-                      className={detailTab === "relations" ? "selected" : ""}
-                      onClick={() => setDetailTab("relations")}
-                    >
-                      知识关系
-                    </button>
-                  </div>
-                  {detailTab === "learn" ? (
-                    <div className="detail-scroll">
-                      <section className="progress-section">
-                        <div className="section-title">
-                          <h3>我的学习状态</h3>
-                          <span className={`state-tag ${stateFor(selected)}`}>
-                            {stateFor(selected) === "new"
-                              ? "待探索"
-                              : stateFor(selected) === "reported"
-                                ? "自述未验证"
-                                : "局部检查通过"}
-                          </span>
-                        </div>
-                        <p>记录学过的内容，让下一步更贴合你。</p>
-                        <div className="learning-buttons">
-                          <button className="secondary" onClick={recordReport}>
-                            <Check size={15} />
-                            我已学过
-                          </button>
-                          <button className="secondary" onClick={startCheck}>
-                            <CircleHelp size={15} />
-                            简单自查
-                          </button>
-                        </div>
-                        {eventsFor(selected).length > 0 && (
-                          <small className="evidence-note">
-                            {eventsFor(selected).length} 条证据 ·
-                            仅支持已记录的覆盖范围
-                          </small>
-                        )}
-                      </section>
-                      <section className="resources">
-                        <div className="section-title">
-                          <h3>开始学习</h3>
-                          <span className="subtle">外部资源</span>
-                        </div>
-                        <div className="filter-chips">
-                          {["全部", "文档", "视频检索", "代码检索"].map((t) => (
-                            <button
-                              key={t}
-                              className={resourceType === t ? "active" : ""}
-                              onClick={() => setResourceType(t)}
-                            >
-                              {t === "视频检索"
-                                ? "视频"
-                                : t === "代码检索"
-                                  ? "代码"
-                                  : t}
-                            </button>
-                          ))}
-                        </div>
-                        {resourcesFor(selected)
-                          .filter(
-                            (r) =>
-                              resourceType === "全部" ||
-                              r.type === resourceType,
-                          )
-                          .map((r, i) => (
-                            <a
-                              key={r.url}
-                              className="resource-card"
-                              onPointerMove={(event) => {
-                                const box =
-                                  event.currentTarget.getBoundingClientRect();
-                                event.currentTarget.style.setProperty(
-                                  "--glow-x",
-                                  `${event.clientX - box.left}px`,
-                                );
-                                event.currentTarget.style.setProperty(
-                                  "--glow-y",
-                                  `${event.clientY - box.top}px`,
-                                );
-                              }}
-                              href={r.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <span className={`resource-platform p${i}`}>
-                                <BookOpen size={16} />
-                              </span>
-                              <div>
-                                <strong>{r.title}</strong>
-                                <small>
-                                  {r.platform} · {r.difficulty}
-                                </small>
-                                <p>{r.quality}</p>
-                              </div>
-                              <ExternalLink size={13} />
-                            </a>
-                          ))}
-                        <button
-                          className="text-button resource-info-toggle"
-                          onClick={() => setResourceInfo((v) => !v)}
-                          aria-expanded={resourceInfo}
-                        >
-                          来源说明 <ChevronDown size={12} />
-                        </button>
-                        {resourceInfo && (
-                          <div className="resource-notes">
-                            {resourcesFor(selected).map((r) => (
-                              <p key={r.url}>
-                                <strong>{r.platform}</strong>
-                                {r.quality}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </section>
-                      <section className="expand-section">
-                        <span className="feature-icon">
-                          <GitBranch size={20} />
+                  <button
+                    className={detailTab === "relations" ? "selected" : ""}
+                    onClick={() => setDetailTab("relations")}
+                  >
+                    知识关系
+                  </button>
+                </div>
+                {detailTab === "learn" ? (
+                  <div className="detail-scroll">
+                    <section className="progress-section">
+                      <div className="section-title">
+                        <h3>我的学习状态</h3>
+                        <span className={`state-tag ${stateFor(selected)}`}>
+                          {stateFor(selected) === "new"
+                            ? "待探索"
+                            : stateFor(selected) === "reported"
+                              ? "自述未验证"
+                              : "局部检查通过"}
                         </span>
-                        <div>
-                          <h3>把知识拆得更清楚</h3>
-                          <p>你决定探索的深度，每次扩展都先预览。</p>
-                        </div>
-                        <button
-                          className="primary full"
-                          onClick={() => void requestExpansion()}
-                          disabled={busy}
-                        >
-                          <Sparkles size={15} />让 AI 细分这个节点
+                      </div>
+                      <p>记录学过的内容，让下一步更贴合你。</p>
+                      <div className="learning-buttons">
+                        <button className="secondary" onClick={recordReport}>
+                          <Check size={15} />
+                          我已学过
                         </button>
-                        <button
-                          className="text-button"
-                          onClick={() => setModal("manual")}
-                        >
-                          <Plus size={14} />
-                          自己补充知识点
+                        <button className="secondary" onClick={startCheck}>
+                          <CircleHelp size={15} />
+                          简单自查
                         </button>
-                      </section>
-                      {selected.kind === "application" && (
-                        <button
-                          className="secondary full"
-                          onClick={() => {
-                            setInput({
-                              title: selected.title,
-                              purpose: "把这个方向变成新的学习目标",
-                              level: goal.level,
-                              boundary: "先完成一个可验证的小作品",
-                              domain: goal.domain,
-                            });
-                            setNewStep(1);
-                            setModal("new");
-                          }}
-                        >
-                          把这个应用设为新目标
-                          <ArrowUpRight size={15} />
-                        </button>
+                      </div>
+                      {eventsFor(selected).length > 0 && (
+                        <small className="evidence-note">
+                          {eventsFor(selected).length} 条证据 ·
+                          仅支持已记录的覆盖范围
+                        </small>
                       )}
-                      <button
-                        className="text-button merge-link"
-                        onClick={() => setModal("merge")}
-                      >
-                        <Combine size={15} />
-                        预览同领域树合并
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="detail-scroll">
-                      <p className="muted">
-                        三类关系共同描述学习路径，不把可选方向当成必修。
-                      </p>
-                      {(
-                        ["prerequisite", "composition", "application"] as const
-                      ).map((r) => (
-                        <section key={r} className="relation-group">
-                          <h3>
-                            <i style={{ background: colors[r] }} />
-                            {relationLabels[r]}
-                          </h3>
-                          {goal.links
-                            .filter(
-                              (l) =>
-                                l.relation === r &&
-                                (l.source === selected.id ||
-                                  l.target === selected.id),
-                            )
-                            .map((l) => {
-                              const other = goal.skills.find(
-                                (s) =>
-                                  s.id ===
-                                  (l.source === selected.id
-                                    ? l.target
-                                    : l.source),
-                              )!;
-                              return (
-                                <button
-                                  key={l.id}
-                                  onClick={() => select(other.id)}
-                                >
-                                  <span>
-                                    {other.title}
-                                    <small>
-                                      {r === "prerequisite"
-                                        ? l.target === selected.id
-                                          ? "需要先理解"
-                                          : "接下来可学习"
-                                        : r === "composition"
-                                          ? l.source === selected.id
-                                            ? "包含此知识点"
-                                            : "属于此主题"
-                                          : "可选应用方向"}
-                                    </small>
-                                  </span>
-                                  <ArrowUpRight size={14} />
-                                </button>
+                    </section>
+                    <section className="resources">
+                      <div className="section-title">
+                        <h3>开始学习</h3>
+                        <span className="subtle">外部资源</span>
+                      </div>
+                      <div className="filter-chips">
+                        {["全部", "文档", "视频检索", "代码检索"].map((t) => (
+                          <button
+                            key={t}
+                            className={resourceType === t ? "active" : ""}
+                            onClick={() => setResourceType(t)}
+                          >
+                            {t === "视频检索"
+                              ? "视频"
+                              : t === "代码检索"
+                                ? "代码"
+                                : t}
+                          </button>
+                        ))}
+                      </div>
+                      {resourcesFor(selected)
+                        .filter(
+                          (r) =>
+                            resourceType === "全部" || r.type === resourceType,
+                        )
+                        .map((r, i) => (
+                          <a
+                            key={r.url}
+                            className="resource-card"
+                            onPointerMove={(event) => {
+                              const box =
+                                event.currentTarget.getBoundingClientRect();
+                              event.currentTarget.style.setProperty(
+                                "--glow-x",
+                                `${event.clientX - box.left}px`,
                               );
-                            })}
-                          {!goal.links.some(
+                              event.currentTarget.style.setProperty(
+                                "--glow-y",
+                                `${event.clientY - box.top}px`,
+                              );
+                            }}
+                            href={r.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span className={`resource-platform p${i}`}>
+                              <BookOpen size={16} />
+                            </span>
+                            <div>
+                              <strong>{r.title}</strong>
+                              <small>
+                                {r.platform} · {r.difficulty}
+                              </small>
+                              <p>{r.quality}</p>
+                            </div>
+                            <ExternalLink size={13} />
+                          </a>
+                        ))}
+                      <button
+                        className="text-button resource-info-toggle"
+                        onClick={() => setResourceInfo((v) => !v)}
+                        aria-expanded={resourceInfo}
+                      >
+                        来源说明 <ChevronDown size={12} />
+                      </button>
+                      {resourceInfo && (
+                        <div className="resource-notes">
+                          {resourcesFor(selected).map((r) => (
+                            <p key={r.url}>
+                              <strong>{r.platform}</strong>
+                              {r.quality}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                    <section className="expand-section">
+                      <span className="feature-icon">
+                        <GitBranch size={20} />
+                      </span>
+                      <div>
+                        <h3>把知识拆得更清楚</h3>
+                        <p>你决定探索的深度，每次扩展都先预览。</p>
+                      </div>
+                      <button
+                        className="primary full"
+                        onClick={() => void requestExpansion()}
+                        disabled={busy}
+                      >
+                        <Sparkles size={15} />让 AI 细分这个节点
+                      </button>
+                      <button
+                        className="text-button"
+                        onClick={() => setModal("manual")}
+                      >
+                        <Plus size={14} />
+                        自己补充知识点
+                      </button>
+                    </section>
+                    {selected.kind === "application" && (
+                      <button
+                        className="secondary full"
+                        onClick={() => {
+                          setInput({
+                            title: selected.title,
+                            purpose: "把这个方向变成新的学习目标",
+                            level: goal.level,
+                            boundary: "先完成一个可验证的小作品",
+                            domain: goal.domain,
+                          });
+                          setNewStep(1);
+                          setModal("new");
+                        }}
+                      >
+                        把这个应用设为新目标
+                        <ArrowUpRight size={15} />
+                      </button>
+                    )}
+                    <button
+                      className="text-button merge-link"
+                      onClick={() => setModal("merge")}
+                    >
+                      <Combine size={15} />
+                      预览同领域树合并
+                    </button>
+                  </div>
+                ) : (
+                  <div className="detail-scroll">
+                    <p className="muted">
+                      三类关系共同描述学习路径，不把可选方向当成必修。
+                    </p>
+                    {(
+                      ["prerequisite", "composition", "application"] as const
+                    ).map((r) => (
+                      <section key={r} className="relation-group">
+                        <h3>
+                          <i style={{ background: colors[r] }} />
+                          {relationLabels[r]}
+                        </h3>
+                        {goal.links
+                          .filter(
                             (l) =>
                               l.relation === r &&
                               (l.source === selected.id ||
                                 l.target === selected.id),
-                          ) && <p>当前未定义，可提出补充建议。</p>}
-                        </section>
-                      ))}
-                      <button
-                        className="secondary full"
-                        onClick={focusSelected}
-                      >
-                        <Focus size={15} />
-                        聚焦此节点与知识点
-                      </button>
-                    </div>
-                  )}
-                  <div className="detail-footer">
-                    <Sparkles size={15} />
-                    <button onClick={() => setChatOpen(true)}>
-                      不理解？换一种方式讲给你听
+                          )
+                          .map((l) => {
+                            const other = goal.skills.find(
+                              (s) =>
+                                s.id ===
+                                (l.source === selected.id
+                                  ? l.target
+                                  : l.source),
+                            )!;
+                            return (
+                              <button
+                                key={l.id}
+                                onClick={() => select(other.id)}
+                              >
+                                <span>
+                                  {other.title}
+                                  <small>
+                                    {r === "prerequisite"
+                                      ? l.target === selected.id
+                                        ? "需要先理解"
+                                        : "接下来可学习"
+                                      : r === "composition"
+                                        ? l.source === selected.id
+                                          ? "包含此知识点"
+                                          : "属于此主题"
+                                        : "可选应用方向"}
+                                  </small>
+                                </span>
+                                <ArrowUpRight size={14} />
+                              </button>
+                            );
+                          })}
+                        {!goal.links.some(
+                          (l) =>
+                            l.relation === r &&
+                            (l.source === selected.id ||
+                              l.target === selected.id),
+                        ) && <p>当前未定义，可提出补充建议。</p>}
+                      </section>
+                    ))}
+                    <button className="secondary full" onClick={focusSelected}>
+                      <Focus size={15} />
+                      聚焦此节点与知识点
                     </button>
-                    <ArrowRight size={15} />
                   </div>
-                </>
-              )}
+                )}
+                <div className="detail-footer">
+                  <Sparkles size={15} />
+                  <button onClick={() => setChatOpen(true)}>
+                    不理解？换一种方式讲给你听
+                  </button>
+                  <ArrowRight size={15} />
+                </div>
+              </>
             </aside>
           )}
         </div>
       </main>
+      {chatOpen && (
+        <AgentPane
+          title={selected.title}
+          style={style}
+          setStyle={setStyle}
+          messages={messages}
+          message={message}
+          setMessage={setMessage}
+          busy={busy}
+          onSend={() => {
+            void send();
+          }}
+          onClose={() => setChatOpen(false)}
+          width={agentSplit.width}
+          minWidth={agentSplit.minWidth}
+          maxWidth={agentSplit.maxWidth}
+          onWidth={agentSplit.setWidth}
+          onReset={agentSplit.reset}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           <CircleDot size={17} />

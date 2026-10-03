@@ -66,6 +66,9 @@ try {
   });
   await switcher.selectOption(id);
   await page.waitForFunction(
+    () => !document.documentElement.dataset.themeSwitching,
+  );
+  await page.waitForFunction(
     () => document.documentElement.dataset.theme === "theme-fixture",
   );
   assert.equal(

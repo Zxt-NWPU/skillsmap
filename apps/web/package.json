@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -14,7 +14,8 @@
     "verify:themes": "node tests/themes.mjs",
     "verify:journey": "node tests/journey.mjs",
     "theme:add": "node scripts/create-theme.mjs",
-    "verify:theme-extension": "node tests/theme-extension.mjs"
+    "verify:theme-extension": "node tests/theme-extension.mjs",
+    "verify:theme-agent": "node tests/theme-agent.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",
@@ -23,11 +24,13 @@
     "@xyflow/react": "12.12.0",
     "lucide-react": "1.51.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "three": "0.186.1"
   },
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.186.0",
     "playwright": "1.63.0",
     "prettier": "3.9.9",
     "typescript": "7.0.2",
