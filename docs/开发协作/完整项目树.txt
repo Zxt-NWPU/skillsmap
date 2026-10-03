@@ -152,6 +152,8 @@ skillsmap/
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
+│   │   ├── 两人任务分工.md
+│   │   ├── 团队同步检查记录.md
 │   │   ├── 完整项目树.txt
 │   │   ├── 目录职责清单.md
 │   │   ├── 需求变更记录.md
@@ -174,6 +176,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
+│   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
 │   │   └── 算法设计交接模板.md
 │   ├── 设计阶段/
@@ -181,7 +184,10 @@ skillsmap/
 │   │   ├── SkillsMap产品设计理念.md
 │   │   └── SkillsMap设计理念讨论稿.md
 │   ├── 资源资料/
-│   │   └── README.md
+│   │   ├── Exploring_Knowledge_Tracing_in_Tutor_Student_Dialogues_using_LLMs.pdf
+│   │   ├── Personalized_Exercise_Recommendation_with_Semantically-Grounded_Knowledge_Tracing.pdf
+│   │   ├── README.md
+│   │   └── Uncertainty-aware_Knowledge_Tracing.pdf
 │   ├── 选题阶段/
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── C8相关论文与开源资料集合.md
@@ -232,5 +238,6 @@ skillsmap/
 │   └── README.md
 ├── .gitattributes
 ├── .gitignore
+├── .gitmessage
 ├── AGENTS.md
 └── README.md

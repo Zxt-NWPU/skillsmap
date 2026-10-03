@@ -21,6 +21,10 @@ def main() -> None:
         ROOT / "docs/开发协作/项目结构与命名规范.md",
         ROOT / "docs/算法设计/算法设计交接模板.md",
         ROOT / "docs/测试验收/首版验收清单.md",
+        ROOT / "docs/开发协作/Git协作规范.md",
+        ROOT / "docs/开发协作/两人任务分工.md",
+        ROOT / "docs/开发协作/团队同步检查记录.md",
+        ROOT / "docs/算法设计/C8_SkillMap完整选题设计.md",
     ])
     documents.extend(sorted(
         path for path in (ROOT / "docs/前端设计/参考资料").glob("*.md")
