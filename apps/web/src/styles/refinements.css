@@ -163,7 +163,7 @@
   position: absolute;
   left: 8px;
   right: 8px;
-  top: 386px;
+  top: 436px;
   margin: 0;
   opacity: 0;
   transition: opacity 0.16s;
@@ -180,7 +180,7 @@
   position: absolute;
   left: 7px;
   right: 7px;
-  top: 414px;
+  top: 464px;
   bottom: 83px;
   margin: 0;
   min-height: 0;
@@ -560,11 +560,11 @@
     margin: 3px 0;
   }
   .water-theme .sidebar .goal-heading {
-    top: 336px;
+    top: 382px;
   }
   .water-theme .sidebar .goal-list {
     left: 1px;
-    top: 363px;
+    top: 409px;
     bottom: 77px;
   }
   .water-theme .sidebar .goal-item {

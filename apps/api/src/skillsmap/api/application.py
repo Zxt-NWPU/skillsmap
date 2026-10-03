@@ -1,0 +1,388 @@
+import json
+import math
+from contextlib import asynccontextmanager
+from threading import Event, Thread
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from skillsmap.core.config import Settings
+from skillsmap.core.errors import ApiFailure, new_id, failure_handler
+from skillsmap.core.contracts import validate
+from skillsmap.core.security import (
+    current_session,
+    issue,
+    auth_view,
+    rate_limit,
+    verify_password,
+    passwords,
+    DUMMY,
+    COOKIE,
+    digest,
+)
+from skillsmap.models.entities import (
+    User,
+    SessionToken,
+    Goal,
+    GraphVersion,
+    Patch,
+    LearnerEvent,
+    View,
+    Job,
+)
+from skillsmap.repositories.database import Database, owned_goal
+from skillsmap.services.business import BusinessService
+from skillsmap.services.graph_service import (
+    idempotent,
+    goal_payload,
+    current_graph,
+    default_view,
+)
+from skillsmap.services.jobs import worker_loop, job_payload
+
+
+async def body(request, definition):
+    try:
+        raw = await request.body()
+        if len(raw) > 262144:
+            raise ValueError()
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise ValueError()
+
+        def reject(value):
+            raise ValueError()
+
+        value = json.loads(raw, parse_constant=reject)
+    except (ValueError, UnicodeError, RecursionError):
+        raise ApiFailure("VALIDATION_FAILED", "请提交有效的JSON请求")
+
+    def finite(item):
+        if isinstance(item, float) and not math.isfinite(item):
+            raise ApiFailure("VALIDATION_FAILED", "数值须为有限值")
+        if isinstance(item, dict):
+            for child in item.values():
+                finite(child)
+        elif isinstance(item, list):
+            for child in item:
+                finite(child)
+
+    finite(value)
+    validate(value, definition)
+    return value
+
+
+def create_app(settings=None):
+    settings = settings or Settings.environment()
+    db = Database(settings.database_url)
+    service = BusinessService(settings)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        # Migrations are explicit; do not create schema silently.
+        with db.transaction() as s:
+            s.execute(select(User).limit(1))
+        stop = Event()
+        thread = None
+        if settings.run_worker and settings.enable_mock:
+            thread = Thread(target=worker_loop, args=(db, stop), daemon=True)
+            thread.start()
+        yield
+        stop.set()
+        if thread:
+            thread.join(3)
+        db.close()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.db = db
+    app.state.settings = settings
+    app.add_exception_handler(ApiFailure, failure_handler)
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_error(request, error):
+        return await failure_handler(
+            request, ApiFailure("VALIDATION_FAILED", "请求参数不符合接口要求")
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error(request, error):
+        return await failure_handler(
+            request, ApiFailure("VERSION_CONFLICT", "数据已改变，请刷新后重试", 409)
+        )
+
+    @app.middleware("http")
+    async def trace(request, call_next):
+        request.state.request_id = new_id()
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/v1/health")
+    def health():
+        with db.transaction() as s:
+            s.execute(text("SELECT 1"))
+        return {
+            "status": "ok",
+            "storage": db.engine.dialect.name,
+            "algorithm_mode": "mock" if settings.enable_mock else "not_configured",
+        }
+
+    @app.get("/api/v1/auth/session")
+    def session_view(request: Request, response: Response):
+        with db.transaction() as s:
+            row = s.get(SessionToken, digest(request.cookies.get(COOKIE, "")))
+            import time
+
+            if row is None or row.expires_at < time.time():
+                row = issue(s, response, settings)
+            return auth_view(s, row, settings)
+
+    @app.post("/api/v1/auth/{action}")
+    async def auth_action(action: str, request: Request, response: Response):
+        if action not in ("register", "login", "logout"):
+            raise ApiFailure("NOT_FOUND", "找不到操作", 404)
+        if action != "logout":
+            rate_limit(db, request)
+        credentials = await body(request, "Credentials") if action != "logout" else None
+        with db.transaction() as s:
+            row = current_session(s, request, settings, True, False)
+            if action == "logout":
+                s.delete(row)
+                response.delete_cookie(COOKIE, path="/")
+                return {"logged_out": True}
+            username = credentials["username"].casefold()
+            user = s.scalar(select(User).where(User.username == username))
+            if action == "register":
+                if user:
+                    raise ApiFailure("USERNAME_UNAVAILABLE", "账号名称不可用", 409)
+                user = User(
+                    id=new_id(),
+                    username=username,
+                    password_hash=passwords.hash(credentials["password"]),
+                )
+                s.add(user)
+                s.flush()
+            elif not verify_password(
+                user.password_hash if user else DUMMY, credentials["password"]
+            ):
+                raise ApiFailure("UNAUTHENTICATED", "账号或密码不正确", 401)
+            s.delete(row)
+            new = issue(s, response, settings, user.id)
+            return auth_view(s, new, settings)
+
+    def user(s, request, write=False):
+        return current_session(s, request, settings, write).user_id
+
+    async def mutate(request, definition, operation, action, status=200):
+        value = await body(request, definition)
+        with db.transaction() as s:
+            owner = user(s, request, True)
+            result = idempotent(
+                s,
+                owner,
+                operation,
+                request.headers.get("idempotency-key"),
+                value,
+                lambda: action(s, owner, value),
+            )
+            return JSONResponse(result, status_code=status)
+
+    @app.get("/api/v1/goals")
+    def goals(request: Request):
+        with db.transaction() as s:
+            return [
+                goal_payload(g)
+                for g in s.scalars(
+                    select(Goal)
+                    .where(Goal.owner_id == user(s, request))
+                    .order_by(Goal.created_at.desc())
+                ).all()
+            ]
+
+    @app.post("/api/v1/goals")
+    async def create_goal(request: Request):
+        return await mutate(
+            request, "GoalInput", "POST /goals", service.create_goal, 201
+        )
+
+    @app.get("/api/v1/goals/{goal_id}")
+    def get_goal(goal_id: str, request: Request):
+        with db.transaction() as s:
+            return goal_payload(owned_goal(s, user(s, request), goal_id))
+
+    @app.patch("/api/v1/goals/{goal_id}")
+    async def revise(goal_id: str, request: Request):
+        return await mutate(
+            request,
+            "GoalRevision",
+            "PATCH /goals/" + goal_id,
+            lambda s, u, b: service.revise_goal(s, u, goal_id, b),
+        )
+
+    @app.post("/api/v1/goals/{goal_id}/generation-jobs")
+    async def generation(goal_id: str, request: Request):
+        return await mutate(
+            request,
+            "GenerationRequest",
+            "POST /goals/" + goal_id + "/generation-jobs",
+            lambda s, u, b: service.queue(s, u, goal_id, b, True),
+            202,
+        )
+
+    @app.post("/api/v1/goals/{goal_id}/patch-proposals")
+    async def proposal(goal_id: str, request: Request):
+        return await mutate(
+            request,
+            "PatchRequest",
+            "POST /goals/" + goal_id + "/patch-proposals",
+            lambda s, u, b: service.queue(s, u, goal_id, b),
+            202,
+        )
+
+    @app.get("/api/v1/goals/{goal_id}/patch-proposals")
+    def proposals(goal_id: str, request: Request):
+        with db.transaction() as s:
+            owner = user(s, request)
+            owned_goal(s, owner, goal_id)
+            return [
+                p.data
+                for p in s.scalars(
+                    select(Patch).where(
+                        Patch.owner_id == owner,
+                        Patch.goal_id == goal_id,
+                        Patch.status == "proposed",
+                    )
+                ).all()
+            ]
+
+    @app.get("/api/v1/jobs/{job_id}")
+    def job(job_id: str, request: Request):
+        with db.transaction() as s:
+            row = s.scalar(
+                select(Job).where(Job.id == job_id, Job.owner_id == user(s, request))
+            )
+            if not row:
+                raise ApiFailure("NOT_FOUND", "找不到任务", 404)
+            return job_payload(row)
+
+    @app.get("/api/v1/goals/{goal_id}/jobs")
+    def jobs(goal_id: str, request: Request):
+        with db.transaction() as s:
+            owner = user(s, request)
+            owned_goal(s, owner, goal_id)
+            return [
+                job_payload(j)
+                for j in s.scalars(
+                    select(Job)
+                    .where(Job.owner_id == owner, Job.goal_id == goal_id)
+                    .order_by(Job.created_at.desc())
+                    .limit(20)
+                ).all()
+            ]
+
+    @app.get("/api/v1/goals/{goal_id}/graph")
+    def graph(goal_id: str, request: Request):
+        with db.transaction() as s:
+            result = current_graph(s, owned_goal(s, user(s, request), goal_id))
+            if not result:
+                raise ApiFailure("NOT_FOUND", "尚未接受初始地图", 404)
+            return result
+
+    @app.get("/api/v1/goals/{goal_id}/graph-versions")
+    def versions(goal_id: str, request: Request):
+        with db.transaction() as s:
+            owned_goal(s, user(s, request), goal_id)
+            return [
+                {"graph_version": g.version, "created_at": g.created_at}
+                for g in s.scalars(
+                    select(GraphVersion)
+                    .where(GraphVersion.goal_id == goal_id)
+                    .order_by(GraphVersion.version)
+                ).all()
+            ]
+
+    @app.get("/api/v1/patches/{patch_id}")
+    def patch(patch_id: str, request: Request):
+        with db.transaction() as s:
+            row = s.scalar(
+                select(Patch).where(
+                    Patch.id == patch_id, Patch.owner_id == user(s, request)
+                )
+            )
+            if not row:
+                raise ApiFailure("NOT_FOUND", "找不到候选", 404)
+            return row.data
+
+    @app.post("/api/v1/patches/{patch_id}/{decision}")
+    async def decide(patch_id: str, decision: str, request: Request):
+        if decision not in ("accept", "reject"):
+            raise ApiFailure("NOT_FOUND", "找不到操作", 404)
+        return await mutate(
+            request,
+            "PatchDecision",
+            f"POST /patches/{patch_id}/{decision}",
+            lambda s, u, b: service.decision(s, u, patch_id, b, decision == "accept"),
+        )
+
+    @app.post("/api/v1/learner-events")
+    async def event(request: Request):
+        return await mutate(
+            request,
+            "SelfReportRequest",
+            "POST /learner-events",
+            service.self_report,
+            201,
+        )
+
+    @app.get("/api/v1/learner-events")
+    def events(request: Request, cursor: str | None = None, limit: int = 100):
+        if not 1 <= limit <= 100:
+            raise ApiFailure("VALIDATION_FAILED", "limit须为1到100")
+        with db.transaction() as s:
+            owner = user(s, request)
+            q = select(LearnerEvent).where(LearnerEvent.owner_id == owner)
+            if cursor:
+                old = s.scalar(
+                    select(LearnerEvent).where(
+                        LearnerEvent.id == cursor, LearnerEvent.owner_id == owner
+                    )
+                )
+                if not old:
+                    raise ApiFailure("NOT_FOUND", "找不到游标", 404)
+                from sqlalchemy import or_, and_
+
+                q = q.where(
+                    or_(
+                        LearnerEvent.recorded_at > old.recorded_at,
+                        and_(
+                            LearnerEvent.recorded_at == old.recorded_at,
+                            LearnerEvent.id > old.id,
+                        ),
+                    )
+                )
+            rows = s.scalars(
+                q.order_by(LearnerEvent.recorded_at, LearnerEvent.id).limit(limit + 1)
+            ).all()
+            return {
+                "items": [e.data for e in rows[:limit]],
+                "next_cursor": rows[limit - 1].id if len(rows) > limit else None,
+            }
+
+    @app.get("/api/v1/goals/{goal_id}/view-state")
+    def view(goal_id: str, request: Request):
+        with db.transaction() as s:
+            owned_goal(s, user(s, request), goal_id)
+            row = s.get(View, goal_id)
+            return row.data if row else default_view()
+
+    @app.put("/api/v1/goals/{goal_id}/view-state")
+    async def update_view(goal_id: str, request: Request):
+        return await mutate(
+            request,
+            "ViewUpdate",
+            "PUT /goals/" + goal_id + "/view-state",
+            lambda s, u, b: service.update_view(s, u, goal_id, b),
+        )
+
+    return app

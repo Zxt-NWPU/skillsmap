@@ -1,0 +1,95 @@
+import type {
+  AuthSession,
+  ApiError,
+} from "../../../../../packages/contracts/api/contracts";
+export class BusinessError extends Error {
+  constructor(
+    public readonly detail: ApiError | null,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+/** Cookies stay HttpOnly; only CSRF tokens and pending request keys are held in memory. */
+export class BusinessClient {
+  private csrf = "";
+  private pending = new Map<string, { key: string; body: unknown }>();
+  private operation = "";
+  beginOperation(id: string) {
+    if (id !== this.operation) this.pending.clear();
+    this.operation = id;
+  }
+  completeOperation() {
+    this.pending.clear();
+  }
+  async session() {
+    const result = await this.read<AuthSession>("/auth/session");
+    this.csrf = result.csrf_token;
+    return result;
+  }
+  async auth(
+    action: "register" | "login" | "logout",
+    credentials?: { username: string; password: string },
+  ) {
+    const result = await this.request<AuthSession>(
+      "/auth/" + action,
+      "POST",
+      credentials ?? {},
+    );
+    this.pending.clear();
+    if (action === "logout") return this.session();
+    this.csrf = result.csrf_token;
+    return result;
+  }
+  read<T>(path: string) {
+    return this.request<T>(path, "GET");
+  }
+  async write<T>(path: string, body: unknown, method = "POST") {
+    const fingerprint = method + path;
+    const pending = this.pending.get(fingerprint) ?? {
+      key: crypto.randomUUID(),
+      body: structuredClone(body),
+    };
+    this.pending.set(fingerprint, pending);
+    const result = await this.request<T>(
+      path,
+      method,
+      pending.body,
+      pending.key,
+    );
+    return result;
+  }
+  private async request<T>(
+    path: string,
+    method: string,
+    body?: unknown,
+    key?: string,
+  ): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch("/api/v1" + path, {
+        method,
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          ...(body !== undefined
+            ? { "Content-Type": "application/json", "X-CSRF-Token": this.csrf }
+            : {}),
+          ...(key ? { "Idempotency-Key": key } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new BusinessError(null, "服务器暂时无法连接，请重试");
+    }
+    const data = await response.json().catch(() => null);
+    if (response.ok && data === null)
+      throw new BusinessError(null, "服务器返回了无效响应，请重试");
+    if (!response.ok)
+      throw new BusinessError(
+        data?.code ? data : null,
+        data?.message ?? "服务暂时不可用",
+      );
+    return data as T;
+  }
+}

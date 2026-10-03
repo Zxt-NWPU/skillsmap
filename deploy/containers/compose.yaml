@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: skillsmap
+      POSTGRES_USER: skillsmap
+      POSTGRES_PASSWORD: ${SKILLSMAP_DB_PASSWORD:?Set SKILLSMAP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ../../runtime/storage/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillsmap -d skillsmap"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

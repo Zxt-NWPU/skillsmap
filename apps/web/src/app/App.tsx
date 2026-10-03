@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import ServerWorkspace from "../features/auth/ServerWorkspace";
 import {
   ReactFlow,
   Background,
@@ -96,6 +97,7 @@ type NewGoalInput = {
 };
 
 export default function App() {
+  const [serverOpen, setServerOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>(initial.workspace);
   const goal =
     workspace.goals.find((g) => g.id === workspace.activeGoalId) ??
@@ -604,6 +606,8 @@ export default function App() {
     }));
   };
 
+  if (serverOpen)
+    return <ServerWorkspace onClose={() => setServerOpen(false)} />;
   return (
     <div
       className={`app water-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
@@ -677,6 +681,15 @@ export default function App() {
               {n.id === "map" && <span className="nav-dot" />}
             </button>
           ))}
+          <button
+            className="nav-item"
+            aria-label="账号空间"
+            data-tooltip={navExpanded ? undefined : "账号空间"}
+            onClick={() => setServerOpen(true)}
+          >
+            <Fingerprint size={18} />
+            <span>账号空间</span>
+          </button>
         </nav>
         <div className="goal-heading">
           <span className="nav-label">我的领域树</span>

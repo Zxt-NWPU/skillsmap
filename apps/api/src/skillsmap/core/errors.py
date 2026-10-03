@@ -1,0 +1,47 @@
+import uuid
+from datetime import datetime, timezone
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+
+class ApiFailure(Exception):
+    def __init__(
+        self,
+        code,
+        message,
+        status=422,
+        retryable=False,
+        goal_version=None,
+        graph_version=None,
+    ):
+        self.code = code
+        self.message = message
+        self.status = status
+        self.retryable = retryable
+        self.goal_version = goal_version
+        self.graph_version = graph_version
+
+    def body(self, request_id):
+        return dict(
+            request_id=request_id,
+            code=self.code,
+            message=self.message,
+            retryable=self.retryable,
+            current_goal_version=self.goal_version,
+            current_graph_version=self.graph_version,
+        )
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+async def failure_handler(request: Request, error: ApiFailure):
+    return JSONResponse(
+        error.body(getattr(request.state, "request_id", new_id())),
+        status_code=error.status,
+    )

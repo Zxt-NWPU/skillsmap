@@ -1,11 +1,14 @@
 """Create the documented SkillsMap directory skeleton without overwriting files."""
 
 import os
+import subprocess
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORIES = {
+    "apps/api/migrations": "显式数据库迁移与 Alembic 配置，不在服务启动时隐式建表。",
+    "apps/api/migrations/versions": "冻结的数据库版本迁移；已执行版本不得修改。",
     "apps": "可部署应用。Web 和业务后端分别维护，算法研究放在 algorithms。",
     "apps/web": "Web 应用。后续在此初始化前端工程，依赖清单和构建配置也放在这里。",
     "apps/web/public": "直接按 URL 访问的 favicon 等静态文件；界面图片优先放 src/assets。",
@@ -142,11 +145,17 @@ def main() -> None:
     tree_path = ROOT / "docs/开发协作/完整项目树.txt"
     tree_path.touch(exist_ok=True)
     lines = ["skillsmap/"]
+    public_paths = set()
+    for item in subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode('utf-8').split('\0'):
+        if item:
+            path = Path(item)
+            public_paths.add(path.as_posix())
+            public_paths.update(parent.as_posix() for parent in path.parents)
 
     def walk(folder: Path, prefix: str = "") -> None:
         entries = sorted(
             (entry for entry in folder.iterdir()
-             if not entry.name.startswith(".") and entry.name not in {"node_modules", "__pycache__", "dist", "build", "coverage"}),
+             if entry.relative_to(ROOT).as_posix() in public_paths and not entry.name.startswith(".") and entry.name not in {"node_modules", "__pycache__", "dist", "build", "coverage"}),
             key=lambda entry: (not entry.is_dir(), entry.name.casefold()),
         )
         for index, entry in enumerate(entries):

@@ -1,9 +1,9 @@
 # 共享接口契约
 
-版本 v0.1.0（评审稿），2026-10-03。A 已维护机读定义和样例，B 尚未复核算法语义；不是已运行 API，也不表示算法实现完成。
+版本 v0.2.0，2026-10-03。账号与业务端点已有运行 API，OpenAPI 标注 implemented/planned。B 尚未复核算法语义，真实算法未完成；增加 GoalSpec.graph_version、账号会话、版本摘要及限流错误。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
-- [OpenAPI](api/openapi.json)：首批业务端点与错误。当前前端不发送HTTP请求。
+- [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。
 - [生成的 TypeScript](api/contracts.ts)：由 schema 生成，禁止手工改字段。
 - [样例清单](examples/manifest.json)：全部为合成模拟数据，包含明确非法样例。
 - [契约语义与评审](../../docs/架构设计/接口契约与算法交接.md)：确认规则、事务和待B复核项。

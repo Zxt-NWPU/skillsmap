@@ -36,26 +36,54 @@ skillsmap/
 ├── apps/
 │   ├── api/
 │   │   ├── migrations/
-│   │   │   └── README.md
+│   │   │   ├── versions/
+│   │   │   │   ├── 0001_initial.py
+│   │   │   │   ├── 0002_foreign_keys.py
+│   │   │   │   └── README.md
+│   │   │   ├── env.py
+│   │   │   ├── README.md
+│   │   │   └── script.py.mako
 │   │   ├── src/
 │   │   │   ├── skillsmap/
 │   │   │   │   ├── api/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── application.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── core/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── config.py
+│   │   │   │   │   ├── contracts.py
+│   │   │   │   │   ├── errors.py
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── security.py
 │   │   │   │   ├── integrations/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── mock_algorithm.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── models/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── entities.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── repositories/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── database.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── services/
+│   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── business.py
+│   │   │   │   │   ├── graph_service.py
+│   │   │   │   │   ├── jobs.py
 │   │   │   │   │   └── README.md
-│   │   │   │   └── README.md
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── main.py
+│   │   │   │   ├── README.md
+│   │   │   │   └── worker.py
 │   │   │   └── README.md
 │   │   ├── tests/
 │   │   │   └── README.md
-│   │   └── README.md
+│   │   ├── alembic.ini
+│   │   ├── README.md
+│   │   └── requirements.txt
 │   ├── web/
 │   │   ├── public/
 │   │   │   └── README.md
@@ -69,7 +97,8 @@ skillsmap/
 │   │   │   │   ├── assessment/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── auth/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── ServerWorkspace.tsx
 │   │   │   │   ├── goals/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── graph-changes/
@@ -81,6 +110,7 @@ skillsmap/
 │   │   │   │   ├── skill-map/
 │   │   │   │   │   ├── LuminousEdge.tsx
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── server-layout.ts
 │   │   │   │   │   ├── skill-graph.ts
 │   │   │   │   │   ├── SkillNode.tsx
 │   │   │   │   │   └── WaterSurface.tsx
@@ -89,6 +119,7 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
 │   │   │   │   ├── api/
+│   │   │   │   │   ├── business-client.ts
 │   │   │   │   │   ├── contract-adapter.ts
 │   │   │   │   │   ├── mock-service.ts
 │   │   │   │   │   └── README.md
@@ -108,6 +139,7 @@ skillsmap/
 │   │   │   │   ├── base.css
 │   │   │   │   ├── README.md
 │   │   │   │   ├── refinements.css
+│   │   │   │   ├── server-workspace.css
 │   │   │   │   └── water-theme.css
 │   │   │   ├── main.tsx
 │   │   │   ├── README.md
@@ -117,12 +149,14 @@ skillsmap/
 │   │   │   ├── inspect.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
+│   │   │   ├── server-workspace.mjs
 │   │   │   └── smoke.mjs
 │   │   ├── index.html
 │   │   ├── package-lock.json
 │   │   ├── package.json
 │   │   ├── README.md
-│   │   └── tsconfig.json
+│   │   ├── tsconfig.json
+│   │   └── vite.config.ts
 │   └── README.md
 ├── artifacts/
 │   ├── exports/
@@ -132,23 +166,6 @@ skillsmap/
 │   ├── models/
 │   │   └── README.md
 │   ├── reports/
-│   │   ├── web-prototype/
-│   │   │   ├── screenshots/
-│   │   │   │   ├── desktop.png
-│   │   │   │   ├── map-detail-scale.png
-│   │   │   │   ├── mobile-bottom-sheet.png
-│   │   │   │   ├── mobile.png
-│   │   │   │   ├── patch-preview.png
-│   │   │   │   ├── sidebar-expanded.png
-│   │   │   │   ├── sidebar-mobile.png
-│   │   │   │   ├── sidebar-tooltip.png
-│   │   │   │   ├── tree.png
-│   │   │   │   ├── tutor.png
-│   │   │   │   └── water-motion.png
-│   │   │   ├── contract-export.json
-│   │   │   ├── experience-results.json
-│   │   │   ├── refinement-results.json
-│   │   │   └── smoke-results.json
 │   │   └── README.md
 │   └── README.md
 ├── content/
@@ -173,11 +190,13 @@ skillsmap/
 │   └── README.md
 ├── deploy/
 │   ├── containers/
+│   │   ├── compose.yaml
 │   │   └── README.md
 │   ├── environments/
 │   │   └── README.md
 │   ├── local/
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── start-api.ps1
 │   └── README.md
 ├── docs/
 │   ├── assets/
@@ -205,6 +224,7 @@ skillsmap/
 │   │   ├── decisions/
 │   │   │   ├── 0001-frontend-prototype.md
 │   │   │   ├── 0002-contracts-and-business-transactions.md
+│   │   │   ├── 0003-business-persistence.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -223,6 +243,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── 前端原型验收记录.md
 │   │   ├── 契约与后端准备验收.md
+│   │   ├── 账号与业务持久化验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
 │   │   ├── C8_SkillMap完整选题设计.md
@@ -243,14 +264,16 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── 本地全栈运行.md
 │   └── README.md
 ├── packages/
 │   ├── contracts/
 │   │   ├── api/
 │   │   │   ├── contracts.ts
 │   │   │   ├── openapi.json
-│   │   │   └── README.md
+│   │   │   ├── README.md
+│   │   │   └── validation.py
 │   │   ├── events/
 │   │   │   └── README.md
 │   │   ├── examples/
@@ -297,7 +320,8 @@ skillsmap/
 │   ├── e2e/
 │   │   └── README.md
 │   ├── integration/
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── test_business_api.py
 │   ├── performance/
 │   │   └── README.md
 │   └── README.md

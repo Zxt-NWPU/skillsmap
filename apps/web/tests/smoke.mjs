@@ -291,7 +291,7 @@ try {
     assert.equal(parsed.prototype, true);
     assert.equal(parsed.goal.version, 4);
     assert.equal(parsed.events.length, 3);
-    assert.equal(parsed.contract_preview.contract_version, "0.1.0");
+    assert.equal(parsed.contract_preview.contract_version, "0.2.0");
     assert.equal(parsed.contract_preview.graph.content_status, "mock");
     assert.equal(parsed.contract_preview.graph.nodes.length, parsed.goal.skills.length);
     assert.ok(parsed.contract_preview.graph.nodes.every((node) => node.scope.capability_id === null));

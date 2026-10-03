@@ -60,7 +60,7 @@ class ContractTests(unittest.TestCase):
             for method,operation in methods.items():
                 self.assertNotIn(operation['operationId'],ids);ids.add(operation['operationId'])
                 if method!='get':
-                    for header in ('Idempotency-Key','X-CSRF-Token'):
+                    for header in (('X-CSRF-Token',) if operation.get('x-idempotency-exempt') else ('Idempotency-Key','X-CSRF-Token')):
                         self.assertTrue(any(p['name']==header and p['required'] for p in operation['parameters']))
     def test_generated_types_are_current(self):
         path=ROOT/'scripts/dev/generate_contract_types.py';spec=importlib.util.spec_from_file_location('generate_contract_types',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

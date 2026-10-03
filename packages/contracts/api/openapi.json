@@ -2,13 +2,13 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.1.0",
-    "description": "A维护，B待复核；只描述拟实现接口，不代表已上线。"
+    "version": "0.2.0",
+    "description": "账号与业务持久化已实现；标注planned的检查与澄清接口尚未实现，算法为显式演示适配器。"
   },
   "servers": [
     {
       "url": "http://127.0.0.1:8000/api/v1",
-      "description": "未来本地业务API；当前尚未启动"
+      "description": "本地业务API"
     }
   ],
   "security": [
@@ -29,7 +29,7 @@
     "/goals": {
       "post": {
         "operationId": "post_goals",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -134,11 +134,12 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       },
       "get": {
         "operationId": "get_goals",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [],
         "responses": {
           "200": {
@@ -214,13 +215,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/goals/{goal_id}": {
       "get": {
         "operationId": "get_goals_goal_id",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -304,11 +306,12 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       },
       "patch": {
         "operationId": "patch_goals_goal_id",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -423,13 +426,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/goals/{goal_id}/clarifications": {
       "post": {
         "operationId": "post_goals_goal_id_clarifications",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "待实现",
         "parameters": [
           {
             "name": "goal_id",
@@ -544,13 +548,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "planned"
       }
     },
     "/goals/{goal_id}/generation-jobs": {
       "post": {
         "operationId": "post_goals_goal_id_generation_jobs",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -665,13 +670,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/jobs/{job_id}": {
       "get": {
         "operationId": "get_jobs_job_id",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "job_id",
@@ -755,13 +761,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/goals/{goal_id}/graph": {
       "get": {
         "operationId": "get_goals_goal_id_graph",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -845,13 +852,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/goals/{goal_id}/view-state": {
       "get": {
         "operationId": "get_goals_goal_id_view_state",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -935,11 +943,12 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       },
       "put": {
         "operationId": "put_goals_goal_id_view_state",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -1054,13 +1063,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/goals/{goal_id}/patch-proposals": {
       "post": {
         "operationId": "post_goals_goal_id_patch_proposals",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "goal_id",
@@ -1175,13 +1185,43 @@
               }
             }
           }
+        },
+        "x-implementation-status": "implemented"
+      },
+      "get": {
+        "operationId": "get__goals_goal_id_patch-proposals",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphPatch"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
     "/patches/{patch_id}": {
       "get": {
         "operationId": "get_patches_patch_id",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "patch_id",
@@ -1265,13 +1305,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/patches/{patch_id}/accept": {
       "post": {
         "operationId": "post_patches_patch_id_accept",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "patch_id",
@@ -1386,13 +1427,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/patches/{patch_id}/reject": {
       "post": {
         "operationId": "post_patches_patch_id_reject",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "patch_id",
@@ -1507,13 +1549,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/learner-events": {
       "post": {
         "operationId": "post_learner_events",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1618,11 +1661,12 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       },
       "get": {
         "operationId": "get_learner_events",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
         "parameters": [
           {
             "name": "cursor",
@@ -1714,13 +1758,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/checks": {
       "post": {
         "operationId": "post_checks",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "待实现",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1825,13 +1870,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "planned"
       }
     },
     "/checks/{check_id}/answers": {
       "post": {
         "operationId": "post_checks_check_id_answers",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "待实现",
         "parameters": [
           {
             "name": "check_id",
@@ -1946,13 +1992,14 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "planned"
       }
     },
     "/checks/{check_id}/decline": {
       "post": {
         "operationId": "post_checks_check_id_decline",
-        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "description": "待实现",
         "parameters": [
           {
             "name": "check_id",
@@ -2053,6 +2100,221 @@
               "application/json": {
                 "schema": {
                   "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-implementation-status": "planned"
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "operationId": "get__auth_session",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AuthSession"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "operationId": "post__auth_register",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AuthSession"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "description": "账号操作轮换会话；不自动重试，不使用业务幂等表。",
+        "x-idempotency-exempt": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/Credentials"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "post__auth_login",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AuthSession"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "description": "账号操作轮换会话；不自动重试，不使用业务幂等表。",
+        "x-idempotency-exempt": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/Credentials"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "post__auth_logout",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LogoutResult"
+                }
+              }
+            }
+          }
+        },
+        "description": "账号操作轮换会话；不自动重试，不使用业务幂等表。",
+        "x-idempotency-exempt": true
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "get__health",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/goals/{goal_id}/jobs": {
+      "get": {
+        "operationId": "get__goals_goal_id_jobs",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/graph-versions": {
+      "get": {
+        "operationId": "get__goals_goal_id_graph-versions",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphVersionBrief"
+                  }
                 }
               }
             }

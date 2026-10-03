@@ -32,6 +32,7 @@ export type GoalSpec = {
   spec: GoalInput;
   status: "draft" | "confirmed" | "archived";
   confirmed_at: (string) | (null);
+  graph_version: number;
 };
 
 export type GoalRevision = {
@@ -172,7 +173,7 @@ export type GenerationRequest = {
 
 export type ApiError = {
   request_id: string;
-  code: "UNAUTHENTICATED" | "NOT_FOUND" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "INVALID_GRAPH" | "VALIDATION_FAILED" | "SOURCE_INSUFFICIENT" | "ALGORITHM_TIMEOUT" | "JOB_FAILED" | "PATCH_NOT_PENDING" | "FORBIDDEN";
+  code: "UNAUTHENTICATED" | "NOT_FOUND" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "INVALID_GRAPH" | "VALIDATION_FAILED" | "SOURCE_INSUFFICIENT" | "ALGORITHM_TIMEOUT" | "JOB_FAILED" | "PATCH_NOT_PENDING" | "FORBIDDEN" | "RATE_LIMITED" | "USERNAME_UNAVAILABLE";
   message: string;
   retryable: boolean;
   current_goal_version: (number) | (null);
@@ -332,3 +333,34 @@ export type AlgorithmResult = ({
   status: "error";
   error: ApiError;
 });
+
+export type Credentials = {
+  username: string;
+  password: string;
+};
+
+export type AuthUser = {
+  user_id: Id;
+  username: string;
+};
+
+export type AuthSession = {
+  user: (AuthUser) | (null);
+  csrf_token: string;
+  algorithm_mode: "mock" | "not_configured";
+};
+
+export type LogoutResult = {
+  logged_out: true;
+};
+
+export type GraphVersionBrief = {
+  graph_version: number;
+  created_at: string;
+};
+
+export type Health = {
+  status: "ok";
+  storage: string;
+  algorithm_mode: "mock" | "not_configured";
+};

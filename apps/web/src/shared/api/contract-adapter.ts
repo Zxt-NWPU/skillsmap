@@ -7,16 +7,17 @@ import type { Goal } from "../../features/skill-map/skill-graph";
 
 /** Review/export bridge only. This is not an HTTP client or a trusted server response. */
 export function toContractPreview(goal: Goal): {
-  contract_version: "0.1.0";
+  contract_version: "0.2.0";
   goal: GoalSpec;
   graph: SkillGraph;
   view: ViewState;
 } {
   return {
-    contract_version: "0.1.0",
+    contract_version: "0.2.0",
     goal: {
       goal_id: goal.id,
       goal_version: 1,
+      graph_version: goal.version,
       status: "draft",
       confirmed_at: null,
       spec: {
