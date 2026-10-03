@@ -12,17 +12,28 @@ import {
   CircleDot,
 } from "lucide-react";
 import type { Skill } from "./skill-graph";
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 export type SkillNodeData = {
   skill: Skill;
   state: "new" | "reported" | "checked";
   active: boolean;
   vertical: boolean;
+  density: "overview" | "topics" | "detail";
+  arrival?: number;
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
 export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
-  const { skill, state, active, vertical, onSelect } = data;
+  const { skill, state, active, vertical, density, arrival, onSelect } = data;
+  const previousState = useRef(state);
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => {
+    if (state === previousState.current) return;
+    previousState.current = state;
+    setPulse(true);
+    const timer = setTimeout(() => setPulse(false), 1400);
+    return () => clearTimeout(timer);
+  }, [state]);
   const Icon =
     skill.kind === "goal"
       ? Orbit
@@ -41,11 +52,13 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
                   : Sparkles;
   return (
     <div
-      className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${vertical ? "vertical" : ""}`}
+      className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
+      data-density={density}
       style={
         {
           "--float-delay": `${-(skill.title.length % 7) * 0.65}s`,
           "--float-duration": `${5 + (skill.title.length % 4)}s`,
+          "--arrival-delay": `${Math.min(arrival ?? 0, 6) * 65}ms`,
         } as CSSProperties
       }
     >
@@ -61,6 +74,7 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
         aria-pressed={active}
       >
         <span className="node-orb">
+          {pulse && <span className="state-ripple" aria-hidden="true" />}
           <span className="orb-halo" />
           <span className="orb-shine" />
           <Icon size={skill.kind === "goal" ? 33 : 27} />
@@ -82,6 +96,18 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
               ? "自述已学 · 未验证"
               : skill.subtitle}
         </small>
+        {density === "detail" && (
+          <span className="node-context">
+            {skill.kind === "detail"
+              ? "知识点"
+              : skill.kind === "application"
+                ? "应用方向"
+                : skill.kind === "goal"
+                  ? "学习目标"
+                  : "学习主题"}
+            <span aria-hidden="true">↗</span>
+          </span>
+        )}
       </button>
       <Handle
         type="source"

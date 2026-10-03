@@ -112,6 +112,7 @@ skillsmap/
 │   │   │   ├── README.md
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
+│   │   │   ├── experience.mjs
 │   │   │   ├── inspect.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
@@ -132,6 +133,9 @@ skillsmap/
 │   ├── reports/
 │   │   ├── web-prototype/
 │   │   │   ├── screenshots/
+│   │   │   │   ├── desktop.png
+│   │   │   │   ├── map-detail-scale.png
+│   │   │   │   ├── mobile-bottom-sheet.png
 │   │   │   │   ├── mobile.png
 │   │   │   │   ├── patch-preview.png
 │   │   │   │   ├── sidebar-expanded.png
@@ -140,6 +144,7 @@ skillsmap/
 │   │   │   │   ├── tree.png
 │   │   │   │   ├── tutor.png
 │   │   │   │   └── water-motion.png
+│   │   │   ├── experience-results.json
 │   │   │   ├── refinement-results.json
 │   │   │   └── smoke-results.json
 │   │   └── README.md
@@ -183,7 +188,8 @@ skillsmap/
 │   │   │   ├── 开源组件选型.md
 │   │   │   └── 页面风格与模板推荐.md
 │   │   ├── README.md
-│   │   └── 前端原型实现说明.md
+│   │   ├── 前端原型实现说明.md
+│   │   └── 地图体验优化.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md

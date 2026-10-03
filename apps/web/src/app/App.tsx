@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -61,7 +61,11 @@ import {
   type Skill,
   type Workspace,
 } from "../features/skill-map/skill-graph";
-import { exportFile, loadWorkspace, saveWorkspace } from "../shared/lib/workspace-storage";
+import {
+  exportFile,
+  loadWorkspace,
+  saveWorkspace,
+} from "../shared/lib/workspace-storage";
 import {
   explain,
   generateGoal,
@@ -117,6 +121,7 @@ export default function App() {
   const [toast, setToast] = useState(initial.warning ?? "");
   const [zoom, setZoom] = useState(0.65);
   const [showDetails, setShowDetails] = useState(false);
+  const [arrivals, setArrivals] = useState<Record<string, number>>({});
   const [layout, setLayout] = useState<"map" | "tree">("map");
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
@@ -140,9 +145,18 @@ export default function App() {
   const [saved, setSaved] = useState(true);
   const flow = useReactFlow<FlowSkillNode, Edge>();
   const duration = reduced ? 0 : 450;
+  const density = zoom < 0.55 ? "overview" : zoom < 1.05 ? "topics" : "detail";
+  const detailVisible = showDetails || zoom >= 0.9;
+  const allRelationsVisible = zoom >= 1.25;
   const activeGoal = useRef(goal.id);
   activeGoal.current = goal.id;
   const busy = Boolean(job);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = (event: MediaQueryListEvent) => setReduced(event.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     setSaved(initial.readOnly ? false : saveWorkspace(workspace));
   }, [workspace]);
@@ -152,7 +166,13 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
   useEffect(() => {
+    if (!Object.keys(arrivals).length) return;
+    const timer = setTimeout(() => setArrivals({}), 1700);
+    return () => clearTimeout(timer);
+  }, [arrivals]);
+  useEffect(() => {
     setSelectedId(goal.skills[4]?.id);
+    setArrivals({});
     setProposal(null);
     setMessages([]);
     setChatOpen(false);
@@ -160,111 +180,149 @@ export default function App() {
     setQuery("");
     setRightOpen(false);
   }, [goal.id]);
-  const eventsFor = (node: Skill) =>
-    workspace.events.filter(
-      (e) => e.scope === node.scope && e.title === node.title,
-    );
-  const stateFor = (node: Skill): "new" | "reported" | "checked" => {
-    const events = eventsFor(node);
-    return events.some((e) => e.type === "check" && e.result)
-      ? "checked"
-      : events.some((e) => e.type === "self-report")
-        ? "reported"
-        : "new";
-  };
+  const eventsFor = useCallback(
+    (node: Skill) =>
+      workspace.events.filter(
+        (e) => e.scope === node.scope && e.title === node.title,
+      ),
+    [workspace.events],
+  );
+  const stateFor = useCallback(
+    (node: Skill): "new" | "reported" | "checked" => {
+      const events = eventsFor(node);
+      return events.some((e) => e.type === "check" && e.result)
+        ? "checked"
+        : events.some((e) => e.type === "self-report")
+          ? "reported"
+          : "new";
+    },
+    [eventsFor],
+  );
   const reported = goal.skills.filter((s) => stateFor(s) !== "new").length;
   const visible = useMemo(
     () =>
       goal.skills.filter(
         (s) =>
-          (s.kind !== "detail" || showDetails || zoom >= 0.9) &&
+          (s.kind !== "detail" || detailVisible) &&
           (!query || s.title.toLowerCase().includes(query.toLowerCase())),
       ),
-    [goal.skills, showDetails, zoom, query],
+    [goal.skills, detailVisible, query],
   );
-  const visibleIds = new Set(visible.map((s) => s.id));
-  const select = (id: string) => {
+  const visibleIds = useMemo(
+    () => new Set(visible.map((s) => s.id)),
+    [visible],
+  );
+  const select = useCallback((id: string) => {
     setSelectedId(id);
     setRightOpen(true);
     setDetailTab("learn");
     setResourceInfo(false);
-  };
-  const positionFor = (s: Skill) => {
-    if (layout === "map") return s.position;
-    const root = goal.skills.filter((n) => n.kind !== "detail");
-    const index = root.findIndex((n) => n.id === s.id);
-    const treePositions = [
-      { x: 150, y: 0 },
-      { x: 550, y: 0 },
-      { x: 150, y: 240 },
-      { x: 550, y: 240 },
-      { x: 350, y: 490 },
-      { x: 350, y: 760 },
-      { x: 50, y: 1040 },
-      { x: 350, y: 1040 },
-      { x: 650, y: 1040 },
-    ];
-    if (index >= 0)
-      return treePositions[index] ?? { x: 950, y: 1300 + index * 170 };
-    const parentIndex = root.findIndex((n) => n.id === s.parent);
-    const parent = treePositions[parentIndex] ?? { x: 950, y: 100 };
-    return {
-      x: parent.x + 650,
-      y:
-        parent.y +
-        goal.skills
-          .filter((n) => n.parent === s.parent)
-          .findIndex((n) => n.id === s.id) *
-          180,
-    };
-  };
-  const nodes: FlowSkillNode[] = visible.map((s) => ({
-    id: s.id,
-    type: "skill",
-    position: positionFor(s),
-    data: {
-      skill: s,
-      state: stateFor(s),
-      active: s.id === selected.id,
-      vertical: layout === "tree",
-      onSelect: select,
+  }, []);
+  const positionFor = useCallback(
+    (s: Skill) => {
+      if (layout === "map") return s.position;
+      const root = goal.skills.filter((n) => n.kind !== "detail");
+      const index = root.findIndex((n) => n.id === s.id);
+      const treePositions = [
+        { x: 150, y: 0 },
+        { x: 550, y: 0 },
+        { x: 150, y: 240 },
+        { x: 550, y: 240 },
+        { x: 350, y: 490 },
+        { x: 350, y: 760 },
+        { x: 50, y: 1040 },
+        { x: 350, y: 1040 },
+        { x: 650, y: 1040 },
+      ];
+      if (index >= 0)
+        return treePositions[index] ?? { x: 950, y: 1300 + index * 170 };
+      const parentIndex = root.findIndex((n) => n.id === s.parent);
+      const parent = treePositions[parentIndex] ?? { x: 950, y: 100 };
+      return {
+        x: parent.x + 650,
+        y:
+          parent.y +
+          goal.skills
+            .filter((n) => n.parent === s.parent)
+            .findIndex((n) => n.id === s.id) *
+            180,
+      };
     },
-    selected: s.id === selected.id,
-    draggable: layout === "map",
-    width: 180,
-    height: 166,
-  }));
-  const edges: Edge[] = goal.links
-    .filter((l) => visibleIds.has(l.source) && visibleIds.has(l.target))
-    .map((l) => ({
-      id: l.id,
-      source: l.source,
-      target: l.target,
-      type: "luminous",
-      data: { active: l.source === selected.id || l.target === selected.id },
-      style: {
-        stroke: colors[l.relation],
-        strokeWidth: l.relation === "prerequisite" ? 2 : 1.5,
-        strokeDasharray:
-          l.relation === "composition"
-            ? "4 6"
-            : l.relation === "application"
-              ? "10 5"
+    [goal.skills, layout],
+  );
+  const nodes = useMemo<FlowSkillNode[]>(
+    () =>
+      visible.map((s) => ({
+        id: s.id,
+        type: "skill",
+        position: positionFor(s),
+        data: {
+          skill: s,
+          state: stateFor(s),
+          active: s.id === selected.id,
+          vertical: layout === "tree",
+          density,
+          arrival: arrivals[s.id],
+          onSelect: select,
+        },
+        selected: s.id === selected.id,
+        draggable: layout === "map",
+        width: 180,
+        height: 166,
+      })),
+    [
+      visible,
+      positionFor,
+      stateFor,
+      selected.id,
+      layout,
+      density,
+      arrivals,
+      select,
+    ],
+  );
+  const edges = useMemo<Edge[]>(
+    () =>
+      goal.links
+        .filter((l) => visibleIds.has(l.source) && visibleIds.has(l.target))
+        .map((l) => ({
+          id: l.id,
+          source: l.source,
+          target: l.target,
+          type: "luminous",
+          data: {
+            active: l.source === selected.id || l.target === selected.id,
+          },
+          style: {
+            stroke: colors[l.relation],
+            strokeWidth: l.relation === "prerequisite" ? 2 : 1.5,
+            strokeDasharray:
+              l.relation === "composition"
+                ? "4 6"
+                : l.relation === "application"
+                  ? "10 5"
+                  : undefined,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: colors[l.relation],
+            width: 14,
+            height: 14,
+          },
+          label:
+            detailVisible &&
+            (l.source === selected.id ||
+              l.target === selected.id ||
+              allRelationsVisible)
+              ? relationLabels[l.relation]
               : undefined,
-      },
-      markerEnd: {
-        type: MarkerType.ArrowClosed,
-        color: colors[l.relation],
-        width: 14,
-        height: 14,
-      },
-      label:
-        showDetails || zoom >= 0.9 ? relationLabels[l.relation] : undefined,
-      labelStyle: { fill: "#476b50", fontSize: 12 },
-      labelBgStyle: { fill: "#f2faed", fillOpacity: 0.85 },
-      labelBgPadding: [6, 4],
-      labelBgBorderRadius: 4,
-    }));
+          labelStyle: { fill: "#476b50", fontSize: 12 },
+          labelBgStyle: { fill: "#f2faed", fillOpacity: 0.85 },
+          labelBgPadding: [6, 4],
+          labelBgBorderRadius: 4,
+        })),
+    [goal.links, visibleIds, selected.id, detailVisible, allRelationsVisible],
+  );
   const recordHistory = (text: string, goalId = goal.id) =>
     setWorkspace((w) => ({
       ...w,
@@ -301,6 +359,9 @@ export default function App() {
       setProposal(null);
       setShowDetails(true);
       if (proposal.type === "expand") {
+        setArrivals(
+          Object.fromEntries(proposal.skills.map((s, index) => [s.id, index])),
+        );
         const focusIds = [
           { id: selected.id },
           ...proposal.skills.map((s) => ({ id: s.id })),
@@ -812,7 +873,13 @@ export default function App() {
                   minZoom={0.25}
                   maxZoom={1.7}
                   onInit={(instance) => setZoom(instance.getViewport().zoom)}
-                  onMove={(_, v) => setZoom(v.zoom)}
+                  onMove={(_, v) =>
+                    setZoom((previous) =>
+                      Math.round(previous * 100) === Math.round(v.zoom * 100)
+                        ? previous
+                        : v.zoom,
+                    )
+                  }
                   onMoveEnd={updateViewport}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
@@ -849,6 +916,25 @@ export default function App() {
                     ariaLabel="技能地图缩略图"
                   />
                 </ReactFlow>
+                <div className="map-scale-chip" aria-hidden="true">
+                  <span />
+                  {density === "overview"
+                    ? "概览"
+                    : density === "topics"
+                      ? "主题"
+                      : "知识点"}
+                  <i />
+                  {visible.length} 个节点
+                </div>
+                {visible.length === 0 && (
+                  <div className="map-empty">
+                    <Search size={23} />
+                    <strong>未找到节点</strong>
+                    <button className="secondary" onClick={() => setQuery("")}>
+                      清空搜索
+                    </button>
+                  </div>
+                )}
                 <div className="map-bottom">
                   <div className="legend">
                     <span>

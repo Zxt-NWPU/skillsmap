@@ -9,11 +9,13 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
     const ctx = canvas?.getContext("2d", { alpha: true });
     if (!canvas || !host || !ctx) return;
     const texture = document.createElement("canvas");
-    texture.width = 256;
-    texture.height = 160;
+    let textureWidth = 256,
+      textureHeight = 160;
+    texture.width = textureWidth;
+    texture.height = textureHeight;
     const tc = texture.getContext("2d");
     if (!tc) return;
-    const pixels = tc.createImageData(256, 160);
+    let pixels = tc.createImageData(textureWidth, textureHeight);
     let width = 1,
       height = 1,
       frame = 0,
@@ -24,7 +26,14 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
     const resize = () => {
       width = host.clientWidth;
       height = host.clientHeight;
-      const dpr = Math.min(devicePixelRatio, 1.5);
+      const compact = width < 700;
+      textureWidth = compact ? 160 : 256;
+      textureHeight = compact ? 100 : 160;
+      texture.width = textureWidth;
+      texture.height = textureHeight;
+      pixels = tc.createImageData(textureWidth, textureHeight);
+      canvas.dataset.quality = compact ? "compact" : "full";
+      const dpr = Math.min(devicePixelRatio, compact ? 1 : 1.5);
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -33,10 +42,10 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
     function draw(now: number) {
       if (!ctx || !tc || !canvas) return;
       const t = now / 12000;
-      for (let y = 0; y < 160; y++) {
-        for (let x = 0; x < 256; x++) {
-          const u = x / 256,
-            v = y / 160;
+      for (let y = 0; y < textureHeight; y++) {
+        for (let x = 0; x < textureWidth; x++) {
+          const u = x / textureWidth,
+            v = y / textureHeight;
           const wx = u * 23 + Math.sin(v * 12 + t * 1.5) * 1.7;
           const wy = v * 17 + Math.sin(u * 15 - t) * 1.7;
           const field =
@@ -45,7 +54,7 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
             0.45 * Math.sin(wx + wy + t * 0.5);
           const light = Math.exp(-Math.abs(field) * 10);
           const shade = Math.exp(-Math.abs(field + 0.55) * 5);
-          const i = (y * 256 + x) * 4;
+          const i = (y * textureWidth + x) * 4;
           pixels.data[i] = 218 + light * 37 - shade * 18;
           pixels.data[i + 1] = 242 + light * 13 - shade * 6;
           pixels.data[i + 2] = 227 + light * 28 - shade * 4;
@@ -72,6 +81,16 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
         glow.addColorStop(1, "rgba(255,255,238,0)");
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, width, height);
+      }
+      // A few drifting light motes add depth without DOM animation layers.
+      for (let i = 0; i < (width < 700 ? 6 : 12); i++) {
+        const x = width * ((i * 0.618 + 0.08) % 1) + Math.sin(t * 0.7 + i) * 24;
+        const y =
+          height * ((i * 0.381 + 0.14) % 1) + Math.cos(t * 0.6 + i) * 30;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.4 + (i % 3) * 0.6, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,232,${0.28 + Math.sin(t + i) * 0.16})`;
+        ctx.fill();
       }
       ripples = ripples.filter((r) => now - r.birth < 2600);
       for (const r of ripples) {
@@ -113,7 +132,7 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
     }
     const tick = (now: number) => {
       if (disposed || document.hidden) return;
-      if (now - lastFrame >= 65) {
+      if (now - lastFrame >= (width < 700 ? 100 : 65)) {
         draw(now);
         lastFrame = now;
       }
@@ -121,6 +140,12 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
     };
     const pointer = (event: PointerEvent) => {
       if (reduced) return;
+      if (
+        (event.target as Element)?.closest(
+          "button, input, a, .detail-panel, .map-empty",
+        )
+      )
+        return;
       const now = performance.now();
       if (
         event.type === "pointermove" &&

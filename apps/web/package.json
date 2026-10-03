@@ -1,14 +1,15 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "smoke": "node tests/smoke.mjs",
-    "verify:ui": "node tests/refinements.mjs"
+    "verify:ui": "node tests/refinements.mjs",
+    "verify:experience": "node tests/experience.mjs"
   },
   "dependencies": {
     "@xyflow/react": "12.12.0",
