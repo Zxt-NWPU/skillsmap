@@ -1,3 +1,6 @@
+import GameChrome from "./GameChrome";
+import { organicLayout } from "../features/skill-map/organic-layout";
+import useThemeView from "../shared/hooks/useThemeView";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ServerWorkspace from "../features/auth/ServerWorkspace";
 import {
@@ -75,13 +78,16 @@ import {
 } from "../shared/api/mock-service";
 import SkillNode, { type FlowSkillNode } from "../features/skill-map/SkillNode";
 import Modal from "../shared/components/Modal";
-import WaterSurface from "../features/skill-map/WaterSurface";
+import ThemeBackdrop from "../features/skill-map/ThemeBackdrop";
+import { useTheme, ThemeSwitcher } from "./ThemeProvider";
+import ThemeFrame from "../shared/components/ThemeFrame";
+import GameIcon from "../shared/components/GameIcon";
 import HoverTooltip from "../shared/components/HoverTooltip";
 import LuminousEdge from "../features/skill-map/LuminousEdge";
 
 const nodeTypes = { skill: SkillNode };
 const edgeTypes = { luminous: LuminousEdge };
-const colors = {
+const waterColors = {
   prerequisite: "#6b9574",
   composition: "#ad9765",
   application: "#9b89af",
@@ -97,6 +103,21 @@ type NewGoalInput = {
 };
 
 export default function App() {
+  const { theme } = useTheme();
+  const colors =
+    theme === "water"
+      ? waterColors
+      : theme === "game"
+        ? {
+            prerequisite: "#bd9d61",
+            composition: "#7b947e",
+            application: "#839c8d",
+          }
+        : {
+            prerequisite: "#b4a1e0",
+            composition: "#829eca",
+            application: "#7fc1b8",
+          };
   const [serverOpen, setServerOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>(initial.workspace);
   const goal =
@@ -127,7 +148,7 @@ export default function App() {
   const [layout, setLayout] = useState<"map" | "tree">("map");
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
-  const [rightOpen, setRightOpen] = useState(false);
+  const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 760);
   const [navExpanded, setNavExpanded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -145,6 +166,7 @@ export default function App() {
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const [saved, setSaved] = useState(true);
+  const previousGoalId = useRef(goal.id);
   const flow = useReactFlow<FlowSkillNode, Edge>();
   const duration = reduced ? 0 : 450;
   const density = zoom < 0.55 ? "overview" : zoom < 1.05 ? "topics" : "detail";
@@ -180,7 +202,10 @@ export default function App() {
     setChatOpen(false);
     setShowDetails(false);
     setQuery("");
-    setRightOpen(false);
+    if (previousGoalId.current !== goal.id) {
+      previousGoalId.current = goal.id;
+      setRightOpen(false);
+    }
   }, [goal.id]);
   const eventsFor = useCallback(
     (node: Skill) =>
@@ -220,9 +245,39 @@ export default function App() {
     setDetailTab("learn");
     setResourceInfo(false);
   }, []);
+  const { view: themeView, updateView: updateThemeView } = useThemeView(
+    goal.id,
+    theme,
+  );
+  const atlasPositions = useMemo(
+    () => organicLayout(goal.skills, goal.links),
+    [goal.skills, goal.links],
+  );
+  const fittingTheme = useRef(false);
+  const previousTheme = useRef(theme);
+  useEffect(() => {
+    if (previousTheme.current === theme) return;
+    previousTheme.current = theme;
+    fittingTheme.current = true;
+    const frame = requestAnimationFrame(() => {
+      if (theme !== "water" && themeView.viewport)
+        void flow.setViewport(themeView.viewport, { duration: 0 });
+      else void flow.fitView({ padding: 0.18, maxZoom: 0.9, duration: 0 });
+    });
+    const timer = setTimeout(() => {
+      fittingTheme.current = false;
+    }, 250);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [theme, flow, themeView.viewport]);
   const positionFor = useCallback(
     (s: Skill) => {
-      if (layout === "map") return s.position;
+      if (layout === "map")
+        return theme === "water"
+          ? s.position
+          : (themeView.positions?.[s.id] ?? atlasPositions[s.id] ?? s.position);
       const root = goal.skills.filter((n) => n.kind !== "detail");
       const index = root.findIndex((n) => n.id === s.id);
       const treePositions = [
@@ -250,8 +305,25 @@ export default function App() {
             180,
       };
     },
-    [goal.skills, layout],
+    [goal.skills, layout, theme, themeView.positions, atlasPositions],
   );
+  useEffect(() => {
+    if (theme !== "game" || layout !== "map" || tab !== "map" || asList) return;
+    const focus = () => {
+      if (window.innerWidth > 760) return;
+      const position = positionFor(selected);
+      void flow.setCenter(position.x + 90, position.y + 43, {
+        zoom: 0.7,
+        duration: 0,
+      });
+    };
+    const timer = setTimeout(focus, 100);
+    window.addEventListener("resize", focus);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", focus);
+    };
+  }, [theme, layout, tab, asList, selected, positionFor, flow]);
   const nodes = useMemo<FlowSkillNode[]>(
     () =>
       visible.map((s) => ({
@@ -318,12 +390,25 @@ export default function App() {
               allRelationsVisible)
               ? relationLabels[l.relation]
               : undefined,
-          labelStyle: { fill: "#476b50", fontSize: 12 },
-          labelBgStyle: { fill: "#f2faed", fillOpacity: 0.85 },
+          labelStyle: {
+            fill: theme === "water" ? "#476b50" : "#d9c9a6",
+            fontSize: 12,
+          },
+          labelBgStyle: {
+            fill: theme === "water" ? "#f2faed" : "#1c2822",
+            fillOpacity: 0.9,
+          },
           labelBgPadding: [6, 4],
           labelBgBorderRadius: 4,
         })),
-    [goal.links, visibleIds, selected.id, detailVisible, allRelationsVisible],
+    [
+      goal.links,
+      visibleIds,
+      selected.id,
+      detailVisible,
+      allRelationsVisible,
+      theme,
+    ],
   );
   const recordHistory = (text: string, goalId = goal.id) =>
     setWorkspace((w) => ({
@@ -597,7 +682,11 @@ export default function App() {
   };
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
-    if (layout === "tree") return;
+    if (layout === "tree" || fittingTheme.current) return;
+    if (theme !== "water") {
+      updateThemeView({ viewport: v });
+      return;
+    }
     setWorkspace((w) => ({
       ...w,
       goals: w.goals.map((g) =>
@@ -610,11 +699,54 @@ export default function App() {
     return <ServerWorkspace onClose={() => setServerOpen(false)} />;
   return (
     <div
-      className={`app water-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
+      className={`app water-theme ${theme}-theme ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""}`}
       data-view={tab}
       data-list={asList}
+      data-details={rightOpen}
     >
       <HoverTooltip reduced={reduced} />
+      {theme === "game" && (
+        <GameChrome
+          goal={goal}
+          goals={workspace.goals}
+          tab={tab}
+          busy={busy}
+          next={
+            goal.skills.find((s) => s.kind === "detail") ??
+            goal.skills.find((s) => stateFor(s) === "new")
+          }
+          onTab={setTab}
+          onGoal={switchGoal}
+          onNew={() => {
+            setNewStep(0);
+            setInput({
+              title: "",
+              purpose: "",
+              level: "",
+              boundary: "",
+              domain: "自定义领域",
+            });
+            setModal("new");
+          }}
+          onAccount={() => setServerOpen(true)}
+          onSettings={() => setModal("settings")}
+          onExport={() => setModal("export")}
+          onChat={() => {
+            setChatOpen((v) => !v);
+            setRightOpen(true);
+          }}
+          onNext={() => {
+            const next =
+              goal.skills.find((s) => s.kind === "detail") ??
+              goal.skills.find((s) => stateFor(s) === "new");
+            if (next) {
+              setShowDetails(true);
+              select(next.id);
+              setTab("map");
+            }
+          }}
+        />
+      )}
       <aside className="sidebar">
         <button
           className="rail-toggle icon-button"
@@ -817,6 +949,7 @@ export default function App() {
             </button>
           </div>
           <div className="view-options">
+            {theme !== "game" && <ThemeSwitcher />}
             <button
               className={showDetails ? "text-button on" : "text-button"}
               onClick={() => setShowDetails((v) => !v)}
@@ -845,7 +978,7 @@ export default function App() {
         </section>
         <div className="content-layout">
           <section className="map-region" aria-label="学习工作区">
-            <WaterSurface reduced={reduced || tab !== "map" || asList} />
+            <ThemeBackdrop reduced={reduced || tab !== "map" || asList} />
             {tab === "map" && !asList && (
               <>
                 <div className="map-search">
@@ -874,12 +1007,17 @@ export default function App() {
                   edgeTypes={edgeTypes}
                   fitView={
                     layout === "tree" ||
-                    goal.viewStyle !== "water-v1" ||
-                    !goal.viewport
+                    (theme !== "water"
+                      ? !themeView.viewport
+                      : goal.viewStyle !== "water-v1" || !goal.viewport)
                   }
                   defaultViewport={
-                    layout === "map" && goal.viewStyle === "water-v1"
-                      ? goal.viewport
+                    layout === "map"
+                      ? theme !== "water"
+                        ? themeView.viewport
+                        : goal.viewStyle === "water-v1"
+                          ? goal.viewport
+                          : undefined
                       : undefined
                   }
                   fitViewOptions={{ padding: 0.18, maxZoom: 0.8 }}
@@ -896,6 +1034,15 @@ export default function App() {
                   onMoveEnd={updateViewport}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
+                    if (theme !== "water") {
+                      updateThemeView({
+                        positions: {
+                          ...themeView.positions,
+                          [n.id]: n.position,
+                        },
+                      });
+                      return;
+                    }
                     setWorkspace((w) => ({
                       ...w,
                       goals: w.goals.map((g) =>
@@ -914,7 +1061,7 @@ export default function App() {
                   }}
                   nodesConnectable={false}
                   deleteKeyCode={null}
-                  colorMode="light"
+                  colorMode={theme === "water" ? "light" : "dark"}
                   onPaneClick={() => setQuery("")}
                 >
                   <MiniMap
@@ -923,7 +1070,11 @@ export default function App() {
                         ? "#9581c1"
                         : "#508c91"
                     }
-                    maskColor="rgba(224,244,232,.65)"
+                    maskColor={
+                      theme === "water"
+                        ? "rgba(224,244,232,.65)"
+                        : "rgba(18,27,23,.8)"
+                    }
                     pannable
                     zoomable
                     ariaLabel="技能地图缩略图"
@@ -1151,6 +1302,7 @@ export default function App() {
           </section>
           {rightOpen && (
             <aside className="detail-panel">
+              {theme === "game" && <ThemeFrame />}
               <div className="detail-top">
                 <span>
                   <span className="live-dot" />
@@ -1257,6 +1409,11 @@ export default function App() {
               ) : (
                 <>
                   <div className="node-summary">
+                    {theme === "game" && (
+                      <div className="detail-game-emblem">
+                        <GameIcon skill={selected} />
+                      </div>
+                    )}
                     <span className="node-category">
                       {selected.kind === "application"
                         ? "发展与应用"
@@ -1857,10 +2014,20 @@ export default function App() {
       )}
       {modal === "settings" && (
         <Modal title="原型说明与状态设置" onClose={() => setModal(null)}>
+          <ThemeSwitcher />
+          <a
+            className="asset-credits"
+            href="/credits.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            素材与组件署名 ↗
+          </a>
           <div className="info-box">
             <AlertTriangle size={19} />
             <p>
-              这是本地前端原型：没有真实登录、模型或后台。地图与讲解为模拟，保存仅限此浏览器。此处用于验收异常场景，不代表实际算法能力。
+              当前工作台在此浏览器保存，AI
+              内容为模拟。账号空间已接入业务后端，可注册登录并保存到服务器。
             </p>
           </div>
           <label className="field-label">

@@ -12,6 +12,9 @@ import {
   CircleDot,
 } from "lucide-react";
 import type { Skill } from "./skill-graph";
+import { useTheme } from "../../app/ThemeProvider";
+import GameIcon from "../../shared/components/GameIcon";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 export type SkillNodeData = {
   skill: Skill;
@@ -24,6 +27,7 @@ export type SkillNodeData = {
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
 export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
+  const { theme } = useTheme();
   const { skill, state, active, vertical, density, arrival, onSelect } = data;
   const previousState = useRef(state);
   const [pulse, setPulse] = useState(false);
@@ -67,48 +71,63 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
         position={vertical ? Position.Top : Position.Left}
         isConnectable={false}
       />
-      <button
-        className="skill-button nodrag"
-        onClick={() => onSelect(skill.id)}
-        aria-label={`查看节点 ${skill.title}`}
-        aria-pressed={active}
-      >
-        <span className="node-orb">
-          {pulse && <span className="state-ripple" aria-hidden="true" />}
-          <span className="orb-halo" />
-          <span className="orb-shine" />
-          <Icon size={skill.kind === "goal" ? 33 : 27} />
-          {state !== "new" && (
-            <span className="node-state">
-              {state === "checked" ? (
-                <Check size={11} />
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <button
+            className="skill-button nodrag"
+            onClick={() => onSelect(skill.id)}
+            aria-label={`查看节点 ${skill.title}`}
+            aria-pressed={active}
+          >
+            <span className="node-orb">
+              {pulse && <span className="state-ripple" aria-hidden="true" />}
+              <span className="orb-halo" />
+              <span className="orb-shine" />
+              {theme === "game" ? (
+                <GameIcon skill={skill} />
               ) : (
-                <CircleDot size={11} />
+                <Icon size={skill.kind === "goal" ? 33 : 27} />
+              )}
+              {state !== "new" && (
+                <span className="node-state">
+                  {state === "checked" ? (
+                    <Check size={11} />
+                  ) : (
+                    <CircleDot size={11} />
+                  )}
+                </span>
               )}
             </span>
-          )}
-        </span>
-        <strong>{skill.title}</strong>
-        <small>
-          {state === "checked"
-            ? "局部检查通过"
-            : state === "reported"
-              ? "自述已学 · 未验证"
-              : skill.subtitle}
-        </small>
-        {density === "detail" && (
-          <span className="node-context">
-            {skill.kind === "detail"
-              ? "知识点"
-              : skill.kind === "application"
-                ? "应用方向"
-                : skill.kind === "goal"
-                  ? "学习目标"
-                  : "学习主题"}
-            <span aria-hidden="true">↗</span>
-          </span>
-        )}
-      </button>
+            <strong>{skill.title}</strong>
+            <small>
+              {state === "checked"
+                ? "局部检查通过"
+                : state === "reported"
+                  ? "自述已学 · 未验证"
+                  : skill.subtitle}
+            </small>
+            {density === "detail" && (
+              <span className="node-context">
+                {skill.kind === "detail"
+                  ? "知识点"
+                  : skill.kind === "application"
+                    ? "应用方向"
+                    : skill.kind === "goal"
+                      ? "学习目标"
+                      : "学习主题"}
+                <span aria-hidden="true">↗</span>
+              </span>
+            )}
+          </button>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content className="node-tooltip" side="top" sideOffset={12}>
+            <strong>{skill.title}</strong>
+            <p>{skill.description}</p>
+            <Tooltip.Arrow />
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
       <Handle
         type="source"
         position={vertical ? Position.Bottom : Position.Right}

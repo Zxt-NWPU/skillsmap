@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -10,9 +10,13 @@
     "smoke": "node tests/smoke.mjs",
     "verify:ui": "node tests/refinements.mjs",
     "verify:experience": "node tests/experience.mjs",
-    "verify:server": "node tests/server-workspace.mjs"
+    "verify:server": "node tests/server-workspace.mjs",
+    "verify:themes": "node tests/themes.mjs"
   },
   "dependencies": {
+    "@arwes/frames": "1.0.0-alpha.23",
+    "@arwes/tools": "1.0.0-alpha.23",
+    "@radix-ui/react-tooltip": "1.2.8",
     "@xyflow/react": "12.12.0",
     "lucide-react": "1.51.0",
     "react": "19.3.0",

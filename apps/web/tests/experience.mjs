@@ -43,9 +43,10 @@ try {
   );
   assert.deepEqual(await state(), original);
   results.push("概览减少标签，缩放不改变图与学习事件");
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 9; i++) {
     await page.getByRole("button", { name: "放大地图", exact: true }).click();
     await page.waitForTimeout(500);
+    if (await page.locator(".node-context").count()) break;
   }
   assert((await page.locator(".node-context").count()) > 0);
   assert.equal(await page.locator(".react-flow__node").count(), 12);
@@ -85,6 +86,9 @@ try {
   assert.equal(await page.locator(".node-arriving").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
+  await page
+    .getByRole("combobox", { name: "界面主题", exact: true })
+    .selectOption("water");
   assert.equal(
     await page.locator(".water-caustics").getAttribute("data-quality"),
     "compact",

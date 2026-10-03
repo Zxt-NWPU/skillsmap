@@ -1,0 +1,80 @@
+[
+  {
+    "sha256": "0C227F17D246B64A6D96AB51168405B72DDF6016452422ACDF35A653E458623F",
+    "name": "abacus",
+    "author": "delapouite",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/abacus.svg"
+  },
+  {
+    "sha256": "5A9163B4CD4A372433651E006D2474B7CA55512FA69BB6E617EAA06A3FD42E3E",
+    "name": "database",
+    "author": "delapouite",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/database.svg"
+  },
+  {
+    "sha256": "F2DAC96AE85146B76CCB418F40581DE4C2510BEED74F37BCE704CE12D78E854E",
+    "name": "mesh-network",
+    "author": "delapouite",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/mesh-network.svg"
+  },
+  {
+    "sha256": "152E01493ACFBF39EB1AE708042F7310BDEFC04620C2477093BF88BBB811FD3C",
+    "name": "scroll-quill",
+    "author": "delapouite",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/scroll-quill.svg"
+  },
+  {
+    "sha256": "4966D0148D28FF97F20D4528827517F7E49EA251B51D899874839A2A0573D9A2",
+    "name": "spell-book",
+    "author": "delapouite",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite/spell-book.svg"
+  },
+  {
+    "sha256": "1318A7F2B7564A701D3BEDE544FC747D45D008509C4B8A9F35987B03C15D2DB8",
+    "name": "brain",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/brain.svg"
+  },
+  {
+    "sha256": "BEB88D002E3F2E3759A41C626FF67F52B9D92D70605A24E8E8D3EA9915208F20",
+    "name": "compass",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/compass.svg"
+  },
+  {
+    "sha256": "260FF96E39B1804E74072658CFA6CD382062826F6E8D40CB106FC530A6D38548",
+    "name": "gears",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/gears.svg"
+  },
+  {
+    "sha256": "91AE9C913AE171D10855F7326997D2644D98502970A4A5073074C8B33C780C6F",
+    "name": "magnet",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/magnet.svg"
+  },
+  {
+    "sha256": "58F5AA67E47921BAAF099EC9D6299439158DE6D92B0088A5C1E3A0B7B7E02227",
+    "name": "orbital",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/orbital.svg"
+  },
+  {
+    "sha256": "95BC585E10CCE0C3F0B48820FF94D50F7FF46EF49B727FE9D3CFE21E717C430A",
+    "name": "processor",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/processor.svg"
+  },
+  {
+    "sha256": "24B38E79E130FAEEC07B0CECBF8504D1F2601CC5C19421CB1000D51A5A4E7E2A",
+    "name": "vintage-robot",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/vintage-robot.svg"
+  },
+  {
+    "sha256": "32BF51E3E56904CCD31EE4BA7F08DB40C77F14724B8D2CB3CF533C779123B35B",
+    "name": "crystal-eye",
+    "author": "lorc",
+    "source": "https://raw.githubusercontent.com/game-icons/icons/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc/crystal-eye.svg"
+  }
+]

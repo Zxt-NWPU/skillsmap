@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { writeFile } from "node:fs/promises";
 const browser = await chromium.launch({
-  executablePath: process.env.SKILLSMAP_BROWSER_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath:
+    process.env.SKILLSMAP_BROWSER_PATH ||
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
   headless: true,
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
@@ -12,6 +14,9 @@ const results = [];
 try {
   await page.goto(process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173");
   await page.locator(".react-flow__node").first().waitFor();
+  await page
+    .getByRole("combobox", { name: "界面主题", exact: true })
+    .selectOption("water");
   const geometry = () =>
     page.evaluate(() => {
       const side = document.querySelector(".sidebar");
@@ -47,7 +52,9 @@ try {
   }
   assert.notEqual(samples[0].clip, samples.at(-1).clip);
   results.push("展开过程中侧栏宽度、图标位置和文字行框固定，遮罩连续变化");
-  await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/sidebar-expanded.png" });
+  await page.screenshot({
+    path: "../../artifacts/reports/web-prototype/screenshots/sidebar-expanded.png",
+  });
   for (let i = 0; i < 6; i++) {
     await page.locator(".rail-toggle").evaluate((el) => el.click());
     await page.waitForTimeout(45);
@@ -64,7 +71,9 @@ try {
   await page.getByRole("button", { name: "学习路线", exact: true }).hover();
   await page.getByRole("tooltip").waitFor();
   assert.equal(await page.getByRole("tooltip").innerText(), "学习路线");
-  await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/sidebar-tooltip.png" });
+  await page.screenshot({
+    path: "../../artifacts/reports/web-prototype/screenshots/sidebar-tooltip.png",
+  });
   await page.getByRole("button", { name: "学习路线", exact: true }).click();
   await page.getByRole("button", { name: "技能地图", exact: true }).click();
   results.push("折叠控件命中区域与悬浮提示可用");
@@ -88,7 +97,9 @@ try {
     ),
     true,
   );
-  await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/sidebar-mobile.png" });
+  await page.screenshot({
+    path: "../../artifacts/reports/web-prototype/screenshots/sidebar-mobile.png",
+  });
   results.push("手机展开无页面横向溢出");
   assert.deepEqual(errors, []);
   await writeFile(

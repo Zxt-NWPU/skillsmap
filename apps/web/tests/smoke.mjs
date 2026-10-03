@@ -32,7 +32,9 @@ const run = async (name, fn) => {
   results.push({ name, result: "pass" });
   console.log("PASS:", name);
 };
-await mkdir("../../artifacts/reports/web-prototype/screenshots", { recursive: true });
+await mkdir("../../artifacts/reports/web-prototype/screenshots", {
+  recursive: true,
+});
 try {
   await page.goto(process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173");
   await page
@@ -48,7 +50,8 @@ try {
     ]);
     assert.equal(await page.locator(".react-flow__node").count(), 9);
     await page.getByText("本地原型 · 模拟 AI", { exact: true }).waitFor();
-    assert.equal(await page.locator(".detail-panel").count(), 0);
+    // The approved game prototype opens the selected node panel on desktop.
+    assert.equal(await page.locator(".detail-panel").count(), 1);
     const mapSize = await page.locator(".map-region").boundingBox();
     assert.ok(mapSize.width >= 1400 && mapSize.height >= 900);
   });
@@ -75,7 +78,9 @@ try {
       styleBefore,
     );
     assert.deepEqual((await active()).links, before.links);
-    await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/tree.png" });
+    await page.screenshot({
+      path: "../../artifacts/reports/web-prototype/screenshots/tree.png",
+    });
     await page.getByRole("button", { name: "探索地图", exact: true }).click();
     assert.equal(await page.locator(".skill-node.vertical").count(), 0);
   });
@@ -87,7 +92,9 @@ try {
       .getByRole("button", { name: "让 AI 细分这个节点", exact: true })
       .click();
     await page.getByRole("dialog", { name: "先看看，再决定" }).waitFor();
-    await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/patch-preview.png" });
+    await page.screenshot({
+      path: "../../artifacts/reports/web-prototype/screenshots/patch-preview.png",
+    });
     await page
       .getByRole("button", { name: "拒绝这次变更", exact: true })
       .click();
@@ -272,7 +279,9 @@ try {
       .fill("注意力应该怎么理解？");
     await page.getByRole("button", { name: "发送问题", exact: true }).click();
     await page.getByText(/【模拟讲解 · 用厨房做饭的例子】/).waitFor();
-    await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/tutor.png" });
+    await page.screenshot({
+      path: "../../artifacts/reports/web-prototype/screenshots/tutor.png",
+    });
     await page
       .getByRole("button", { name: "返回节点学习详情", exact: true })
       .click();
@@ -293,9 +302,19 @@ try {
     assert.equal(parsed.events.length, 3);
     assert.equal(parsed.contract_preview.contract_version, "0.2.0");
     assert.equal(parsed.contract_preview.graph.content_status, "mock");
-    assert.equal(parsed.contract_preview.graph.nodes.length, parsed.goal.skills.length);
-    assert.ok(parsed.contract_preview.graph.nodes.every((node) => node.scope.capability_id === null));
-    await writeFile("../../artifacts/reports/web-prototype/contract-export.json", JSON.stringify(parsed.contract_preview, null, 2));
+    assert.equal(
+      parsed.contract_preview.graph.nodes.length,
+      parsed.goal.skills.length,
+    );
+    assert.ok(
+      parsed.contract_preview.graph.nodes.every(
+        (node) => node.scope.capability_id === null,
+      ),
+    );
+    await writeFile(
+      "../../artifacts/reports/web-prototype/contract-export.json",
+      JSON.stringify(parsed.contract_preview, null, 2),
+    );
     const mdPromise = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "学习路线 Markdown", exact: false })
@@ -384,7 +403,9 @@ try {
       ),
       false,
     );
-    await page.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/mobile.png" });
+    await page.screenshot({
+      path: "../../artifacts/reports/web-prototype/screenshots/mobile.png",
+    });
     await page.locator(".route-item").first().click();
     await page.locator(".detail-panel").waitFor();
     assert.equal(
@@ -405,6 +426,9 @@ try {
     await p
       .getByRole("heading", { name: "理解并应用大模型", exact: true })
       .waitFor();
+    await p
+      .getByRole("combobox", { name: "界面主题", exact: true })
+      .selectOption("water");
     await p.waitForFunction(
       () =>
         Number(document.querySelector(".water-caustics")?.dataset.frames) > 2,
@@ -428,7 +452,9 @@ try {
         .evaluate((el) => getComputedStyle(el).animationName),
       "node-buoy",
     );
-    await p.screenshot({ path: "../../artifacts/reports/web-prototype/screenshots/water-motion.png" });
+    await p.screenshot({
+      path: "../../artifacts/reports/web-prototype/screenshots/water-motion.png",
+    });
     await p.getByRole("button", { name: "模拟状态设置", exact: true }).click();
     await p.getByLabel("减少动效").check();
     await p.waitForTimeout(120);

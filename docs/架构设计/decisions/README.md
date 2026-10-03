@@ -7,3 +7,5 @@
 - [前端原型与真实服务边界](0001-frontend-prototype.md)
 
 - [共享契约与持久化边界](0002-contracts-and-business-transactions.md)
+
+- [默认游戏主题与业务分离](0004-game-theme-and-layout.md)。

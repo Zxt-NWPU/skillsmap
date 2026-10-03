@@ -1,3 +1,4 @@
+import { organicLayout } from "../skill-map/organic-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
@@ -33,7 +34,8 @@ import {
   BusinessError,
 } from "../../shared/api/business-client";
 import SkillNode, { type FlowSkillNode } from "../skill-map/SkillNode";
-import WaterSurface from "../skill-map/WaterSurface";
+import ThemeBackdrop from "../skill-map/ThemeBackdrop";
+import { useTheme, ThemeSwitcher } from "../../app/ThemeProvider";
 import LuminousEdge from "../skill-map/LuminousEdge";
 import { serverLayout } from "../skill-map/server-layout";
 import "../../styles/server-workspace.css";
@@ -45,6 +47,7 @@ const RELATIONS = {
   application: "应用",
 };
 function Workspace({ onClose }: { onClose: () => void }) {
+  const { theme } = useTheme();
   const [api] = useState(() => new BusinessClient());
   const [session, setSession] = useState<AuthSession | null>(null),
     [goals, setGoals] = useState<GoalSpec[]>([]),
@@ -219,8 +222,20 @@ function Workspace({ onClose }: { onClose: () => void }) {
   }, [job, api, loadGoal]);
   const choose = useCallback((id: string) => setSelected(id), []);
   const automaticPositions = useMemo(
-    () => (graph ? serverLayout(graph) : {}),
-    [graph],
+    () =>
+      graph
+        ? theme === "water"
+          ? serverLayout(graph)
+          : organicLayout(
+              graph.nodes.map((n) => ({ id: n.node_id, kind: n.kind })),
+              graph.edges.map((e) => ({
+                source: e.source_id,
+                target: e.target_id,
+                relation: e.relation,
+              })),
+            )
+        : {},
+    [graph, theme],
   );
   const nodes = useMemo<FlowSkillNode[]>(() => {
     if (!graph) return [];
@@ -376,9 +391,10 @@ function Workspace({ onClose }: { onClose: () => void }) {
   const jobRunning = !!job && ["queued", "running"].includes(job.status);
   return (
     <div
-      className={`server-workspace water-theme ${reduced ? "reduced-motion" : ""}`}
+      className={`server-workspace water-theme ${theme}-theme ${reduced ? "reduced-motion" : ""}`}
     >
       <header className="server-header">
+        <ThemeSwitcher />
         <button className="secondary" onClick={onClose}>
           <ArrowLeft size={16} />
           返回原型
@@ -541,7 +557,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
           </nav>
           <main className="server-map">
             <div className="water-scene" aria-hidden="true">
-              <WaterSurface reduced={reduced} />
+              <ThemeBackdrop reduced={reduced} />
             </div>
             {graph ? (
               <ReactFlow

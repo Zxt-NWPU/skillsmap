@@ -1,6 +1,6 @@
 # SkillsMap Web
 
-React 19 + TypeScript + Vite + React Flow 的可运行前端原型 v0.4。浅绿透明水面地图、可展开导航、浮动节点详情，支持三类关系和多领域目标。当前全部 AI 行为为模拟；没有登录、业务后端或跨设备保存。
+React 19 + TypeScript + Vite + React Flow 的前端 v0.6。默认沿用游戏天赋图原型的页面结构，菱形/圆形节点与错落环绕地图；浅绿水面和星空仍可切换。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
 
 ## 运行
 
@@ -23,7 +23,7 @@ npm run verify:ui
 npm run verify:experience
 ```
 
-后三项需要先启动开发服务。脚本在独立无头浏览器上下文中使用合成模拟数据，不访问个人登录状态。默认 Windows Chrome；其他机器设置 `SKILLSMAP_BROWSER_PATH` 为 Chrome/Edge 可执行文件，`SKILLSMAP_TEST_URL` 可更换测试地址。结果与截图写入 `artifacts/reports/web-prototype`，不提交生成产物。
+UI 验收需要先启动开发服务。脚本在独立无头浏览器上下文中使用合成模拟数据，不访问个人登录状态。默认 Windows Chrome；其他机器设置 `SKILLSMAP_BROWSER_PATH` 为 Chrome/Edge 可执行文件，`SKILLSMAP_TEST_URL` 可更换测试地址。结果与截图写入 `artifacts/reports/web-prototype`，不提交生成产物。
 
 ## 实现与边界
 
@@ -35,7 +35,7 @@ npm run verify:experience
 
 所有生成与自查都不是实际 AI 结论；资源为示例候选／检索入口，未逐项实时核验。图扩展须预览后接受；退回只改变结构，保留独立的学习事件。支持减少动效和列表替代地图。
 
-构建对第三方包 use client 指令的警告不影响此纯客户端构建。验证结果与局限见 [前端原型验收记录](../../docs/测试验收/前端原型验收记录.md)。后续仍需拆分较大的 App、接入业务后端、身份与共享契约；不声称生产可用。
+构建对第三方包 use client 指令的警告不影响此纯客户端构建。验证结果与局限见 [前端原型验收记录](../../docs/测试验收/前端原型验收记录.md)。后续仍需拆分较大的 App、接入真实算法并完成生产身份与部署验收；账号空间已接入业务后端和共享契约，不声称生产可用。
 
 ## v0.4 体验细节
 
@@ -48,3 +48,9 @@ JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-a
 左侧导航「账号空间」接入 FastAPI/PostgreSQL：注册、登录、目标与边界确认、异步候选、接受/否决、学习自述、细分、手动补充、历史回退与视图保存。保持浅绿水面和技能节点，窄屏使用底部详情。数据真实保存，生成仍为 mock，旧浏览器记录不自动上传。
 
 运行方式见[本地全栈运行](../../docs/部署运维/本地全栈运行.md)；`npm run verify:server` 验证服务器流程。原免登录测试继续适用。当前浏览器仍不提供真实评分、服务器资源库和生产身份服务。
+
+## v0.6 游戏天赋图与主题
+
+正式页面采用游戏原型布局，保留原版菱形/圆形节点框，并接入全部既有功能。默认地图按先修、应用和组成关系错落展开，层级视图仍可选。ThemeProvider 提供 game/water/galaxy，主题及游戏/星空的显示坐标单独保存在 UI 偏好中，不修改学习事件。手机初次打开收起详情，点击节点使用底部面板。
+
+下载 Game Icons 13 个 SVG、原生 Arwes frames/tools 和 Radix Tooltip，保存素材出处、哈希与许可，署名页 `/credits.html`。临时 React 18 原型仍在 temp 本地保留；正式项目不降级 React 19。详见 [游戏主题与多主题实现](../../docs/前端设计/游戏主题与多主题实现.md)。
