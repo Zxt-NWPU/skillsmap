@@ -1,0 +1,19 @@
+{
+  "event_id": "event-demo",
+  "goal_id": "goal-demo",
+  "node_id": "node-basic",
+  "scope": {
+    "capability_id": null,
+    "coverage": [
+      "理解输入输出"
+    ],
+    "depth": "basic",
+    "context": "模拟演示"
+  },
+  "kind": "self_report",
+  "note": "模拟用户自述，不表示已验证",
+  "occurred_at": "2026-10-03T10:00:00Z",
+  "recorded_at": "2026-10-03T10:00:01Z",
+  "supersedes_event_id": null,
+  "assessment": null
+}

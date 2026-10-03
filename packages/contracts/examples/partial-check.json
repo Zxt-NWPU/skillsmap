@@ -1,0 +1,28 @@
+{
+  "event_id": "event-check",
+  "goal_id": "goal-demo",
+  "node_id": "node-basic",
+  "scope": {
+    "capability_id": null,
+    "coverage": [
+      "理解输入输出"
+    ],
+    "depth": "basic",
+    "context": "模拟演示"
+  },
+  "kind": "assessment",
+  "note": "模拟用户自述，不表示已验证",
+  "occurred_at": "2026-10-03T10:00:00Z",
+  "recorded_at": "2026-10-03T10:00:01Z",
+  "supersedes_event_id": null,
+  "assessment": {
+    "check_id": "check-demo",
+    "rubric_version": "mock-v1",
+    "result": "passed",
+    "grading_mode": "mock",
+    "independence": "unknown",
+    "coverage": [
+      "输入输出的一个例子"
+    ]
+  }
+}

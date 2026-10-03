@@ -1,0 +1,101 @@
+{
+  "goal_id": "goal-demo",
+  "goal_version": 1,
+  "graph_version": 1,
+  "nodes": [
+    {
+      "node_id": "node-basic",
+      "title": "基础",
+      "description": "合成契约样例",
+      "kind": "foundation",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "evidence_refs": []
+    },
+    {
+      "node_id": "node-goal",
+      "title": "目标",
+      "description": "合成契约样例",
+      "kind": "goal",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "evidence_refs": []
+    },
+    {
+      "node_id": "node-detail",
+      "title": "输入输出",
+      "description": "合成契约样例",
+      "kind": "detail",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "evidence_refs": []
+    },
+    {
+      "node_id": "node-app",
+      "title": "小作品",
+      "description": "合成契约样例",
+      "kind": "application",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "evidence_refs": []
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "edge-0",
+      "source_id": "node-basic",
+      "target_id": "node-goal",
+      "relation": "prerequisite",
+      "requirement": "required",
+      "prerequisite_group": null,
+      "evidence_refs": []
+    },
+    {
+      "edge_id": "edge-1",
+      "source_id": "node-goal",
+      "target_id": "node-detail",
+      "relation": "composition",
+      "requirement": "required",
+      "prerequisite_group": null,
+      "evidence_refs": []
+    },
+    {
+      "edge_id": "edge-2",
+      "source_id": "node-goal",
+      "target_id": "node-app",
+      "relation": "application",
+      "requirement": "optional",
+      "prerequisite_group": null,
+      "evidence_refs": []
+    }
+  ],
+  "sources": [],
+  "content_status": "mock",
+  "warnings": [
+    "合成样例，无真实推荐或来源核验"
+  ]
+}

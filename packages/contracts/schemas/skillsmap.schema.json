@@ -1,0 +1,2053 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skillsmap.invalid/contracts/v0.1/skillsmap.schema.json",
+  "title": "SkillsMap v0.1 review contract",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "capability_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 1000,
+          "minItems": 1
+        },
+        "depth": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "application",
+            "deep",
+            "unspecified"
+          ]
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "capability_id",
+        "coverage",
+        "depth",
+        "context"
+      ],
+      "additionalProperties": false
+    },
+    "Boundary": {
+      "type": "object",
+      "properties": {
+        "included_topics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 1000
+        },
+        "excluded_topics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 1000
+        },
+        "target_depth": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "application",
+            "deep",
+            "unspecified"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "included_topics",
+        "excluded_topics",
+        "target_depth",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "GoalInput": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "current_level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "boundary": {
+          "$ref": "#/$defs/Boundary"
+        },
+        "explanation_preference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "title",
+        "domain",
+        "purpose",
+        "current_level",
+        "boundary",
+        "explanation_preference"
+      ],
+      "additionalProperties": false
+    },
+    "GoalSpec": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "spec": {
+          "$ref": "#/$defs/GoalInput"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "confirmed",
+            "archived"
+          ]
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "spec",
+        "status",
+        "confirmed_at"
+      ],
+      "additionalProperties": false
+    },
+    "GoalRevision": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "spec": {
+          "$ref": "#/$defs/GoalInput"
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "spec",
+        "confirm"
+      ],
+      "additionalProperties": false
+    },
+    "ClarificationRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Clarification": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        },
+        "suggested_spec": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalInput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ready_to_confirm": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "questions",
+        "suggested_spec",
+        "ready_to_confirm",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "reachable",
+            "unreachable"
+          ]
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source_id",
+        "url",
+        "title",
+        "verification_status",
+        "checked_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verification_status": {
+                "enum": [
+                  "reachable",
+                  "unreachable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SkillNode": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "foundation",
+            "topic",
+            "goal",
+            "application",
+            "detail"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "node_id",
+        "title",
+        "description",
+        "kind",
+        "scope",
+        "evidence_refs"
+      ],
+      "additionalProperties": false
+    },
+    "PrerequisiteGroup": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "rule": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ]
+        }
+      },
+      "required": [
+        "group_id",
+        "rule"
+      ],
+      "additionalProperties": false
+    },
+    "SkillEdge": {
+      "type": "object",
+      "properties": {
+        "edge_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "prerequisite",
+            "composition",
+            "application"
+          ]
+        },
+        "requirement": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional"
+          ]
+        },
+        "prerequisite_group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrerequisiteGroup"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "edge_id",
+        "source_id",
+        "target_id",
+        "relation",
+        "requirement",
+        "prerequisite_group",
+        "evidence_refs"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "relation": {
+                "enum": [
+                  "composition",
+                  "application"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "prerequisite_group": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SkillGraph": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkillNode"
+          },
+          "maxItems": 1000,
+          "minItems": 1
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkillEdge"
+          },
+          "maxItems": 1000
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 1000
+        },
+        "content_status": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "sourced",
+            "source_missing"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "nodes",
+        "edges",
+        "sources",
+        "content_status",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "ValidationReport": {
+      "type": "object",
+      "properties": {
+        "structural": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "pending"
+          ]
+        },
+        "semantic": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "pending"
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "structural",
+        "semantic",
+        "issues"
+      ],
+      "additionalProperties": false
+    },
+    "NodeMapping": {
+      "type": "object",
+      "properties": {
+        "old_goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "old_node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "new_node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "equivalent",
+            "refines",
+            "related"
+          ]
+        },
+        "transfer_policy": {
+          "const": "no_automatic_transfer"
+        }
+      },
+      "required": [
+        "old_goal_id",
+        "old_node_id",
+        "new_node_id",
+        "relation",
+        "transfer_policy"
+      ],
+      "additionalProperties": false
+    },
+    "PatchOperation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "add_node"
+            },
+            "value": {
+              "$ref": "#/$defs/SkillNode"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "update_node"
+            },
+            "value": {
+              "$ref": "#/$defs/SkillNode"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "add_edge"
+            },
+            "value": {
+              "$ref": "#/$defs/SkillEdge"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "remove_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "remove_edge"
+            },
+            "edge_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "op",
+            "edge_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "GraphPatch": {
+      "type": "object",
+      "properties": {
+        "patch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "expand",
+            "manual",
+            "merge",
+            "rollback",
+            "replan"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "accepted",
+            "rejected",
+            "expired"
+          ]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PatchOperation"
+          },
+          "maxItems": 1000,
+          "minItems": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 1000
+        },
+        "source_versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "goal_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "goal_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "graph_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "goal_id",
+              "goal_version",
+              "graph_version"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "node_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeMapping"
+          },
+          "maxItems": 1000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "validation": {
+          "$ref": "#/$defs/ValidationReport"
+        },
+        "content_status": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "sourced",
+            "source_missing"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        },
+        "orphaned_node_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "maxItems": 1000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "patch_id",
+        "goal_id",
+        "base_goal_version",
+        "base_graph_version",
+        "kind",
+        "status",
+        "operations",
+        "sources",
+        "source_versions",
+        "node_mappings",
+        "reason",
+        "validation",
+        "content_status",
+        "warnings",
+        "orphaned_node_ids",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "PatchRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "expand",
+            "manual",
+            "merge",
+            "rollback",
+            "replan"
+          ]
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "source_goal_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_graph_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "kind",
+        "node_id",
+        "instruction",
+        "source_goal_id",
+        "target_graph_version"
+      ],
+      "additionalProperties": false
+    },
+    "PatchDecision": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acknowledge_warnings": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "acknowledge_warnings"
+      ],
+      "additionalProperties": false
+    },
+    "GenerationRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version"
+      ],
+      "additionalProperties": false
+    },
+    "ApiError": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "UNAUTHENTICATED",
+            "NOT_FOUND",
+            "VERSION_CONFLICT",
+            "IDEMPOTENCY_CONFLICT",
+            "INVALID_GRAPH",
+            "VALIDATION_FAILED",
+            "SOURCE_INSUFFICIENT",
+            "ALGORITHM_TIMEOUT",
+            "JOB_FAILED",
+            "PATCH_NOT_PENDING",
+            "FORBIDDEN"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "current_goal_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current_graph_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request_id",
+        "code",
+        "message",
+        "retryable",
+        "current_goal_version",
+        "current_graph_version"
+      ],
+      "additionalProperties": false
+    },
+    "Job": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "needs_input",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "result_patch_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApiError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "job_id",
+        "goal_id",
+        "status",
+        "result_patch_id",
+        "error",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "succeeded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result_patch_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error": {
+                "$ref": "#/$defs/ApiError"
+              },
+              "result_patch_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SelfReportRequest": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "goal_id",
+        "node_id",
+        "scope",
+        "note",
+        "occurred_at",
+        "supersedes_event_id"
+      ],
+      "additionalProperties": false
+    },
+    "AssessmentOutcome": {
+      "type": "object",
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "rubric_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ]
+        },
+        "grading_mode": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "deterministic",
+            "model_reviewed"
+          ]
+        },
+        "independence": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "assisted",
+            "independent"
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 1000,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "check_id",
+        "rubric_version",
+        "result",
+        "grading_mode",
+        "independence",
+        "coverage"
+      ],
+      "additionalProperties": false
+    },
+    "LearnerEvent": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "self_report",
+            "assessment"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersedes_event_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssessmentOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event_id",
+        "goal_id",
+        "node_id",
+        "scope",
+        "kind",
+        "note",
+        "occurred_at",
+        "recorded_at",
+        "supersedes_event_id",
+        "assessment"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "self_report"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "assessment": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "assessment": {
+                "$ref": "#/$defs/AssessmentOutcome"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ViewState": {
+      "type": "object",
+      "properties": {
+        "view_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "map",
+            "tree"
+          ]
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "node_id",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "zoom": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 5
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "zoom"
+          ],
+          "additionalProperties": false
+        },
+        "focused_node_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "view_version",
+        "layout",
+        "positions",
+        "viewport",
+        "focused_node_id"
+      ],
+      "additionalProperties": false
+    },
+    "ViewUpdate": {
+      "type": "object",
+      "properties": {
+        "base_view_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "$ref": "#/$defs/ViewState"
+        }
+      },
+      "required": [
+        "base_view_version",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "CheckRequest": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "required": [
+        "goal_id",
+        "node_id",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "maxItems": 1000
+        },
+        "rubric_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "offered",
+            "answered",
+            "declined"
+          ]
+        },
+        "grading_mode": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "deterministic",
+            "model_reviewed"
+          ]
+        }
+      },
+      "required": [
+        "check_id",
+        "scope",
+        "question",
+        "choices",
+        "rubric_version",
+        "status",
+        "grading_mode"
+      ],
+      "additionalProperties": false
+    },
+    "AnswerRequest": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "help_used": {
+          "type": "string",
+          "enum": [
+            "none_reported",
+            "tutor",
+            "external",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "answer",
+        "help_used"
+      ],
+      "additionalProperties": false
+    },
+    "ResourceCandidate": {
+      "type": "object",
+      "properties": {
+        "resource_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "video",
+            "article",
+            "repository",
+            "course",
+            "other"
+          ]
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "beginner",
+            "intermediate",
+            "advanced",
+            "unknown"
+          ]
+        },
+        "quality_basis": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "reachable",
+            "unreachable"
+          ]
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "resource_id",
+        "url",
+        "type",
+        "platform",
+        "title",
+        "difficulty",
+        "quality_basis",
+        "verification_status",
+        "checked_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verification_status": {
+                "enum": [
+                  "reachable",
+                  "unreachable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "EventPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerEvent"
+          },
+          "maxItems": 1000
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PatchCandidate": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "expand",
+            "manual",
+            "merge",
+            "rollback",
+            "replan"
+          ]
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PatchOperation"
+          },
+          "maxItems": 1000,
+          "minItems": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 1000
+        },
+        "source_versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "goal_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "goal_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "graph_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "goal_id",
+              "goal_version",
+              "graph_version"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "node_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeMapping"
+          },
+          "maxItems": 1000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "validation": {
+          "$ref": "#/$defs/ValidationReport"
+        },
+        "content_status": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "sourced",
+            "source_missing"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "maxItems": 1000
+        },
+        "orphaned_node_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "maxItems": 1000
+        },
+        "method_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "goal_id",
+        "base_goal_version",
+        "base_graph_version",
+        "kind",
+        "operations",
+        "sources",
+        "source_versions",
+        "node_mappings",
+        "reason",
+        "validation",
+        "content_status",
+        "warnings",
+        "orphaned_node_ids",
+        "method_version"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmRequest": {
+      "type": "object",
+      "properties": {
+        "contract_version": {
+          "const": "0.1.0"
+        },
+        "request_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "task": {
+          "type": "string",
+          "enum": [
+            "clarify",
+            "generate",
+            "expand",
+            "assess"
+          ]
+        },
+        "goal": {
+          "$ref": "#/$defs/GoalSpec"
+        },
+        "graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillGraph"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "learner_events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerEvent"
+          },
+          "maxItems": 1000
+        },
+        "focus_node_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnswerRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "contract_version",
+        "request_id",
+        "task",
+        "goal",
+        "graph",
+        "learner_events",
+        "focus_node_id",
+        "instruction",
+        "check",
+        "answer"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "status": {
+              "const": "ok"
+            },
+            "task": {
+              "const": "clarify"
+            },
+            "value": {
+              "$ref": "#/$defs/Clarification"
+            }
+          },
+          "required": [
+            "request_id",
+            "status",
+            "task",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "status": {
+              "const": "ok"
+            },
+            "task": {
+              "type": "string",
+              "enum": [
+                "generate",
+                "expand"
+              ]
+            },
+            "value": {
+              "$ref": "#/$defs/PatchCandidate"
+            }
+          },
+          "required": [
+            "request_id",
+            "status",
+            "task",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "status": {
+              "const": "ok"
+            },
+            "task": {
+              "const": "assess"
+            },
+            "value": {
+              "$ref": "#/$defs/AssessmentOutcome"
+            }
+          },
+          "required": [
+            "request_id",
+            "status",
+            "task",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "status": {
+              "const": "error"
+            },
+            "error": {
+              "$ref": "#/$defs/ApiError"
+            }
+          },
+          "required": [
+            "request_id",
+            "status",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

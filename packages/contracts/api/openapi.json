@@ -1,0 +1,2064 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SkillsMap business API review draft",
+    "version": "0.1.0",
+    "description": "A维护，B待复核；只描述拟实现接口，不代表已上线。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000/api/v1",
+      "description": "未来本地业务API；当前尚未启动"
+    }
+  ],
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "skillsmap_session"
+      }
+    }
+  },
+  "paths": {
+    "/goals": {
+      "post": {
+        "operationId": "post_goals",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalInput"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_goals",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}": {
+      "get": {
+        "operationId": "get_goals_goal_id",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch_goals_goal_id",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalRevision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/clarifications": {
+      "post": {
+        "operationId": "post_goals_goal_id_clarifications",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Clarification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/ClarificationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/generation-jobs": {
+      "post": {
+        "operationId": "post_goals_goal_id_generation_jobs",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GenerationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_jobs_job_id",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/graph": {
+      "get": {
+        "operationId": "get_goals_goal_id_graph",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/SkillGraph"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/view-state": {
+      "get": {
+        "operationId": "get_goals_goal_id_view_state",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ViewState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_goals_goal_id_view_state",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ViewState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/ViewUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/patch-proposals": {
+      "post": {
+        "operationId": "post_goals_goal_id_patch_proposals",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}": {
+      "get": {
+        "operationId": "get_patches_patch_id",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphPatch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}/accept": {
+      "post": {
+        "operationId": "post_patches_patch_id_accept",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/SkillGraph"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}/reject": {
+      "post": {
+        "operationId": "post_patches_patch_id_reject",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphPatch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/learner-events": {
+      "post": {
+        "operationId": "post_learner_events",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearnerEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/SelfReportRequest"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_learner_events",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks": {
+      "post": {
+        "operationId": "post_checks",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Check"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/{check_id}/answers": {
+      "post": {
+        "operationId": "post_checks_check_id_answers",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearnerEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AnswerRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/{check_id}/decline": {
+      "post": {
+        "operationId": "post_checks_check_id_decline",
+        "description": "评审契约，尚无运行API。写操作身份来自服务端会话；请求不接受user_id。",
+        "parameters": [
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Check"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

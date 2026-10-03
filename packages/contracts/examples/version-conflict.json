@@ -1,0 +1,8 @@
+{
+  "request_id": "request-demo",
+  "code": "VERSION_CONFLICT",
+  "message": "图基线已过期，请刷新候选",
+  "retryable": false,
+  "current_goal_version": 1,
+  "current_graph_version": 2
+}

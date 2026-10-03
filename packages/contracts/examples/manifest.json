@@ -1,0 +1,42 @@
+[
+  {
+    "file": "normal-graph.json",
+    "definition": "SkillGraph",
+    "expected_valid": true
+  },
+  {
+    "file": "expand-proposal.json",
+    "definition": "GraphPatch",
+    "expected_valid": true
+  },
+  {
+    "file": "self-report.json",
+    "definition": "LearnerEvent",
+    "expected_valid": true
+  },
+  {
+    "file": "source-missing.json",
+    "definition": "GraphPatch",
+    "expected_valid": true
+  },
+  {
+    "file": "version-conflict.json",
+    "definition": "ApiError",
+    "expected_valid": true
+  },
+  {
+    "file": "partial-check.json",
+    "definition": "LearnerEvent",
+    "expected_valid": true
+  },
+  {
+    "file": "invalid-relation.json",
+    "definition": "SkillGraph",
+    "expected_valid": false
+  },
+  {
+    "file": "algorithm-expand-result.json",
+    "definition": "AlgorithmResult",
+    "expected_valid": true
+  }
+]

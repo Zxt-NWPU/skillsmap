@@ -1,0 +1,57 @@
+{
+  "patch_id": "patch-demo",
+  "goal_id": "goal-demo",
+  "base_goal_version": 1,
+  "base_graph_version": 1,
+  "kind": "expand",
+  "status": "proposed",
+  "operations": [
+    {
+      "op": "add_node",
+      "value": {
+        "node_id": "node-new",
+        "title": "函数调用",
+        "description": "合成契约样例",
+        "kind": "detail",
+        "scope": {
+          "capability_id": null,
+          "coverage": [
+            "理解输入输出"
+          ],
+          "depth": "basic",
+          "context": "模拟演示"
+        },
+        "evidence_refs": []
+      }
+    },
+    {
+      "op": "add_edge",
+      "value": {
+        "edge_id": "edge-new",
+        "source_id": "node-goal",
+        "target_id": "node-new",
+        "relation": "composition",
+        "requirement": "required",
+        "prerequisite_group": null,
+        "evidence_refs": []
+      }
+    }
+  ],
+  "sources": [],
+  "source_versions": [],
+  "node_mappings": [],
+  "reason": "用户请求细分；合成样例",
+  "validation": {
+    "structural": "passed",
+    "semantic": "pending",
+    "issues": [
+      "待算法成员复核"
+    ]
+  },
+  "content_status": "mock",
+  "warnings": [
+    "尚不能用于真实算法验收"
+  ],
+  "orphaned_node_ids": [],
+  "created_at": "2026-10-03T10:00:00Z"
+}

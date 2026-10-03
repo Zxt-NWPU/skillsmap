@@ -1,4 +1,9 @@
-import { seedWorkspace, type Workspace, type Goal } from "../../features/skill-map/skill-graph";
+import {
+  seedWorkspace,
+  type Workspace,
+  type Goal,
+} from "../../features/skill-map/skill-graph";
+import { toContractPreview } from "../api/contract-adapter";
 const KEY = "skillsmap.prototype.v1";
 export function loadWorkspace(): {
   workspace: Workspace;
@@ -51,6 +56,7 @@ export function exportFile(workspace: Workspace, format: "json" | "markdown") {
       ? JSON.stringify(
           {
             prototype: true,
+            contract_preview: toContractPreview(goal),
             goal,
             events: workspace.events.filter((e) => e.goalId === goal.id),
           },

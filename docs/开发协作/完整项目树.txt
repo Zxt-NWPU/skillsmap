@@ -89,6 +89,7 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
 │   │   │   │   ├── api/
+│   │   │   │   │   ├── contract-adapter.ts
 │   │   │   │   │   ├── mock-service.ts
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── components/
@@ -144,6 +145,7 @@ skillsmap/
 │   │   │   │   ├── tree.png
 │   │   │   │   ├── tutor.png
 │   │   │   │   └── water-motion.png
+│   │   │   ├── contract-export.json
 │   │   │   ├── experience-results.json
 │   │   │   ├── refinement-results.json
 │   │   │   └── smoke-results.json
@@ -202,8 +204,11 @@ skillsmap/
 │   ├── 架构设计/
 │   │   ├── decisions/
 │   │   │   ├── 0001-frontend-prototype.md
+│   │   │   ├── 0002-contracts-and-business-transactions.md
 │   │   │   └── README.md
-│   │   └── README.md
+│   │   ├── README.md
+│   │   ├── 业务后端实施方案.md
+│   │   └── 接口契约与算法交接.md
 │   ├── 比赛材料/
 │   │   ├── 2026/
 │   │   │   ├── aic/
@@ -217,6 +222,7 @@ skillsmap/
 │   ├── 测试验收/
 │   │   ├── README.md
 │   │   ├── 前端原型验收记录.md
+│   │   ├── 契约与后端准备验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
 │   │   ├── C8_SkillMap完整选题设计.md
@@ -242,13 +248,25 @@ skillsmap/
 ├── packages/
 │   ├── contracts/
 │   │   ├── api/
+│   │   │   ├── contracts.ts
+│   │   │   ├── openapi.json
 │   │   │   └── README.md
 │   │   ├── events/
 │   │   │   └── README.md
 │   │   ├── examples/
-│   │   │   └── README.md
+│   │   │   ├── algorithm-expand-result.json
+│   │   │   ├── expand-proposal.json
+│   │   │   ├── invalid-relation.json
+│   │   │   ├── manifest.json
+│   │   │   ├── normal-graph.json
+│   │   │   ├── partial-check.json
+│   │   │   ├── README.md
+│   │   │   ├── self-report.json
+│   │   │   ├── source-missing.json
+│   │   │   └── version-conflict.json
 │   │   ├── schemas/
-│   │   │   └── README.md
+│   │   │   ├── README.md
+│   │   │   └── skillsmap.schema.json
 │   │   └── README.md
 │   └── README.md
 ├── runtime/
@@ -264,6 +282,7 @@ skillsmap/
 │   │   └── README.md
 │   ├── dev/
 │   │   ├── bootstrap_structure.py
+│   │   ├── generate_contract_types.py
 │   │   ├── README.md
 │   │   └── verify_structure.py
 │   ├── release/
@@ -271,7 +290,10 @@ skillsmap/
 │   └── README.md
 ├── tests/
 │   ├── contracts/
-│   │   └── README.md
+│   │   ├── contract_validation.py
+│   │   ├── README.md
+│   │   ├── requirements.txt
+│   │   └── test_contracts.py
 │   ├── e2e/
 │   │   └── README.md
 │   ├── integration/
