@@ -1,0 +1,309 @@
+{
+  "meta": {
+    "name": "SkillsMap · 技能星图",
+    "description": "面向目标驱动技能地图的三维设计 DNA。参考已观看的 BlueYard 旧站视频与 Particle Galaxy 的公开页面源码；精确色值、字体、组件尺寸和业务交互是本项目设计选择，不冒充从视频或源码逐项测量的原始参数。",
+    "source_references": [
+      {
+        "url": "https://particlegalaxy.webflow.io/",
+        "kind": "public HTML source inspected",
+        "evidence": "公开 HTML 标注 Original codepen by Foretoo；使用 Three.js 0.136.0、RawShaderMaterial、运行时 CanvasTexture、加法混合及 GPU 粒子旋转。其主要内容是星系效果组件，不是完整业务模板。",
+        "usage": "借鉴生成式星系、空间纵深和缓慢运动技术；本项目独立编写粒子几何与着色器，不导入整页 Webflow 代码、品牌资产或未确认授权的成品素材。"
+      },
+      {
+        "url": "https://codepen.io/foretoo/pen/zYjpYad",
+        "kind": "attribution discovered in reference source",
+        "evidence": "Particle Galaxy 页面元数据指向的原始作者来源；此 DNA 不声称已逐项验证该 Pen 的完整许可证块。",
+        "usage": "保留创意与技术参考来源；不是本项目业务 UI、图数据或素材来源。"
+      },
+      {
+        "url": "https://www.douyin.com/video/7226996134596627771",
+        "kind": "public video watched and frames inspected",
+        "evidence": "在浏览器观看约 64.64 秒的 BlueYard 旧站展示，并提取查看第 3、12、24、38、51、61 秒帧；可见深蓝紫粒子星系、环绕主题入口、镜头推进及粒子形态切换。当前 BlueYard 官网已改版，不能将现站当作视频中旧界面。此观察不构成精确颜色、字体或动画参数测量。",
+        "usage": "视觉方向参考；高级感通过留白、排版、空间粒子和克制交互表达，具体参数由 SkillsMap 自主定义。"
+      },
+      {
+        "path": "docs/设计阶段/SkillsMap产品设计理念.md",
+        "kind": "current product baseline v1.0 / 2026-10-03",
+        "evidence": "三类关系、多尺度技能地图、共享能力、领域树、外部资源、自查及可否决和退回的图修改。",
+        "usage": "产品行为唯一基线，优先于历史选题及纯装饰效果。"
+      }
+    ],
+    "created_at": "2026-10-03"
+  },
+  "design_system": {
+    "color": {
+      "palette_type": "analogous",
+      "primary": {
+        "hex": "#1239e8",
+        "role": "项目选择：星系深蓝、主操作与先修路线；不能作为小字号文字的唯一前景色。"
+      },
+      "secondary": {
+        "hex": "#a28fff",
+        "role": "项目选择：星云紫、发展与应用分支；辅以虚线和文字标识。"
+      },
+      "accent": {
+        "hex": "#66dfff",
+        "role": "项目选择：当前节点、聚焦环、键盘焦点和学习反馈的清亮高光。"
+      },
+      "neutral": {
+        "scale": {
+          "50": "#f0f4ff",
+          "100": "#d8dde8",
+          "200": "#bec7d7",
+          "300": "#a4aebf",
+          "400": "#788398",
+          "500": "#64718a",
+          "600": "#414d66",
+          "700": "#273149",
+          "800": "#111827",
+          "900": "#0b101b",
+          "950": "#050609"
+        },
+        "usage": "950、900、800、50、300、400 对应当前 tokens.css 的背景、面板、文字和辅助色，其余级别作为设计扩展值。主要正文保持浅色，较暗颜色用于次要标签和装饰。"
+      },
+      "semantic": {
+        "success": "#82e2bc",
+        "warning": "#f1c48c",
+        "error": "#ff969f",
+        "info": "#66dfff"
+      },
+      "surface": {
+        "background": "#050609",
+        "card": "#0b101be8",
+        "elevated": "#111827"
+      },
+      "contrast_strategy": "主体文字使用浅色且有稳定暗色衬底，功能区不直接叠在最亮粒子上。目标为正文 WCAG AA 4.5:1、较大文字和必要图形 3:1；低对比度蓝紫仅装饰。节点状态使用文字、图标与环样式，三类关系使用不同线形和图例，不能只靠颜色。"
+    },
+    "typography": {
+      "type_scale": {
+        "display": { "size": "clamp(38px, 4.4vw, 72px)", "weight": "400", "line_height": "1.08", "tracking": "-0.04em" },
+        "heading_1": { "size": "32px", "weight": "500", "line_height": "1.2", "tracking": "-0.025em" },
+        "heading_2": { "size": "24px", "weight": "500", "line_height": "1.35", "tracking": "-0.02em" },
+        "heading_3": { "size": "18px", "weight": "500", "line_height": "1.45", "tracking": "-0.01em" },
+        "body": { "size": "14px", "weight": "400", "line_height": "1.7", "tracking": "0" },
+        "body_small": { "size": "13px", "weight": "400", "line_height": "1.6", "tracking": "0" },
+        "caption": { "size": "12px", "weight": "400", "line_height": "1.5", "tracking": "0.01em" },
+        "overline": { "size": "10px", "weight": "400", "line_height": "1.4", "tracking": "0.15em" }
+      },
+      "font_families": {
+        "heading": "Inter, Microsoft YaHei, PingFang SC, system-ui, sans-serif",
+        "body": "Inter, Microsoft YaHei, PingFang SC, system-ui, sans-serif",
+        "mono": "IBM Plex Mono, SFMono-Regular, Consolas, monospace"
+      },
+      "font_style_notes": "字体是项目选择，未认定参考网站原字体。标题克制、低字重，正文保持中文可读性；等宽字体用于图坐标、编号和英文小标题。原型不下载或加载网络字体，优先使用本机已安装字体并采用系统回退；中文正文不增加大幅字距。"
+    },
+    "spacing": {
+      "base_unit": "4px",
+      "scale": ["4px", "8px", "12px", "16px", "20px", "24px", "32px", "40px", "48px", "64px", "80px"],
+      "content_density": "spacious map / comfortable functional panels",
+      "section_rhythm": "地图界面保留大面积负空间，导航外边距 24–40px；面板小节间隔 24px，项目内 8–12px；移动端外边距 16px。"
+    },
+    "layout": {
+      "grid_system": "全视口沉浸地图，语义 UI 叠层；桌面边缘导航、中央粒子星系、按需打开右侧详情；移动端底部抽屉。",
+      "max_content_width": "全景画布 100vw；文字说明 400px；功能侧栏 380–420px；对话框 560–680px。",
+      "columns": "桌面：左侧目标与领域导航 / 弹性地图 / 按需详情；移动端：单列地图与覆盖式抽屉。",
+      "gutter": "24px desktop / 16px mobile",
+      "breakpoints": { "compact": "640px", "tablet": "960px", "desktop": "1280px" },
+      "alignment_tendency": "mixed: edge-aligned typography with a radial spatial map"
+    },
+    "shape": {
+      "border_radius": { "small": "6px", "medium": "12px", "large": "20px", "pill": "999px" },
+      "border_usage": "功能边界使用 rgba(190, 199, 215, 0.16) 的 1px 线；焦点使用高对比度 2px 环；节点圆形，非节点按钮不滥用胶囊外观。",
+      "divider_style": "功能小节间用细水平线，地图关系单独定义为实线、细点线和虚线；不画满屏装饰网格。"
+    },
+    "elevation": {
+      "shadow_style": "soft diffused",
+      "levels": {
+        "low": "0 4px 16px rgba(0, 0, 0, 0.18)",
+        "medium": "0 16px 48px rgba(0, 0, 0, 0.35)",
+        "high": "0 24px 90px #0008"
+      },
+      "depth_cues": "星系倾角与粒子远近提供空间感；功能面板用稳定暗色、克制模糊、薄边线与遮挡关系；发光只用于星系和重要状态。"
+    },
+    "iconography": {
+      "style": "单色细线图标；节点状态包含勾、圆环、待补标志，先修线包含方向提示。",
+      "stroke_weight": "1.5px default / 2px active",
+      "size_scale": ["14px", "16px", "18px", "20px", "24px"],
+      "preferred_set": "lucide-react 线性图标与项目 SVG，保持统一描边；不引入外观不一致的表情图标。"
+    },
+    "motion": {
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "duration_scale": { "micro": "160ms", "normal": "320ms", "macro": "800ms" },
+      "entrance_pattern": "功能面板淡入并平移 8–16px；主题展开围绕原父节点锚点展开；镜头聚焦连续插值。",
+      "exit_pattern": "功能面板淡出，地图返回保持上一层关注节点；否决不改变图，退回保留能力记录并恢复结构。",
+      "philosophy": "cinematic for spatial discovery, minimal functional for reading; 减少动态效果偏好关闭持续旋转和长镜头运动，所有功能仍可操作。"
+    },
+    "components": {
+      "button_style": "暗色幽灵按钮为主，关键操作使用蓝色或浅色实底；文字和图标都提供可辨认状态；鼠标悬停小幅提亮，键盘焦点清晰可见。",
+      "input_style": "功能面板内深色 1px 描边输入框；目标入口支持自由文本，对话逐步澄清而非长问卷；包含标签、帮助文字和保留输入的错误反馈。",
+      "card_style": "地图概览不采用卡片堆叠；节点详情、AI 面板和变更预览使用暗色半透明玻璃；资源条目是有来源的紧凑列表。",
+      "navigation_pattern": "顶部产品标识与核心入口，边缘领域树和目标上下文，地图角落提供缩放、层级和返回；树切换与目标切换独立。",
+      "modal_style": "自由目标输入、澄清与局部修改对话框使用稳定暗底、轻模糊背景与关闭入口；管理焦点，Esc 返回触发控件。",
+      "list_style": "资源、路线与学习记录使用轻分隔线、编号和简短来源标签，不用重复大卡片；资源类型、平台、难度及质量依据分列呈现。",
+      "component_notes": "三类关系：先修为带方向的连续线，内部组成为较细点线，发展与应用为虚线；图例附中文名称。学习状态和检查证据独立，已学会不等于整主题已验证。节点具有稳定 ID，知识结构、能力证据、显示位置各自维护。局部演示 AI 与本机档案明确标注，避免误认真实模型与账号认证。"
+    }
+  },
+  "design_style": {
+    "aesthetic": {
+      "mood": ["安静", "深邃", "精确", "探索感", "克制"],
+      "visual_metaphor": "个人知识是一片不断生长的星系；主题是星团，知识点是恒星，路线是可追踪的轨道；装饰性粒子不等于实际知识节点。",
+      "era_influence": "当代生成艺术与精简科学可视化；以空间和排版表达质感，避免街机仪表盘堆叠。",
+      "genre": "immersive knowledge-map product with restrained editorial interface",
+      "personality_traits": ["好奇", "冷静", "可信", "尊重用户控制"],
+      "adjectives": ["通透", "疏朗", "蓝紫微光", "空间感", "可读"]
+    },
+    "visual_language": {
+      "complexity": "rich atmosphere / minimal chrome",
+      "ornamentation": "生成式粒子是主要装饰；其余仅保留细线、层级标识与状态环。",
+      "whitespace_usage": "大面积暗色负空间围绕星系和标题，节点标签有呼吸空间；详情内按阅读顺序分组。",
+      "visual_weight_distribution": "星系约占中心视觉权重，当前目标标题为第二焦点；其它控件沿边缘收敛。",
+      "focal_strategy": "single spatial focal element with progressive reveal",
+      "contrast_level": "高对比度功能文字与柔和粒子辉光并存。",
+      "texture_usage": "细颗粒星尘由实时粒子生成；不使用噪声贴图、照片背景或覆盖正文的纹理。"
+    },
+    "composition": {
+      "hierarchy_method": "空间隔离、字号、明度与层级显示共同组织。",
+      "balance_type": "radial map with asymmetric edge typography",
+      "flow_direction": "概览从当前目标进入主题，近景按先修路径与组成分支探索，应用分支向外延伸。",
+      "grouping_strategy": "同领域形成星团，目标界定范围；主题展开遵循父子锚点；共享能力的身份不随显示星团改变。",
+      "negative_space_role": "负空间作为图的可探索范围及功能边界，防止全屏元素持续竞争注意力。"
+    },
+    "imagery": {
+      "photo_treatment": "none; 原型不需要照片，避免为了装饰加入与学习无关的素材。",
+      "illustration_style": "程序生成的倾斜螺旋星系与可交互技能图。",
+      "graphic_elements": ["粒子星团", "技能节点环", "三类关系线", "当前目标定位", "细线操作图标"],
+      "pattern_usage": "分布式星尘，仅作为画布环境；不把随机粒子拟作可点击节点。",
+      "image_shape": "全视口程序生成背景，语义节点与功能面板独立叠层。"
+    },
+    "interaction_feel": {
+      "feedback_style": "节点选择有轮廓、标题与内容反馈；学会动作有短促点亮；变更先预览再接受。",
+      "hover_behavior": "功能按钮提亮、语义节点出现选择环；不使正文晃动，不用吸附光标妨碍指向。",
+      "transition_personality": "smooth glide with anchored graph changes",
+      "loading_style": "反馈实际操作与本地演示阶段，不编造搜索结果或真实 AI 生成进度；失败保留已有图及输入。",
+      "microinteraction_density": "低到中；持续动画仅用于装饰背景，文本和知识节点不持续闪烁。"
+    },
+    "brand_voice_in_ui": {
+      "tone": "友好、准确、尊重自主学习，不把不确定的能力判断表述为事实。",
+      "formality": "清晰中文为主，小量英文用于产品和坐标标识。",
+      "cta_style": "直接行动：创建目标、展开主题、查看资源、开始自查、接受修改、否决、退回。",
+      "empty_state_approach": "解释当前范围和下一步；允许自由提出目标与待补充内容；不把预置领域变成唯一入口。",
+      "error_tone": "说明当前失败点、保留了什么以及可执行的重试方式；不用泛化责备或伪造成功反馈。"
+    }
+  },
+  "visual_effects": {
+    "overview": {
+      "effect_intensity": "heavy-immersive",
+      "performance_tier": "heavy",
+      "fallback_strategy": "WebGL 不可用或上下文丢失时采用静态 Canvas 2D 星系，保留 SVG/HTML 技能节点；低并行度或移动设备降低粒子与像素比；减少动态偏好停止持续背景动画、聚焦直接到终态；隐藏页面暂停帧循环。具体性能以实际测量为准。",
+      "primary_technology": "WebGL/Three.js with independent GLSL, SVG and semantic HTML controls"
+    },
+    "background_effects": {
+      "type": "generative-art",
+      "description": "中心蓝紫螺旋星系、稀疏深空星点与轻微暗色渐变，维持中央场景纵深，不覆盖功能文字。",
+      "technology": "Three.js Points with static Canvas 2D fallback",
+      "params": {
+        "color_palette": ["#050609", "#497cff", "#a067ff", "#64cffe", "#4665d4", "#a9c4ed"],
+        "speed": "实际 shader 按半径设置约 0.004–0.013rad/s 旋转；暂停或减少动态偏好不推进时间项。",
+        "density": "按屏幕、设备与用户偏好设置可调粒子预算；远背景远低于主星系密度。",
+        "opacity": "单粒子低不透明度、中心叠加增强；正文区域通过暗底保证稳定可读。",
+        "blend_mode": "additive particles over a near-black background"
+      }
+    },
+    "particle_systems": {
+      "enabled": true,
+      "type": "custom spiral galaxy",
+      "description": "独立生成螺旋臂粒子和背景星点；可交互知识节点由 HTML/SVG 呈现，不用海量装饰粒子承载业务语义。",
+      "technology": "Three.js BufferGeometry / Points / custom ShaderMaterial",
+      "params": {
+        "count": "GalaxyCanvas.tsx 当前预算：普通桌面 57000 主星点 + 8400 尘雾点 + 1300 背景星点；移动端或 hardwareConcurrency ≤ 4 为 34000 主星点 + 4400 尘雾点，背景移动端 650、桌面 1300。Canvas 2D 回退使用 3400 静态星点。这些数值不构成帧率承诺。",
+        "shape": "radially fading point sprites",
+        "size_range": "主星点基准 0.7–4.3px，极少数高光 5–10px；尘雾点 14–50px，低不透明度形成柔光。shader 按像素比与缩放调整点大小。",
+        "movement_pattern": "缓慢轴向旋转与轻微角度响应，不作随机大幅漂移，不干扰知识节点点击。",
+        "color_behavior": "深蓝螺旋臂，青色中心与少量紫色外围；亮度和色混合来自独立程序生成。",
+        "interaction": "背景相机轻微指针视差；业务图支持拖动、缩放与选择；无鼠标排斥、粒子爆炸或强制自转拖拽。",
+        "spawn_area": "倾斜盘形星系与宽阔背景空间，重采样只在初始化或质量等级变化时发生。"
+      }
+    },
+    "3d_elements": {
+      "enabled": true,
+      "type": "scene-bg",
+      "description": "粒子盘提供三维环境；技能节点的交互与可访问文字仍由二维语义层维护。",
+      "technology": "Three.js",
+      "params": {
+        "renderer": "WebGLRenderer with alpha, restrained DPR and resize handling",
+        "lighting": "unlit particle emissive approximation; no realtime scene lights",
+        "camera": "正交相机观察倾斜星系，宽高比随容器更新；缩放、拖动与聚焦采用场景组位移和比例插值，避免自动大幅翻转。",
+        "materials": "independent ShaderMaterial with transparent additive point output",
+        "geometry": "independently generated spiral disk points and distant star field",
+        "post_processing": ["none; glow comes from point alpha and additive blending"],
+        "interaction_model": "指针轻视差与响应式镜头构图；语义图的聚焦、层级与键盘操作不依赖三维拾取。"
+      }
+    },
+    "shader_effects": {
+      "enabled": true,
+      "type": "custom-GLSL",
+      "description": "独立实现缩放相关点大小、低速旋转与点内径向衰减；参考技术路线但不复用原页面 shader 代码。",
+      "technology": "GLSL via Three.js ShaderMaterial",
+      "params": {
+        "uniforms": ["uTime", "uPixelRatio", "uScale", "uDust"],
+        "vertex_manipulation": "按独立星系布局、半径与缩放设置点位置和大小，时间项只作用于缓慢装饰运动。减少动态效果在帧循环层控制。",
+        "fragment_output": "通过 gl_PointCoord 到中心的距离产生柔和圆点和可控亮度，transparent additive output。",
+        "noise_type": "none; geometry uses seeded pseudo-random distribution rather than a noise texture",
+        "distortion": "none; no text deformation, fullscreen refraction or liquid distortion"
+      }
+    },
+    "scroll_effects": {
+      "parallax": { "enabled": false, "layers": "0", "depth_range": "none; pointer spatial depth only", "speed_curve": "none; this is a map workspace, not a scrolling landing page" },
+      "scroll_triggered_animations": { "enabled": false, "trigger_points": ["none"], "animation_type": "none", "scrub_behavior": "none" },
+      "scroll_morphing": { "enabled": false, "description": "不使用长页面滚动驱动场景变形；地图滚轮输入用于明确的缩放。" }
+    },
+    "text_effects": {
+      "type": "none",
+      "description": "标题和说明保持稳定可读，仅随所在面板短暂淡入；不使用逐字打字、故障闪烁或连续渐变文字。",
+      "technology": "semantic HTML / CSS",
+      "params": { "split_strategy": "none", "animation_per_unit": "none", "stagger": "0ms", "effect_style": "none" }
+    },
+    "cursor_effects": {
+      "enabled": false,
+      "type": "none",
+      "description": "使用系统光标；可拖动画布显示抓手，交互控件显示标准指针。",
+      "params": { "shape": "system cursor", "size": "system default", "blend_mode": "normal", "trail": "none", "interaction_zone": "none; no overlay captures controls" }
+    },
+    "image_effects": {
+      "type": "none",
+      "description": "原型没有必需的照片或视频素材，不引入图像扭曲效果。",
+      "technology": "none",
+      "params": { "filter_pipeline": ["none"], "hover_transform": "none", "reveal_animation": "none", "distortion_type": "none" }
+    },
+    "glassmorphism_neumorphism": {
+      "enabled": true,
+      "style": "glass",
+      "params": {
+        "blur_radius": "16px design target; disable blur when unsupported",
+        "transparency": "功能面板暗色底不透明度约 0.90–0.96，保留稳定文字对比度。",
+        "border_treatment": "1px rgba(190, 199, 215, 0.16)",
+        "shadow_type": "soft dark shadow, no bright neumorphic bevel",
+        "light_source_angle": "none; glass has a neutral border, not simulated directional embossing"
+      }
+    },
+    "canvas_drawings": {
+      "enabled": true,
+      "type": "static fallback galaxy",
+      "description": "主画布使用 WebGL，业务线条使用 SVG；WebGL 不可用时启用 Canvas 2D 静态粒子星系，只有缩放、拖动等状态过渡触发重绘。",
+      "technology": "CanvasRenderingContext2D fallback",
+      "params": { "draw_method": "seeded particle arcs and radial gradient", "animation_loop": "状态变化时重绘，不持续旋转", "color_scheme": "blue/violet on the same near-black background", "responsiveness": "容器尺寸与像素比变化更新回退画布，保留语义节点", "interaction": "与地图缩放和拖动同步，业务点击仍由 HTML 控件承担" }
+    },
+    "svg_animations": {
+      "enabled": true,
+      "type": "path-draw",
+      "description": "关系图用 SVG 表达三类线形、方向与选中路线；局部展开和高亮使用短暂透明度或线段过渡，不持续流动所有关系线。",
+      "params": {
+        "animation_method": "CSS transition / graph viewport transform",
+        "path_morphing": "none; semantic structure changes are explicit patches",
+        "stroke_animation": "局部新关系短暂淡入或描边展开；减少动态偏好立即呈现终态。",
+        "filter_effects": "仅选中路线允许克制柔光；正文和所有普通连线不使用重滤镜。"
+      }
+    },
+    "composite_notes": "本 JSON 区分证据和设计：已观看 BlueYard 旧站展示并查看六个时间点的视频帧；Particle Galaxy 的公开源码技术已读取，其 16384 星系点和 8192 背景点只是参考规模。SkillsMap 的当前粒子预算按 GalaxyCanvas.tsx 记录，颜色和动画 tokens 按 tokens.css 同步；业务布局、字体和交互是适配当前基线的设计决定。图结构、学习记录和能力证据独立保存，空间装饰位于最底层，语义节点和文字在稳定上层；玻璃仅用于任务面板。降低粒子、限制像素比、离屏暂停与减少动态效果优先于视觉强度；性能验收须记录实际节点规模和设备，不给出未经测试的帧率或生成耗时。"
+  }
+}

@@ -1,0 +1,27 @@
+:root {
+  color-scheme: dark;
+  --color-bg: #050609;
+  --color-surface: #0b101be8;
+  --color-elevated: #111827;
+  --color-primary: #1239e8;
+  --color-cyan: #66dfff;
+  --color-violet: #a28fff;
+  --color-green: #82e2bc;
+  --color-warning: #f1c48c;
+  --color-error: #ff969f;
+  --color-text: #f0f4ff;
+  --color-muted: #a4aebf;
+  --color-dim: #788398;
+  --color-line: #ffffff14;
+  --font-body: Inter, 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 24px 90px #0008;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --duration-micro: 160ms;
+  --duration-normal: 320ms;
+  --duration-macro: 800ms;
+}
