@@ -1,5 +1,7 @@
 # C8：SkillMap 技能树导航——兴趣技能自学路径图推理系统
 
+> 历史设计 v1.0，保留选题背景，不作为当前开发要求。当前 C8 设计见 [完整设计稿 v1.3.1](../算法设计/C8_SkillMap完整选题设计.md)，产品需求以 [SkillsMap产品设计理念](../设计阶段/SkillsMap产品设计理念.md) 为准。
+
 **技术主题：面向 AI 辅助技能学习的证据感知能力估计与主动诊断路径优化**
 
 版本：完整设计稿 v1.0 ｜ 日期：2026-10-02 ｜ 首个验证领域：前端网页制作
@@ -513,4 +515,4 @@ SkillMap 面向具有具体作品目标的自学者，将目标拆解为技能�
 6. [RPKT 论文页面](https://arxiv.org/abs/2508.11892)，2025：递归先修知识树参考。
 7. [roadmap.sh AI](https://roadmap.sh/ai/roadmap)：目标路线类产品参考。
 8. [React Flow](https://reactflow.dev/)、[Monaco Editor](https://github.com/microsoft/monaco-editor)、[FastAPI](https://fastapi.tiangolo.com/)：软件实现参考。
-9. 本地原始需求：[选题草案.md](D:/Code/AIC/选题草案.md)；算法补充：[C8算法增强方案.md](D:/Code/AIC/C8算法增强方案.md)。本稿是两者的完整整合设计，相关方法仍需按真实实验结果修订。
+9. 历史原始需求保存在同目录的 `选题草案(1).md`，原算法补充已合并到本历史稿；当前方案见 [新版完整设计](../算法设计/C8_SkillMap完整选题设计.md)。相关方法仍需按真实实验结果修订。
