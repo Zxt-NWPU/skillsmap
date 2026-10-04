@@ -1,0 +1,15 @@
+{
+  "config_version": "graph-revision-ranking-config-v2",
+  "method_version": "graph-evolution-rules-v2.0.0",
+  "hard_constraints_before_ranking": true,
+  "provider_self_reported_claim_checks_are_trusted": false,
+  "provider_materials_are_explicit_input_only": true,
+  "separate_caller_review_required_for_semantic_pass": true,
+  "maximum_any_group_combinations": 4096,
+  "ranking_weights": {
+    "target_coverage": 2.0,
+    "unverified_operation": -0.5,
+    "unrelated_change": -0.25
+  },
+  "notes": "Proxy ranking only; these weights do not estimate learning gain and must be tuned on validation data before research evaluation."
+}

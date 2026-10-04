@@ -1,0 +1,144 @@
+{
+  "config_version": "frontend-fixed-checks-v2",
+  "domain": "html-css-javascript-basics",
+  "grading_mode": "deterministic",
+  "evaluation_boundary": "fixed authored examples and rules only; no user code is executed",
+  "checks": [
+    {
+      "check_id": "check-js-select-id",
+      "scope": {"capability_id": "web-js-dom-selection", "coverage": ["select-element-by-id"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "已知页面中有 <button id=\"save\">。写出一行 JavaScript，选中这个按钮并保存到变量 button。",
+      "choices": [],
+      "rubric_version": "selector-v2",
+      "correct_answer": "const button = document.querySelector(\"#save\");",
+      "criteria": [{"coverage": "select-element-by-id", "grammar": "js_dom_lookup", "variable": "button", "forms": [{"method": "querySelector", "argument": "#save"}, {"method": "getElementById", "argument": "save"}]}],
+      "typical_error": "document.querySelector(\"save\")（缺少 ID 选择器的 #）。"
+    },
+    {
+      "check_id": "check-js-select-class",
+      "scope": {"capability_id": "web-js-dom-selection", "coverage": ["select-element-by-class"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "已知页面中有 class=\"card\" 的元素。写出一行 JavaScript，选中第一个这样的元素并保存到变量 card。",
+      "choices": [],
+      "rubric_version": "selector-v2",
+      "correct_answer": "const card = document.querySelector(\".card\");",
+      "criteria": [{"coverage": "select-element-by-class", "grammar": "js_dom_lookup", "variable": "card", "forms": [{"method": "querySelector", "argument": ".card"}]}],
+      "typical_error": "document.querySelector(\"card\")（缺少 class 选择器的 .）。"
+    },
+    {
+      "check_id": "check-js-click-listener",
+      "scope": {"capability_id": "web-js-events", "coverage": ["bind-click-event"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "变量 button 已经指向一个按钮，函数 handleClick 已定义。写出一行代码，让点击按钮时调用该函数。",
+      "choices": [],
+      "rubric_version": "events-v2",
+      "correct_answer": "button.addEventListener(\"click\", handleClick);",
+      "criteria": [{"coverage": "bind-click-event", "grammar": "js_click_binding", "receiver": "button", "handler": "handleClick"}],
+      "typical_error": "button.onclick = handleClick()（绑定时就调用了函数）。"
+    },
+    {
+      "check_id": "check-js-form-prevent-default",
+      "scope": {"capability_id": "web-js-events", "coverage": ["prevent-default-form-submit"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "在 form 的 submit 事件处理函数中，写出阻止浏览器默认提交/刷新的一行代码。",
+      "choices": [],
+      "rubric_version": "events-v2",
+      "correct_answer": "event.preventDefault();",
+      "criteria": [{"coverage": "prevent-default-form-submit", "grammar": "js_prevent_default"}],
+      "typical_error": "event.stopPropagation()（阻止冒泡不等于阻止表单默认提交）。"
+    },
+    {
+      "check_id": "check-js-null-guard",
+      "scope": {"capability_id": "web-js-conditionals", "coverage": ["guard-null-element"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "变量 input 可能是 null。写出一个条件判断：当 input 为 null 时立即 return。",
+      "choices": [],
+      "rubric_version": "condition-v2",
+      "correct_answer": "if (input === null) return;",
+      "criteria": [{"coverage": "guard-null-element", "grammar": "js_null_guard"}],
+      "typical_error": "if (input) return;（判断方向相反）。"
+    },
+    {
+      "check_id": "check-js-empty-value",
+      "scope": {"capability_id": "web-js-conditionals", "coverage": ["detect-empty-input"], "depth": "basic", "context": "HTML/CSS/JavaScript basic check"},
+      "question": "写出条件表达式，判断 input.value 去掉首尾空白后是否为空字符串。",
+      "choices": [],
+      "rubric_version": "condition-v2",
+      "correct_answer": "input.value.trim() === \"\"",
+      "criteria": [{"coverage": "detect-empty-input", "grammar": "js_empty_value"}],
+      "typical_error": "input.value === \"\"（只判断空串，没有处理纯空格输入）。"
+    },
+    {
+      "check_id": "check-js-submit-composite",
+      "scope": {"capability_id": "web-form-validation", "coverage": ["bind-submit-event", "prevent-default-submit", "reject-empty-trimmed-value"], "depth": "application", "context": "HTML/CSS/JavaScript compound check"},
+      "question": "变量 form、input 已存在。写一个简短 submit 处理片段：绑定 submit 事件、阻止默认提交，并在 input 去空格后为空时提前 return。",
+      "choices": [],
+      "rubric_version": "form-composite-v2",
+      "correct_answer": "form.addEventListener(\"submit\", (event) => { event.preventDefault(); if (input.value.trim() === \"\") return; });",
+      "criteria": [
+        {"coverage": "bind-submit-event", "grammar": "js_submit_binding"},
+        {"coverage": "prevent-default-submit", "grammar": "js_submit_prevent_default"},
+        {"coverage": "reject-empty-trimmed-value", "grammar": "js_submit_validation"}
+      ],
+      "typical_error": "只绑定 submit 事件但没有空值条件，或有条件判断却没有阻止默认提交。"
+    },
+    {
+      "check_id": "check-css-flex-display",
+      "scope": {"capability_id": "web-css-flex", "coverage": ["enable-flex-container"], "depth": "basic", "context": "HTML/CSS basic check"},
+      "question": "写出一条 CSS 声明，让容器启用 Flex 布局。",
+      "choices": [],
+      "rubric_version": "flex-v2",
+      "correct_answer": "display: flex;",
+      "criteria": [{"coverage": "enable-flex-container", "grammar": "css_declaration", "property": "display", "accepted_values": ["flex"]}],
+      "typical_error": "display: grid;（启用了另一种布局模式）。"
+    },
+    {
+      "check_id": "check-css-flex-center",
+      "scope": {"capability_id": "web-css-flex", "coverage": ["center-items-with-flex"], "depth": "basic", "context": "HTML/CSS basic check"},
+      "question": "容器已是 Flex 布局。分别写出沿主轴和交叉轴居中子项的两条 CSS 声明。",
+      "choices": [],
+      "rubric_version": "flex-v2",
+      "correct_answer": "justify-content: center; align-items: center;",
+      "criteria": [{"coverage": "center-items-with-flex", "grammar": "css_flex_center"}],
+      "typical_error": "只写 justify-content，没有处理交叉轴。"
+    },
+    {
+      "check_id": "check-css-grid-columns",
+      "scope": {"capability_id": "web-css-grid", "coverage": ["define-two-grid-columns"], "depth": "basic", "context": "HTML/CSS basic check"},
+      "question": "写出一条 CSS 声明，把 grid 容器设置为两列等宽布局。",
+      "choices": [],
+      "rubric_version": "grid-v2",
+      "correct_answer": "grid-template-columns: 1fr 1fr;",
+      "criteria": [{"coverage": "define-two-grid-columns", "grammar": "css_grid_columns"}],
+      "typical_error": "grid-template-columns: 2fr;（只有一列）。"
+    },
+    {
+      "check_id": "check-css-grid-gap",
+      "scope": {"capability_id": "web-css-grid", "coverage": ["set-grid-gap"], "depth": "basic", "context": "HTML/CSS basic check"},
+      "question": "写出一条 CSS 声明，为 grid 行列之间设置 12px 间距。",
+      "choices": [],
+      "rubric_version": "grid-v2",
+      "correct_answer": "gap: 12px;",
+      "criteria": [{"coverage": "set-grid-gap", "grammar": "css_declaration", "properties": ["gap", "grid-gap"], "accepted_values": ["12px"]}],
+      "typical_error": "padding: 12px;（改变的是容器内边距）。"
+    },
+    {
+      "check_id": "check-css-media-query",
+      "scope": {"capability_id": "web-css-responsive", "coverage": ["write-width-media-query"], "depth": "basic", "context": "HTML/CSS basic check"},
+      "question": "写一个媒体查询：视口宽度不超过 600px 时，把 .layout 设置为单列 grid。",
+      "choices": [],
+      "rubric_version": "responsive-v2",
+      "correct_answer": "@media (max-width: 600px) { .layout { grid-template-columns: 1fr; } }",
+      "criteria": [{"coverage": "write-width-media-query", "grammar": "css_media_query"}],
+      "typical_error": "@media (min-width: 600px)（方向相反，会在较宽屏幕触发）。"
+    }
+  ],
+  "diagnostic_sets": {
+    "button-no-response": [
+      {"check_id": "check-js-select-id", "cause": "wrong_element_selector", "rationale": "先核对目标元素是否被选中；不推断事件逻辑。", "minutes": 1},
+      {"check_id": "check-js-click-listener", "cause": "missing_or_wrong_event_binding", "rationale": "使用已给定的 button 和 handler 隔离点击监听。", "minutes": 1},
+      {"check_id": "check-js-empty-value", "cause": "conditional_or_validation_logic_exits_early", "rationale": "单独检查条件判断，区分校验分支提前退出。", "minutes": 1}
+    ],
+    "form-submit-fails": [
+      {"check_id": "check-js-select-id", "cause": "wrong_element_selector", "rationale": "先核对表单控件选择是否正确。", "minutes": 1},
+      {"check_id": "check-js-form-prevent-default", "cause": "default_submit_behavior", "rationale": "检查是否处理浏览器默认提交行为。", "minutes": 1},
+      {"check_id": "check-js-submit-composite", "cause": "binding_or_validation_interaction", "rationale": "复核提交绑定和空值校验的组合；复合失败不会拆解为每项都不会。", "minutes": 2}
+    ]
+  }
+}

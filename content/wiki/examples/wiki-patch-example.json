@@ -1,0 +1,14 @@
+{
+  "source_kind": "hand_written_simulated",
+  "synthetic": true,
+  "review_status": "pending_expert_review",
+  "description": "Illustrative private Wiki proposal; not a real learner record, and not an accepted memory.",
+  "input": {
+    "base_wiki_version": 4,
+    "authorization_context": {"can_write_private_wiki": true, "private_wiki_owner_id": "simulated-user-a", "authorized_event_owner_id": "simulated-user-a"},
+    "events": [{"event_id": "simulated-event-1", "kind": "assessment", "scope": {"coverage": ["DOM query selection"], "depth": "basic"}, "assessment": {"result": "passed", "independence": "independent"}}],
+    "knowledge_sources": [],
+    "candidates": [{"candidate_id": "candidate-1", "claim_type": "event_summary", "visibility": "private", "owner_id": "simulated-user-a", "event_refs": ["simulated-event-1"], "source_refs": []}]
+  },
+  "expected_constraints": ["The output describes only the recorded event and its exact coverage.", "No raw note is copied.", "The change stays private and proposed until the business layer accepts it."]
+}

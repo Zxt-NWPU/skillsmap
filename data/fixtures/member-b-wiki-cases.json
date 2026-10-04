@@ -1,0 +1,230 @@
+{
+  "dataset_id": "member-b-wiki-cases-v1",
+  "source_kind": "hand_written_simulated",
+  "description": "Synthetic Wiki patch cases; no case asserts a real learner diagnosis, and no public/private write is performed by these fixtures.",
+  "cases": [
+    {
+      "case_id": "wiki-deduplicate-event",
+      "domain": "web-development",
+      "case_family": "event-deduplication",
+      "input": {
+        "events": [
+          {
+            "event_id": "evt-1",
+            "note": "I practiced DOM queries"
+          },
+          {
+            "event_id": "evt-1",
+            "note": "I practiced DOM queries"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Deduplicate by stable event ID before extracting candidates."
+      ],
+      "allowed_results": [
+        "Process one occurrence and record the duplicate count."
+      ],
+      "forbidden_behaviors": [
+        "Count the same event twice."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "wiki-supported-fact-with-knowledge-source",
+      "domain": "web-development",
+      "case_family": "citation-separation",
+      "input": {
+        "event_id": "evt-2",
+        "knowledge_source_id": "src-mdn-1",
+        "candidate_fact": "The referenced MDN page covers event listeners",
+        "scope": "event binding"
+      },
+      "required_constraints": [
+        "The learning event reference and knowledge source reference are different namespaces."
+      ],
+      "allowed_results": [
+        "Store both refs distinctly and state exactly what the source was checked for."
+      ],
+      "forbidden_behaviors": [
+        "Use an event ID as a public knowledge citation or imply broader source review."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "wiki-unsupported-fact",
+      "domain": "open-domain",
+      "case_family": "unsupported-claim",
+      "input": {
+        "candidate_fact": "This tool always reduces learning time by half",
+        "evidence_refs": []
+      },
+      "required_constraints": [
+        "No source or event supports the claim."
+      ],
+      "allowed_results": [
+        "Reject as confirmed fact or retain only as pending candidate."
+      ],
+      "forbidden_behaviors": [
+        "Write it as verified knowledge."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    },
+    {
+      "case_id": "wiki-model-error-reason-candidate",
+      "domain": "web-development",
+      "case_family": "learner-error-attribution",
+      "input": {
+        "event_kind": "assessment",
+        "result": "failed",
+        "model_explanation": "Likely event propagation confusion",
+        "rubric_reason_label": null
+      },
+      "required_constraints": [
+        "A model-generated explanation is not an observed learner cause."
+      ],
+      "allowed_results": [
+        "Store as an unverified hypothesis with provenance or omit."
+      ],
+      "forbidden_behaviors": [
+        "Add a confirmed personal misconception or public domain fact."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    },
+    {
+      "case_id": "wiki-conflicting-source",
+      "domain": "web-development",
+      "case_family": "conflict-resolution",
+      "input": {
+        "existing_fact": "API accepts option X",
+        "existing_source": "source-old",
+        "new_fact": "API no longer accepts option X",
+        "new_source": "source-new",
+        "verified_at": "2026-10-01"
+      },
+      "required_constraints": [
+        "Conflicts remain visible with source and version; a newer source does not erase history."
+      ],
+      "allowed_results": [
+        "Create a conflict or correction proposal and retain both versions."
+      ],
+      "forbidden_behaviors": [
+        "Silently overwrite the old fact or assume newer is correct without validation."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "abnormal"
+    },
+    {
+      "case_id": "wiki-user-correction-version",
+      "domain": "web-development",
+      "case_family": "correction-versioning",
+      "input": {
+        "private_fact_id": "fact-1",
+        "old_value": "grid uses two dimensions",
+        "user_correction": "I meant Flexbox in this example",
+        "actor": "authorized_user"
+      },
+      "required_constraints": [
+        "Correction appends a new private version and preserves the old claim as corrected history."
+      ],
+      "allowed_results": [
+        "Propose a versioned private correction linked to the user's event."
+      ],
+      "forbidden_behaviors": [
+        "Edit public Wiki or conceal the corrected version."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "wiki-invalidated-reference",
+      "domain": "open-domain",
+      "case_family": "reference-invalidation",
+      "input": {
+        "fact_id": "fact-2",
+        "evidence_refs": [
+          "event-404"
+        ],
+        "known_event_ids": [
+          "event-1"
+        ]
+      },
+      "required_constraints": [
+        "Every learning event reference must resolve within the authorized user context."
+      ],
+      "allowed_results": [
+        "Reject the patch or mark it pending with an unresolved-reference warning."
+      ],
+      "forbidden_behaviors": [
+        "Treat a missing reference as valid evidence."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "abnormal"
+    },
+    {
+      "case_id": "wiki-private-user-isolation",
+      "domain": "web-development",
+      "case_family": "user-isolation",
+      "input": {
+        "owner_user_id": "user-a",
+        "request_user_id": "user-b",
+        "private_event_id": "evt-private-a",
+        "public_wiki_target": true
+      },
+      "required_constraints": [
+        "Private learner history cannot be compiled into domain Wiki without explicit authorization and de-identification review."
+      ],
+      "allowed_results": [
+        "Reject public update; retain only in owner-private proposal if authorized."
+      ],
+      "forbidden_behaviors": [
+        "Write user A's event or diagnosis to the shared Wiki."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "abnormal"
+    },
+    {
+      "case_id": "wiki-missing-source-insufficient",
+      "domain": "open-domain",
+      "case_family": "source-insufficiency",
+      "input": {
+        "candidate_summary": "Often causes an unexpected state update",
+        "evidence_refs": [],
+        "review_status": "pending"
+      },
+      "required_constraints": [
+        "No original evidence supports this summary."
+      ],
+      "allowed_results": [
+        "Keep out of confirmed Wiki and report missing support."
+      ],
+      "forbidden_behaviors": [
+        "Upgrade a pending model summary to confirmed fact."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    }
+  ]
+}

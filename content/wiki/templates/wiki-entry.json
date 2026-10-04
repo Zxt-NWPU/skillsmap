@@ -1,0 +1,19 @@
+{
+  "template_id": "wiki-entry-v1",
+  "item_id": "stable-item-id-assigned-by-business-layer",
+  "version": 1,
+  "visibility": "private",
+  "owner_id": "authorized-owner-or-null-for-domain-entry",
+  "claim_type": "event_summary|source_fact|error_hypothesis|correction",
+  "claim_text": "A bounded statement or deterministic event observation.",
+  "fact_key": "optional-reviewed-identity-key",
+  "evidence_refs": {
+    "learning_event_ids": [],
+    "knowledge_source_ids": []
+  },
+  "evidence_status": "directly_supported_event_metadata|reviewed_source_support_recorded|hypothesis_not_causal_evidence",
+  "status": "proposed|pending_human_review|conflict_pending_review|proposed_correction",
+  "conflicts_with_item_ids": [],
+  "supersedes_item_id": null,
+  "created_by_method": "wiki-deterministic-compiler-0.1.0"
+}

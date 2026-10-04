@@ -1,0 +1,104 @@
+{
+  "dataset_id": "member-b-resource-seed-v1",
+  "source_kind": "public_source_metadata",
+  "checked_at": "2026-10-04T14:31:07+08:00",
+  "description": "A small real-link seed for offline ranker tests. Access was opened on the stated date; content review is partial and is not a quality rating.",
+  "resources": [
+    {
+      "resource": {
+        "resource_id": "mdn-learn-web-development",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+        "type": "article",
+        "platform": "MDN Web Docs",
+        "title": "Learn web development",
+        "difficulty": "beginner",
+        "quality_basis": ["Official MDN learning area; landing page describes structured tutorials, core modules, and skill checks. Full curriculum content not reviewed."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["web-html", "web-css", "web-js"], "scope_terms": ["HTML", "CSS", "JavaScript", "web development"], "required_foundation_node_ids": []},
+      "content_review_status": "partial_review",
+      "content_review_scope": "Landing page and linked learning-area overview; no full tutorial sequence review."
+    },
+    {
+      "resource": {
+        "resource_id": "mdn-basic-html-syntax",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax",
+        "type": "article",
+        "platform": "MDN Web Docs",
+        "title": "Basic HTML syntax",
+        "difficulty": "beginner",
+        "quality_basis": ["Official MDN tutorial page states its learning outcomes: element syntax, document structure, void elements, and nesting. Full exercises not independently tested."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["web-html"], "scope_terms": ["HTML syntax", "HTML elements", "document structure"], "required_foundation_node_ids": []},
+      "content_review_status": "partial_review",
+      "content_review_scope": "Page summary and stated learning outcomes; not a full lesson or exercise audit."
+    },
+    {
+      "resource": {
+        "resource_id": "mdn-what-is-css",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/What_is_CSS",
+        "type": "article",
+        "platform": "MDN Web Docs",
+        "title": "What is CSS?",
+        "difficulty": "beginner",
+        "quality_basis": ["Official MDN introductory page describes CSS purpose, syntax, and its relationship to HTML; page prerequisites mention HTML familiarity."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["web-css"], "scope_terms": ["CSS", "styling", "HTML"], "required_foundation_node_ids": ["web-html"]},
+      "content_review_status": "partial_review",
+      "content_review_scope": "Page summary, outcomes, and stated prerequisites; not a full page accessibility review."
+    },
+    {
+      "resource": {
+        "resource_id": "mdn-javascript-guide",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+        "type": "article",
+        "platform": "MDN Web Docs",
+        "title": "JavaScript",
+        "difficulty": "unknown",
+        "quality_basis": ["Official MDN language landing page distinguishes ECMAScript language material from browser APIs and links beginner tutorials; the full guide was not reviewed."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["web-js"], "scope_terms": ["JavaScript", "language fundamentals", "browser APIs"], "required_foundation_node_ids": []},
+      "content_review_status": "partial_review",
+      "content_review_scope": "Landing page distinction and linked tutorial headings; no complete article or browser compatibility audit."
+    },
+    {
+      "resource": {
+        "resource_id": "python-tutorial",
+        "url": "https://docs.python.org/3/tutorial/",
+        "type": "article",
+        "platform": "Python Documentation",
+        "title": "The Python Tutorial",
+        "difficulty": "unknown",
+        "quality_basis": ["Official Python documentation tutorial; only the current page title and publisher were checked in this run."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["python-basics"], "scope_terms": ["Python", "programming tutorial"], "required_foundation_node_ids": []},
+      "content_review_status": "minimal_review",
+      "content_review_scope": "Publisher and page title only; lesson structure and difficulty were not reviewed."
+    },
+    {
+      "resource": {
+        "resource_id": "react-learn",
+        "url": "https://react.dev/learn",
+        "type": "article",
+        "platform": "React Documentation",
+        "title": "Quick Start – React",
+        "difficulty": "unknown",
+        "quality_basis": ["Official React documentation learning entry; page was reachable, but full lesson content and prerequisites were not reviewed."],
+        "verification_status": "reachable",
+        "checked_at": "2026-10-04T14:31:07+08:00"
+      },
+      "match_context": {"node_ids": ["web-react"], "scope_terms": ["React", "components", "state"], "required_foundation_node_ids": ["web-html", "web-css", "web-js"]},
+      "content_review_status": "minimal_review",
+      "content_review_scope": "Title and page accessibility only; lesson coverage and prerequisites were not audited."
+    }
+  ]
+}

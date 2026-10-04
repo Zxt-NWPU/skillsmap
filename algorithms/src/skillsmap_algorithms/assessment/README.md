@@ -1,5 +1,28 @@
-# algorithms/src/skillsmap_algorithms/assessment
+# assessment
 
-检查题生成、选择、答案评价及诊断。
+Fixed-rule frontend checks, schema-shaped `AssessmentOutcome` values and
+rule-backed diagnostic candidates for REQ-011 and REQ-012. Check definitions
+and private scoring patterns live in `algorithms/configs/assessment-frontend.json`.
 
-目录与命名规则以 [项目结构与命名规范](../../../../docs/开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
+## Entry points
+
+```python
+from skillsmap_algorithms.assessment import get_public_checks, grade_answer, propose_checks
+
+public_checks = get_public_checks()  # answer keys and rubrics are stripped
+outcome = grade_answer({"check": check, "answer": answer_request,
+                        "trusted_observation": trusted_server_observation})
+candidates = propose_checks({"issue_id": "button-no-response", "goal_ids": ["goal-1"]})
+```
+
+`grade_answer` returns exactly the fields defined by `AssessmentOutcome`. A
+partial compound response is `inconclusive`; the current contract has no
+criterion-level result field. `help_used=none_reported` is not trusted telemetry.
+Code submissions are parsed with a controlled JS/CSS grammar and never executed.
+CSS dimensions, function names, at-keywords and class selectors retain token
+boundaries: `12 px`, `f lex`, `repeat (2, 1fr)` and `@ media` cannot be joined
+into valid code. Unsupported syntax stays inconclusive rather than verified.
+
+`propose_checks` is an internal candidate generator. It does not decide whether
+to invite a check or add one to a learning route. See
+[`能力记忆与检查算法交接.md`](../../../../docs/算法设计/能力记忆与检查算法交接.md).

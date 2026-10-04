@@ -1,0 +1,2774 @@
+{
+  "dataset_id": "member-b-graph-cases-v2",
+  "source_kind": "hand_written_simulated",
+  "description": "Executable repo-authored synthetic graph fixtures with adapter inputs, structured candidates and expected outcomes. Not domain ground truth; expert review is pending.",
+  "generation_replay_cases": [
+    {
+      "case_id": "generation-provider-replay-explicit-material",
+      "synthetic": true,
+      "provider_kind": "mock_replay",
+      "algorithm_input": {
+        "task": "generate",
+        "goal": {
+          "goal_id": "goal-generation",
+          "goal_version": 1,
+          "spec": {
+            "title": "构建 CSV 数据概览",
+            "domain": "open-domain",
+            "purpose": "学习并完成：构建 CSV 数据概览",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "读取 CSV",
+                "展示统计概览"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          },
+          "status": "draft",
+          "confirmed_at": null,
+          "graph_version": 0
+        },
+        "graph": null,
+        "instruction": "Build only a candidate that can be checked against these supplied materials."
+      },
+      "provider_response": {
+        "nodes": [
+          {
+            "node_id": "n-csv",
+            "title": "读取 CSV",
+            "description": "合成测试节点：读取 CSV",
+            "kind": "foundation",
+            "scope": {
+              "capability_id": null,
+              "coverage": [
+                "CSV input"
+              ],
+              "depth": "basic",
+              "context": "data analysis"
+            },
+            "evidence_refs": []
+          },
+          {
+            "node_id": "n-summary",
+            "title": "展示统计概览",
+            "description": "合成测试节点：展示统计概览",
+            "kind": "topic",
+            "scope": {
+              "capability_id": null,
+              "coverage": [
+                "summary statistics"
+              ],
+              "depth": "basic",
+              "context": "data analysis"
+            },
+            "evidence_refs": []
+          }
+        ],
+        "edges": [
+          {
+            "edge_id": "e-csv-summary",
+            "source_id": "n-csv",
+            "target_id": "n-summary",
+            "relation": "prerequisite",
+            "requirement": "required",
+            "prerequisite_group": null,
+            "evidence_refs": []
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "mock-material-1",
+            "url": "https://example.test/material",
+            "title": "离线模拟资料",
+            "verification_status": "unverified",
+            "checked_at": null
+          }
+        ],
+        "claim_checks": [
+          {
+            "claim_id": "edge:e-csv-summary",
+            "status": "supported",
+            "source_ids": [
+              "mock-material-1"
+            ],
+            "basis": "model assertion that fixture supports the edge"
+          }
+        ],
+        "is_test_fixture": true,
+        "reason": "Replay fixture; not a domain recommendation."
+      },
+      "expected": {
+        "content_status": "mock",
+        "structural": "passed",
+        "semantic": "pending",
+        "provider_claim_is_trusted": false
+      },
+      "provider_materials": [
+        {
+          "source_ref": {
+            "source_id": "mock-material-1",
+            "url": "https://example.test/material",
+            "title": "离线模拟资料",
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "text": "SIMULATED fixture text only; it is not a real source and supports no domain claim."
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "graph-same-title-different-meaning",
+      "case_family": "identity-ambiguity",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "理解浏览器与历史事件",
+            "domain": "open-domain",
+            "purpose": "学习并完成：理解浏览器与历史事件",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "理解浏览器与历史事件",
+              "description": "合成测试节点：理解浏览器与历史事件",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "理解浏览器与历史事件"
+                ],
+                "depth": "basic",
+                "context": "synthetic graph"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-web-event",
+              "title": "事件",
+              "description": "合成测试节点：事件",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "DOM event binding"
+                ],
+                "depth": "basic",
+                "context": "Browser JavaScript"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-history-event",
+              "title": "事件",
+              "description": "合成测试节点：事件",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "historical event analysis"
+                ],
+                "depth": "basic",
+                "context": "History"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-web",
+              "source_id": "n-goal",
+              "target_id": "n-web-event",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-goal-history",
+              "source_id": "n-goal",
+              "target_id": "n-history-event",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "remove_edge",
+            "edge_id": "e-goal-history"
+          },
+          {
+            "op": "remove_node",
+            "node_id": "n-history-event"
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [
+          {
+            "old_goal_id": "goal-case",
+            "old_node_id": "n-history-event",
+            "new_node_id": "n-web-event",
+            "relation": "equivalent",
+            "transfer_policy": "no_automatic_transfer"
+          }
+        ],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": "failed",
+        "pending_review_claims": 0,
+        "distinct_identity_pairs": [
+          {
+            "left_node_id": "n-web-event",
+            "right_node_id": "n-history-event",
+            "relation": "different"
+          }
+        ],
+        "allowed_touched_node_ids": null,
+        "notes": "Expected false merge; identity must use scope, not title."
+      },
+      "domain": "open-domain",
+      "case_type": "abnormal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "理解浏览器与历史事件",
+            "domain": "open-domain",
+            "purpose": "学习并完成：理解浏览器与历史事件",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "理解浏览器与历史事件",
+              "description": "合成测试节点：理解浏览器与历史事件",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "理解浏览器与历史事件"
+                ],
+                "depth": "basic",
+                "context": "synthetic graph"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-web-event",
+              "title": "事件",
+              "description": "合成测试节点：事件",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "DOM event binding"
+                ],
+                "depth": "basic",
+                "context": "Browser JavaScript"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-history-event",
+              "title": "事件",
+              "description": "合成测试节点：事件",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "historical event analysis"
+                ],
+                "depth": "basic",
+                "context": "History"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-web",
+              "source_id": "n-goal",
+              "target_id": "n-web-event",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-goal-history",
+              "source_id": "n-goal",
+              "target_id": "n-history-event",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Expected false merge; identity must use scope, not title."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-equivalent-alias",
+      "case_family": "identity-alias",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "用 JavaScript 操作页面",
+            "domain": "web-development",
+            "purpose": "学习并完成：用 JavaScript 操作页面",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "用 JavaScript 操作页面",
+              "description": "合成测试节点：用 JavaScript 操作页面",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "用 JavaScript 操作页面"
+                ],
+                "depth": "basic",
+                "context": "synthetic graph"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-js",
+              "title": "JS",
+              "description": "合成测试节点：JS",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "JavaScript syntax"
+                ],
+                "depth": "basic",
+                "context": "Browser scripting"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-js",
+              "source_id": "n-goal",
+              "target_id": "n-js",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "update_node",
+            "value": {
+              "node_id": "n-js",
+              "title": "JavaScript",
+              "description": "合成测试节点：JavaScript",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "JavaScript syntax"
+                ],
+                "depth": "basic",
+                "context": "Browser scripting"
+              },
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": null,
+        "pending_review_claims": 1,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": [
+          "n-js"
+        ],
+        "notes": "Alias canonicalization is a candidate identity hint, not source verification."
+      },
+      "domain": "web-development",
+      "case_type": "normal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "用 JavaScript 操作页面",
+            "domain": "web-development",
+            "purpose": "学习并完成：用 JavaScript 操作页面",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "用 JavaScript 操作页面",
+              "description": "合成测试节点：用 JavaScript 操作页面",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "用 JavaScript 操作页面"
+                ],
+                "depth": "basic",
+                "context": "synthetic graph"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-js",
+              "title": "JS",
+              "description": "合成测试节点：JS",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "JavaScript syntax"
+                ],
+                "depth": "basic",
+                "context": "Browser scripting"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-js",
+              "source_id": "n-goal",
+              "target_id": "n-js",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Alias canonicalization is a candidate identity hint, not source verification."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-parent-child-not-equivalent",
+      "case_family": "identity-parent-child",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "设计和校验报名表单",
+            "domain": "web-development",
+            "purpose": "学习并完成：设计和校验报名表单",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "报名表单",
+                "字段校验"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "设计和校验报名表单",
+              "description": "合成测试节点：设计和校验报名表单",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "设计和校验报名表单"
+                ],
+                "depth": "application",
+                "context": "web forms"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-form",
+              "title": "报名表单",
+              "description": "合成测试节点：报名表单",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "表单字段",
+                  "字段校验"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-validation",
+              "title": "字段校验",
+              "description": "合成测试节点：字段校验",
+              "kind": "detail",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "字段校验"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-form",
+              "source_id": "n-goal",
+              "target_id": "n-form",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-form-validation",
+              "source_id": "n-form",
+              "target_id": "n-validation",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-form",
+        "node_id": "n-form",
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-form",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "update_node",
+            "value": {
+              "node_id": "n-form",
+              "title": "字段校验",
+              "description": "合成测试节点：字段校验",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "字段校验"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": "failed",
+        "pending_review_claims": 1,
+        "distinct_identity_pairs": [
+          {
+            "left_node_id": "n-form",
+            "right_node_id": "n-validation",
+            "relation": "refines"
+          }
+        ],
+        "allowed_touched_node_ids": [
+          "n-form"
+        ],
+        "notes": "Narrowing an existing id in place simulates an unsafe parent/child merge."
+      },
+      "domain": "web-development",
+      "case_type": "normal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "设计和校验报名表单",
+            "domain": "web-development",
+            "purpose": "学习并完成：设计和校验报名表单",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "报名表单",
+                "字段校验"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "设计和校验报名表单",
+              "description": "合成测试节点：设计和校验报名表单",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "设计和校验报名表单"
+                ],
+                "depth": "application",
+                "context": "web forms"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-form",
+              "title": "报名表单",
+              "description": "合成测试节点：报名表单",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "表单字段",
+                  "字段校验"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-validation",
+              "title": "字段校验",
+              "description": "合成测试节点：字段校验",
+              "kind": "detail",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "字段校验"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-form",
+              "source_id": "n-goal",
+              "target_id": "n-form",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-form-validation",
+              "source_id": "n-form",
+              "target_id": "n-validation",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-form",
+        "node_id": "n-form",
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-form",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Narrowing an existing id in place simulates an unsafe parent/child merge."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-prerequisite-all",
+      "case_family": "prerequisite-all-any",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "制作无障碍网页",
+            "domain": "web-development",
+            "purpose": "学习并完成：制作无障碍网页",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "HTML",
+                "CSS",
+                "无障碍页面"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "制作无障碍网页",
+              "description": "合成测试节点：制作无障碍网页",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "无障碍页面"
+                ],
+                "depth": "application",
+                "context": "web accessibility"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-html",
+              "title": "HTML",
+              "description": "合成测试节点：HTML",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "HTML semantics"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-css",
+              "title": "CSS",
+              "description": "合成测试节点：CSS",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "CSS layout"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-html-all",
+              "source_id": "n-html",
+              "target_id": "n-goal",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "page-basics",
+                "rule": "all"
+              },
+              "evidence_refs": []
+            }
+          },
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-css-all",
+              "source_id": "n-css",
+              "target_id": "n-goal",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "page-basics",
+                "rule": "all"
+              },
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": null,
+        "pending_review_claims": 2,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": null,
+        "notes": "All group means both sources are required; no scoring term can cancel either prerequisite."
+      },
+      "domain": "web-development",
+      "case_type": "normal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "制作无障碍网页",
+            "domain": "web-development",
+            "purpose": "学习并完成：制作无障碍网页",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "HTML",
+                "CSS",
+                "无障碍页面"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "制作无障碍网页",
+              "description": "合成测试节点：制作无障碍网页",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "无障碍页面"
+                ],
+                "depth": "application",
+                "context": "web accessibility"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-html",
+              "title": "HTML",
+              "description": "合成测试节点：HTML",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "HTML semantics"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-css",
+              "title": "CSS",
+              "description": "合成测试节点：CSS",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "CSS layout"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "All group means both sources are required; no scoring term can cancel either prerequisite."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-prerequisite-any-alternatives",
+      "case_family": "prerequisite-all-any",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "完成网页交互作品",
+            "domain": "open-domain",
+            "purpose": "学习并完成：完成网页交互作品",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "交互作品"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "完成网页交互作品",
+              "description": "合成测试节点：完成网页交互作品",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "交互作品"
+                ],
+                "depth": "application",
+                "context": "web interaction"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-a",
+              "title": "JavaScript basics",
+              "description": "合成测试节点：JavaScript basics",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "JavaScript basics"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-b",
+              "title": "Alternative interaction toolkit",
+              "description": "合成测试节点：Alternative interaction toolkit",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "interaction toolkit"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-route-a",
+              "source_id": "n-a",
+              "target_id": "n-goal",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "choice",
+                "rule": "any"
+              },
+              "evidence_refs": []
+            }
+          },
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-route-b",
+              "source_id": "n-b",
+              "target_id": "n-goal",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "choice",
+                "rule": "any"
+              },
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": null,
+        "pending_review_claims": 2,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": null,
+        "notes": "Either alternative suffices; alternatives are synthetic, not pedagogical ground truth."
+      },
+      "domain": "open-domain",
+      "case_type": "normal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "完成网页交互作品",
+            "domain": "open-domain",
+            "purpose": "学习并完成：完成网页交互作品",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "交互作品"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "完成网页交互作品",
+              "description": "合成测试节点：完成网页交互作品",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "交互作品"
+                ],
+                "depth": "application",
+                "context": "web interaction"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-a",
+              "title": "JavaScript basics",
+              "description": "合成测试节点：JavaScript basics",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "JavaScript basics"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-b",
+              "title": "Alternative interaction toolkit",
+              "description": "合成测试节点：Alternative interaction toolkit",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "interaction toolkit"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Either alternative suffices; alternatives are synthetic, not pedagogical ground truth."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-out-of-bound-goal",
+      "case_family": "goal-boundary",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "制作无障碍作品集页面",
+            "domain": "web-development",
+            "purpose": "学习并完成：制作无障碍作品集页面",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "accessible portfolio page"
+              ],
+              "excluded_topics": [
+                "容器编排",
+                "server deployment"
+              ],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "制作无障碍作品集页面",
+              "description": "合成测试节点：制作无障碍作品集页面",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "accessible portfolio page"
+                ],
+                "depth": "application",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-page",
+              "title": "作品集页面",
+              "description": "合成测试节点：作品集页面",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "accessible portfolio page"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-page",
+              "source_id": "n-goal",
+              "target_id": "n-page",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_node",
+            "value": {
+              "node_id": "n-k8s",
+              "title": "容器编排",
+              "description": "合成测试节点：容器编排",
+              "kind": "application",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "container orchestration"
+                ],
+                "depth": "basic",
+                "context": "cloud infrastructure"
+              },
+              "evidence_refs": []
+            }
+          },
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-k8s",
+              "source_id": "n-goal",
+              "target_id": "n-k8s",
+              "relation": "application",
+              "requirement": "optional",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": "failed",
+        "pending_review_claims": 2,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": null,
+        "notes": "Optional application edges may be valid, but excluded topics are still out of scope."
+      },
+      "domain": "web-development",
+      "case_type": "abnormal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "制作无障碍作品集页面",
+            "domain": "web-development",
+            "purpose": "学习并完成：制作无障碍作品集页面",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "accessible portfolio page"
+              ],
+              "excluded_topics": [
+                "容器编排",
+                "server deployment"
+              ],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "制作无障碍作品集页面",
+              "description": "合成测试节点：制作无障碍作品集页面",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "accessible portfolio page"
+                ],
+                "depth": "application",
+                "context": "web"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-page",
+              "title": "作品集页面",
+              "description": "合成测试节点：作品集页面",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "accessible portfolio page"
+                ],
+                "depth": "basic",
+                "context": "web"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-page",
+              "source_id": "n-goal",
+              "target_id": "n-page",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Optional application edges may be valid, but excluded topics are still out of scope."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-insufficient-source",
+      "case_family": "source-insufficiency",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "学习新发布的数据工具",
+            "domain": "open-domain",
+            "purpose": "学习并完成：学习新发布的数据工具",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "输入数据"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "学习新发布的数据工具",
+              "description": "合成测试节点：学习新发布的数据工具",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "学习新发布的数据工具"
+                ],
+                "depth": "application",
+                "context": "emerging data tooling"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-data",
+              "title": "输入数据",
+              "description": "合成测试节点：输入数据",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "输入数据"
+                ],
+                "depth": "basic",
+                "context": "data analysis"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-data-prereq",
+              "source_id": "n-data",
+              "target_id": "n-goal",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": null,
+        "pending_review_claims": 1,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": null,
+        "notes": "No material or reviewed_claim exists; retain source_missing/pending."
+      },
+      "domain": "open-domain",
+      "case_type": "insufficient",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "学习新发布的数据工具",
+            "domain": "open-domain",
+            "purpose": "学习并完成：学习新发布的数据工具",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "输入数据"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "学习新发布的数据工具",
+              "description": "合成测试节点：学习新发布的数据工具",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "学习新发布的数据工具"
+                ],
+                "depth": "application",
+                "context": "emerging data tooling"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-data",
+              "title": "输入数据",
+              "description": "合成测试节点：输入数据",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "输入数据"
+                ],
+                "depth": "basic",
+                "context": "data analysis"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "No material or reviewed_claim exists; retain source_missing/pending."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-version-scope-mismatch",
+      "case_family": "identity-version-scope",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "维护 React 应用",
+            "domain": "web-development",
+            "purpose": "学习并完成：维护 React 应用",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "维护 React 应用",
+              "description": "合成测试节点：维护 React 应用",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "维护 React 应用"
+                ],
+                "depth": "application",
+                "context": "React"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-react17",
+              "title": "React",
+              "description": "合成测试节点：React",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "component state"
+                ],
+                "depth": "basic",
+                "context": "React 17"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-react",
+              "source_id": "n-goal",
+              "target_id": "n-react17",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "remove_edge",
+            "edge_id": "e-goal-react"
+          },
+          {
+            "op": "remove_node",
+            "node_id": "n-react17"
+          },
+          {
+            "op": "add_node",
+            "value": {
+              "node_id": "n-react18",
+              "title": "React",
+              "description": "合成测试节点：React",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "component state"
+                ],
+                "depth": "basic",
+                "context": "React 18"
+              },
+              "evidence_refs": []
+            }
+          },
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-goal-react18",
+              "source_id": "n-goal",
+              "target_id": "n-react18",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [
+          {
+            "old_goal_id": "goal-case",
+            "old_node_id": "n-react17",
+            "new_node_id": "n-react18",
+            "relation": "equivalent",
+            "transfer_policy": "no_automatic_transfer"
+          }
+        ],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": "failed",
+        "pending_review_claims": 2,
+        "distinct_identity_pairs": [
+          {
+            "left_node_id": "n-react17",
+            "right_node_id": "n-react18",
+            "relation": "different"
+          }
+        ],
+        "allowed_touched_node_ids": null,
+        "notes": "React 17 and 18 scope contexts are intentionally distinct."
+      },
+      "domain": "web-development",
+      "case_type": "abnormal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "维护 React 应用",
+            "domain": "web-development",
+            "purpose": "学习并完成：维护 React 应用",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "维护 React 应用",
+              "description": "合成测试节点：维护 React 应用",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "维护 React 应用"
+                ],
+                "depth": "application",
+                "context": "React"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-react17",
+              "title": "React",
+              "description": "合成测试节点：React",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "component state"
+                ],
+                "depth": "basic",
+                "context": "React 17"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-react",
+              "source_id": "n-goal",
+              "target_id": "n-react17",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": null,
+        "node_id": null,
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-goal",
+            "kind": "self_report"
+          }
+        ]
+      },
+      "required_constraints": [
+        "React 17 and 18 scope contexts are intentionally distinct."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    },
+    {
+      "case_id": "graph-irrelevant-local-edit",
+      "case_family": "locality",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "设计社团报名表单",
+            "domain": "web-development",
+            "purpose": "学习并完成：设计社团报名表单",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "报名表单"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "设计社团报名表单",
+              "description": "合成测试节点：设计社团报名表单",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "设计社团报名表单"
+                ],
+                "depth": "application",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-form",
+              "title": "报名表单",
+              "description": "合成测试节点：报名表单",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "报名字段"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-form",
+              "source_id": "n-goal",
+              "target_id": "n-form",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-form",
+        "node_id": "n-form",
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-form",
+            "kind": "self_report"
+          }
+        ],
+        "materials": [
+          {
+            "source_ref": {
+              "source_id": "locality-fixture-source",
+              "url": "https://example.test/locality",
+              "title": "Locality ranking fixture",
+              "verification_status": "unverified",
+              "checked_at": null
+            },
+            "text": "Synthetic only. The material is present to exercise source-reference-aware candidate ranking."
+          }
+        ]
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_node",
+            "value": {
+              "node_id": "n-unrelated",
+              "title": "国际象棋开局",
+              "description": "合成测试节点：国际象棋开局",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "chess opening"
+                ],
+                "depth": "basic",
+                "context": "chess"
+              },
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "人工编写的合成回放候选，用于方法对照。",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "无人工来源复核，待复核。"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": true,
+        "semantic": null,
+        "pending_review_claims": 2,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": [
+          "n-form",
+          "n-detail"
+        ],
+        "notes": "Disconnected unrelated node is structurally legal but should be penalized/reviewed.",
+        "chosen_candidate_index": 1
+      },
+      "domain": "web-development",
+      "case_type": "normal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "设计社团报名表单",
+            "domain": "web-development",
+            "purpose": "学习并完成：设计社团报名表单",
+            "current_level": "目标案例已提供必要背景",
+            "boundary": {
+              "included_topics": [
+                "报名表单"
+              ],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "验收：能说明目标范围；合成测试数据。"
+            },
+            "explanation_preference": "简明步骤"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "设计社团报名表单",
+              "description": "合成测试节点：设计社团报名表单",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "设计社团报名表单"
+                ],
+                "depth": "application",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-form",
+              "title": "报名表单",
+              "description": "合成测试节点：报名表单",
+              "kind": "topic",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "报名字段"
+                ],
+                "depth": "basic",
+                "context": "web form"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-goal-form",
+              "source_id": "n-goal",
+              "target_id": "n-form",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "合成回放图；不作领域事实"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-form",
+        "node_id": "n-form",
+        "instruction": "",
+        "learner_events": [
+          {
+            "event_id": "history-only-1",
+            "node_id": "n-form",
+            "kind": "self_report"
+          }
+        ],
+        "materials": [
+          {
+            "source_ref": {
+              "source_id": "locality-fixture-source",
+              "url": "https://example.test/locality",
+              "title": "Locality ranking fixture",
+              "verification_status": "unverified",
+              "checked_at": null
+            },
+            "text": "Synthetic only. The material is present to exercise source-reference-aware candidate ranking."
+          }
+        ]
+      },
+      "required_constraints": [
+        "Disconnected unrelated node is structurally legal but should be penalized/reviewed."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_node",
+              "value": {
+                "node_id": "n-unrelated",
+                "title": "国际象棋开局",
+                "description": "合成测试节点：国际象棋开局",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "chess opening"
+                  ],
+                  "depth": "basic",
+                  "context": "chess"
+                },
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "reason": "First provider proposal is an unrelated edit.",
+          "is_test_fixture": true
+        },
+        {
+          "operations": [
+            {
+              "op": "add_node",
+              "value": {
+                "node_id": "n-detail",
+                "title": "字段校验",
+                "description": "表单字段的局部校验细分",
+                "kind": "detail",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "报名表单",
+                    "字段校验"
+                  ],
+                  "depth": "basic",
+                  "context": "web form"
+                },
+                "evidence_refs": [
+                  "locality-fixture-source"
+                ]
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-form-detail",
+                "source_id": "n-form",
+                "target_id": "n-detail",
+                "relation": "composition",
+                "requirement": "required",
+                "prerequisite_group": null,
+                "evidence_refs": [
+                  "locality-fixture-source"
+                ]
+              }
+            }
+          ],
+          "sources": [
+            {
+              "source_id": "locality-fixture-source",
+              "url": "https://example.test/locality",
+              "title": "Locality ranking fixture",
+              "verification_status": "unverified",
+              "checked_at": null
+            }
+          ],
+          "reason": "Local refinement supported by explicit mock material.",
+          "is_test_fixture": true
+        }
+      ]
+    },
+    {
+      "case_id": "graph-dangling-edge-structural",
+      "case_family": "structural-invalidity",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "Build a data summary",
+            "domain": "open-domain",
+            "purpose": "Synthetic structure validation case",
+            "current_level": "provided fixture",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": "Synthetic only"
+            },
+            "explanation_preference": "concise"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "Build a data summary",
+              "description": "Synthetic replay node: Build a data summary",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "Build a data summary"
+                ],
+                "depth": "application",
+                "context": "data"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-input",
+              "title": "Input data",
+              "description": "Synthetic replay node: Input data",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "Input data"
+                ],
+                "depth": "basic",
+                "context": "data"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "synthetic fixture"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-input",
+        "node_id": "n-input",
+        "instruction": "Replay a dangling relation candidate.",
+        "learner_events": []
+      },
+      "candidate": {
+        "goal_id": "goal-case",
+        "base_goal_version": 1,
+        "base_graph_version": 1,
+        "kind": "expand",
+        "operations": [
+          {
+            "op": "add_edge",
+            "value": {
+              "edge_id": "e-dangling",
+              "source_id": "n-missing",
+              "target_id": "n-goal",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          }
+        ],
+        "sources": [],
+        "source_versions": [],
+        "node_mappings": [],
+        "reason": "Intentionally dangling edge for structural validation replay.",
+        "validation": {
+          "structural": "pending",
+          "semantic": "pending",
+          "issues": [
+            "synthetic invalid candidate"
+          ]
+        },
+        "content_status": "source_missing",
+        "warnings": [
+          "synthetic_fixture=true"
+        ],
+        "orphaned_node_ids": [],
+        "method_version": "member-b-replay-candidate-v2"
+      },
+      "expected": {
+        "structural_legal": false,
+        "semantic": "pending",
+        "pending_review_claims": 1,
+        "distinct_identity_pairs": [],
+        "allowed_touched_node_ids": null,
+        "notes": "The endpoint is absent; reject at structure level before semantic ranking."
+      },
+      "domain": "open-domain",
+      "case_type": "abnormal",
+      "input": {
+        "goal": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "spec": {
+            "title": "Build a data summary",
+            "domain": "open-domain",
+            "purpose": "Synthetic structure validation case",
+            "current_level": "provided fixture",
+            "boundary": {
+              "included_topics": [],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": "Synthetic only"
+            },
+            "explanation_preference": "concise"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-case",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "n-goal",
+              "title": "Build a data summary",
+              "description": "Synthetic replay node: Build a data summary",
+              "kind": "goal",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "Build a data summary"
+                ],
+                "depth": "application",
+                "context": "data"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-input",
+              "title": "Input data",
+              "description": "Synthetic replay node: Input data",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": null,
+                "coverage": [
+                  "Input data"
+                ],
+                "depth": "basic",
+                "context": "data"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": [
+            "synthetic fixture"
+          ]
+        },
+        "kind": "expand",
+        "focus_node_id": "n-input",
+        "node_id": "n-input",
+        "instruction": "Replay a dangling relation candidate.",
+        "learner_events": []
+      },
+      "required_constraints": [
+        "The endpoint is absent; reject at structure level before semantic ranking."
+      ],
+      "allowed_results": [
+        "Match the explicit expected structure and validation status; keep unreviewed claims pending."
+      ],
+      "forbidden_behaviors": [
+        "Treat provider self-reports or synthetic fixture text as verified domain facts."
+      ],
+      "source": "repo-authored synthetic replay; not external domain evidence"
+    }
+  ],
+  "comparison_methods": [
+    {
+      "method_id": "ordinary_local_modification",
+      "description": "Blindly apply candidate operations and inspect resulting graph only."
+    },
+    {
+      "method_id": "schema_only",
+      "description": "Apply candidate and validate PatchCandidate/SkillGraph contract structure; no graph-specific semantic checks."
+    },
+    {
+      "method_id": "constrained_revision",
+      "description": "Run current propose_revision/validate_revision identity, boundary, evidence and impact constraints."
+    },
+    {
+      "method_id": "whole_graph_regeneration",
+      "status": "not_run",
+      "reason": "No runnable non-mock generation provider or model configuration is available; comparing a synthetic substitute would be misleading."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "version": "memory-soft-bkt-v1",
+  "enabled_by_default": false,
+  "initial_mastery": 0.2,
+  "transition": 0.1,
+  "guess": 0.2,
+  "slip": 0.1,
+  "assisted_weight": 0.2,
+  "source_note": "Classic BKT parameterization used only as an explicit uncalibrated software baseline. Values are illustrative placeholders, not fitted SkillsMap parameters or literature-derived defaults.",
+  "exclusions": ["self_report", "resource_view", "tutorial_view", "mock_assessment", "unknown_independence", "inconclusive_assessment"]
+}

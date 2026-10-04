@@ -1,0 +1,15 @@
+{
+  "config_version": "graph-generation-pipeline-config-v2",
+  "method_version": "graph-generation-pipeline-v2.0.0",
+  "policy": {
+    "offline_without_provider": "target-node-only",
+    "invent_domain_nodes_or_relations": false,
+    "provider_self_reported_claim_checks_are_trusted": false,
+    "semantic_status_without_separate_caller_review": "pending",
+    "materials_are_explicit_input_only": true,
+    "fetch_urls_or_local_files": false,
+    "content_status_without_supporting_sources": "source_missing",
+    "id_strategy": "uuid5-from-goal-and-explicit-candidate-key"
+  },
+  "notes": "Provider outputs are candidate proposals. Only separate caller-supplied reviewed_claims may promote source-supported claims; this config is not a learned model."
+}

@@ -1,0 +1,44 @@
+{
+  "config_id": "core-benchmark-v1",
+  "status": "synthetic_baseline_benchmark_runnable",
+  "data_version": "member-b-fixtures-v1-plus-graph-replay-v2",
+  "seed": 17,
+  "executable_inputs": "data/fixtures/member-b-core-benchmark-v1.json",
+  "comparison_budget": {
+    "learning_minutes_remaining": 8,
+    "system_call_budget_remaining": 2,
+    "generated_node_budget_remaining": 2,
+    "candidate_costs": {"estimated_minutes": 4, "system_calls": 1, "estimated_new_nodes": 1}
+  },
+  "splits": {
+    "development": ["identity-alias", "identity-parent-child", "prerequisite-all-any", "optional-application", "broad-self-report", "local-check-coverage", "help-assisted-result", "cross-goal-scope-transfer", "event-deduplication", "citation-separation"],
+    "validation": ["identity-ambiguity", "identity-version-scope", "locality", "source-insufficiency", "goal-boundary", "degraded-fallback", "declined-check-fallback", "correction-history", "budget-constraints", "reference-invalidation", "unsupported-claim", "learner-error-attribution"],
+    "frozen_test": ["rollback-history", "evidence-gap-risk", "expansion-budget", "diagnostic-delegation", "insufficient-context-fallback", "conflict-resolution", "correction-versioning", "user-isolation", "structural-invalidity"]
+  },
+  "methods": {
+    "graph_revision": ["whole_graph_regeneration", "ordinary_local_edit", "format_validation_only", "goal_evidence_scope_incremental"],
+    "memory": ["per_goal_memory", "shared_checkbox", "scope_constrained_evidence_ledger"],
+    "planning_expansion": ["full_expansion", "fixed_depth", "goal_relevance_only", "transparent_one_step"],
+    "wiki": ["ordinary_summary", "structured_with_references", "structured_with_conflict_validation"]
+  },
+  "peer_result_integration": {
+    "namespaces": ["dialogue_1", "dialogue_2"],
+    "entrypoints": {
+      "dialogue_1": "algorithms/evaluation/run_graph_benchmark.py",
+      "dialogue_2": "algorithms/evaluation/run_memory_benchmark.py"
+    },
+    "discovery_root": "artifacts/reports",
+    "required_fields": ["run_id", "experiment_namespace", "environment", "methods", "metrics"]
+  },
+  "fairness": {
+    "fixed_model_and_version": true,
+    "fixed_source_snapshot": true,
+    "fixed_candidate_and_call_budget": true,
+    "count_retries_and_repairs": true,
+    "user_learning_budget_separate_from_system_budget": true
+  },
+  "metrics": ["structural_legality", "target_coverage", "prerequisite_omissions", "false_merges", "evidence_transfer_errors", "out_of_scope_actions", "unrelated_changes", "citation_completeness", "citation_support", "executable_actions", "budget_compliance", "failure_count", "pending_review_count", "missing_source_count", "actual_cost"],
+  "ablation_axes": ["identity_and_scope", "goal_boundary", "unrelated_change_penalty", "evidence_gap", "wiki_citation_rule", "wiki_conflict_rule"],
+  "longitudinal_split_requirements": ["user_disjoint", "task_family_disjoint", "time_ordered_cutoffs", "prediction_cutoff_before_outcome"],
+  "result_policy": "Zero-denominator metrics are not_applicable; unrun methods are not_run; absent real calls have not_measured cost. Synthetic labels are software checks, not learning outcomes."
+}

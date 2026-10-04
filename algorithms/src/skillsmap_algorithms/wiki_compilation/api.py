@@ -1,0 +1,261 @@
+"""Compile explicit, evidence-checked Wiki candidates into a reviewable proposal.
+
+No persistence occurs here. Learner events and knowledge-source references use separate
+fields. An item returned by this module is a proposal, never an automatic confirmed memory.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any, Mapping
+
+
+METHOD_VERSION = "wiki-deterministic-compiler-0.1.0"
+CLAIM_TYPES = {"event_summary", "source_fact", "error_hypothesis", "correction"}
+VISIBILITIES = {"private", "domain"}
+
+
+def _s(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _index_records(records: Any, id_key: str) -> tuple[dict[str, Mapping[str, Any]], set[str], list[str], int]:
+    index: dict[str, Mapping[str, Any]] = {}
+    conflicted: set[str] = set()
+    warnings: list[str] = []
+    duplicates = 0
+    for record in _list(records):
+        if not isinstance(record, Mapping) or not _s(record.get(id_key)):
+            warnings.append(f"record_missing_{id_key}")
+            continue
+        record_id = str(record[id_key])
+        if record_id not in index:
+            index[record_id] = record
+        elif dict(index[record_id]) == dict(record):
+            duplicates += 1
+            warnings.append(f"duplicate_{id_key}:{record_id}")
+        else:
+            conflicted.add(record_id)
+            warnings.append(f"conflicting_duplicate_{id_key}:{record_id}")
+    for record_id in conflicted:
+        index.pop(record_id, None)
+    return index, conflicted, warnings, duplicates
+
+
+def _event_observation(event: Mapping[str, Any]) -> str:
+    scope = event.get("scope") if isinstance(event.get("scope"), Mapping) else {}
+    coverage = ", ".join(str(item) for item in _list(scope.get("coverage"))) or "unspecified coverage"
+    depth = _s(scope.get("depth")) or "unspecified"
+    if event.get("kind") == "assessment" and isinstance(event.get("assessment"), Mapping):
+        assessment = event["assessment"]
+        result = _s(assessment.get("result")) or "unknown result"
+        independence = _s(assessment.get("independence")) or "unknown independence"
+        return f"An assessment event was recorded for {coverage} at {depth} depth: result={result}, independence={independence}."
+    return f"A self-report event was recorded for {coverage} at {depth} depth; the original note is not copied into the Wiki."
+
+
+def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a deterministic Wiki proposal for explicit candidates in ``context``.
+
+    The business layer must pass authorized events, source metadata and authorization context.
+    ``candidates`` are structured proposals; this function does not infer a learner's cause
+    from free text and never writes to persistent storage.
+    """
+    if not isinstance(context, Mapping):
+        return {"status": "needs_input", "changes": [], "rejected": [], "warnings": ["context_must_be_object"], "method_version": METHOD_VERSION}
+
+    events, conflicted_events, event_warnings, duplicate_event_count = _index_records(context.get("events"), "event_id")
+    sources, conflicted_sources, source_warnings, duplicate_source_count = _index_records(context.get("knowledge_sources"), "source_id")
+    existing = context.get("existing_wiki") if isinstance(context.get("existing_wiki"), Mapping) else {}
+    existing_items, _, existing_warnings, _ = _index_records(existing.get("items"), "item_id")
+    authorization = context.get("authorization_context") if isinstance(context.get("authorization_context"), Mapping) else {}
+    existing_ids = set(existing_items)
+    warnings = event_warnings + source_warnings + existing_warnings
+    rejected: list[dict[str, Any]] = []
+    changes: list[dict[str, Any]] = []
+    seen_candidates: dict[str, Mapping[str, Any]] = {}
+    batch_claims: dict[str, tuple[str, str, int]] = {}
+    candidate_duplicates = 0
+
+    for index, candidate in enumerate(_list(context.get("candidates"))):
+        if not isinstance(candidate, Mapping) or not _s(candidate.get("candidate_id")):
+            rejected.append({"candidate_index": index, "reason_codes": ["candidate_id_required"]})
+            continue
+        candidate_id = str(candidate["candidate_id"])
+        if candidate_id in seen_candidates:
+            if dict(seen_candidates[candidate_id]) == dict(candidate):
+                candidate_duplicates += 1
+                warnings.append(f"duplicate_candidate:{candidate_id}")
+            else:
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["conflicting_duplicate_candidate"]})
+            continue
+        seen_candidates[candidate_id] = candidate
+
+        claim_type = _s(candidate.get("claim_type"))
+        visibility = _s(candidate.get("visibility"))
+        owner_id = _s(candidate.get("owner_id"))
+        event_refs = list(dict.fromkeys(str(item) for item in _list(candidate.get("event_refs")) if _s(item)))
+        source_refs = list(dict.fromkeys(str(item) for item in _list(candidate.get("source_refs")) if _s(item)))
+        reasons: list[str] = []
+        if claim_type not in CLAIM_TYPES:
+            reasons.append("unsupported_claim_type")
+        if visibility not in VISIBILITIES:
+            reasons.append("visibility_must_be_private_or_domain")
+        if any(ref in conflicted_events or ref not in events for ref in event_refs):
+            reasons.append("missing_or_conflicted_learning_event_reference")
+        if any(ref in conflicted_sources or ref not in sources for ref in source_refs):
+            reasons.append("missing_or_conflicted_knowledge_source_reference")
+
+        if visibility == "private":
+            if not authorization.get("can_write_private_wiki"):
+                reasons.append("private_wiki_write_not_authorized")
+            authorized_owner = _s(authorization.get("private_wiki_owner_id"))
+            event_owner = _s(authorization.get("authorized_event_owner_id"))
+            if not owner_id or owner_id != authorized_owner or event_owner != authorized_owner:
+                reasons.append("private_wiki_owner_mismatch")
+        elif visibility == "domain":
+            if not authorization.get("can_publish_domain_wiki"):
+                reasons.append("domain_wiki_publication_not_authorized")
+            if event_refs and not (authorization.get("deidentification_reviewed") and authorization.get("consent_allows_publication")):
+                reasons.append("private_event_cannot_enter_domain_wiki_without_consent_and_deidentification_review")
+
+        if reasons:
+            rejected.append({"candidate_id": candidate_id, "reason_codes": reasons})
+            continue
+
+        evidence_event_refs: list[str] = []
+        evidence_source_refs: list[str] = []
+        evidence_status: str
+        status: str = "proposed"
+        statement = _s(candidate.get("claim_text"))
+        claim_key = _s(candidate.get("fact_key"))
+        if claim_type == "event_summary":
+            if not event_refs or (visibility == "domain" and not (
+                authorization.get("can_publish_domain_wiki")
+                and authorization.get("consent_allows_publication")
+                and authorization.get("deidentification_reviewed")
+            )):
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["event_summary_requires_authorized_private_or_deidentified_public_event"]})
+                continue
+            # Event summaries are compiled from structured fields; raw private notes are omitted.
+            statement = " ".join(_event_observation(events[ref]) for ref in event_refs)
+            evidence_event_refs = event_refs
+            evidence_status = "directly_supported_event_metadata"
+        elif claim_type == "source_fact":
+            if not statement or not source_refs:
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["source_fact_requires_text_and_knowledge_source"]})
+                continue
+            unsupported = [
+                ref for ref in source_refs
+                if sources[ref].get("review_status") != "human_reviewed"
+                or candidate_id not in _list(sources[ref].get("reviewed_claim_ids"))
+                or sources[ref].get("is_current") is not True
+                or sources[ref].get("verification_status") == "unreachable"
+            ]
+            if unsupported:
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["knowledge_source_not_reviewed_for_claim_or_not_current"], "source_ids": unsupported})
+                continue
+            evidence_source_refs = source_refs
+            evidence_status = "reviewed_source_support_recorded"
+        elif claim_type == "error_hypothesis":
+            if not statement or not event_refs:
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["error_hypothesis_requires_event_and_explicit_text"]})
+                continue
+            evidence_event_refs = event_refs
+            evidence_status = "hypothesis_not_causal_evidence"
+            status = "pending_human_review"
+            if _s(candidate.get("origin")) == "model_generated":
+                warnings.append(f"model_error_explanation_remains_hypothesis:{candidate_id}")
+        else:  # versioned correction proposal
+            correction_of = _s(candidate.get("correction_of"))
+            if not correction_of or correction_of not in existing_items or not statement or not (event_refs or source_refs):
+                rejected.append({"candidate_id": candidate_id, "reason_codes": ["correction_requires_existing_item_new_text_and_evidence"]})
+                continue
+            evidence_event_refs = event_refs
+            evidence_source_refs = source_refs
+            evidence_status = "correction_evidence_references_resolved"
+            status = "proposed_correction"
+
+        if visibility == "domain" and event_refs:
+            # Keep audit IDs in a restricted proposal field; never place them in public evidence refs.
+            evidence_event_refs = []
+        elif claim_type not in {"event_summary", "error_hypothesis"}:
+            evidence_event_refs = event_refs
+        if visibility == "domain" and not evidence_source_refs and claim_type != "source_fact":
+            evidence_status = "requires_public_source_before_publication"
+            status = "pending_human_review"
+
+        duplicate_item = None
+        batch_conflict_ids: list[str] = []
+        if claim_key:
+            for item_id, item in existing_items.items():
+                if _s(item.get("fact_key")) == claim_key and _s(item.get("claim_text")) == statement:
+                    duplicate_item = item_id
+                    break
+            previous_batch = batch_claims.get(claim_key)
+            if previous_batch and previous_batch[0] == statement:
+                warnings.append(f"duplicate_candidate_fact:{candidate_id}:{previous_batch[1]}")
+                continue
+            if previous_batch and previous_batch[0] != statement:
+                batch_conflict_ids.append(previous_batch[1])
+                previous_item = changes[previous_batch[2]]["item"]
+                previous_item["status"] = "conflict_pending_review"
+                previous_conflicts = previous_item.setdefault("conflicts_with_item_ids", [])
+                if candidate_id not in previous_conflicts:
+                    previous_conflicts.append(candidate_id)
+        if duplicate_item:
+            warnings.append(f"existing_wiki_item_already_matches:{candidate_id}:{duplicate_item}")
+            continue
+
+        conflicts = []
+        if claim_key:
+            for item_id, item in existing_items.items():
+                if _s(item.get("fact_key")) == claim_key and _s(item.get("claim_text")) != statement:
+                    conflicts.append(item_id)
+        conflicts.extend(item_id for item_id in batch_conflict_ids if item_id not in conflicts)
+        if conflicts and claim_type != "correction":
+            status = "conflict_pending_review"
+
+        item: dict[str, Any] = {
+            "candidate_id": candidate_id,
+            "claim_type": claim_type,
+            "visibility": visibility,
+            "owner_id": owner_id if visibility == "private" else None,
+            "claim_text": statement,
+            "fact_key": claim_key or None,
+            "evidence_refs": {
+                "learning_event_ids": evidence_event_refs,
+                "knowledge_source_ids": evidence_source_refs,
+            },
+            "evidence_status": evidence_status,
+            "status": status,
+            "conflicts_with_item_ids": conflicts,
+            "supersedes_item_id": _s(candidate.get("correction_of")) or None,
+            "base_wiki_version": existing.get("version"),
+            "restricted_audit_event_refs": event_refs if visibility == "domain" and event_refs else [],
+        }
+        changes.append({"operation": "append_version", "item": item})
+        if claim_key:
+            batch_claims[claim_key] = (statement, candidate_id, len(changes) - 1)
+
+    return {
+        "status": "ok" if changes or not rejected else "needs_review",
+        "base_wiki_version": existing.get("version"),
+        "changes": changes,
+        "rejected": rejected,
+        "warnings": warnings,
+        "deduplication": {
+            "duplicate_event_count": duplicate_event_count,
+            "conflicted_event_ids": sorted(conflicted_events),
+            "duplicate_source_count": duplicate_source_count,
+            "conflicted_source_ids": sorted(conflicted_sources),
+            "duplicate_candidate_count": candidate_duplicates,
+        },
+        "method_version": METHOD_VERSION,
+        "write_performed": False,
+        "confirmation_policy": "all changes are proposals; business storage and human/domain review are separate",
+    }

@@ -1,5 +1,7 @@
 # algorithms/tests
 
-算法接口、机制及实现测试。
+算法接口、机制及实现测试。测试框架使用 Python 标准库 `unittest`；图与共同契约校验依赖 `jsonschema`，可运行 `python -m pip install -r tests/contracts/requirements.txt` 安装已有契约测试依赖。
 
-目录与命名规则以 [项目结构与命名规范](../../docs/开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
+运行：`python -m unittest discover -s algorithms/tests -t algorithms -v`（从仓库根目录，测试包会添加本地 source-layout 路径）。实际算法基线比较和消融另运行 `python algorithms/evaluation/run_core_benchmark.py`；只做协议审计仍可运行 `python algorithms/evaluation/audit_fixtures.py`。
+
+基本模块串联与降级流程：`python algorithms/evaluation/run_basic_smoke.py`。回归检查覆盖 CSS token 边界、不可信评分不能形成验证能力、子实验异常传播、图修订预期失败退出码及完整结构化目标的确认。

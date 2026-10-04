@@ -1,0 +1,97 @@
+{
+  "dataset_id": "member-b-core-benchmark-inputs-v1",
+  "source_kind": "hand_written_simulated",
+  "review_status": "pending_expert_review",
+  "description": "Executable synthetic inputs for same-input planning and Wiki baseline comparisons. These cases validate software behavior only.",
+  "planning_expansion": {
+    "goal_node_id": "goal:accessible-form",
+    "excluded_topics": ["backend deployment"],
+    "budget": {
+      "learning_minutes_remaining": 8,
+      "system_call_budget_remaining": 2,
+      "generated_node_budget_remaining": 2
+    },
+    "fixed_depth": 1,
+    "nodes": [
+      {"node_id": "goal:accessible-form", "title": "Accessible HTML form", "kind": "goal", "goal_relevance": 1.0, "evidence_gap": 0.0, "scope_overshoot": 0.0, "expected_relevant": false},
+      {"node_id": "html-structure", "title": "HTML structure", "kind": "foundation", "goal_relevance": 0.58, "evidence_gap": 0.5, "scope_overshoot": 0.0, "expected_relevant": false},
+      {"node_id": "css-layout", "title": "CSS layout", "kind": "topic", "goal_relevance": 0.28, "evidence_gap": 0.3, "scope_overshoot": 0.0, "expected_relevant": false},
+      {"node_id": "backend-deployment", "title": "Backend deployment", "kind": "topic", "goal_relevance": 0.97, "evidence_gap": 0.8, "scope_overshoot": 0.25, "expected_relevant": false},
+      {"node_id": "keyboard-navigation", "title": "Keyboard navigation for forms", "kind": "topic", "goal_relevance": 0.82, "evidence_gap": 0.7, "scope_overshoot": 0.0, "expected_relevant": true},
+      {"node_id": "form-labels", "title": "Form labels and control association", "kind": "topic", "goal_relevance": 0.94, "evidence_gap": 0.95, "scope_overshoot": 0.0, "expected_relevant": true},
+      {"node_id": "required-fields", "title": "Required field semantics", "kind": "topic", "goal_relevance": 0.9, "evidence_gap": 0.8, "scope_overshoot": 0.0, "expected_relevant": true},
+      {"node_id": "aria-labels", "title": "ARIA naming and labels", "kind": "topic", "goal_relevance": 0.88, "evidence_gap": 0.92, "scope_overshoot": 0.0, "expected_relevant": true},
+      {"node_id": "css-focus", "title": "Visible keyboard focus styling", "kind": "topic", "goal_relevance": 0.62, "evidence_gap": 0.65, "scope_overshoot": 0.0, "expected_relevant": true}
+    ],
+    "composition_edges": [
+      ["goal:accessible-form", "html-structure"],
+      ["goal:accessible-form", "css-layout"],
+      ["goal:accessible-form", "backend-deployment"],
+      ["goal:accessible-form", "keyboard-navigation"],
+      ["html-structure", "form-labels"],
+      ["html-structure", "required-fields"],
+      ["form-labels", "aria-labels"],
+      ["css-layout", "css-focus"]
+    ],
+    "required_relevant_node_ids": ["keyboard-navigation", "form-labels", "required-fields", "aria-labels", "css-focus"]
+  },
+  "wiki": {
+    "owner_id": "user-a",
+    "events": [
+      {
+        "event_id": "evt-user-a",
+        "owner_id": "user-a",
+        "goal_id": "goal-wiki",
+        "node_id": "api-option",
+        "scope": {"capability_id": "api-option", "coverage": ["browser API option X"], "depth": "basic", "context": "synthetic benchmark"},
+        "kind": "assessment",
+        "note": "PRIVATE_EVENT_USER_A_MARKER: I asked about option X.",
+        "occurred_at": "2026-10-03T09:00:00Z",
+        "recorded_at": "2026-10-03T09:01:00Z",
+        "assessment": {"check_id": "check-api-option", "rubric_version": "synthetic-v1", "result": "inconclusive", "grading_mode": "deterministic", "independence": "unknown", "coverage": ["browser API option X"]}
+      },
+      {
+        "event_id": "evt-user-b",
+        "owner_id": "user-b",
+        "goal_id": "goal-wiki-b",
+        "node_id": "api-option",
+        "scope": {"capability_id": "api-option", "coverage": ["browser API option X"], "depth": "basic", "context": "synthetic benchmark"},
+        "kind": "self_report",
+        "note": "PRIVATE_EVENT_USER_B_MARKER: unrelated learner history.",
+        "occurred_at": "2026-10-03T10:00:00Z",
+        "recorded_at": "2026-10-03T10:01:00Z"
+      }
+    ],
+    "knowledge_sources": [
+      {"source_id": "src-current", "review_status": "human_reviewed", "reviewed_claim_ids": ["claim-option-change", "correction-option"], "is_current": true, "verification_status": "reachable", "reviewed_scope": "option X support in the source"}
+    ],
+    "existing_wiki": {
+      "version": 3,
+      "items": [
+        {"item_id": "item-old-option", "fact_key": "browser-api-option-x", "claim_text": "The API accepts option X.", "version": 2, "visibility": "domain"}
+      ]
+    },
+    "candidates": [
+      {"candidate_id": "event-summary-a", "claim_type": "event_summary", "visibility": "private", "owner_id": "user-a", "event_refs": ["evt-user-a"], "source_refs": []},
+      {"candidate_id": "claim-option-change", "claim_type": "source_fact", "visibility": "domain", "claim_text": "The reviewed current source says option X is no longer accepted.", "fact_key": "browser-api-option-x", "event_refs": [], "source_refs": ["src-current"]},
+      {"candidate_id": "correction-option", "claim_type": "correction", "visibility": "domain", "claim_text": "Correction: the reviewed current source says option X is no longer accepted.", "fact_key": "browser-api-option-x", "correction_of": "item-old-option", "event_refs": [], "source_refs": ["src-current"]},
+      {"candidate_id": "claim-missing-source", "claim_type": "source_fact", "visibility": "domain", "claim_text": "This claim has no resolvable source.", "fact_key": "unsupported-claim", "event_refs": [], "source_refs": ["src-missing"]},
+      {"candidate_id": "hypothesis-a", "claim_type": "error_hypothesis", "visibility": "private", "owner_id": "user-a", "claim_text": "A possible explanation remains unverified.", "event_refs": ["evt-user-a"], "source_refs": [], "origin": "model_generated"},
+      {"candidate_id": "domain-event-a", "claim_type": "event_summary", "visibility": "domain", "event_refs": ["evt-user-a"], "source_refs": []}
+    ],
+    "expected": {
+      "citation_refs_by_claim": {
+        "event-summary-a": {"learning_event_ids": ["evt-user-a"], "knowledge_source_ids": []},
+        "claim-option-change": {"learning_event_ids": [], "knowledge_source_ids": ["src-current"]},
+        "correction-option": {"learning_event_ids": [], "knowledge_source_ids": ["src-current"]},
+        "hypothesis-a": {"learning_event_ids": ["evt-user-a"], "knowledge_source_ids": []}
+      },
+      "conflict_fact_keys": ["browser-api-option-x"],
+      "corrections": {"correction-option": "item-old-option"},
+      "missing_source_candidate_ids": ["claim-missing-source"],
+      "private_owner_id": "user-a",
+      "authorized_event_ids": ["evt-user-a"],
+      "unauthorized_private_markers": ["PRIVATE_EVENT_USER_B_MARKER"]
+    }
+  }
+}

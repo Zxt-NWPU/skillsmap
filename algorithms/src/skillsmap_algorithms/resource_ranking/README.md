@@ -1,5 +1,5 @@
 # algorithms/src/skillsmap_algorithms/resource_ranking
 
-资源类型、质量、难度判断与适配排序。
+对正式 `ResourceCandidate` 作目标／范围匹配排序；匹配代理、访问状态、难度未知和质量依据分别呈现。
 
-目录与命名规则以 [项目结构与命名规范](../../../../docs/开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
+入口为 `api.rank_resources(context)`。排序不评定资源质量，不把节点映射字段塞入正式对象；小型来源样例见 `content/sources/member-b-resource-seed.json`。

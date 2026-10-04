@@ -1,0 +1,30 @@
+{
+  "config_id": "planning-core-v1",
+  "method": "transparent-one-step",
+  "method_version": "0.1.0",
+  "status": "baseline_candidate",
+  "hard_constraints": {
+    "excluded_scope": "reject_candidate",
+    "required_prerequisite_evidence": "must_be_satisfied_or_schedule_foundational_action",
+    "prerequisite_group_rules": ["all", "any"],
+    "application_default": "optional",
+    "diagnostic_candidates": "consume_without_rescoring",
+    "graph_mutation": "proposal_only"
+  },
+  "proxy_weights": {
+    "goal_relevance": 0.3,
+    "evidence_gap": 0.25,
+    "checkability": 0.15,
+    "preference_fit": 0.1,
+    "normalized_cost_penalty": 0.1,
+    "scope_overshoot_penalty": 0.1
+  },
+  "budget_fields": {
+    "user_learning_minutes": "separate",
+    "system_call_budget": "separate",
+    "generated_node_budget": "separate"
+  },
+  "baseline_comparisons": ["fixed-depth", "full-expansion", "goal-relevance-only", "transparent-one-step"],
+  "seed": 17,
+  "notes": "Weights are ranking proxies only; not measured information gain or learning benefit. Tune on development/validation only."
+}

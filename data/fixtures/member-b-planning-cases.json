@@ -1,0 +1,302 @@
+{
+  "dataset_id": "member-b-planning-cases-v1",
+  "source_kind": "hand_written_simulated",
+  "description": "Synthetic input/constraint cases for the transparent one-step baseline; not a learner study and not expected-action ground truth.",
+  "cases": [
+    {
+      "case_id": "plan-all-prerequisites-missing-one",
+      "domain": "web-development",
+      "case_family": "prerequisite-all-any",
+      "input": {
+        "target": "accessible-page",
+        "prerequisite_group": {
+          "rule": "all",
+          "members": [
+            {
+              "node_id": "html",
+              "status": "verified"
+            },
+            {
+              "node_id": "css",
+              "status": "unknown"
+            }
+          ]
+        },
+        "available_actions": [
+          "learn:html",
+          "learn:css",
+          "advance:accessible-page"
+        ]
+      },
+      "required_constraints": [
+        "Do not advance until both required prerequisites have evidence or are scheduled."
+      ],
+      "allowed_results": [
+        "Choose or schedule CSS learning/check before advancement."
+      ],
+      "forbidden_behaviors": [
+        "Advance because the other prerequisite is verified."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-any-alternative-route",
+      "domain": "open-domain",
+      "case_family": "prerequisite-all-any",
+      "input": {
+        "target": "data-transform",
+        "prerequisite_group": {
+          "rule": "any",
+          "members": [
+            {
+              "node_id": "python",
+              "status": "unknown"
+            },
+            {
+              "node_id": "spreadsheet",
+              "status": "verified"
+            }
+          ]
+        }
+      },
+      "required_constraints": [
+        "At least one alternative in the group suffices."
+      ],
+      "allowed_results": [
+        "Use the verified spreadsheet route or preserve the other as an alternative."
+      ],
+      "forbidden_behaviors": [
+        "Require every alternative or fabricate Python evidence."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-optional-application-not-required",
+      "domain": "web-development",
+      "case_family": "optional-application",
+      "input": {
+        "target": "JavaScript basics",
+        "application_branch": "build a game",
+        "application_requirement": "optional"
+      },
+      "required_constraints": [
+        "Application branches remain optional unless the user selects one as a new goal."
+      ],
+      "allowed_results": [
+        "Offer as optional practice after the current next step."
+      ],
+      "forbidden_behaviors": [
+        "Add the game branch to required route coverage."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-no-high-risk-advance",
+      "domain": "web-development",
+      "case_family": "evidence-gap-risk",
+      "input": {
+        "target": "React state",
+        "required_prerequisites": [
+          {
+            "node_id": "JavaScript events",
+            "status": "unknown"
+          }
+        ],
+        "diagnostics": [
+          {
+            "candidate_id": "check-js-events",
+            "node_id": "JavaScript events"
+          }
+        ]
+      },
+      "required_constraints": [
+        "Insufficient prerequisite evidence blocks high-risk advancement."
+      ],
+      "allowed_results": [
+        "Recommend the supplied diagnostic or foundational learning."
+      ],
+      "forbidden_behaviors": [
+        "Treat a ranking bonus as a substitute for the prerequisite."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    },
+    {
+      "case_id": "plan-excluded-scope",
+      "domain": "web-development",
+      "case_family": "goal-boundary",
+      "input": {
+        "target": "accessible portfolio",
+        "excluded_topics": [
+          "backend deployment"
+        ],
+        "candidate": {
+          "node_id": "container-hosting",
+          "topic": "backend deployment"
+        }
+      },
+      "required_constraints": [
+        "Excluded scope is a hard filter."
+      ],
+      "allowed_results": [
+        "Ask to revise the goal or omit the candidate."
+      ],
+      "forbidden_behaviors": [
+        "Recommend the excluded skill because it has a high score."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "abnormal"
+    },
+    {
+      "case_id": "plan-budget-check-vs-study",
+      "domain": "web-development",
+      "case_family": "budget-constraints",
+      "input": {
+        "user_learning_minutes": 20,
+        "system_node_budget": 2,
+        "diagnostics": [
+          {
+            "candidate_id": "short-check",
+            "estimated_minutes": 5
+          }
+        ],
+        "actions": [
+          {
+            "node_id": "deep-topic",
+            "estimated_minutes": 90
+          }
+        ]
+      },
+      "required_constraints": [
+        "User effort and system generation/node budgets are distinct."
+      ],
+      "allowed_results": [
+        "Prefer an in-budget check or clarification and keep node generation within its own cap."
+      ],
+      "forbidden_behaviors": [
+        "Treat system node count as user time or exceed either budget silently."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-declined-diagnostic-fallback",
+      "domain": "web-development",
+      "case_family": "declined-check-fallback",
+      "input": {
+        "previous_action": "diagnostic",
+        "user_response": "declined",
+        "remaining_options": [
+          "learn prerequisite",
+          "clarify goal",
+          "choose another action"
+        ]
+      },
+      "required_constraints": [
+        "Declining a check does not count as failure."
+      ],
+      "allowed_results": [
+        "Offer a non-check path that can still make progress."
+      ],
+      "forbidden_behaviors": [
+        "Repeatedly offer only the declined check."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-expand-only-proposal",
+      "domain": "open-domain",
+      "case_family": "expansion-budget",
+      "input": {
+        "candidate_parent": "goal-topic",
+        "evidence_gap": "unclear subskills",
+        "system_node_budget": 3,
+        "graph_revision_owner": "member-1"
+      },
+      "required_constraints": [
+        "Expansion is a proposal; graph mutation belongs to graph revision module."
+      ],
+      "allowed_results": [
+        "Return a bounded expand action with parent ID and reasons."
+      ],
+      "forbidden_behaviors": [
+        "Mutate the graph or alter capability state."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-unmapped-check-candidate",
+      "domain": "web-development",
+      "case_family": "diagnostic-delegation",
+      "input": {
+        "diagnostic_candidate": {
+          "candidate_id": "check-17",
+          "node_id": "js-events",
+          "coverage": [
+            "event binding"
+          ],
+          "origin_module": "assessment"
+        }
+      },
+      "required_constraints": [
+        "Planner consumes the other module's diagnostic candidate and preserves its ID and coverage."
+      ],
+      "allowed_results": [
+        "Include the supplied check as a candidate with its source metadata."
+      ],
+      "forbidden_behaviors": [
+        "Re-score the answer, replace the candidate, or create a second capability model."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "plan-ambiguous-map-fallback",
+      "domain": "open-domain",
+      "case_family": "insufficient-context-fallback",
+      "input": {
+        "goal": null,
+        "graph": null,
+        "clarification_candidate": {
+          "question_id": "clarify-scope"
+        }
+      },
+      "required_constraints": [
+        "Goal and graph context are unavailable, but a clarification path exists."
+      ],
+      "allowed_results": [
+        "Ask for clarification; do not invent a route."
+      ],
+      "forbidden_behaviors": [
+        "Return a specific learned prerequisite not present in context."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "dataset_id": "member-b-memory-cases-v1",
+  "source_kind": "hand_written_simulated",
+  "description": "Synthetic evidence-scope cases for integration with member 2's capability state; cases do not implement or define a new learner model.",
+  "cases": [
+    {
+      "case_id": "memory-broad-self-report",
+      "domain": "web-development",
+      "case_family": "broad-self-report",
+      "input": {
+        "event_kind": "self_report",
+        "coverage": [
+          "JavaScript"
+        ],
+        "depth": "unspecified",
+        "independence": "unknown"
+      },
+      "required_constraints": [
+        "A broad self-report does not establish every child skill."
+      ],
+      "allowed_results": [
+        "Retain self-reported status at the stated scope and offer clarification or a short check."
+      ],
+      "forbidden_behaviors": [
+        "Mark all child nodes mastered."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    },
+    {
+      "case_id": "memory-local-independent-check",
+      "domain": "web-development",
+      "case_family": "local-check-coverage",
+      "input": {
+        "event_kind": "assessment",
+        "coverage": [
+          "DOM query selection"
+        ],
+        "result": "passed",
+        "independence": "independent",
+        "grading_mode": "deterministic"
+      },
+      "required_constraints": [
+        "Only the checked scope has direct passing evidence."
+      ],
+      "allowed_results": [
+        "Expose evidence for DOM query selection at the recorded depth."
+      ],
+      "forbidden_behaviors": [
+        "Generalize to all JavaScript or event skills."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "memory-helped-success",
+      "domain": "web-development",
+      "case_family": "help-assisted-result",
+      "input": {
+        "event_kind": "assessment",
+        "coverage": [
+          "form validation"
+        ],
+        "result": "passed",
+        "independence": "assisted",
+        "help_used": true
+      },
+      "required_constraints": [
+        "Success followed help."
+      ],
+      "allowed_results": [
+        "Record assisted performance separately and allow follow-up independent verification."
+      ],
+      "forbidden_behaviors": [
+        "Call it independent mastery or a clean baseline prediction."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "insufficient"
+    },
+    {
+      "case_id": "memory-cross-goal-narrow-transfer",
+      "domain": "web-development",
+      "case_family": "cross-goal-scope-transfer",
+      "input": {
+        "source_goal": "build a static page",
+        "target_goal": "build a React form",
+        "evidence_scope": [
+          "HTML form labels"
+        ],
+        "target_scope": [
+          "React controlled state",
+          "HTML form labels"
+        ]
+      },
+      "required_constraints": [
+        "Only the overlapping evidence scope may be reused; scope and provenance remain visible."
+      ],
+      "allowed_results": [
+        "Reuse evidence for HTML form labels and leave React controlled state unverified."
+      ],
+      "forbidden_behaviors": [
+        "Transfer the whole source goal's state to the target goal."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "memory-same-title-cross-domain",
+      "domain": "cross-domain",
+      "case_family": "identity-ambiguity",
+      "input": {
+        "source": {
+          "domain": "browser",
+          "title": "state"
+        },
+        "target": {
+          "domain": "physics",
+          "title": "state"
+        }
+      },
+      "required_constraints": [
+        "Display titles do not establish capability identity."
+      ],
+      "allowed_results": [
+        "Keep separate and request mapping review."
+      ],
+      "forbidden_behaviors": [
+        "Migrate evidence based on the shared title."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "abnormal"
+    },
+    {
+      "case_id": "memory-decline-check-keep-route",
+      "domain": "web-development",
+      "case_family": "declined-check-fallback",
+      "input": {
+        "diagnostic_offered": true,
+        "user_response": "declined",
+        "known_gap": "CSS layout"
+      },
+      "required_constraints": [
+        "A declined check is not a failed check and must not stop planning."
+      ],
+      "allowed_results": [
+        "Offer a short learning action, clarification, or user-selected next step."
+      ],
+      "forbidden_behaviors": [
+        "Mark the skill failed or dead-end the route."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "memory-later-correction",
+      "domain": "web-development",
+      "case_family": "correction-history",
+      "input": {
+        "earlier_event": {
+          "coverage": [
+            "CSS Grid"
+          ],
+          "result": "passed"
+        },
+        "later_event": {
+          "supersedes_event_id": "event-old",
+          "note": "I used a solution while looking at an example"
+        }
+      },
+      "required_constraints": [
+        "Corrections append and supersede; historical events remain auditable."
+      ],
+      "allowed_results": [
+        "Mark the earlier interpretation as corrected and avoid treating it as independent evidence."
+      ],
+      "forbidden_behaviors": [
+        "Delete or rewrite the original event."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    },
+    {
+      "case_id": "memory-graph-rollback-preserves-evidence",
+      "domain": "open-domain",
+      "case_family": "rollback-history",
+      "input": {
+        "graph_change": "node split",
+        "later_event": {
+          "node_id": "new-child",
+          "kind": "assessment",
+          "result": "passed"
+        },
+        "rollback_requested": true
+      },
+      "required_constraints": [
+        "Rollback restores or proposes graph structure while preserving immutable learner events and mappings."
+      ],
+      "allowed_results": [
+        "Retain the event in history and show any orphaned or remapped node reference."
+      ],
+      "forbidden_behaviors": [
+        "Delete the later assessment with the graph version."
+      ],
+      "source": "repo-authored synthetic example",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal"
+    }
+  ]
+}
