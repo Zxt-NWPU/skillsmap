@@ -45,8 +45,8 @@ class BusinessService:
         return goal_payload(goal)
 
     def queue(self, s, owner, id, body, initial=False):
-        if not self.settings.enable_mock:
-            raise ApiFailure("JOB_FAILED", "尚未配置真实算法适配器", 503)
+        if self.settings.algorithm_mode == "not_configured":
+            raise ApiFailure("JOB_FAILED", "尚未配置算法适配器", 503)
         goal = owned_goal(s, owner, id, True)
         check_base(goal, body["base_goal_version"], body["base_graph_version"])
         if goal.status != "confirmed":
@@ -76,7 +76,8 @@ class BusinessService:
             graph=graph,
             kind=kind,
             node_id=node_id,
-            instruction="生成演示骨架" if initial else body["instruction"],
+            instruction="按已确认目标生成候选" if initial else body["instruction"],
+            algorithm_mode=self.settings.algorithm_mode,
         )
         if kind == "rollback":
             target = s.scalar(

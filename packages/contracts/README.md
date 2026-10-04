@@ -1,6 +1,6 @@
 # 共享接口契约
 
-版本 v0.2.0，2026-10-03。账号与业务端点已有运行 API，OpenAPI 标注 implemented/planned。B 尚未复核算法语义，真实算法未完成；增加 GoalSpec.graph_version、账号会话、版本摘要及限流错误。
+版本 v0.2.1，2026-10-04。账号与业务端点已有运行 API，OpenAPI 标注 implemented/planned。本次在 AuthSession/Health 的 algorithm_mode 增加 member_b_offline，并同步示例、生成类型及调用方；保留 v0.2 schema 家族 URI，既有实体与请求字段不变。B 基础模块已接入业务候选流程，真实模型/资料 provider 尚未配置，检查与澄清 HTTP 端点仍 planned。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
 - [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。

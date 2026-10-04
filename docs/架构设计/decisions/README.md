@@ -15,3 +15,5 @@
 - [成员星系渲染接入与 AI 分屏](0007-cosmos-theme-and-agent-split.md)。
 
 - [天赋图布局与主题皮肤分离](0008-shared-atlas-layout.md)。
+
+- [成员 B 基础算法适配与待复核候选](0009-member-b-algorithm-adapter.md)。

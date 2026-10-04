@@ -32,7 +32,7 @@ SPEC = dict(
 )
 
 
-class BusinessTests(unittest.TestCase):
+class PostgresFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         url = os.environ.get("SKILLSMAP_TEST_DATABASE_URL")
@@ -66,7 +66,7 @@ class BusinessTests(unittest.TestCase):
         cls.admin.dispose()
 
     def setUp(self):
-        self.app = create_app(Settings(self.url, run_worker=False))
+        self.app = create_app(self.settings())
         self.client = TestClient(self.app, client=(uuid.uuid4().hex, 50000))
         self.client.__enter__()
         self.csrf = self.client.get("/api/v1/auth/session").json()["csrf_token"]
@@ -81,6 +81,9 @@ class BusinessTests(unittest.TestCase):
     def tearDown(self):
         self.client.__exit__(None, None, None)
 
+    def settings(self):
+        return Settings(self.url, run_worker=False)
+
     def write(self, path, body, method="post", key=None, client=None, csrf=None):
         return getattr(client or self.client, method)(
             "/api/v1" + path,
@@ -92,13 +95,14 @@ class BusinessTests(unittest.TestCase):
             },
         )
 
-    def goal(self):
-        r = self.write("/goals", SPEC)
+    def goal(self, spec=None):
+        spec = SPEC if spec is None else spec
+        r = self.write("/goals", spec)
         self.assertEqual(r.status_code, 201, r.text)
         g = r.json()
         r = self.write(
             "/goals/" + g["goal_id"],
-            dict(base_goal_version=1, spec=SPEC, confirm=True),
+            dict(base_goal_version=1, spec=spec, confirm=True),
             "patch",
         )
         self.assertEqual(r.status_code, 200, r.text)
@@ -124,7 +128,7 @@ class BusinessTests(unittest.TestCase):
         r = self.write(path, body)
         self.assertEqual(r.status_code, 202, r.text)
         job = r.json()
-        run_once(self.app.state.db)
+        run_once(self.app.state.db, settings=self.app.state.settings)
         j = self.client.get("/api/v1/jobs/" + job["job_id"]).json()
         self.assertEqual(j["status"], "succeeded", j)
         return self.client.get("/api/v1/patches/" + j["result_patch_id"]).json()
@@ -147,6 +151,7 @@ class BusinessTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return self.client.get("/api/v1/goals/" + g["goal_id"]).json(), r.json()
 
+class BusinessTests(PostgresFixture):
     def test_initial_candidate_and_three_relations(self):
         g = self.goal()
         p = self.candidate(g)

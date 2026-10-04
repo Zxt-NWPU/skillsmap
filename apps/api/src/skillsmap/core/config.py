@@ -13,6 +13,17 @@ class Settings:
     enable_mock: bool = True
     run_worker: bool = True
     session_seconds: int = 86400
+    algorithm_adapter: str | None = None
+
+    def __post_init__(self):
+        if self.algorithm_mode not in ("mock", "member_b_offline", "not_configured"):
+            raise ValueError("Unknown SKILLSMAP_ALGORITHM_ADAPTER")
+        if self.algorithm_mode == "mock" and not self.enable_mock:
+            raise ValueError("Mock adapter requires SKILLSMAP_ENABLE_MOCK=true")
+
+    @property
+    def algorithm_mode(self):
+        return self.algorithm_adapter or ("mock" if self.enable_mock else "not_configured")
 
     @classmethod
     def environment(cls):
@@ -30,6 +41,7 @@ class Settings:
                 "SKILLSMAP_ORIGINS", "http://127.0.0.1:5173,http://127.0.0.1:8000"
             ).split(",")
         )
+        adapter = os.getenv("SKILLSMAP_ALGORITHM_ADAPTER") or None
         if production and (
             url.startswith("sqlite")
             or mock
@@ -38,10 +50,14 @@ class Settings:
             raise RuntimeError(
                 "Production requires PostgreSQL, HTTPS origins and a real algorithm adapter"
             )
+        if production:
+            # Neither the demo nor B's offline rules configure a real provider.
+            raise RuntimeError("A production algorithm provider is not configured")
         return cls(
             url,
             origins,
             production,
             mock,
             os.getenv("SKILLSMAP_RUN_WORKER", "true") == "true",
+            algorithm_adapter=adapter,
         )

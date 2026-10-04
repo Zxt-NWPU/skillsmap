@@ -347,7 +347,7 @@ export type AuthUser = {
 export type AuthSession = {
   user: (AuthUser) | (null);
   csrf_token: string;
-  algorithm_mode: "mock" | "not_configured";
+  algorithm_mode: "mock" | "member_b_offline" | "not_configured";
 };
 
 export type LogoutResult = {
@@ -362,5 +362,5 @@ export type GraphVersionBrief = {
 export type Health = {
   status: "ok";
   storage: string;
-  algorithm_mode: "mock" | "not_configured";
+  algorithm_mode: "mock" | "member_b_offline" | "not_configured";
 };

@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.0",
-    "description": "账号与业务持久化已实现；标注planned的检查与澄清接口尚未实现，算法为显式演示适配器。"
+    "version": "0.2.1",
+    "description": "账号与业务持久化已实现；支持mock与member_b_offline算法模式，后者未配置真实模型或资料provider。标注planned的检查与澄清接口尚未实现。"
   },
   "servers": [
     {

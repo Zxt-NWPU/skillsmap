@@ -40,6 +40,7 @@ from skillsmap.services.graph_service import (
     default_view,
 )
 from skillsmap.services.jobs import worker_loop, job_payload
+from skillsmap.integrations.algorithm_adapter import create_adapter
 
 
 async def body(request, definition):
@@ -76,6 +77,8 @@ def create_app(settings=None):
     settings = settings or Settings.environment()
     db = Database(settings.database_url)
     service = BusinessService(settings)
+    if settings.algorithm_mode != "not_configured":
+        create_adapter(settings.algorithm_mode, enable_mock=settings.enable_mock)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -84,8 +87,8 @@ def create_app(settings=None):
             s.execute(select(User).limit(1))
         stop = Event()
         thread = None
-        if settings.run_worker and settings.enable_mock:
-            thread = Thread(target=worker_loop, args=(db, stop), daemon=True)
+        if settings.run_worker and settings.algorithm_mode != "not_configured":
+            thread = Thread(target=worker_loop, args=(db, stop, settings), daemon=True)
             thread.start()
         yield
         stop.set()
@@ -125,7 +128,7 @@ def create_app(settings=None):
         return {
             "status": "ok",
             "storage": db.engine.dialect.name,
-            "algorithm_mode": "mock" if settings.enable_mock else "not_configured",
+            "algorithm_mode": settings.algorithm_mode,
         }
 
     @app.get("/api/v1/auth/session")

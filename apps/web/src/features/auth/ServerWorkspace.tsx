@@ -392,6 +392,11 @@ function Workspace({ onClose }: { onClose: () => void }) {
     setNotice("视图已保存");
   }
   const jobRunning = !!job && ["queued", "running"].includes(job.status);
+  const algorithmLabel = session?.algorithm_mode === "member_b_offline"
+    ? "基础算法 · 未接入模型"
+    : session?.algorithm_mode === "mock" ? "演示算法" : "算法未配置";
+  const previewVerified = preview?.validation.structural === "passed"
+    && preview?.validation.semantic === "passed";
   return (
     <div
       className={`server-workspace water-theme ${skin}-theme ${reduced ? "reduced-motion" : ""}`}
@@ -405,7 +410,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
         <strong>
           SkillsMap <span>账号空间</span>
         </strong>
-        <small>演示算法 · 服务器保存</small>
+        <small>{algorithmLabel} · 服务器保存</small>
         {session?.user && (
           <>
             <span className="server-user">{session.user.username}</span>
@@ -899,6 +904,9 @@ function Workspace({ onClose }: { onClose: () => void }) {
                       </div>
                     ))}
                   </div>
+                  {!previewVerified && (
+                    <p role="status">候选待复核，可预览或否决</p>
+                  )}
                   <label className="server-ack">
                     <input
                       type="checkbox"
@@ -917,7 +925,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
                     </button>
                     <button
                       className="primary"
-                      disabled={busy || (!ack && !!preview.warnings.length)}
+                      disabled={busy || !previewVerified || (!ack && !!preview.warnings.length)}
                       onClick={() => void run(() => decide(true))}
                     >
                       接受变更

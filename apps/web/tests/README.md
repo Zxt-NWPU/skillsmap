@@ -15,3 +15,5 @@ v0.7：journey.mjs 验证路线节点、能力聚合/筛选/搜索、统一时�
 v0.8：theme-agent.mjs（npm run verify:theme-agent）8 组检查：成员真实粒子渲染、切换期间实际鼠标/键盘锁定、四主题按钮位置/数据一致性、半屏地图分离、拖动/键盘/刷新宽度、模拟发送和讲解偏好、手机、无 WebGL/View Transition 降级及减少动效。均使用独立合成浏览器上下文。theme-extension 创建/清理目录会触发热更新，必须最后串行执行。
 
 v0.9：refinements.mjs（verify:ui）6 组改为统一 atlas 的实际几何检查：四主题桌面元素、三页面、背景/圆形节点、浅绿历史数据与 UI 缩放、AI 分屏、减少动效及手机。旧侧栏不再展示，原侧栏展开采样不再作为主界面验收。页面入场动画结束后比较边界，合成旧 viewport/position 用于验证无迁移/覆盖，不读取个人数据。
+
+v0.9.1：server-algorithm.mjs（verify:server-algorithm）4 组 UI 契约夹具检查：B 模式提示、待复核不允许接受、警告确认不能绕过、刷新保持限制以及旧演示接受兼容。默认先构建并启动 npm run preview（4173）；可用 SKILLSMAP_WEB_TEST_URL 指向其他端口。通过拦截 HTTP 返回合成契约验证组件，实际 PostgreSQL 接入另见 tests/integration，不把夹具结果当真实后端或模型验收。

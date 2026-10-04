@@ -1,0 +1,5 @@
+{
+  "user": null,
+  "csrf_token": "synthetic-csrf-for-contract-testing-only",
+  "algorithm_mode": "member_b_offline"
+}

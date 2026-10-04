@@ -35,6 +35,11 @@
     "expected_valid": false
   },
   {
+    "file": "member-b-session.json",
+    "definition": "AuthSession",
+    "expected_valid": true
+  },
+  {
     "file": "algorithm-expand-result.json",
     "definition": "AlgorithmResult",
     "expected_valid": true

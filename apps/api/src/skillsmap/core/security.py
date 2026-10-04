@@ -62,7 +62,7 @@ def auth_view(session, row, settings):
     return {
         "user": {"user_id": user.id, "username": user.username} if user else None,
         "csrf_token": row.csrf,
-        "algorithm_mode": "mock" if settings.enable_mock else "not_configured",
+        "algorithm_mode": settings.algorithm_mode,
     }
 
 
