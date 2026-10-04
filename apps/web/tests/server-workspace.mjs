@@ -36,6 +36,7 @@ const accept = async () => {
 try {
   await page.goto("http://127.0.0.1:5173/");
   await button("账号空间").click();
+  await button("高级账号管理").click();
   await page.getByLabel("账号", { exact: true }).fill(name);
   await page.getByLabel("密码", { exact: true }).fill(password);
   await button("创建账号").click();
@@ -95,6 +96,7 @@ try {
   await page.getByText("视图已保存", { exact: true }).waitFor();
   await page.reload();
   await button("账号空间").click();
+  await button("高级账号管理").click();
   await page.getByText("图 v2", { exact: true }).waitFor();
   passed("刷新恢复服务器目标、地图与会话");
   await button("历史").click();

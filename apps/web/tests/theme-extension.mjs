@@ -93,6 +93,7 @@ try {
   await page.locator(".react-flow__node").first().waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), id);
   await page.getByRole("button", { name: "账号空间", exact: true }).click();
+  await page.getByRole("button", { name: "高级账号管理", exact: true }).click();
   await page.locator(".server-workspace.game-theme").waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), id);
   await page.getByRole("button", { name: "返回原型", exact: false }).click();

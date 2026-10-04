@@ -69,6 +69,7 @@ try {
   await page.screenshot({ path: `${out}/screenshots/theme-game-mobile.png` });
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.getByRole("button", { name: "账号空间", exact: true }).click();
+  await page.getByRole("button", { name: "高级账号管理", exact: true }).click();
   await page.locator(".server-workspace.game-theme").waitFor();
   await page
     .getByRole("combobox", { name: "界面主题", exact: true })

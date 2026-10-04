@@ -1,0 +1,430 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AuthSession,
+  EventPage,
+  GoalInput,
+  GoalSpec,
+  GraphPatch,
+  Job,
+  SkillGraph,
+  ViewState,
+  GraphVersionBrief,
+} from "../../../../../packages/contracts/api/contracts";
+import {
+  BusinessClient,
+  BusinessError,
+} from "../../shared/api/business-client";
+import { displayWorkspace, type AccountTree } from "./account-workspace";
+
+const MODE_KEY = "skillsmap.ui.data-mode.v1";
+function preferredMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === "account";
+  } catch {
+    return false;
+  }
+}
+export default function useAccountWorkspace() {
+  const [api] = useState(() => new BusinessClient());
+  const [active, setActive] = useState(preferredMode);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [trees, setTrees] = useState<AccountTree[]>([]);
+  const [events, setEvents] = useState<EventPage["items"]>([]);
+  const [goalId, setGoalId] = useState("");
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState<GraphPatch | null>(null);
+  const [restore, setRestore] = useState(0);
+  const epoch = useRef(0),
+    selected = useRef(""),
+    locked = useRef(false),
+    retryAction = useRef<(() => Promise<void>) | null>(null),
+    operation = useRef("");
+  const owner = useRef("");
+  const rememberGoal = (id: string) => {
+    try {
+      if (owner.current)
+        localStorage.setItem(`skillsmap.ui.account-goal.${owner.current}`, id);
+    } catch {
+      /* Opaque navigation preference only. */
+    }
+  };
+  const changeMode = (next: boolean) => {
+    setActive(next);
+    try {
+      localStorage.setItem(MODE_KEY, next ? "account" : "guest");
+    } catch {
+      /* UI preference only. */
+    }
+  };
+  const clear = useCallback(() => {
+    epoch.current++;
+    setTrees([]);
+    setEvents([]);
+    setGoalId("");
+    selected.current = "";
+    setPreview(null);
+    retryAction.current = null;
+  }, []);
+  const load = useCallback(
+    async (preferred?: string, restoreView = false) => {
+      const ticket = epoch.current;
+      const list = await api.read<GoalSpec[]>("/goals");
+      const bundles = await Promise.all(
+        list.map(async (goal) => {
+          const [graph, view, patches, versions, jobs] = await Promise.all([
+            goal.graph_version
+              ? api.read<SkillGraph>(`/goals/${goal.goal_id}/graph`)
+              : Promise.resolve(null),
+            api.read<ViewState>(`/goals/${goal.goal_id}/view-state`),
+            api.read<GraphPatch[]>(`/goals/${goal.goal_id}/patch-proposals`),
+            api.read<GraphVersionBrief[]>(
+              `/goals/${goal.goal_id}/graph-versions`,
+            ),
+            api.read<Job[]>(`/goals/${goal.goal_id}/jobs`),
+          ]);
+          if (graph && graph.graph_version !== goal.graph_version)
+            throw new Error("地图已在其他窗口更新，请获取最新数据");
+          return { goal, graph, view, patches, versions, jobs };
+        }),
+      );
+      const records: EventPage["items"] = [];
+      let cursor: string | null = null;
+      do {
+        const page: EventPage = await api.read(
+          "/learner-events" +
+            (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+        );
+        records.push(...page.items);
+        cursor = page.next_cursor;
+      } while (cursor);
+      if (ticket !== epoch.current) return;
+      const id =
+        list.find((g) => g.goal_id === (preferred ?? selected.current))
+          ?.goal_id ??
+        list[0]?.goal_id ??
+        "";
+      selected.current = id;
+      setGoalId(id);
+      setTrees(bundles);
+      setEvents(records);
+      rememberGoal(id);
+      if (restoreView) setRestore((v) => v + 1);
+    },
+    [api],
+  );
+  const fail = useCallback(
+    (e: unknown) => {
+      setError(e instanceof Error ? e.message : "操作失败");
+      if (e instanceof BusinessError && e.detail?.code === "UNAUTHENTICATED") {
+        clear();
+        setSession(null);
+      }
+    },
+    [clear],
+  );
+  const run = useCallback(
+    async (action: () => Promise<void>, retrying = false) => {
+      if (locked.current) return false;
+      locked.current = true;
+      setBusy(true);
+      setError("");
+      setNotice("");
+      if (!retrying) operation.current = crypto.randomUUID();
+      api.beginOperation(operation.current);
+      retryAction.current = action;
+      try {
+        await action();
+        api.completeOperation();
+        retryAction.current = null;
+        return true;
+      } catch (e) {
+        fail(e);
+        if (e instanceof BusinessError && e.detail && !e.detail.retryable)
+          retryAction.current = null;
+        return false;
+      } finally {
+        locked.current = false;
+        setBusy(false);
+      }
+    },
+    [api, fail],
+  );
+  const connect = useCallback(async () => {
+    const fresh = await api.session();
+    setSession(fresh);
+    if (fresh.user) {
+      if (owner.current && owner.current !== fresh.user.user_id) clear();
+      owner.current = fresh.user.user_id;
+      let preferred = selected.current;
+      try {
+        preferred ||=
+          localStorage.getItem(`skillsmap.ui.account-goal.${owner.current}`) ??
+          "";
+      } catch {
+        /* Preference is optional. */
+      }
+      await load(preferred, true);
+    } else clear();
+  }, [api, load, clear]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (preferredMode()) void run(connect);
+    return () => {
+      epoch.current++;
+    };
+  }, [connect, run]);
+  const tree = trees.find((t) => t.goal.goal_id === goalId);
+  const workspace = useMemo(
+    () => displayWorkspace(trees, events, goalId),
+    [trees, events, goalId],
+  );
+  const pendingJob = trees
+    .flatMap((t) => t.jobs)
+    .find((j) => ["queued", "running"].includes(j.status));
+  useEffect(() => {
+    if (!active || !pendingJob || error || busy) return;
+    const ticket = epoch.current;
+    const timer = setTimeout(() => {
+      void api
+        .read<Job>(`/jobs/${pendingJob.job_id}`)
+        .then(async (job) => {
+          if (ticket !== epoch.current) return;
+          if (job.status === "succeeded") {
+            await load();
+            if (job.goal_id === selected.current && job.result_patch_id) {
+              const p = await api.read<GraphPatch>(
+                `/patches/${job.result_patch_id}`,
+              );
+              if (ticket === epoch.current && p.goal_id === selected.current)
+                setPreview(p);
+            }
+          } else if (
+            ["failed", "needs_input", "cancelled"].includes(job.status)
+          ) {
+            await load();
+            setError(
+              job.error?.message ?? "任务需要补充信息，请查看候选或修改目标",
+            );
+          } else
+            setTrees((current) =>
+              current.map((t) => ({
+                ...t,
+                jobs: t.jobs.map((j) => (j.job_id === job.job_id ? job : j)),
+              })),
+            );
+        })
+        .catch((e) => {
+          if (ticket === epoch.current) fail(e);
+        });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [active, pendingJob, error, busy, api, load, fail]);
+  async function queueFor(
+    g: GoalSpec,
+    kind: "initial" | "expand" | "manual" | "rollback",
+    nodeId: string | null,
+    instruction: string,
+    target: number | null,
+  ) {
+    const ticket = epoch.current;
+    const base = {
+      base_goal_version: g.goal_version,
+      base_graph_version: g.graph_version,
+    };
+    const job = await api.write<Job>(
+      `/goals/${g.goal_id}/` +
+        (kind === "initial" ? "generation-jobs" : "patch-proposals"),
+      kind === "initial"
+        ? base
+        : {
+            ...base,
+            kind,
+            node_id: nodeId,
+            instruction,
+            source_goal_id: null,
+            target_graph_version: target,
+          },
+    );
+    await load(g.goal_id);
+    // Small offline/mock jobs can finish before the first list refresh. Do not
+    // depend on ever observing a queued/running row to display their result.
+    const latest = await api.read<Job>(`/jobs/${job.job_id}`);
+    if (ticket !== epoch.current) return;
+    if (latest.status === "succeeded" && latest.result_patch_id) {
+      const p = await api.read<GraphPatch>(
+        `/patches/${latest.result_patch_id}`,
+      );
+      if (ticket === epoch.current && p.goal_id === selected.current)
+        setPreview(p);
+      setNotice("候选已准备好");
+    } else if (["failed", "needs_input", "cancelled"].includes(latest.status))
+      setError(latest.error?.message ?? "任务需要补充信息");
+    else setNotice(`候选任务已提交（${latest.status}）`);
+  }
+  return {
+    active,
+    session,
+    trees,
+    tree,
+    events,
+    goalId,
+    busy,
+    error,
+    notice,
+    preview,
+    setPreview,
+    restore,
+    workspace,
+    job: pendingJob,
+    canRetry: Boolean(retryAction.current),
+    retry: () => retryAction.current && run(retryAction.current, true),
+    open: () => run(connect),
+    enter: async () => {
+      const ok = await run(connect);
+      if (ok) changeMode(true);
+      return ok;
+    },
+    guest: () => {
+      if (locked.current) return;
+      clear();
+      changeMode(false);
+      setError("");
+      setNotice("");
+    },
+    authenticate: (
+      mode: "register" | "login",
+      username: string,
+      password: string,
+    ) =>
+      run(async () => {
+        clear();
+        setSession(null);
+        const fresh = await api.auth(mode, { username, password });
+        owner.current = fresh.user?.user_id ?? "";
+        setSession(fresh);
+        await load(undefined, true);
+        changeMode(true);
+      }),
+    logout: () =>
+      run(async () => {
+        setSession(await api.auth("logout"));
+        clear();
+        changeMode(false);
+      }),
+    refresh: () =>
+      run(async () => {
+        await connect();
+        setPreview(null);
+        setNotice("账号数据已刷新");
+      }),
+    selectGoal: (id: string) => {
+      if (locked.current) return;
+      selected.current = id;
+      rememberGoal(id);
+      setGoalId(id);
+      setPreview(null);
+      setRestore((v) => v + 1);
+    },
+    leaveForAdvanced: () => {
+      clear();
+      setSession(null);
+    },
+    create: (spec: GoalInput) =>
+      run(async () => {
+        const g = await api.write<GoalSpec>("/goals", spec);
+        await load(g.goal_id, true);
+        setNotice("目标已保存，请确认边界后生成候选");
+      }),
+    revise: (spec: GoalInput, confirm = true) =>
+      tree &&
+      run(async () => {
+        await api.write(
+          `/goals/${tree.goal.goal_id}`,
+          { base_goal_version: tree.goal.goal_version, spec, confirm },
+          "PATCH",
+        );
+        await load();
+        setPreview(null);
+        setNotice("学习边界已确认；现有地图与记录保留");
+      }),
+    confirm: () =>
+      tree &&
+      run(async () => {
+        const g = await api.write<GoalSpec>(
+          `/goals/${tree.goal.goal_id}`,
+          {
+            base_goal_version: tree.goal.goal_version,
+            spec: tree.goal.spec,
+            confirm: true,
+          },
+          "PATCH",
+        );
+        await load();
+        await queueFor(g, "initial", null, "", null);
+      }),
+    queue: (
+      kind: "initial" | "expand" | "manual" | "rollback",
+      nodeId: string | null = null,
+      instruction = "请补充学习步骤",
+      target: number | null = null,
+    ) =>
+      tree && run(() => queueFor(tree.goal, kind, nodeId, instruction, target)),
+    decide: (accept: boolean, ack: boolean) =>
+      tree &&
+      preview &&
+      run(async () => {
+        await api.write(
+          `/patches/${preview.patch_id}/${accept ? "accept" : "reject"}`,
+          {
+            base_goal_version: tree.goal.goal_version,
+            base_graph_version: tree.goal.graph_version,
+            acknowledge_warnings: ack,
+          },
+        );
+        await load();
+        setPreview(null);
+        setNotice(
+          accept ? "地图已更新，学习记录保留" : "已否决候选，正式地图保留",
+        );
+      }),
+    report: (nodeId: string) => {
+      const node = tree?.graph?.nodes.find((n) => n.node_id === nodeId);
+      return (
+        tree &&
+        node &&
+        run(async () => {
+          await api.write("/learner-events", {
+            goal_id: tree.goal.goal_id,
+            node_id: nodeId,
+            scope: node.scope,
+            note: "用户自述已学会；尚未独立验证",
+            occurred_at: new Date().toISOString(),
+            supersedes_event_id: null,
+          });
+          await load();
+          setNotice("学习自述已保存到账号");
+        })
+      );
+    },
+    saveView: (state: ViewState) =>
+      tree &&
+      run(async () => {
+        await api.write(
+          `/goals/${tree.goal.goal_id}/view-state`,
+          {
+            base_view_version: tree.view.view_version,
+            state: { ...state, view_version: tree.view.view_version },
+          },
+          "PUT",
+        );
+        await load();
+        setNotice("视图已保存到账号");
+      }),
+  };
+}

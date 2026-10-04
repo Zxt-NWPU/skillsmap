@@ -1,6 +1,6 @@
 # SkillsMap Web
 
-React 19 + TypeScript + Vite + React Flow 的前端 v0.9。四种内置主题共用游戏天赋图的导航、目标、错落地图、详情和三个工作台页面布局，保留各自配色、节点及背景。AI 对话支持半屏和拖动调宽。免登录工作台保存在浏览器；账号空间接入真实 FastAPI/PostgreSQL 注册、登录和服务器业务保存。AI 生成、讲解和本地自查仍为模拟。
+React 19 + TypeScript + Vite + React Flow 的前端 v0.10。四种内置主题共用游戏天赋图的导航、目标、错落地图、详情和三个工作台页面布局，保留各自配色、节点及背景。AI 对话支持半屏和拖动调宽。免登录工作台保存在浏览器；登录后同一主工作台使用 FastAPI/PostgreSQL 的账号图、事件和视图。生成支持 mock 与 B 离线适配（真实 provider 尚未接入）；真实答疑和测评未接入，本地自查仍为模拟。
 
 ## 运行
 
@@ -25,6 +25,7 @@ npm run verify:themes
 npm run verify:journey
 npm run verify:theme-agent
 npm run verify:theme-extension
+npm run verify:account-atlas
 ```
 
 UI 验收需要先启动开发服务。脚本在独立无头浏览器上下文中使用合成模拟数据，不访问个人登录状态。默认 Windows Chrome；其他机器设置 `SKILLSMAP_BROWSER_PATH` 为 Chrome/Edge 可执行文件，`SKILLSMAP_TEST_URL` 可更换测试地址。结果与截图写入 `artifacts/reports/web-prototype`，不提交生成产物。
@@ -45,7 +46,11 @@ UI 验收需要先启动开发服务。脚本在独立无头浏览器上下文�
 
 概览/主题/知识点三级标签、选中关系优先展示、事件状态涟漪、新分支分批入场、搜索空态与可滚动手机底部详情。缩放跨层级前复用图数据；窄屏水纹采用160×100纹理与像素比上限1，桌面256×160与上限1.5；后台和减少动效停绘。详见 [地图体验优化](../../docs/前端设计/地图体验优化.md)。
 
-JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-adapter.ts，类型由共享 Schema 生成；导出桥接仍明确 mock，不按标题自动对齐能力。账号空间另行发送业务 HTTP 请求。
+本地 JSON 导出包含 v0.2 contract_preview，转换器在 src/shared/api/contract-adapter.ts，类型由共享 Schema 生成；本地导出桥接明确 mock。账号模式直接使用原始 HTTP 契约导出与业务接口，不按标题自动对齐能力。
+
+## v0.10 账号主工作台
+
+顶部「账号空间」登录后，同一四主题主界面加载真实账号的图、路线展示、个人学习证据和历史。目标保存后显式确认结构化边界，候选先审阅再接受；学习自述和视图分别保存，扩展/回退不清除记录。本地演示不自动导入，可随时切回。原 ServerWorkspace 暂留为高级管理。真实测评、答疑、树合并及跨树能力转移未接入。详见 [账号主工作台接入](../../docs/前端设计/账号主工作台接入.md)。
 
 ## v0.5 账号空间
 

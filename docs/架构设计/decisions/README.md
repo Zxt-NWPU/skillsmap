@@ -17,3 +17,5 @@
 - [天赋图布局与主题皮肤分离](0008-shared-atlas-layout.md)。
 
 - [成员 B 基础算法适配与待复核候选](0009-member-b-algorithm-adapter.md)。
+
+- [共用主工作台的账号数据接入](0010-account-atlas-workbench.md)。

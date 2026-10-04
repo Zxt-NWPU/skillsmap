@@ -47,22 +47,29 @@ function readViews(): Record<string, View> {
     return {};
   }
 }
-export default function useThemeView(goalId: string, theme: Theme) {
+export default function useThemeView(
+  goalId: string,
+  theme: Theme,
+  enabled = true,
+) {
   const [views, setViews] = useState<Record<string, View>>(readViews);
   useEffect(() => {
+    if (!enabled) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(views));
     } catch {
       /* No learning data is written by this preference store. */
     }
-  }, [views]);
+  }, [views, enabled]);
   const key = `${theme}:${goalId}`;
   return {
     view: views[key] ?? {},
-    updateView: (patch: View) =>
+    updateView: (patch: View) => {
+      if (!enabled) return;
       setViews((current) => ({
         ...current,
         [key]: { ...current[key], ...patch },
-      })),
+      }));
+    },
   };
 }

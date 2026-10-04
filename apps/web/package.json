@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -12,6 +12,7 @@
     "verify:experience": "node tests/experience.mjs",
     "verify:server": "node tests/server-workspace.mjs",
     "verify:server-algorithm": "node tests/server-algorithm.mjs",
+    "verify:account-atlas": "node tests/account-atlas.mjs",
     "verify:themes": "node tests/themes.mjs",
     "verify:journey": "node tests/journey.mjs",
     "theme:add": "node scripts/create-theme.mjs",

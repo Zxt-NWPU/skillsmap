@@ -9,6 +9,17 @@ import { organicLayout } from "../features/skill-map/organic-layout";
 import useThemeView from "../shared/hooks/useThemeView";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ServerWorkspace from "../features/auth/ServerWorkspace";
+import useAccountWorkspace from "../features/auth/useAccountWorkspace";
+import AccountAccess, {
+  AccountCandidate,
+  algorithmLabel,
+} from "../features/auth/AccountAccess";
+import { emptyGoal, emptySelection } from "../features/auth/account-workspace";
+import type {
+  GoalInput,
+  ViewState,
+} from "../../../../packages/contracts/api/contracts";
+import "../styles/account-workbench.css";
 import {
   ReactFlow,
   Background,
@@ -102,6 +113,9 @@ type NewGoalInput = {
   level: string;
   boundary: string;
   domain: string;
+  included?: string;
+  excluded?: string;
+  depth?: GoalInput["boundary"]["target_depth"];
 };
 
 export default function App() {
@@ -113,13 +127,23 @@ export default function App() {
   const separateView = atlasLayout || skin !== "water";
   const colors = themeDefinition.relations;
   const [serverOpen, setServerOpen] = useState(false);
-  const [workspace, setWorkspace] = useState<Workspace>(initial.workspace);
+  const account = useAccountWorkspace();
+  const cloud = account.active;
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [localWorkspace, setWorkspace] = useState<Workspace>(initial.workspace);
+  const workspace = cloud ? account.workspace : localWorkspace;
   const goal =
     workspace.goals.find((g) => g.id === workspace.activeGoalId) ??
-    workspace.goals[0];
+    workspace.goals[0] ??
+    emptyGoal;
   const [selectedId, setSelectedId] = useState(goal.skills[4]?.id);
   const selected =
-    goal.skills.find((s) => s.id === selectedId) ?? goal.skills[5];
+    goal.skills.find((s) => s.id === selectedId) ??
+    goal.skills[0] ??
+    emptySelection;
+  const [cloudView, setCloudView] = useState<ViewState | null>(null);
+  const [viewDirty, setViewDirty] = useState(false);
+  const [viewEpoch, setViewEpoch] = useState(0);
   const [tab, setTab] = useState<Tab>("map");
   const [detailTab, setDetailTab] = useState<"learn" | "relations">("learn");
   const [modal, setModal] = useState<
@@ -171,7 +195,8 @@ export default function App() {
   const allRelationsVisible = zoom >= 1.25;
   const activeGoal = useRef(goal.id);
   activeGoal.current = goal.id;
-  const busy = Boolean(job);
+  const busy =
+    Boolean(job) || (cloud && (account.busy || Boolean(account.job)));
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = (event: MediaQueryListEvent) => setReduced(event.matches);
@@ -179,8 +204,8 @@ export default function App() {
     return () => media.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    setSaved(initial.readOnly ? false : saveWorkspace(workspace));
-  }, [workspace]);
+    setSaved(initial.readOnly ? false : saveWorkspace(localWorkspace));
+  }, [localWorkspace]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 6000);
@@ -192,7 +217,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [arrivals]);
   useEffect(() => {
-    setSelectedId(goal.skills[4]?.id);
+    setSelectedId(goal.skills[4]?.id ?? goal.skills[0]?.id);
     setArrivals({});
     setProposal(null);
     setMessages([]);
@@ -203,13 +228,33 @@ export default function App() {
       previousGoalId.current = goal.id;
       setRightOpen(false);
     }
-  }, [goal.id]);
+    setModal(null);
+  }, [goal.id, cloud]);
+  useEffect(() => {
+    if (!cloud) {
+      setCloudView(null);
+      setViewDirty(false);
+      return;
+    }
+    const view = account.tree?.view ?? null;
+    setCloudView(view);
+    setViewEpoch((v) => v + 1);
+    setViewDirty(false);
+    setLayout(view?.layout ?? "map");
+    setSelectedId(view?.focused_node_id ?? goal.skills[0]?.id);
+    setMessages([]);
+    setChatOpen(false);
+    setRightOpen(false);
+    // Restoration is explicit; ordinary event/patch refreshes preserve the user's viewport.
+  }, [cloud, goal.id, account.restore]);
   const eventsFor = useCallback(
     (node: Skill) =>
-      workspace.events.filter(
-        (e) => e.scope === node.scope && e.title === node.title,
+      workspace.events.filter((e) =>
+        cloud
+          ? Boolean(node.evidenceKey) && e.evidenceKey === node.evidenceKey
+          : e.scope === node.scope && e.title === node.title,
       ),
-    [workspace.events],
+    [workspace.events, cloud],
   );
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
@@ -236,16 +281,34 @@ export default function App() {
     () => new Set(visible.map((s) => s.id)),
     [visible],
   );
-  const select = useCallback((id: string) => {
-    setSelectedId(id);
-    setRightOpen(true);
-    setDetailTab("learn");
-    setResourceInfo(false);
-  }, []);
-  const { view: themeView, updateView: updateThemeView } = useThemeView(
+  const select = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      setRightOpen(true);
+      setDetailTab("learn");
+      setResourceInfo(false);
+      if (cloud) setViewDirty(true);
+    },
+    [cloud],
+  );
+  const { view: guestThemeView, updateView: updateThemeView } = useThemeView(
     goal.id,
     theme,
+    !cloud,
   );
+  const cloudThemeView = useMemo(
+    () => ({
+      viewport: cloudView?.viewport,
+      positions: Object.fromEntries(
+        (cloudView?.positions ?? []).map((p) => [
+          p.node_id,
+          { x: p.x, y: p.y },
+        ]),
+      ),
+    }),
+    [cloudView],
+  );
+  const themeView = cloud ? cloudThemeView : guestThemeView;
   const atlasPositions = useMemo(
     () => organicLayout(goal.skills, goal.links),
     [goal.skills, goal.links],
@@ -437,6 +500,7 @@ export default function App() {
     };
   }, [chatOpen, tab, asList, flow, reduced]);
   const recordHistory = (text: string, goalId = goal.id) =>
+    !cloud &&
     setWorkspace((w) => ({
       ...w,
       history: [
@@ -450,11 +514,21 @@ export default function App() {
       notify("请等待当前模拟任务结束。");
       return;
     }
+    if (cloud) {
+      account.selectGoal(id);
+      setTab("map");
+      return;
+    }
     setWorkspace((w) => ({ ...w, activeGoalId: id }));
     setTab("map");
   };
   const requestExpansion = async () => {
     if (busy) return;
+    if (!selected.id) return;
+    if (cloud) {
+      await account.queue("expand", selected.id);
+      return;
+    }
     setJob("正在梳理局部知识点…");
     try {
       const p = await proposeExpansion(goal, selected, scenario);
@@ -466,6 +540,7 @@ export default function App() {
     }
   };
   const handleAccept = () => {
+    if (cloud) return;
     if (!proposal) return;
     try {
       setWorkspace(acceptProposal(workspace, proposal));
@@ -505,6 +580,11 @@ export default function App() {
     notify("已拒绝候选，图与学习记录没有变化。");
   };
   const recordReport = () => {
+    if (!selected.id || busy) return;
+    if (cloud) {
+      void account.report(selected.id);
+      return;
+    }
     const event = {
       id: uid(),
       goalId: goal.id,
@@ -520,6 +600,7 @@ export default function App() {
   };
   const question = checkFor(selected);
   const submitAnswer = () => {
+    if (cloud) return;
     if (answer === null || checked) return;
     const result = answer === question.correct;
     setWorkspace((w) => ({
@@ -543,12 +624,53 @@ export default function App() {
     setChecked(true);
   };
   const startCheck = () => {
+    if (cloud) {
+      notify("真实测评尚未接入，当前账号只记录学习自述。");
+      return;
+    }
     setAnswer(null);
     setChecked(false);
     setModal("check");
   };
   const create = async () => {
     if (!input.title.trim()) return;
+    if (cloud) {
+      if (busy || !account.session?.user) {
+        setAccountOpen(true);
+        return;
+      }
+      const topics = (text = "") => [
+        ...new Set(
+          text
+            .split(/[\n，,、]/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+        ),
+      ];
+      const spec: GoalInput = {
+        title: input.title.trim(),
+        domain: input.domain.trim(),
+        purpose: input.purpose.trim() || "暂未说明",
+        current_level: input.level.trim() || "暂不确定",
+        boundary: {
+          included_topics: topics(input.included),
+          excluded_topics: topics(input.excluded),
+          target_depth: input.depth ?? "unspecified",
+          notes: input.boundary,
+        },
+        explanation_preference: style,
+      };
+      const ok =
+        modal === "edit"
+          ? await account.revise(spec)
+          : await account.create(spec);
+      if (ok) {
+        setModal(null);
+        setNewStep(0);
+        setTab("map");
+      }
+      return;
+    }
     if (modal === "edit") {
       setWorkspace((w) => ({
         ...w,
@@ -608,6 +730,10 @@ export default function App() {
   };
   const send = async () => {
     if (!message.trim() || busy) return;
+    if (cloud) {
+      notify("账号答疑服务尚未接入。可切换本地演示体验模拟对话。");
+      return;
+    }
     const text = message.trim();
     setMessage("");
     setMessages((m) => [...m, { role: "user", text }]);
@@ -620,6 +746,16 @@ export default function App() {
     }
   };
   const addManual = () => {
+    if (cloud) {
+      if (!selected.id || busy || !manual.trim()) return;
+      void account.queue("manual", selected.id, manual.trim())?.then((ok) => {
+        if (ok) {
+          setModal(null);
+          setManual("");
+        }
+      });
+      return;
+    }
     const titles = manual
       .split(/[\n，,]/)
       .map((t) => t.trim())
@@ -632,6 +768,22 @@ export default function App() {
     setManual("");
   };
   const rollback = () => {
+    if (cloud) {
+      const target = account.tree?.versions
+        .filter((v) => v.graph_version < goal.version)
+        .sort((a, b) => b.graph_version - a.graph_version)[0];
+      if (!target) {
+        notify("还没有可回退的账号图版本。");
+        return;
+      }
+      void account.queue(
+        "rollback",
+        null,
+        "恢复历史图结构，保留学习记录",
+        target.graph_version,
+      );
+      return;
+    }
     const target = goal.snapshots.at(-2);
     if (!target) {
       notify("当前只有初始图，还没有可回退的版本。");
@@ -651,6 +803,10 @@ export default function App() {
     });
   };
   const merge = (other: Goal) => {
+    if (cloud) {
+      notify("账号树合并尚未接入，需要能力映射校验。");
+      return;
+    }
     const existingTitles = new Set(goal.skills.map((s) => s.title));
     const skills = other.skills
       .filter((s) => !existingTitles.has(s.title))
@@ -698,6 +854,7 @@ export default function App() {
     setModal(null);
   };
   const focusSelected = () => {
+    if (!selected.id) return;
     setShowDetails(true);
     setQuery("");
     const p = positionFor(selected);
@@ -708,6 +865,14 @@ export default function App() {
   };
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
+    if (cloud) {
+      if (fittingTheme.current) return;
+      setCloudView((current) =>
+        current ? { ...current, viewport: v } : current,
+      );
+      setViewDirty(true);
+      return;
+    }
     if (layout === "tree" || fittingTheme.current) return;
     if (separateView) {
       updateThemeView({ viewport: v });
@@ -720,9 +885,69 @@ export default function App() {
       ),
     }));
   };
+  const saveCloudView = () => {
+    if (!cloudView || !account.tree) return;
+    const ids = new Set(goal.skills.map((n) => n.id));
+    const state = {
+      ...cloudView,
+      layout,
+      focused_node_id: selected.id || null,
+      positions: cloudView.positions.filter((p) => ids.has(p.node_id)),
+    };
+    void account.saveView(state)?.then((ok) => {
+      if (ok) setViewDirty(false);
+    });
+  };
+  const exportCurrent = (format: "json" | "markdown") => {
+    if (!cloud) {
+      exportFile(workspace, format);
+      return;
+    }
+    const tree = account.tree;
+    if (!tree) {
+      notify("请先创建账号学习目标。");
+      return;
+    }
+    const events = account.events.filter((e) => e.goal_id === goal.id);
+    const text =
+      format === "json"
+        ? JSON.stringify(
+            {
+              contract_version: "0.2.1",
+              goal: tree.goal,
+              graph: tree.graph,
+              view_state: tree.view,
+              learner_events: events,
+              graph_versions: tree.versions,
+            },
+            null,
+            2,
+          )
+        : `# ${goal.title}\n\n账号地图 · 内容状态：${tree.graph?.content_status ?? "尚未生成"}\n\n用途：${goal.purpose}\n\n边界：${goal.boundary}\n\n图版本：${goal.version}\n\n${goal.skills.map((n) => `- ${n.title}：${n.description}`).join("\n")}\n\n## 学习记录\n${events.map((e) => `- ${e.scope.coverage.join("、")}：${e.note}`).join("\n")}`;
+    const url = URL.createObjectURL(
+      new Blob([text], {
+        type:
+          format === "json"
+            ? "application/json"
+            : "text/markdown;charset=utf-8",
+      }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `skillsmap-account-${goal.id}.${format === "json" ? "json" : "md"}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   if (serverOpen)
-    return <ServerWorkspace onClose={() => setServerOpen(false)} />;
+    return (
+      <ServerWorkspace
+        onClose={() => {
+          setServerOpen(false);
+          void account.open();
+        }}
+      />
+    );
   return (
     <div
       className={`app water-theme ${skin}-theme ${atlasLayout ? "atlas-layout" : ""} ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""}`}
@@ -731,6 +956,7 @@ export default function App() {
       data-view={tab}
       data-list={asList}
       data-details={rightOpen && !chatOpen}
+      data-storage={cloud ? "account" : "guest"}
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
@@ -757,7 +983,10 @@ export default function App() {
             });
             setModal("new");
           }}
-          onAccount={() => setServerOpen(true)}
+          onAccount={() => {
+            setAccountOpen(true);
+            void account.open();
+          }}
           onSettings={() => setModal("settings")}
           onExport={() => setModal("export")}
           onChat={() => {
@@ -846,7 +1075,10 @@ export default function App() {
             className="nav-item"
             aria-label="账号空间"
             data-tooltip={navExpanded ? undefined : "账号空间"}
-            onClick={() => setServerOpen(true)}
+            onClick={() => {
+              setAccountOpen(true);
+              void account.open();
+            }}
           >
             <Fingerprint size={18} />
             <span>账号空间</span>
@@ -882,7 +1114,12 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="local-notice">
             <span className="live-dot" />
-            本地交互原型<small>AI 内容为模拟 · 保存在此浏览器</small>
+            {cloud ? "账号工作台" : "本地交互原型"}
+            <small>
+              {cloud
+                ? algorithmLabel(account.session?.algorithm_mode)
+                : "AI 内容为模拟 · 保存在此浏览器"}
+            </small>
           </div>
           <button
             className="profile"
@@ -892,8 +1129,12 @@ export default function App() {
           >
             <span className="avatar">S</span>
             <span>
-              <strong>学习者</strong>
-              <small>本地演示身份</small>
+              <strong>
+                {cloud
+                  ? (account.session?.user?.username ?? "请登录")
+                  : "学习者"}
+              </strong>
+              <small>{cloud ? "账号身份" : "本地演示身份"}</small>
             </span>
             <Settings2 size={17} />
           </button>
@@ -901,8 +1142,12 @@ export default function App() {
       </aside>
       <main className="workspace">
         <div className="prototype-indicator">
-          本地原型 · 模拟 AI
-          {!saved && <span className="error">未保存，请导出备份</span>}
+          {cloud
+            ? `账号工作台 · ${algorithmLabel(account.session?.algorithm_mode)}`
+            : "本地原型 · 模拟 AI"}
+          {!cloud && !saved && (
+            <span className="error">未保存，请导出备份</span>
+          )}
         </div>
         <header className="topbar">
           <div className="breadcrumb">
@@ -913,7 +1158,13 @@ export default function App() {
           <div className="top-actions">
             <span className={`saved ${!saved ? "error" : ""}`}>
               <span className="live-dot" />
-              {saved ? "已保存到此浏览器" : "存储失败，请导出备份"}
+              {cloud
+                ? viewDirty
+                  ? "视图待保存"
+                  : "账号数据"
+                : saved
+                  ? "已保存到此浏览器"
+                  : "存储失败，请导出备份"}
             </span>
             <button
               className="icon-button"
@@ -1014,6 +1265,117 @@ export default function App() {
                 (chatOpen && window.innerWidth <= 760)
               }
             />
+            {cloud && (
+              <>
+                <div className="account-bar" aria-label="账号数据操作">
+                  <span>
+                    {account.session?.user?.username ?? "请登录"} ·{" "}
+                    {algorithmLabel(account.session?.algorithm_mode)}
+                  </span>
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => void account.refresh()}
+                  >
+                    刷新账号
+                  </button>
+                  <button
+                    className="secondary"
+                    disabled={busy || !account.tree}
+                    onClick={saveCloudView}
+                  >
+                    {viewDirty ? "保存视图 *" : "保存视图"}
+                  </button>
+                  {(account.tree?.patches ?? [])
+                    .filter((p) => p.status === "proposed")
+                    .map((p) => (
+                      <button
+                        key={p.patch_id}
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => account.setPreview(p)}
+                      >
+                        审阅候选
+                      </button>
+                    ))}
+                </div>
+                {(account.error || account.notice) && (
+                  <div
+                    className="account-feedback"
+                    role={account.error ? "alert" : "status"}
+                  >
+                    <p>{account.error || account.notice}</p>
+                    {account.error && (
+                      <>
+                        <button
+                          className="secondary"
+                          disabled={busy || !account.canRetry}
+                          onClick={() => void account.retry()}
+                        >
+                          重试
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => void account.refresh()}
+                        >
+                          获取最新数据
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {!goal.skills.length && tab === "map" && (
+                  <div className="account-empty">
+                    <Compass size={32} />
+                    <h2>
+                      {account.busy
+                        ? "正在读取账号…"
+                        : account.session?.user
+                          ? account.tree
+                            ? "先确认边界，再展开地图"
+                            : "从一个学习目标开始"
+                          : "登录你的账号空间"}
+                    </h2>
+                    <p>
+                      {account.tree
+                        ? "候选经你审阅接受后才会加入地图。"
+                        : "地图、学习记录和视图会保存到你的账号。"}
+                    </p>
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!account.session?.user) {
+                          setAccountOpen(true);
+                          void account.open();
+                        } else if (!account.tree) {
+                          setNewStep(0);
+                          setInput({
+                            title: "",
+                            purpose: "",
+                            level: "",
+                            boundary: "",
+                            domain: "自定义领域",
+                          });
+                          setModal("new");
+                        } else if (account.tree.goal.status === "draft")
+                          void account.confirm();
+                        else void account.queue("initial");
+                      }}
+                    >
+                      {!account.session?.user
+                        ? "登录 / 注册"
+                        : !account.tree
+                          ? "创建学习目标"
+                          : account.tree.goal.status === "draft"
+                            ? "确认边界并生成候选"
+                            : "生成候选地图"}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
             {tab === "map" && !asList && (
               <>
                 <div className="map-search">
@@ -1035,7 +1397,7 @@ export default function App() {
                   )}
                 </div>
                 <ReactFlow<FlowSkillNode, Edge>
-                  key={`${goal.id}-${layout}`}
+                  key={`${cloud ? `account-${viewEpoch}` : "guest"}-${goal.id}-${layout}`}
                   nodes={nodes}
                   edges={edges}
                   nodeTypes={nodeTypes}
@@ -1069,6 +1431,23 @@ export default function App() {
                   onMoveEnd={updateViewport}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
+                    if (cloud) {
+                      setCloudView((current) =>
+                        current
+                          ? {
+                              ...current,
+                              positions: [
+                                ...current.positions.filter(
+                                  (p) => p.node_id !== n.id,
+                                ),
+                                { node_id: n.id, ...n.position },
+                              ],
+                            }
+                          : current,
+                      );
+                      setViewDirty(true);
+                      return;
+                    }
                     if (separateView) {
                       updateThemeView({
                         positions: {
@@ -1204,12 +1583,12 @@ export default function App() {
             {busy && (
               <div className="job-status" role="status">
                 <LoaderCircle size={17} className="spin" />
-                {job}
-                <span>模拟任务</span>
+                {cloud && !job ? "正在准备账号候选…" : job}
+                <span>{cloud ? "账号任务" : "模拟任务"}</span>
               </div>
             )}
           </section>
-          {rightOpen && !chatOpen && (
+          {rightOpen && !chatOpen && Boolean(selected.id) && (
             <aside className="detail-panel">
               {skin === "game" && <ThemeFrame />}
               <div className="detail-top">
@@ -1297,7 +1676,11 @@ export default function App() {
                       </div>
                       <p>记录学过的内容，让下一步更贴合你。</p>
                       <div className="learning-buttons">
-                        <button className="secondary" onClick={recordReport}>
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={recordReport}
+                        >
                           <Check size={15} />
                           我已学过
                         </button>
@@ -1433,7 +1816,11 @@ export default function App() {
                     )}
                     <button
                       className="text-button merge-link"
-                      onClick={() => setModal("merge")}
+                      onClick={() =>
+                        cloud
+                          ? notify("账号树合并尚未接入，需要能力映射校验。")
+                          : setModal("merge")
+                      }
                     >
                       <Combine size={15} />
                       预览同领域树合并
@@ -1548,6 +1935,20 @@ export default function App() {
             <X size={15} />
           </button>
         </div>
+      )}
+      {accountOpen && (
+        <AccountAccess
+          account={account}
+          onClose={() => setAccountOpen(false)}
+          onAdvanced={() => {
+            account.leaveForAdvanced();
+            setAccountOpen(false);
+            setServerOpen(true);
+          }}
+        />
+      )}
+      {cloud && account.preview && (
+        <AccountCandidate key={account.preview.patch_id} account={account} />
       )}
       {(modal === "new" || modal === "edit") && (
         <Modal
@@ -1664,9 +2065,55 @@ export default function App() {
                     }
                   />
                 </label>
+                {cloud && (
+                  <>
+                    <label className="field-label">
+                      本次包含的主题
+                      <input
+                        value={input.included ?? ""}
+                        placeholder="可选，用逗号分隔"
+                        onChange={(e) =>
+                          setInput({ ...input, included: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="field-label">
+                      本次暂不学习
+                      <input
+                        value={input.excluded ?? ""}
+                        placeholder="可选，用逗号分隔"
+                        onChange={(e) =>
+                          setInput({ ...input, excluded: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="field-label">
+                      目标深度
+                      <select
+                        aria-label="目标深度"
+                        value={input.depth ?? "unspecified"}
+                        onChange={(e) =>
+                          setInput({
+                            ...input,
+                            depth: e.target.value as NewGoalInput["depth"],
+                          })
+                        }
+                      >
+                        <option value="unspecified">暂不确定</option>
+                        <option value="basic">基础理解</option>
+                        <option value="application">能够应用</option>
+                        <option value="deep">深入原理</option>
+                      </select>
+                    </label>
+                  </>
+                )}
                 <div className="info-box">
                   <Sparkles size={16} />
-                  <p>先生成演示路线，之后可以继续调整。</p>
+                  <p>
+                    {cloud
+                      ? "先保存目标；确认学习边界后再生成候选。"
+                      : "先生成演示路线，之后可以继续调整。"}
+                  </p>
                 </div>
               </>
             )}
@@ -1694,7 +2141,9 @@ export default function App() {
                   ? "保存边界"
                   : newStep === 0
                     ? "继续"
-                    : "生成演示地图"}
+                    : cloud
+                      ? "保存账号目标"
+                      : "生成演示地图"}
               </button>
             </div>
           </form>
@@ -1762,7 +2211,9 @@ export default function App() {
           onClose={() => setModal(null)}
         >
           <p className="modal-intro">
-            每行一个知识点，最多添加 6 个。先预览，再由你决定是否加入地图。
+            {cloud
+              ? "填写一个知识点，先生成候选，再决定是否加入地图。"
+              : "每行一个知识点，最多添加 6 个。先预览，再由你决定是否加入地图。"}
           </p>
           <label className="field-label">
             你希望添加什么？
@@ -1776,7 +2227,7 @@ export default function App() {
           <div className="modal-actions">
             <button
               className="primary"
-              disabled={!manual.trim()}
+              disabled={busy || !manual.trim()}
               onClick={addManual}
             >
               预览补充
@@ -1787,13 +2238,15 @@ export default function App() {
       {modal === "export" && (
         <Modal title="带走你的学习路线" onClose={() => setModal(null)}>
           <p className="modal-intro">
-            导出当前目标的图和相关学习事件。仅包含此浏览器的演示数据。
+            {cloud
+              ? "导出当前账号目标的正式图、视图和学习事件。"
+              : "导出当前目标的图和相关学习事件。仅包含此浏览器的演示数据。"}
           </p>
           <div className="export-options">
             <button
               onClick={() => {
                 try {
-                  exportFile(workspace, "json");
+                  exportCurrent("json");
                   notify("已发起 JSON 下载。");
                 } catch {
                   notify("下载失败，请检查浏览器设置。");
@@ -1808,7 +2261,7 @@ export default function App() {
             <button
               onClick={() => {
                 try {
-                  exportFile(workspace, "markdown");
+                  exportCurrent("markdown");
                   notify("已发起 Markdown 下载。");
                 } catch {
                   notify("下载失败，请检查浏览器设置。");
@@ -1869,8 +2322,9 @@ export default function App() {
           <div className="info-box">
             <AlertTriangle size={19} />
             <p>
-              当前工作台在此浏览器保存，AI
-              内容为模拟。账号空间已接入业务后端，可注册登录并保存到服务器。
+              {cloud
+                ? `当前工作台保存到账号；生成模式：${algorithmLabel(account.session?.algorithm_mode)}。真实答疑、测评和树合并尚未接入。`
+                : "当前工作台在此浏览器保存，AI 内容为模拟。登录后可使用账号工作台。"}
             </p>
           </div>
           <label className="field-label">
@@ -1906,6 +2360,11 @@ export default function App() {
                   level: goal.level,
                   boundary: goal.boundary,
                   domain: goal.domain,
+                  included:
+                    account.tree?.goal.spec.boundary.included_topics.join("、"),
+                  excluded:
+                    account.tree?.goal.spec.boundary.excluded_topics.join("、"),
+                  depth: account.tree?.goal.spec.boundary.target_depth,
                 });
                 setNewStep(1);
                 setModal("edit");

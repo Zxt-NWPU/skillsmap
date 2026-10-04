@@ -133,7 +133,7 @@ export default function JourneyViews(p: Props) {
         id: `learning-${e.id}`,
         at: e.at,
         kind: "learning",
-        label: e.type === "self-report" ? "学习自述" : "模拟检查",
+        label: e.type === "self-report" ? "学习自述" : e.evidenceKey ? "检查证据" : "模拟检查",
         title: e.title,
         note: e.note,
       })),
@@ -157,7 +157,7 @@ export default function JourneyViews(p: Props) {
         .includes(query.trim().toLocaleLowerCase())
     )
       continue;
-    const key = JSON.stringify([e.title, e.scope]);
+    const key = e.evidenceKey ?? JSON.stringify([e.title, e.scope]);
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
   const stages =

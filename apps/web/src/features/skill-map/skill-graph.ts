@@ -7,6 +7,7 @@ export type Skill = {
   kind: "foundation" | "topic" | "goal" | "application" | "detail";
   parent?: string;
   scope: string;
+  evidenceKey?: string;
   position: { x: number; y: number };
   minutes: string;
 };
@@ -50,6 +51,7 @@ export type LearnerEvent = {
   nodeId: string;
   title: string;
   scope: string;
+  evidenceKey?: string;
   coverage?: string;
   type: "self-report" | "check";
   result?: boolean;

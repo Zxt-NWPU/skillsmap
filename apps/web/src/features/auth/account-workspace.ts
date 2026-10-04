@@ -1,0 +1,152 @@
+import type {
+  EventPage,
+  GoalSpec,
+  GraphPatch,
+  GraphVersionBrief,
+  Job,
+  SkillGraph,
+  ViewState,
+  Scope,
+} from "../../../../../packages/contracts/api/contracts";
+import type { Goal, Skill, Workspace } from "../skill-map/skill-graph";
+import { organicLayout } from "../skill-map/organic-layout";
+
+export type AccountTree = {
+  goal: GoalSpec;
+  graph: SkillGraph | null;
+  view: ViewState;
+  patches: GraphPatch[];
+  versions: GraphVersionBrief[];
+  jobs: Job[];
+};
+// A title is never an evidence identity. Keep scope, goal and stable node ID together
+// until an independently validated mapping explicitly permits evidence transfer.
+export function evidenceKey(
+  goalId: string,
+  nodeId: string | null,
+  scope: Scope,
+) {
+  return JSON.stringify([
+    goalId,
+    nodeId,
+    scope.capability_id,
+    [...scope.coverage].sort(),
+    scope.depth,
+    scope.context,
+  ]);
+}
+export const emptyWorkspace: Workspace = {
+  schemaVersion: 1,
+  goals: [],
+  activeGoalId: "",
+  events: [],
+  history: [],
+};
+export const emptyGoal: Goal = {
+  id: "account-empty",
+  title: "开始你的学习旅程",
+  domain: "账号空间",
+  purpose: "创建一个学习目标",
+  level: "",
+  boundary: "",
+  version: 0,
+  skills: [],
+  links: [],
+  snapshots: [],
+};
+// Only used as a safe UI context; never inserted into a graph, saved or exported.
+export const emptySelection: Skill = {
+  id: "",
+  title: "选择一个知识点",
+  subtitle: "",
+  description: "",
+  kind: "topic",
+  scope: "",
+  position: { x: 0, y: 0 },
+  minutes: "",
+};
+export function displayWorkspace(
+  trees: AccountTree[],
+  events: EventPage["items"],
+  activeId: string,
+): Workspace {
+  const goals = trees.map(({ goal, graph, versions }): Goal => {
+    const positions = organicLayout(
+      (graph?.nodes ?? []).map((n) => ({ id: n.node_id, kind: n.kind })),
+      (graph?.edges ?? []).map((e) => ({
+        source: e.source_id,
+        target: e.target_id,
+        relation: e.relation,
+      })),
+    );
+    return {
+      id: goal.goal_id,
+      title: goal.spec.title,
+      domain: goal.spec.domain,
+      purpose: goal.spec.purpose,
+      level: goal.spec.current_level,
+      boundary: goal.spec.boundary.notes,
+      version: goal.graph_version,
+      skills: (graph?.nodes ?? []).map((n) => ({
+        id: n.node_id,
+        title: n.title,
+        subtitle: n.kind === "detail" ? "知识点" : "学习节点",
+        description: n.description,
+        kind: n.kind,
+        scope: n.scope.coverage.join("、"),
+        evidenceKey: evidenceKey(goal.goal_id, n.node_id, n.scope),
+        position: positions[n.node_id] ?? { x: 0, y: 0 },
+        minutes: "按你的节奏",
+        parent: graph?.edges.find(
+          (e) => e.relation === "composition" && e.target_id === n.node_id,
+        )?.source_id,
+      })),
+      links: (graph?.edges ?? []).map((e) => ({
+        id: e.edge_id,
+        source: e.source_id,
+        target: e.target_id,
+        relation: e.relation,
+      })),
+      // Summaries are display metadata, not full historical graphs. Rollback uses the API.
+      snapshots: versions.map((v) => ({
+        version: v.graph_version,
+        skills: [],
+        links: [],
+        reason: "账号历史版本",
+      })),
+    };
+  });
+  return {
+    schemaVersion: 1,
+    goals,
+    activeGoalId: activeId,
+    events: events.map((e) => ({
+      id: e.event_id,
+      goalId: e.goal_id,
+      nodeId: e.node_id ?? "",
+      title:
+        goals
+          .find((g) => g.id === e.goal_id)
+          ?.skills.find((n) => n.id === e.node_id)?.title ??
+        (e.scope.coverage.join("、") || "历史学习记录"),
+      scope: e.scope.coverage.join("、"),
+      evidenceKey: evidenceKey(e.goal_id, e.node_id, e.scope),
+      coverage: e.assessment?.coverage.join("、"),
+      type: e.kind === "self_report" ? "self-report" : "check",
+      result:
+        e.assessment?.result === "passed" &&
+        e.assessment.grading_mode !== "mock" &&
+        e.assessment.independence === "independent",
+      note: e.note,
+      at: e.occurred_at,
+    })),
+    history: trees.flatMap((t) =>
+      t.versions.map((v) => ({
+        id: `${t.goal.goal_id}:${v.graph_version}`,
+        goalId: t.goal.goal_id,
+        text: `图 v${v.graph_version} · 已发布的账号地图`,
+        at: v.created_at,
+      })),
+    ),
+  };
+}

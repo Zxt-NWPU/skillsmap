@@ -1,11 +1,30 @@
 skillsmap/
 ├── algorithms/
 │   ├── baselines/
-│   │   └── README.md
+│   │   ├── graph_revision_baseline.py
+│   │   ├── memory_soft_bkt.py
+│   │   ├── planning_fixed_depth.py
+│   │   ├── README.md
+│   │   └── wiki_plain_summary.py
 │   ├── configs/
+│   │   ├── assessment-frontend.json
+│   │   ├── core-benchmark.json
+│   │   ├── graph-generation-baseline.json
+│   │   ├── graph-revision-baseline.json
+│   │   ├── memory-soft-bkt.json
+│   │   ├── planning-core.json
 │   │   └── README.md
 │   ├── evaluation/
-│   │   └── README.md
+│   │   ├── __init__.py
+│   │   ├── audit_fixtures.py
+│   │   ├── core.py
+│   │   ├── README.md
+│   │   ├── reporting.py
+│   │   ├── run_basic_smoke.py
+│   │   ├── run_core_benchmark.py
+│   │   ├── run_graph_benchmark.py
+│   │   ├── run_memory_benchmark.py
+│   │   └── splits.py
 │   ├── experiments/
 │   │   └── README.md
 │   ├── notebooks/
@@ -13,25 +32,53 @@ skillsmap/
 │   ├── src/
 │   │   ├── skillsmap_algorithms/
 │   │   │   ├── assessment/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── goal_understanding/
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── graph_evolution/
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── graph_generation/
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── learner_modeling/
-│   │   │   │   └── README.md
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
+│   │   │   │   ├── README.md
+│   │   │   │   └── soft_bkt.py
 │   │   │   ├── planning/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── resource_ranking/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   ├── wiki_compilation/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
 │   │   │   │   └── README.md
 │   │   │   └── README.md
 │   │   └── README.md
 │   ├── tests/
-│   │   └── README.md
+│   │   ├── __init__.py
+│   │   ├── README.md
+│   │   ├── test_assessment_grading.py
+│   │   ├── test_basic_algorithm_flow.py
+│   │   ├── test_benchmark_failures.py
+│   │   ├── test_evaluation_core.py
+│   │   ├── test_evaluation_splits.py
+│   │   ├── test_goal_understanding.py
+│   │   ├── test_graph_benchmark.py
+│   │   ├── test_graph_evolution.py
+│   │   ├── test_graph_generation.py
+│   │   ├── test_memory_ledger.py
+│   │   ├── test_planning_api.py
+│   │   ├── test_resource_ranking_api.py
+│   │   └── test_wiki_compilation_api.py
 │   └── README.md
 ├── apps/
 │   ├── api/
@@ -58,6 +105,8 @@ skillsmap/
 │   │   │   │   │   └── security.py
 │   │   │   │   ├── integrations/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── algorithm_adapter.py
+│   │   │   │   │   ├── member_b_algorithm.py
 │   │   │   │   │   ├── mock_algorithm.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── models/
@@ -80,7 +129,8 @@ skillsmap/
 │   │   │   │   └── worker.py
 │   │   │   └── README.md
 │   │   ├── tests/
-│   │   │   └── README.md
+│   │   │   ├── README.md
+│   │   │   └── test_member_b_adapter.py
 │   │   ├── alembic.ini
 │   │   ├── README.md
 │   │   └── requirements.txt
@@ -140,8 +190,11 @@ skillsmap/
 │   │   │   │   ├── assessment/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── auth/
+│   │   │   │   │   ├── account-workspace.ts
+│   │   │   │   │   ├── AccountAccess.tsx
 │   │   │   │   │   ├── README.md
-│   │   │   │   │   └── ServerWorkspace.tsx
+│   │   │   │   │   ├── ServerWorkspace.tsx
+│   │   │   │   │   └── useAccountWorkspace.ts
 │   │   │   │   ├── goals/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── graph-changes/
@@ -188,6 +241,7 @@ skillsmap/
 │   │   │   │   │   └── README.md
 │   │   │   │   └── README.md
 │   │   │   ├── styles/
+│   │   │   │   ├── account-workbench.css
 │   │   │   │   ├── base.css
 │   │   │   │   ├── README.md
 │   │   │   │   └── server-workspace.css
@@ -232,11 +286,13 @@ skillsmap/
 │   │   │   ├── README.md
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
+│   │   │   ├── account-atlas.mjs
 │   │   │   ├── experience.mjs
 │   │   │   ├── inspect.mjs
 │   │   │   ├── journey.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
+│   │   │   ├── server-algorithm.mjs
 │   │   │   ├── server-workspace.mjs
 │   │   │   ├── smoke.mjs
 │   │   │   ├── theme-agent.mjs
@@ -319,18 +375,30 @@ skillsmap/
 │   └── README.md
 ├── content/
 │   ├── prompts/
-│   │   └── README.md
+│   │   ├── goal-clarification.md
+│   │   ├── graph-generation.md
+│   │   ├── graph-revision.md
+│   │   ├── README.md
+│   │   └── wiki-compilation.md
 │   ├── sources/
+│   │   ├── member-b-resource-seed.json
 │   │   └── README.md
 │   ├── wiki/
 │   │   ├── examples/
-│   │   │   └── README.md
+│   │   │   ├── README.md
+│   │   │   └── wiki-patch-example.json
 │   │   ├── templates/
-│   │   │   └── README.md
+│   │   │   ├── README.md
+│   │   │   └── wiki-entry.json
 │   │   └── README.md
 │   └── README.md
 ├── data/
 │   ├── fixtures/
+│   │   ├── member-b-core-benchmark-v1.json
+│   │   ├── member-b-graph-cases.json
+│   │   ├── member-b-memory-cases.json
+│   │   ├── member-b-planning-cases.json
+│   │   ├── member-b-wiki-cases.json
 │   │   ├── README.md
 │   │   └── skillsmap-demo.json
 │   ├── processed/
@@ -367,7 +435,8 @@ skillsmap/
 │   │   ├── 前端原型实现说明.md
 │   │   ├── 地图体验优化.md
 │   │   ├── 星系技能地图原型说明.md
-│   │   └── 游戏主题与多主题实现.md
+│   │   ├── 游戏主题与多主题实现.md
+│   │   └── 账号主工作台接入.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
@@ -387,6 +456,8 @@ skillsmap/
 │   │   │   ├── 0006-theme-registry-and-workbench-pages.md
 │   │   │   ├── 0007-cosmos-theme-and-agent-split.md
 │   │   │   ├── 0008-shared-atlas-layout.md
+│   │   │   ├── 0009-member-b-algorithm-adapter.md
+│   │   │   ├── 0010-account-atlas-workbench.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -411,7 +482,15 @@ skillsmap/
 │   ├── 算法设计/
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
-│   │   └── 算法设计交接模板.md
+│   │   ├── 图生成与修订算法交接.md
+│   │   ├── 帮助感知能力模型研究条件.md
+│   │   ├── 成员B基本功能验收.md
+│   │   ├── 数据与评测协议.md
+│   │   ├── 核心实验与消融方案.md
+│   │   ├── 算法设计交接模板.md
+│   │   ├── 能力记忆与检查算法交接.md
+│   │   ├── 能力记忆对照报告.md
+│   │   └── 规划与Wiki算法交接.md
 │   ├── 设计阶段/
 │   │   ├── README.md
 │   │   ├── SkillsMap产品设计理念.md
@@ -444,6 +523,7 @@ skillsmap/
 │   │   │   ├── expand-proposal.json
 │   │   │   ├── invalid-relation.json
 │   │   │   ├── manifest.json
+│   │   │   ├── member-b-session.json
 │   │   │   ├── normal-graph.json
 │   │   │   ├── partial-check.json
 │   │   │   ├── README.md
@@ -484,7 +564,8 @@ skillsmap/
 │   │   └── README.md
 │   ├── integration/
 │   │   ├── README.md
-│   │   └── test_business_api.py
+│   │   ├── test_business_api.py
+│   │   └── test_member_b_integration.py
 │   ├── performance/
 │   │   └── README.md
 │   └── README.md
