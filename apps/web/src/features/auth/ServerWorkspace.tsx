@@ -392,11 +392,17 @@ function Workspace({ onClose }: { onClose: () => void }) {
     setNotice("视图已保存");
   }
   const jobRunning = !!job && ["queued", "running"].includes(job.status);
-  const algorithmLabel = session?.algorithm_mode === "member_b_offline"
-    ? "基础算法 · 未接入模型"
-    : session?.algorithm_mode === "mock" ? "演示算法" : "算法未配置";
-  const previewVerified = preview?.validation.structural === "passed"
-    && preview?.validation.semantic === "passed";
+  const algorithmLabel =
+    session?.algorithm_mode === "member_b_offline"
+      ? "基础算法 · 未接入模型"
+      : session?.algorithm_mode === "member_b_model"
+        ? "模型生成 · 待独立复核"
+        : session?.algorithm_mode === "mock"
+          ? "演示算法"
+          : "算法未配置";
+  const previewVerified =
+    preview?.validation.structural === "passed" &&
+    preview?.validation.semantic === "passed";
   return (
     <div
       className={`server-workspace water-theme ${skin}-theme ${reduced ? "reduced-motion" : ""}`}
@@ -925,7 +931,11 @@ function Workspace({ onClose }: { onClose: () => void }) {
                     </button>
                     <button
                       className="primary"
-                      disabled={busy || !previewVerified || (!ack && !!preview.warnings.length)}
+                      disabled={
+                        busy ||
+                        !previewVerified ||
+                        (!ack && !!preview.warnings.length)
+                      }
                       onClick={() => void run(() => decide(true))}
                     >
                       接受变更

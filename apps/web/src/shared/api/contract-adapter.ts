@@ -56,8 +56,10 @@ export function toContractPreview(goal: Goal): {
         source_id: edge.source,
         target_id: edge.target,
         relation: edge.relation,
-        requirement: edge.relation === "application" ? "optional" : "required",
-        prerequisite_group: null,
+        requirement:
+          edge.requirement ??
+          (edge.relation === "application" ? "optional" : "required"),
+        prerequisite_group: edge.prerequisite_group ?? null,
         evidence_refs: [],
       })),
       sources: [],

@@ -43,3 +43,5 @@ Provider claim_checks are untrusted self-reports. Independently reviewed
 claims must be passed separately by an authorized caller. A review record
 marked review_kind=simulated remains pending. is_test_fixture providers always
 return mock / pending.
+
+2026-10-05 A integration: provider constructors accept optional `response_schemas` keyed by task. Configured tasks use JSON schema; default tasks retain JSON object. Schemas are copied, never semantic approval. A supplies a small decoding projection for local Ollama and validates the full contract afterward. Cloud compatibility is untested.

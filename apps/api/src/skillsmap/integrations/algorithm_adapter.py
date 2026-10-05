@@ -11,4 +11,8 @@ def create_adapter(mode, *, enable_mock):
         from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 
         return MemberBAlgorithmAdapter()
+    if mode == "member_b_model":
+        from skillsmap.integrations.model_runtime import create_model_adapter
+
+        return create_model_adapter()
     raise ApiFailure("JOB_FAILED", "算法模式未配置或当前环境禁止演示算法", 503)

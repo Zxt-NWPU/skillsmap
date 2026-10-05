@@ -1,0 +1,147 @@
+"""Operator-configured model dependencies. Never accept credentials/reviews from requests."""
+
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+
+from skillsmap.core.config import ROOT
+from skillsmap.core.errors import ApiFailure
+from skillsmap.core.contracts import validate
+from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
+
+
+class ContractJSONProvider:
+    """Supply actual output shapes, rather than expecting the model to know our contracts."""
+
+    def __init__(self, provider):
+        self.provider = provider
+        self.method_version = provider.method_version
+        self.successful_drafts = 0
+        definitions = json.loads((ROOT / "packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
+        def inline(value):
+            if isinstance(value, dict):
+                if "$ref" in value:
+                    return inline(definitions[value["$ref"].split("/")[-1]])
+                return {key: inline(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [inline(item) for item in value]
+            return value
+        self.shapes = {key: inline(definitions[key]) for key in ("SkillNode", "SkillEdge")}
+
+    def generation_schema(self, materials):
+        # Large contract maxima expand Ollama's decoding grammar dramatically.
+        # Use a small structural projection for decoding, then validate the full contract.
+        def decoder_shape(value):
+            if isinstance(value, dict):
+                return {key: min(item, 8) if key == "maxItems" else decoder_shape(item)
+                        for key, item in value.items() if key not in ("minLength", "maxLength", "allOf", "format")}
+            if isinstance(value, list):
+                return [decoder_shape(item) for item in value]
+            return value
+        properties = {
+            "nodes": {"type": "array", "minItems": 1, "maxItems": 3, "items": decoder_shape(self.shapes["SkillNode"])},
+            "edges": {"type": "array", "maxItems": 3, "items": decoder_shape(self.shapes["SkillEdge"])},
+            "sources": {"const": [item["source_ref"] for item in materials]},
+            "reason": {"type": "string"},
+            "warnings": {"type": "array", "maxItems": 3, "items": {"type": "string"}},
+            "claim_checks": {"const": []}, "is_test_fixture": {"const": False},
+        }
+        return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+    def generate(self, request):
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+        context = {**deepcopy(request), "output_shapes": self.shapes,
+                   "size_guidance": "At most 3 nodes and 3 edges. Include a goal node. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
+                   "output_example_structure": {"nodes": [{"node_id": "example-goal", "title": "replace with the actual goal", "description": "replace with description", "kind": "goal", "scope": {"capability_id": None, "coverage": ["replace with included topic"], "depth": "basic", "context": "replace with context"}, "evidence_refs": []}], "edges": [], "sources": [], "reason": "replace with reason", "warnings": [], "claim_checks": [], "is_test_fixture": False}}
+        for attempt in range(2):
+            value = self.provider.generate(context)
+            problems = self.shape_problems(value, request)
+            if not problems:
+                self.successful_drafts += 1
+                return value
+            if attempt == 0:
+                context = {**context, "previous_draft": value, "correction_required": problems,
+                           "repair_instruction": "Return a complete replacement JSON draft. Fix only these structural errors; do not invent sources or independent review."}
+        raise ModelOutputError("Candidate shape invalid after bounded repair")
+
+    @staticmethod
+    def shape_problems(value, request):
+        if not isinstance(value, dict) or not isinstance(value.get("nodes"), list) or not isinstance(value.get("edges"), list):
+            return ["nodes and edges must be arrays"]
+        problems = []
+        allowed = {"nodes", "edges", "sources", "reason", "warnings", "claim_checks", "is_test_fixture"}
+        if set(value) - allowed:
+            problems.append("Return only nodes, edges, sources, reason, warnings, claim_checks, is_test_fixture")
+        if not value["nodes"]:
+            problems.append("Return at least one non-empty goal node")
+        if not isinstance(value.get("warnings", []), list) or any(not isinstance(warning, str) or not warning for warning in value.get("warnings", [])):
+            problems.append("warnings must be an array of non-empty strings, never objects")
+        if "reason" in value and not isinstance(value["reason"], str):
+            problems.append("reason must be a string")
+        if value.get("is_test_fixture", False) is not False:
+            problems.append("is_test_fixture must be false for a real model draft")
+        for field, definition in (("nodes", "SkillNode"), ("edges", "SkillEdge")):
+            for i, item in enumerate(value[field]):
+                try:
+                    validate(item, definition)
+                except ApiFailure as error:
+                    cause = error.__cause__
+                    problems.append(f"{field}[{i}] {getattr(cause, 'message', 'must match output_shapes.' + definition)}")
+        ids = [n.get("node_id") for n in value["nodes"] if isinstance(n, dict) and isinstance(n.get("node_id"), str)]
+        if len(ids) != len(set(ids)):
+            problems.append("node_id values must be unique")
+        existing = (request.get("current_graph") or {}).get("nodes", [])
+        known = set(ids) | {n["node_id"] for n in existing}
+        if any(not isinstance(e, dict) or not isinstance(e.get("source_id"), str) or not isinstance(e.get("target_id"), str) or e["source_id"] not in known or e["target_id"] not in known for e in value["edges"]):
+            problems.append("All source_id and target_id values must exist in returned nodes or current_graph; prerequisite points from prior knowledge to later knowledge")
+        provided = {item["source_ref"]["source_id"]: item["source_ref"] for item in request.get("materials", [])}
+        sources = value.get("sources", [])
+        if not isinstance(sources, list) or any(not isinstance(source, dict) or not isinstance(source.get("source_id"), str) or source != provided.get(source["source_id"]) for source in sources):
+            problems.append("sources must exactly match supplied source_ref objects, or be empty when there are no materials")
+        if not problems:
+            from skillsmap_algorithms.graph_generation.api import CandidateUnavailable, _validate_model_claim_checks
+            try:
+                _validate_model_claim_checks(value.get("claim_checks"), value["nodes"], value["edges"], set(provided))
+            except CandidateUnavailable:
+                problems.append("claim_checks must be empty or reference node:<node_id>/edge:<edge_id> and supplied sources only; use [] when uncertain")
+        return problems
+
+    def propose(self, request):
+        return self.provider.propose({**deepcopy(request), "output_shapes": self.shapes})
+
+    def clarify(self, request):
+        return self.provider.clarify(deepcopy(request))
+
+
+def create_model_adapter():
+    # Creates a new call budget for each operation, not a process-wide mutable singleton.
+    MemberBAlgorithmAdapter()  # Register the monorepo algorithm package path.
+    from skillsmap_algorithms.graph_generation.provider import ModelProviderError, provider_from_environment
+
+    try:
+        provider = provider_from_environment()
+        if provider is None:
+            raise ValueError("Model is disabled")
+        wrapped = ContractJSONProvider(provider)
+        path = os.getenv("SKILLSMAP_SOURCE_MATERIALS_FILE")
+        materials = []
+        if path:
+            file = Path(path)
+            if file.stat().st_size > 1_048_576:
+                raise ValueError("Materials file exceeds limit")
+            materials = json.loads(file.read_text(encoding="utf-8"))
+            if not isinstance(materials, list) or len(materials) > 20:
+                raise ValueError("Expected a bounded materials list")
+            # Reuse B's source/privacy/schema validation; no URL fetch or user path input.
+            from skillsmap_algorithms.graph_generation.api import _read_materials
+            materials = _read_materials(materials)
+        if os.getenv("SKILLSMAP_MODEL_JSON_SCHEMA", "false") == "true":
+            provider = provider_from_environment(response_schemas={"generate": wrapped.generation_schema(materials)})
+            wrapped.provider = provider
+            wrapped.method_version = provider.method_version
+        return MemberBAlgorithmAdapter(generation_provider=wrapped, revision_provider=wrapped,
+                                       clarification_provider=wrapped,
+                                       materials_resolver=lambda _: deepcopy(materials))
+    except (ModelProviderError, ValueError, OSError, TypeError, KeyError):
+        raise ApiFailure("JOB_FAILED", "模型或资料配置无效，请检查服务器配置", 503) from None

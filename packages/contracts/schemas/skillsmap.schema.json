@@ -2117,6 +2117,7 @@
           "enum": [
             "mock",
             "member_b_offline",
+            "member_b_model",
             "not_configured"
           ]
         }
@@ -2171,6 +2172,7 @@
           "enum": [
             "mock",
             "member_b_offline",
+            "member_b_model",
             "not_configured"
           ]
         }

@@ -190,6 +190,37 @@ try {
   );
   passed("主工作台同样禁止接受 B 待复核候选");
   await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+  mode = "member_b_model";
+  eventItems = [
+    {
+      ...eventItems[0],
+      event_id: "synthetic-wide",
+      scope: node.scope,
+      note: "合成旧范围声明",
+    },
+    {
+      ...eventItems[0],
+      event_id: "synthetic-narrow",
+      scope: { ...node.scope, coverage: ["合成更窄范围"] },
+      note: "合成新范围声明",
+      supersedes_event_id: "synthetic-wide",
+    },
+  ];
+  await page.getByRole("button", { name: "刷新账号", exact: true }).click();
+  await page.getByRole("button", { name: "个人能力", exact: true }).click();
+  await page.getByText("合成新范围声明", { exact: true }).first().waitFor();
+  assert.equal(
+    await page.getByText("合成旧范围声明", { exact: true }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: "返回地图", exact: true }).click();
+  assert.equal(await page.locator(".skill-node.reported").count(), 0);
+  await page.getByText(/账号工作台 · 模型生成 · 待复核/).waitFor();
+  passed("模型模式明确展示，更正后的窄范围不再点亮旧范围节点或能力卡");
+  await page.getByRole("button", { name: "学习历史", exact: true }).click();
+  await page.getByText(/合成旧范围声明 · 已被更正/).waitFor();
+  passed("被更正的原始声明保留在审计历史并标明失效");
+  await page.getByRole("button", { name: "返回地图", exact: true }).click();
   await page.route("**/api/v1/auth/session", (route) =>
     route.fulfill({
       json: { user: null, csrf_token: "", algorithm_mode: mode },

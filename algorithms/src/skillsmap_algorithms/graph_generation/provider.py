@@ -8,6 +8,7 @@ The endpoint must implement the OpenAI chat-completions JSON-object protocol.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -114,6 +115,7 @@ def provider_from_environment(
     environ: Mapping[str, str] | None = None,
     *,
     opener: Callable[..., Any] | None = None,
+    response_schemas: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> "OpenAICompatibleJSONProvider | None":
     """Return a live provider only after explicit opt-in; never print config."""
     env = os.environ if environ is None else environ
@@ -140,7 +142,7 @@ def provider_from_environment(
         )
     except (KeyError, ValueError) as error:
         raise ModelProviderError("model provider configuration is invalid") from None
-    return OpenAICompatibleJSONProvider(config, opener=opener)
+    return OpenAICompatibleJSONProvider(config, opener=opener, response_schemas=response_schemas)
 
 
 def redact_secrets(value: Any) -> Any:
@@ -173,11 +175,15 @@ class OpenAICompatibleJSONProvider:
         config: ModelProviderConfig,
         *,
         opener: Callable[..., Any] | None = None,
+        response_schemas: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         self.config = config
         self._opener = opener or urlopen
+        self.response_schemas = deepcopy(dict(response_schemas or {}))
         self.calls_used = 0
         self.method_version = "openai-compatible-json-v1:" + config.model[:100]
+        if self.response_schemas:
+            self.method_version += "+schema-v1"
         self.prompt_versions = {
             task: _prompt_version(filename) for task, filename in _PROMPT_FILES.items()
         }
@@ -212,6 +218,11 @@ class OpenAICompatibleJSONProvider:
                 },
             ],
         }
+        if task in self.response_schemas:
+            body["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "skillsmap_" + task, "strict": True,
+                "schema": deepcopy(self.response_schemas[task]),
+            }}
         response_text = self._post_with_retries(body)
         try:
             output = json.loads(response_text)

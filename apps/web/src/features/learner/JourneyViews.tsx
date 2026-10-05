@@ -18,6 +18,8 @@ import type {
   Workspace,
 } from "../skill-map/skill-graph";
 import GameIcon from "../../shared/components/GameIcon";
+import { effectiveEvents } from "./evidence-state";
+import { prerequisiteLabel, routeOrder } from "./prerequisites";
 
 type State = "new" | "reported" | "checked";
 type Props = {
@@ -40,8 +42,12 @@ const eventLabel = (e: LearnerEvent) =>
   e.type === "self-report"
     ? "自述 · 未独立验证"
     : e.result
-      ? "模拟检查 · 本题通过"
-      : "模拟检查 · 需要回顾";
+      ? e.gradingMode && e.gradingMode !== "mock"
+        ? "检查 · 局部通过"
+        : "模拟检查 · 本题通过"
+      : e.gradingMode && e.gradingMode !== "mock"
+        ? "检查 · 未验证"
+        : "模拟检查 · 需要回顾";
 const date = (at: string) =>
   new Date(at).toLocaleString("zh-CN", {
     month: "2-digit",
@@ -77,45 +83,17 @@ function Empty({ title, onMap }: { title: string; onMap: () => void }) {
     </div>
   );
 }
-/** A display order, not an algorithmic learning recommendation. Composition edges never imply prerequisites. */
-function routeOrder(goal: Goal) {
-  const skills = goal.skills.filter(
-    (s) => s.kind !== "detail" && s.kind !== "application",
-  );
-  const ids = new Set(skills.map((s) => s.id));
-  const pending = new Set(ids),
-    result: Skill[] = [];
-  while (pending.size) {
-    const ready = skills.find(
-      (s) =>
-        pending.has(s.id) &&
-        !goal.links.some(
-          (l) =>
-            l.relation === "prerequisite" &&
-            l.target === s.id &&
-            pending.has(l.source),
-        ),
-    );
-    // Malformed/cyclic mock graphs still remain inspectable; do not advertise a validated ordering.
-    if (!ready) {
-      result.push(...skills.filter((s) => pending.has(s.id)));
-      break;
-    }
-    result.push(ready);
-    pending.delete(ready.id);
-  }
-  return result;
-}
-
 export default function JourneyViews(p: Props) {
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState("");
   const { view, goal, workspace } = p;
   const routes = routeOrder(goal);
   const next = routes.find((s) => p.stateFor(s) === "new");
-  const events = workspace.events
+  const auditEvents = workspace.events
     .slice()
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const events = effectiveEvents(auditEvents);
+  const activeEventIds = new Set(events.map((event) => event.id));
   const history = [
     ...workspace.history
       .filter((h) => h.goalId === goal.id)
@@ -127,15 +105,20 @@ export default function JourneyViews(p: Props) {
         title: h.text,
         note: "",
       })),
-    ...events
+    ...auditEvents
       .filter((e) => e.goalId === goal.id)
       .map((e) => ({
         id: `learning-${e.id}`,
         at: e.at,
         kind: "learning",
-        label: e.type === "self-report" ? "学习自述" : e.evidenceKey ? "检查证据" : "模拟检查",
+        label:
+          e.type === "self-report"
+            ? "学习自述"
+            : e.evidenceKey
+              ? "检查证据"
+              : "模拟检查",
         title: e.title,
-        note: e.note,
+        note: `${e.note}${activeEventIds.has(e.id) ? "" : " · 已被更正"}`,
       })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const titles = {
@@ -269,6 +252,17 @@ export default function JourneyViews(p: Props) {
                             {s.kind === "application"
                               ? "可选发展，不是额外必修"
                               : s.subtitle}
+                            {goal.links
+                              .filter(
+                                (link) =>
+                                  link.relation === "prerequisite" &&
+                                  link.target === s.id,
+                              )
+                              .map(
+                                (link) =>
+                                  ` · ${goal.skills.find((node) => node.id === link.source)?.title ?? link.source}：${prerequisiteLabel(link)}`,
+                              )
+                              .join("")}
                           </small>
                         </span>
                         <span className={`state-tag ${p.stateFor(s)}`}>
@@ -294,7 +288,7 @@ export default function JourneyViews(p: Props) {
               },
               {
                 value: events.filter((e) => e.type === "check").length,
-                label: "模拟检查记录",
+                label: "检查记录",
               },
             ]}
           />
@@ -303,7 +297,7 @@ export default function JourneyViews(p: Props) {
               {[
                 ["all", "全部"],
                 ["reported", "学习自述"],
-                ["check", "模拟检查"],
+                ["check", "检查证据"],
                 ["review", "待回顾"],
               ].map(([id, label]) => (
                 <button

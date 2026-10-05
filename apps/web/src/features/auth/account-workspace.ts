@@ -77,6 +77,8 @@ export function displayWorkspace(
         source: e.source_id,
         target: e.target_id,
         relation: e.relation,
+        requirement: e.requirement,
+        prerequisite_group: e.prerequisite_group,
       })),
     );
     return {
@@ -106,6 +108,8 @@ export function displayWorkspace(
         source: e.source_id,
         target: e.target_id,
         relation: e.relation,
+        requirement: e.requirement,
+        prerequisite_group: e.prerequisite_group,
       })),
       // Summaries are display metadata, not full historical graphs. Rollback uses the API.
       snapshots: versions.map((v) => ({
@@ -133,10 +137,18 @@ export function displayWorkspace(
       evidenceKey: evidenceKey(e.goal_id, e.node_id, e.scope),
       coverage: e.assessment?.coverage.join("、"),
       type: e.kind === "self_report" ? "self-report" : "check",
+      supersedesEventId: e.supersedes_event_id,
+      gradingMode: e.assessment?.grading_mode,
       result:
-        e.assessment?.result === "passed" &&
-        e.assessment.grading_mode !== "mock" &&
-        e.assessment.independence === "independent",
+        e.assessment?.result === "inconclusive"
+          ? undefined
+          : e.assessment?.result === "passed" &&
+            e.assessment.grading_mode !== "mock" &&
+            e.assessment.independence === "independent" &&
+            e.scope.coverage.length > 0 &&
+            e.scope.coverage.every((part) =>
+              e.assessment?.coverage.includes(part),
+            ),
       note: e.note,
       at: e.occurred_at,
     })),

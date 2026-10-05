@@ -28,15 +28,16 @@ class MemberBAlgorithmAdapter:
     """
 
     def __init__(self, *, generation_provider=None, revision_provider=None,
-                 materials_resolver=None, review_resolver=None):
+                 clarification_provider=None, materials_resolver=None, review_resolver=None):
         self.generation, self.evolution, self.clarification = _modules()
         self.generation_provider = generation_provider
         self.revision_provider = revision_provider
+        self.clarification_provider = clarification_provider
         self.materials_resolver = materials_resolver
         self.review_resolver = review_resolver
 
     def clarify(self, payload):
-        result = self.clarification.clarify_goal(deepcopy(payload))
+        result = self.clarification.clarify_goal(deepcopy(payload), provider=self.clarification_provider)
         validate(result, "Clarification")
         return result
 

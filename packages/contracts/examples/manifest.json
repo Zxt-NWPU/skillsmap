@@ -43,5 +43,10 @@
     "file": "algorithm-expand-result.json",
     "definition": "AlgorithmResult",
     "expected_valid": true
+  },
+  {
+    "file": "model-session.json",
+    "definition": "AuthSession",
+    "expected_valid": true
   }
 ]

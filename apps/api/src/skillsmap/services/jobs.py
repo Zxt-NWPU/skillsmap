@@ -1,5 +1,6 @@
 import time
 import logging
+from threading import Event, Thread
 from sqlalchemy import select, or_
 from skillsmap.models.entities import Job, Patch, Goal
 from skillsmap.integrations.algorithm_adapter import create_adapter
@@ -18,6 +19,19 @@ def job_payload(job):
         error=job.error,
         warnings=job.payload.get("result_warnings", []) if job.status == "succeeded" else [],
     )
+
+
+def renew_lease(db, id, claim, stop, interval=10):
+    """Slow model requests must not be reclaimed while their worker is still alive."""
+    while not stop.wait(interval):
+        try:
+            with db.transaction() as session:
+                job = session.scalar(select(Job).where(Job.id == id).with_for_update())
+                if not job or job.lease_token != claim or job.status != "running":
+                    return
+                job.lease_until = time.time() + 30
+        except Exception as error:
+            logging.getLogger(__name__).warning("Lease renewal failed (%s)", type(error).__name__)
 
 
 def run_once(db, adapter=None, settings=None):
@@ -44,10 +58,15 @@ def run_once(db, adapter=None, settings=None):
         job.lease_token = claim
         id = job.id
         payload = job.payload
+    renewal_stop = Event()
+    renewal = None
     try:
         # Mode is captured when queued; changing configuration cannot relabel old jobs.
         mode = payload.get("algorithm_mode", "mock")
         selected = adapter or create_adapter(mode, enable_mock=settings.enable_mock)
+        if mode == "member_b_model":
+            renewal = Thread(target=renew_lease, args=(db, id, claim, renewal_stop), daemon=True)
+            renewal.start()
         candidate = selected.propose(payload)
         validate(candidate, "PatchCandidate")
         if any(candidate["validation"][key] == "failed" for key in ("structural", "semantic")):
@@ -91,6 +110,15 @@ def run_once(db, adapter=None, settings=None):
             job.lease_until = 0
             job.payload = {**job.payload, "result_warnings": candidate["warnings"],
                            "algorithm_method_version": candidate["method_version"]}
+            if mode == "member_b_model" and getattr(selected, "generation_provider", None):
+                wrapped = selected.generation_provider
+                provider = wrapped.provider
+                job.payload = {**job.payload, "model_execution": {
+                    "model": provider.config.model, "calls_used": provider.calls_used,
+                    "shape_valid_drafts": wrapped.successful_drafts,
+                    "json_schema": bool(provider.response_schemas),
+                    "prompt_versions": provider.prompt_versions,
+                }}
     except Exception as error:
         failure = (
             error
@@ -103,6 +131,10 @@ def run_once(db, adapter=None, settings=None):
                 job.status = "failed"
                 job.error = failure.body(id)
                 job.lease_until = 0
+    finally:
+        renewal_stop.set()
+        if renewal:
+            renewal.join(3)
     return True
 
 

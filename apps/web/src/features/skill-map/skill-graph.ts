@@ -16,6 +16,8 @@ export type Link = {
   source: string;
   target: string;
   relation: Relation;
+  requirement?: "required" | "optional";
+  prerequisite_group?: { group_id: string; rule: "all" | "any" } | null;
 };
 export type Resource = {
   title: string;
@@ -57,6 +59,8 @@ export type LearnerEvent = {
   result?: boolean;
   note: string;
   at: string;
+  supersedesEventId?: string | null;
+  gradingMode?: "mock" | "deterministic" | "model_reviewed";
 };
 export type History = { id: string; goalId: string; text: string; at: string };
 export type Workspace = {

@@ -1,0 +1,8 @@
+{
+  "user": {
+    "user_id": "synthetic-model-user",
+    "username": "synthetic_model"
+  },
+  "csrf_token": "synthetic-csrf",
+  "algorithm_mode": "member_b_model"
+}

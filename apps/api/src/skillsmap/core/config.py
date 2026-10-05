@@ -16,7 +16,7 @@ class Settings:
     algorithm_adapter: str | None = None
 
     def __post_init__(self):
-        if self.algorithm_mode not in ("mock", "member_b_offline", "not_configured"):
+        if self.algorithm_mode not in ("mock", "member_b_offline", "member_b_model", "not_configured"):
             raise ValueError("Unknown SKILLSMAP_ALGORITHM_ADAPTER")
         if self.algorithm_mode == "mock" and not self.enable_mock:
             raise ValueError("Mock adapter requires SKILLSMAP_ENABLE_MOCK=true")
@@ -51,7 +51,7 @@ class Settings:
                 "Production requires PostgreSQL, HTTPS origins and a real algorithm adapter"
             )
         if production:
-            # Neither the demo nor B's offline rules configure a real provider.
+            # Development model connectivity does not qualify a production deployment.
             raise RuntimeError("A production algorithm provider is not configured")
         return cls(
             url,

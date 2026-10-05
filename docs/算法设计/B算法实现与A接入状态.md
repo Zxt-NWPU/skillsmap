@@ -130,3 +130,15 @@ U07/U08 是 A 展示语义缺陷；其余主要是尚未接入的业务或研究
 - [正式检查与能力业务对象兼容测试](../../algorithms/tests/test_member_a_learner_compatibility.py)
 - [记忆子入口失败传播测试](../../algorithms/tests/test_memory_failure_propagation.py)
 - [统一/独立夹具审计回归](../../algorithms/tests/test_fixture_audit.py)
+
+## 9. A 接入更新（2026-10-05，Web v0.10.1）
+
+第 4 节保留对 b30ffb0 的审查快照。本轮已拉取 B 的 b7b58ba，A 当前进展如下，不覆盖第 6 节此前离线验证的历史记录。
+
+- **U07 已修复展示缺陷**：保留 requirement/prerequisite_group；可选先修不阻塞展示排序，any 等一个前驱、all 等全部，地图/详情/路线显示条件。仍未实现 U09 的正式规划服务。
+- **U08 已修复展示缺陷**：保留 supersedes_event_id；旧自述不点亮当前节点、不进入当前能力卡，历史保留并标明更正。更正只在同目标自述之间生效，检查证据不被自述撤回。更正链不复活旧范围；并限制检查覆盖大范围的显示，保留 inconclusive。未冒充 U06 的 B 正式账号账本接入。
+- **U01 部分接入**：新增 member_b_model 工厂、按任务预算、模型 JSON/schema 生成/结构纠错、可选服务端材料文件和慢调用续租。Gemma3 4B 真实合成 HTTP→队列→PostgreSQL 候选链路 1 项通过；没有自动网络资料采集或独立复核 resolver，真实候选保持 pending。Qwen2.5 7B 有有效候选也有失败，不能宣称稳定。
+- **U02 仅内部依赖推进**：适配器 clarify 可注入模型；会话状态、HTTP、多轮界面与用户确认闭环仍未接通。
+- U03–U06、U09–U13 其余业务/研究事项继续按第 4/7 节推进。没有接入未经校准的 BKT、通用题库或真实学习效果结论。
+
+B provider 增加兼容的可选 `response_schemas`（默认仍 JSON object，按 task 选择），243 项算法回归通过。A 22 项适配回归、原有 19 项真实 PostgreSQL 回归、前端 5 组模块语义/9 组 HTTP 夹具/7 组学习页面通过；区分一次真实模型链路、合成 UI 与未来上线验收。详情见 [模型说明](../部署运维/模型接入与本地测试.md)、[本轮验收](../测试验收/模型接入与展示语义验收.md)及 [ADR 0011](../架构设计/decisions/0011-model-provider-and-evidence-display.md)。

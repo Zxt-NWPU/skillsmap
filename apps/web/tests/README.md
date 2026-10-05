@@ -17,3 +17,5 @@ v0.8：theme-agent.mjs（npm run verify:theme-agent）8 组检查：成员真实
 v0.9：refinements.mjs（verify:ui）6 组改为统一 atlas 的实际几何检查：四主题桌面元素、三页面、背景/圆形节点、浅绿历史数据与 UI 缩放、AI 分屏、减少动效及手机。旧侧栏不再展示，原侧栏展开采样不再作为主界面验收。页面入场动画结束后比较边界，合成旧 viewport/position 用于验证无迁移/覆盖，不读取个人数据。
 
 v0.9.1：server-algorithm.mjs（verify:server-algorithm）4 组 UI 契约夹具检查：B 模式提示、待复核不允许接受、警告确认不能绕过、刷新保持限制以及旧演示接受兼容。默认先构建并启动 npm run preview（4173）；可用 SKILLSMAP_WEB_TEST_URL 指向其他端口。通过拦截 HTTP 返回合成契约验证组件，实际 PostgreSQL 接入另见 tests/integration，不把夹具结果当真实后端或模型验收。
+
+v0.10.1：`account-semantics.mjs` 在 Vite 5173 导入编译模块，5 组验证边条件、更正链、部分测评及 any/all/optional。`server-algorithm.mjs` 扩为 9 组，增加 UI 夹具中的模型模式、更正后节点/能力/审计历史；仍不调用真实模型。`journey.mjs` 节点定位按标题元素匹配，避免关系说明重复包含标题导致歧义。

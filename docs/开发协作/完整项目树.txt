@@ -4,7 +4,10 @@ skillsmap/
 │   │   ├── graph_revision_baseline.py
 │   │   ├── memory_soft_bkt.py
 │   │   ├── planning_fixed_depth.py
+│   │   ├── planning_relevance_greedy.py
 │   │   ├── README.md
+│   │   ├── resource_match.py
+│   │   ├── wiki_citation_only.py
 │   │   └── wiki_plain_summary.py
 │   ├── configs/
 │   │   ├── assessment-frontend.json
@@ -43,6 +46,7 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── graph_generation/
 │   │   │   │   ├── api.py
+│   │   │   │   ├── provider.py
 │   │   │   │   └── README.md
 │   │   │   ├── learner_modeling/
 │   │   │   │   ├── __init__.py
@@ -71,10 +75,18 @@ skillsmap/
 │   │   ├── test_benchmark_failures.py
 │   │   ├── test_evaluation_core.py
 │   │   ├── test_evaluation_splits.py
+│   │   ├── test_fixture_audit.py
 │   │   ├── test_goal_understanding.py
 │   │   ├── test_graph_benchmark.py
 │   │   ├── test_graph_evolution.py
 │   │   ├── test_graph_generation.py
+│   │   ├── test_graph_provider.py
+│   │   ├── test_member_a_graph_compatibility.py
+│   │   ├── test_member_a_learner_compatibility.py
+│   │   ├── test_member_a_module_wiring.py
+│   │   ├── test_member_b_baselines.py
+│   │   ├── test_memory_benchmark.py
+│   │   ├── test_memory_failure_propagation.py
 │   │   ├── test_memory_ledger.py
 │   │   ├── test_planning_api.py
 │   │   ├── test_resource_ranking_api.py
@@ -108,6 +120,7 @@ skillsmap/
 │   │   │   │   │   ├── algorithm_adapter.py
 │   │   │   │   │   ├── member_b_algorithm.py
 │   │   │   │   │   ├── mock_algorithm.py
+│   │   │   │   │   ├── model_runtime.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── models/
 │   │   │   │   │   ├── __init__.py
@@ -130,7 +143,8 @@ skillsmap/
 │   │   │   └── README.md
 │   │   ├── tests/
 │   │   │   ├── README.md
-│   │   │   └── test_member_b_adapter.py
+│   │   │   ├── test_member_b_adapter.py
+│   │   │   └── test_model_runtime.py
 │   │   ├── alembic.ini
 │   │   ├── README.md
 │   │   └── requirements.txt
@@ -200,7 +214,9 @@ skillsmap/
 │   │   │   │   ├── graph-changes/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── learner/
+│   │   │   │   │   ├── evidence-state.ts
 │   │   │   │   │   ├── JourneyViews.tsx
+│   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
@@ -287,6 +303,7 @@ skillsmap/
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
 │   │   │   ├── account-atlas.mjs
+│   │   │   ├── account-semantics.mjs
 │   │   │   ├── experience.mjs
 │   │   │   ├── inspect.mjs
 │   │   │   ├── journey.mjs
@@ -458,6 +475,7 @@ skillsmap/
 │   │   │   ├── 0008-shared-atlas-layout.md
 │   │   │   ├── 0009-member-b-algorithm-adapter.md
 │   │   │   ├── 0010-account-atlas-workbench.md
+│   │   │   ├── 0011-model-provider-and-evidence-display.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -477,9 +495,11 @@ skillsmap/
 │   │   ├── 前端原型验收记录.md
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 星系前端验证记录.md
+│   │   ├── 模型接入与展示语义验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
+│   │   ├── B算法实现与A接入状态.md
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
 │   │   ├── 图生成与修订算法交接.md
@@ -507,7 +527,8 @@ skillsmap/
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
 │   │   ├── README.md
-│   │   └── 本地全栈运行.md
+│   │   ├── 本地全栈运行.md
+│   │   └── 模型接入与本地测试.md
 │   └── README.md
 ├── packages/
 │   ├── contracts/
@@ -524,6 +545,7 @@ skillsmap/
 │   │   │   ├── invalid-relation.json
 │   │   │   ├── manifest.json
 │   │   │   ├── member-b-session.json
+│   │   │   ├── model-session.json
 │   │   │   ├── normal-graph.json
 │   │   │   ├── partial-check.json
 │   │   │   ├── README.md
@@ -548,6 +570,7 @@ skillsmap/
 │   │   └── README.md
 │   ├── dev/
 │   │   ├── bootstrap_structure.py
+│   │   ├── check_model.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md
 │   │   └── verify_structure.py
@@ -565,6 +588,7 @@ skillsmap/
 │   ├── integration/
 │   │   ├── README.md
 │   │   ├── test_business_api.py
+│   │   ├── test_live_model.py
 │   │   └── test_member_b_integration.py
 │   ├── performance/
 │   │   └── README.md

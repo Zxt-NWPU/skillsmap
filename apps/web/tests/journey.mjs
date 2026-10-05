@@ -83,7 +83,11 @@ try {
   });
   const item = page
     .locator(".journey-route-item")
-    .filter({ hasText: "Transformer" });
+    .filter({
+      has: page.locator(".journey-route-copy strong", {
+        hasText: /^Transformer$/,
+      }),
+    });
   await item.click();
   await page.locator(".detail-panel").waitFor();
   assert.equal(

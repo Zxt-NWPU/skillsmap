@@ -47,6 +47,22 @@ def config(**overrides):
 
 
 class GraphProviderProtocolTests(unittest.TestCase):
+    def test_optional_task_schema_preserves_json_mode_for_other_tasks(self):
+        bodies = []
+        schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False}
+        def opener(request, timeout):
+            bodies.append(json.loads(request.data.decode("utf-8")))
+            return chat_response({"ok": True})
+        provider = OpenAICompatibleJSONProvider(config(), opener=opener, response_schemas={"generate": schema})
+        schema["required"].clear()
+        provider.generate({"goal": {"spec": {"title": "Synthetic"}}})
+        provider.clarify({"message": "Synthetic"})
+        self.assertEqual(bodies[0]["response_format"]["type"], "json_schema")
+        self.assertEqual(bodies[0]["response_format"]["json_schema"]["schema"]["required"], ["ok"])
+        self.assertTrue(bodies[0]["response_format"]["json_schema"]["strict"])
+        self.assertEqual(bodies[1]["response_format"], {"type": "json_object"})
+        self.assertIn("schema-v1", provider.method_version)
+
     def test_provider_environment_is_opt_in_and_reports_names_only(self):
         status = provider_environment_status({})
         self.assertFalse(status["enabled"])

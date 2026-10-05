@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
+import { effectiveEvents } from "../features/learner/evidence-state";
+import { prerequisiteLabel } from "../features/learner/prerequisites";
 import GameChrome from "./GameChrome";
 import { organicLayout } from "../features/skill-map/organic-layout";
 import useThemeView from "../shared/hooks/useThemeView";
@@ -247,14 +249,18 @@ export default function App() {
     setRightOpen(false);
     // Restoration is explicit; ordinary event/patch refreshes preserve the user's viewport.
   }, [cloud, goal.id, account.restore]);
+  const activeEvents = useMemo(
+    () => effectiveEvents(workspace.events),
+    [workspace.events],
+  );
   const eventsFor = useCallback(
     (node: Skill) =>
-      workspace.events.filter((e) =>
+      activeEvents.filter((e) =>
         cloud
           ? Boolean(node.evidenceKey) && e.evidenceKey === node.evidenceKey
           : e.scope === node.scope && e.title === node.title,
       ),
-    [workspace.events, cloud],
+    [activeEvents, cloud],
   );
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
@@ -438,11 +444,13 @@ export default function App() {
             stroke: colors[l.relation],
             strokeWidth: l.relation === "prerequisite" ? 2 : 1.5,
             strokeDasharray:
-              l.relation === "composition"
-                ? "4 6"
-                : l.relation === "application"
-                  ? "10 5"
-                  : undefined,
+              l.requirement === "optional"
+                ? "10 5"
+                : l.relation === "composition"
+                  ? "4 6"
+                  : l.relation === "application"
+                    ? "10 5"
+                    : undefined,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
@@ -455,7 +463,9 @@ export default function App() {
             (l.source === selected.id ||
               l.target === selected.id ||
               allRelationsVisible)
-              ? relationLabels[l.relation]
+              ? l.relation === "prerequisite"
+                ? prerequisiteLabel(l)
+                : relationLabels[l.relation]
               : undefined,
           labelStyle: {
             fill: themeDefinition.edgeLabel.text,
@@ -1864,7 +1874,7 @@ export default function App() {
                                   <small>
                                     {r === "prerequisite"
                                       ? l.target === selected.id
-                                        ? "需要先理解"
+                                        ? prerequisiteLabel(l)
                                         : "接下来可学习"
                                       : r === "composition"
                                         ? l.source === selected.id

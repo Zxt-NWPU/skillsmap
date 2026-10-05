@@ -19,3 +19,5 @@
 - [成员 B 基础算法适配与待复核候选](0009-member-b-algorithm-adapter.md)。
 
 - [共用主工作台的账号数据接入](0010-account-atlas-workbench.md)。
+
+- [开发模型接入与证据展示修复](0011-model-provider-and-evidence-display.md)。
