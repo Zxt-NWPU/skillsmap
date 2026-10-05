@@ -1,7 +1,7 @@
 {
   "config_id": "core-benchmark-v1",
-  "status": "synthetic_baseline_benchmark_runnable",
-  "data_version": "member-b-fixtures-v1-plus-graph-replay-v2",
+  "status": "synthetic_core_algorithm_experiment_runnable",
+  "data_version": "member-b-core-benchmark-inputs-v2-planning-wiki-resource-scenarios",
   "seed": 17,
   "executable_inputs": "data/fixtures/member-b-core-benchmark-v1.json",
   "comparison_budget": {
@@ -12,14 +12,17 @@
   },
   "splits": {
     "development": ["identity-alias", "identity-parent-child", "prerequisite-all-any", "optional-application", "broad-self-report", "local-check-coverage", "help-assisted-result", "cross-goal-scope-transfer", "event-deduplication", "citation-separation"],
-    "validation": ["identity-ambiguity", "identity-version-scope", "locality", "source-insufficiency", "goal-boundary", "degraded-fallback", "declined-check-fallback", "correction-history", "budget-constraints", "reference-invalidation", "unsupported-claim", "learner-error-attribution"],
+    "validation": ["identity-ambiguity", "identity-version-scope", "locality", "source-insufficiency", "goal-boundary", "degraded-fallback", "declined-check-fallback", "correction-history", "self-report-scope-correction", "budget-constraints", "reference-invalidation", "unsupported-claim", "learner-error-attribution"],
     "frozen_test": ["rollback-history", "evidence-gap-risk", "expansion-budget", "diagnostic-delegation", "insufficient-context-fallback", "conflict-resolution", "correction-versioning", "user-isolation", "structural-invalidity"]
   },
   "methods": {
     "graph_revision": ["whole_graph_regeneration", "ordinary_local_edit", "format_validation_only", "goal_evidence_scope_incremental"],
     "memory": ["per_goal_memory", "shared_checkbox", "scope_constrained_evidence_ledger"],
-    "planning_expansion": ["full_expansion", "fixed_depth", "goal_relevance_only", "transparent_one_step"],
-    "wiki": ["ordinary_summary", "structured_with_references", "structured_with_conflict_validation"]
+    "planning_candidate_enumeration_diagnostic_not_constraint_matched": ["full_expansion", "fixed_depth", "goal_relevance_only", "transparent_one_step"],
+    "planning_same_hard_constraints_ranking": ["transparent_current", "same_hard_constraints_goal_relevance_greedy"],
+    "wiki": ["ordinary_summary", "citation_only_owner_gate", "structured_with_conflict_and_correction_validation"],
+    "wiki_ablation_variants": ["citation_validation_off", "conflict_gate_only", "correction_lineage_only"],
+    "resource_ranking": ["simple_explicit_mapping_scope_match", "transparent_resource_ranker"]
   },
   "peer_result_integration": {
     "namespaces": ["dialogue_1", "dialogue_2"],
@@ -37,8 +40,15 @@
     "count_retries_and_repairs": true,
     "user_learning_budget_separate_from_system_budget": true
   },
+  "fair_planning_comparison": {
+    "hard_constraint_projection": "one shared plan_next_actions projection per case",
+    "ranking_candidate_pool": "identical projected action ids and wrappers",
+    "cumulative_budgets": ["learning_minutes_remaining", "system_call_budget_remaining", "generated_node_budget_remaining"],
+    "primary_estimand": "ranking policy behavior conditional on common hard-constraint feasibility",
+    "raw_expansion_comparison_role": "enumeration diagnostic; cannot attribute out-of-scope differences to ranking"
+  },
   "metrics": ["structural_legality", "target_coverage", "prerequisite_omissions", "false_merges", "evidence_transfer_errors", "out_of_scope_actions", "unrelated_changes", "citation_completeness", "citation_support", "executable_actions", "budget_compliance", "failure_count", "pending_review_count", "missing_source_count", "actual_cost"],
-  "ablation_axes": ["identity_and_scope", "goal_boundary", "unrelated_change_penalty", "evidence_gap", "wiki_citation_rule", "wiki_conflict_rule"],
+  "ablation_axes": ["graph_identity_and_scope", "graph_goal_boundary", "graph_unrelated_change_penalty", "capability_scope", "planning_evidence_gap_weight", "wiki_citation_validation", "wiki_conflict_rule", "wiki_correction_lineage"],
   "longitudinal_split_requirements": ["user_disjoint", "task_family_disjoint", "time_ordered_cutoffs", "prediction_cutoff_before_outcome"],
   "result_policy": "Zero-denominator metrics are not_applicable; unrun methods are not_run; absent real calls have not_measured cost. Synthetic labels are software checks, not learning outcomes."
 }

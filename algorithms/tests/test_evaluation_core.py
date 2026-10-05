@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "algorithms"))
 
-from evaluation.core import citation_metrics, evidence_transfer_metrics, graph_change_metrics, graph_metrics, resource_ranking_metrics, route_metrics, safe_rate, validate_case_fixture, wiki_metrics  # noqa: E402
+from evaluation.core import classify_fixture_format, citation_metrics, evidence_transfer_metrics, graph_change_metrics, graph_metrics, resource_ranking_metrics, route_metrics, safe_rate, validate_case_fixture, wiki_metrics  # noqa: E402
 
 
 class EvaluationCoreTests(unittest.TestCase):
@@ -20,9 +20,20 @@ class EvaluationCoreTests(unittest.TestCase):
     def test_shared_envelope_member_fixtures_have_mixed_case_types_and_pending_review(self) -> None:
         for path in sorted((REPO / "data" / "fixtures").glob("member-b-*-cases.json")):
             payload = json.loads(path.read_text(encoding="utf-8"))
-            if payload.get("source_kind") != "hand_written_simulated":
-                # Owner-specific executable replay suites have their own validators and runner.
+            fixture_format = classify_fixture_format(payload)
+            if fixture_format == "memory_owner_executable_replay":
+                self.assertEqual("member-b-memory-cases.json", path.name)
+                self.assertTrue(all(
+                    isinstance(case.get("execution", {}).get("authorized_events"), list)
+                    and isinstance(case.get("execution", {}).get("current_graph"), dict)
+                    and isinstance(case.get("expectations"), dict)
+                    for case in payload.get("cases", [])
+                ))
                 continue
+            if fixture_format == "owner_executable_replay":
+                self.assertTrue(all(isinstance(case.get("algorithm_input"), dict) and isinstance(case.get("expected"), dict) for case in payload.get("cases", [])))
+                continue
+            self.assertEqual("descriptive_case_envelope", fixture_format)
             result = validate_case_fixture(payload)
             self.assertTrue(result["valid"], (path.name, result["errors"]))
             self.assertGreaterEqual(result["case_count"], 5)
@@ -96,7 +107,15 @@ class EvaluationCoreTests(unittest.TestCase):
         self.assertEqual(0.5, result["precision_at_k"]["value"])
         self.assertEqual(1.0, result["recall_at_k"]["value"])
         self.assertEqual(1, result["unreachable_in_top_k"])
+        self.assertEqual(1, result["unknown_difficulty_in_top_k"])
+        self.assertEqual({"reachable": 1, "unreachable": 1}, result["access_state_counts_in_top_k"])
+        self.assertEqual("measured", result["ndcg_at_k"]["status"])
         self.assertEqual("not_applicable", result["quality_score"]["status"])
+
+    def test_zero_relevance_resource_query_has_not_applicable_mrr_and_ndcg(self) -> None:
+        result = resource_ranking_metrics([{"resource": {"resource_id": "r1"}}], [], k=5)
+        self.assertEqual("not_applicable", result["mrr_at_k"]["status"])
+        self.assertEqual("not_applicable", result["ndcg_at_k"]["status"])
 
 
 if __name__ == "__main__":

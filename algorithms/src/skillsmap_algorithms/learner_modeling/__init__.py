@@ -1,5 +1,13 @@
 """Evidence-ledger and learner-state suggestions."""
 
-from .api import build_learner_state
+from .api import (
+    adapt_business_learner_context,
+    build_learner_state,
+    build_learner_state_from_business,
+)
 
-__all__ = ["build_learner_state"]
+__all__ = [
+    "adapt_business_learner_context",
+    "build_learner_state",
+    "build_learner_state_from_business",
+]

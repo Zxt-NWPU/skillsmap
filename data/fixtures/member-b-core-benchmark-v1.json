@@ -35,6 +35,37 @@
     ],
     "required_relevant_node_ids": ["keyboard-navigation", "form-labels", "required-fields", "aria-labels", "css-focus"]
   },
+  "planning_ranking_scenarios": [
+    {"scenario_id": "actual-diagnostic-normal", "state_source": "dialogue_2_build_learner_state", "diagnostic_source": "dialogue_2_propose_checks", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-select", "foundation-binding", "foundation-condition"], "budget": {"learning_minutes_remaining": 8, "system_call_budget_remaining": 2, "generated_node_budget_remaining": 2}},
+    {"scenario_id": "goal-boundary-exclusion", "state_source": "dialogue_2_build_learner_state", "diagnostic_source": "dialogue_2_propose_checks_plus_one_out_of_boundary_candidate", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-select", "foundation-binding", "foundation-condition"], "budget": {"learning_minutes_remaining": 8, "system_call_budget_remaining": 2, "generated_node_budget_remaining": 2}},
+    {"scenario_id": "insufficient-three-budget", "state_source": "dialogue_2_build_learner_state", "diagnostic_source": "dialogue_2_propose_checks", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-select", "foundation-binding", "foundation-condition"], "budget": {"learning_minutes_remaining": 0, "system_call_budget_remaining": 0, "generated_node_budget_remaining": 0}},
+    {"scenario_id": "independently-verified-capability", "state_source": "dialogue_2_build_learner_state_verified", "diagnostic_source": "dialogue_2_propose_checks", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-binding", "foundation-condition"], "budget": {"learning_minutes_remaining": 8, "system_call_budget_remaining": 2, "generated_node_budget_remaining": 2}},
+    {"scenario_id": "declined-diagnostic-fallback", "state_source": "dialogue_2_build_learner_state", "diagnostic_source": "dialogue_2_propose_checks_all_declined", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-select", "foundation-binding", "foundation-condition"], "budget": {"learning_minutes_remaining": 8, "system_call_budget_remaining": 2, "generated_node_budget_remaining": 2}},
+    {"scenario_id": "high-risk-evidence-insufficient", "state_source": "dialogue_2_build_learner_state", "diagnostic_source": "none_high_risk_action_requires_foundation_evidence", "review_status": "pending_expert_review", "relevant_target_node_ids": ["foundation-select"], "budget": {"learning_minutes_remaining": 8, "system_call_budget_remaining": 2, "generated_node_budget_remaining": 0}}
+  ],
+  "resource_ranking": {
+    "scenario_id": "synthetic-css-resource-relevance",
+    "target_node_id": "web-css",
+    "target_node": {"node_id": "web-css", "title": "CSS layout", "description": "CSS for page layout", "scope": {"coverage": ["CSS", "layout"], "depth": "basic", "context": "web styling"}},
+    "target_terms": ["CSS", "layout", "web styling"],
+    "review_status": "pending_human_review",
+    "labels_are": "hand_written_simulated_target_relevance_not_quality_or_access_ground_truth",
+    "top_k": 5,
+    "relevance": {
+      "mdn-css-exact": {"grade": 3, "reason": "explicit web-css node mapping and CSS layout scope"},
+      "css-layout-guide": {"grade": 2, "reason": "scope terms match CSS layout but no node mapping"},
+      "css-unverified-difficulty": {"grade": 2, "reason": "explicit web-css node mapping; difficulty is unknown and access is unverified"},
+      "general-web-guide": {"grade": 0, "reason": "no target-node mapping and no declared scope overlap"},
+      "css-unreachable": {"grade": 1, "reason": "scope is relevant while access state is recorded unreachable"}
+    },
+    "resources": [
+      {"resource": {"resource_id": "mdn-css-exact", "url": "https://example.invalid/css-exact", "type": "article", "platform": "Example", "title": "CSS layout", "difficulty": "beginner", "quality_basis": ["editorial_review_pending"], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["web-css"], "scope_terms": ["CSS", "layout", "web styling"], "required_foundation_node_ids": []}},
+      {"resource": {"resource_id": "css-layout-guide", "url": "https://example.invalid/css-layout", "type": "article", "platform": "Example", "title": "CSS layout guide", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["CSS", "layout"], "required_foundation_node_ids": []}},
+      {"resource": {"resource_id": "css-unverified-difficulty", "url": "https://example.invalid/css-unknown", "type": "video", "platform": "Example", "title": "CSS responsive basics", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["web-css"], "scope_terms": ["CSS", "responsive layout"], "required_foundation_node_ids": []}},
+      {"resource": {"resource_id": "general-web-guide", "url": "https://example.invalid/web", "type": "course", "platform": "Example", "title": "General web guide", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["web"], "required_foundation_node_ids": []}},
+      {"resource": {"resource_id": "css-unreachable", "url": "https://example.invalid/css-unreachable", "type": "repository", "platform": "Example", "title": "CSS layout examples", "difficulty": "advanced", "quality_basis": ["repository_metadata_pending"], "verification_status": "unreachable", "checked_at": "2026-10-01T00:00:00Z"}, "match_context": {"node_ids": [], "scope_terms": ["CSS", "layout"], "required_foundation_node_ids": []}}
+    ]
+  },
   "wiki": {
     "owner_id": "user-a",
     "events": [

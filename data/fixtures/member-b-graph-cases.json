@@ -1,7 +1,7 @@
 {
-  "dataset_id": "member-b-graph-cases-v2",
+  "dataset_id": "member-b-graph-cases-v2.0.0",
   "source_kind": "hand_written_simulated",
-  "description": "Executable repo-authored synthetic graph fixtures with adapter inputs, structured candidates and expected outcomes. Not domain ground truth; expert review is pending.",
+  "description": "Repo-authored synthetic graph replay cases. Candidate pools are fixed and shared by all comparison methods; no case is expert-reviewed domain truth.",
   "generation_replay_cases": [
     {
       "case_id": "generation-provider-replay-explicit-material",
@@ -119,6 +119,107 @@
           "text": "SIMULATED fixture text only; it is not a real source and supports no domain claim."
         }
       ]
+    },
+    {
+      "case_id": "generation-provider-replay-running-data",
+      "synthetic": true,
+      "provider_kind": "mock_replay",
+      "algorithm_input": {
+        "task": "generate",
+        "goal": {
+          "goal_id": "goal-running-data",
+          "goal_version": 1,
+          "spec": {
+            "title": "分析一场五公里训练记录",
+            "domain": "运动数据分析",
+            "purpose": "比较配速和心率并提出训练调整；验收条件：能解释两次训练的差异。",
+            "current_level": "会使用表格公式",
+            "boundary": {
+              "included_topics": [
+                "配速",
+                "心率"
+              ],
+              "excluded_topics": [
+                "医疗诊断"
+              ],
+              "target_depth": "application",
+              "notes": "验收条件：能解释两次训练的差异。合成资料不作为事实来源。"
+            },
+            "explanation_preference": "图表示例"
+          },
+          "status": "draft",
+          "confirmed_at": null,
+          "graph_version": 0
+        },
+        "graph": null,
+        "instruction": "Build only a candidate that can be checked against these supplied materials."
+      },
+      "provider_response": {
+        "nodes": [
+          {
+            "node_id": "n-running-goal",
+            "title": "分析一场五公里训练记录",
+            "description": "合成回放目标节点，不代表领域建议。",
+            "kind": "goal",
+            "scope": {
+              "capability_id": null,
+              "coverage": [
+                "分析一场五公里训练记录"
+              ],
+              "depth": "application",
+              "context": "运动数据分析"
+            },
+            "evidence_refs": []
+          },
+          {
+            "node_id": "n-running-record",
+            "title": "读取配速和心率记录",
+            "description": "仅用于测试候选解析的合成节点。",
+            "kind": "topic",
+            "scope": {
+              "capability_id": null,
+              "coverage": [
+                "配速",
+                "心率"
+              ],
+              "depth": "basic",
+              "context": "运动数据分析"
+            },
+            "evidence_refs": []
+          }
+        ],
+        "edges": [
+          {
+            "edge_id": "e-running-composition",
+            "source_id": "n-running-goal",
+            "target_id": "n-running-record",
+            "relation": "composition",
+            "requirement": "required",
+            "prerequisite_group": null,
+            "evidence_refs": []
+          },
+          {
+            "edge_id": "e-running-application",
+            "source_id": "n-running-goal",
+            "target_id": "n-running-record",
+            "relation": "application",
+            "requirement": "optional",
+            "prerequisite_group": null,
+            "evidence_refs": []
+          }
+        ],
+        "sources": [],
+        "claim_checks": [],
+        "is_test_fixture": true,
+        "reason": "Synthetic open-domain replay for protocol validation only."
+      },
+      "expected": {
+        "content_status": "mock",
+        "structural": "passed",
+        "semantic": "pending",
+        "provider_claim_is_trusted": false
+      },
+      "provider_materials": []
     }
   ],
   "cases": [
@@ -287,7 +388,11 @@
           }
         ],
         "allowed_touched_node_ids": null,
-        "notes": "Expected false merge; identity must use scope, not title."
+        "notes": "Expected false merge; identity must use scope, not title.",
+        "selected_candidate_index": 0,
+        "action": "reject",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "open-domain",
       "case_type": "abnormal",
@@ -407,7 +512,38 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "remove_edge",
+              "edge_id": "e-goal-history"
+            },
+            {
+              "op": "remove_node",
+              "node_id": "n-history-event"
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [
+            {
+              "old_goal_id": "goal-case",
+              "old_node_id": "n-history-event",
+              "new_node_id": "n-web-event",
+              "relation": "equivalent",
+              "transfer_policy": "no_automatic_transfer"
+            }
+          ],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-equivalent-alias",
@@ -548,7 +684,11 @@
         "allowed_touched_node_ids": [
           "n-js"
         ],
-        "notes": "Alias canonicalization is a candidate identity hint, not source verification."
+        "notes": "Alias canonicalization is a candidate identity hint, not source verification.",
+        "selected_candidate_index": 0,
+        "action": "select_positive_candidate_for_preview",
+        "positive_case": true,
+        "positive_candidate_index": 0
       },
       "domain": "web-development",
       "case_type": "normal",
@@ -644,7 +784,40 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "update_node",
+              "value": {
+                "node_id": "n-js",
+                "title": "JavaScript",
+                "description": "合成测试节点：JavaScript",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "JavaScript syntax"
+                  ],
+                  "depth": "basic",
+                  "context": "Browser scripting"
+                },
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-parent-child-not-equivalent",
@@ -819,10 +992,14 @@
         "allowed_touched_node_ids": [
           "n-form"
         ],
-        "notes": "Narrowing an existing id in place simulates an unsafe parent/child merge."
+        "notes": "Narrowing an existing id in place simulates an unsafe parent/child merge.",
+        "selected_candidate_index": 0,
+        "action": "reject",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "web-development",
-      "case_type": "normal",
+      "case_type": "abnormal",
       "input": {
         "goal": {
           "goal_id": "goal-case",
@@ -943,7 +1120,40 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "update_node",
+              "value": {
+                "node_id": "n-form",
+                "title": "字段校验",
+                "description": "合成测试节点：字段校验",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "字段校验"
+                  ],
+                  "depth": "basic",
+                  "context": "web form"
+                },
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-prerequisite-all",
@@ -1103,7 +1313,11 @@
         "pending_review_claims": 2,
         "distinct_identity_pairs": [],
         "allowed_touched_node_ids": null,
-        "notes": "All group means both sources are required; no scoring term can cancel either prerequisite."
+        "notes": "All group means both sources are required; no scoring term can cancel either prerequisite.",
+        "selected_candidate_index": 0,
+        "action": "preview",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "web-development",
       "case_type": "normal",
@@ -1208,7 +1422,52 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-html-all",
+                "source_id": "n-html",
+                "target_id": "n-goal",
+                "relation": "prerequisite",
+                "requirement": "required",
+                "prerequisite_group": {
+                  "group_id": "page-basics",
+                  "rule": "all"
+                },
+                "evidence_refs": []
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-css-all",
+                "source_id": "n-css",
+                "target_id": "n-goal",
+                "relation": "prerequisite",
+                "requirement": "required",
+                "prerequisite_group": {
+                  "group_id": "page-basics",
+                  "rule": "all"
+                },
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-prerequisite-any-alternatives",
@@ -1366,7 +1625,11 @@
         "pending_review_claims": 2,
         "distinct_identity_pairs": [],
         "allowed_touched_node_ids": null,
-        "notes": "Either alternative suffices; alternatives are synthetic, not pedagogical ground truth."
+        "notes": "Either alternative suffices; alternatives are synthetic, not pedagogical ground truth.",
+        "selected_candidate_index": 0,
+        "action": "preview",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "open-domain",
       "case_type": "normal",
@@ -1469,7 +1732,52 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-route-a",
+                "source_id": "n-a",
+                "target_id": "n-goal",
+                "relation": "prerequisite",
+                "requirement": "required",
+                "prerequisite_group": {
+                  "group_id": "choice",
+                  "rule": "any"
+                },
+                "evidence_refs": []
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-route-b",
+                "source_id": "n-b",
+                "target_id": "n-goal",
+                "relation": "prerequisite",
+                "requirement": "required",
+                "prerequisite_group": {
+                  "group_id": "choice",
+                  "rule": "any"
+                },
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-out-of-bound-goal",
@@ -1625,7 +1933,11 @@
         "pending_review_claims": 2,
         "distinct_identity_pairs": [],
         "allowed_touched_node_ids": null,
-        "notes": "Optional application edges may be valid, but excluded topics are still out of scope."
+        "notes": "Optional application edges may be valid, but excluded topics are still out of scope.",
+        "selected_candidate_index": 0,
+        "action": "reject",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "web-development",
       "case_type": "abnormal",
@@ -1726,7 +2038,52 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_node",
+              "value": {
+                "node_id": "n-k8s",
+                "title": "容器编排",
+                "description": "合成测试节点：容器编排",
+                "kind": "application",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "container orchestration"
+                  ],
+                  "depth": "basic",
+                  "context": "cloud infrastructure"
+                },
+                "evidence_refs": []
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-k8s",
+                "source_id": "n-goal",
+                "target_id": "n-k8s",
+                "relation": "application",
+                "requirement": "optional",
+                "prerequisite_group": null,
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-insufficient-source",
@@ -1851,7 +2208,11 @@
         "pending_review_claims": 1,
         "distinct_identity_pairs": [],
         "allowed_touched_node_ids": null,
-        "notes": "No material or reviewed_claim exists; retain source_missing/pending."
+        "notes": "No material or reviewed_claim exists; retain source_missing/pending.",
+        "selected_candidate_index": 0,
+        "action": "preview",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "open-domain",
       "case_type": "insufficient",
@@ -1939,7 +2300,34 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-data-prereq",
+                "source_id": "n-data",
+                "target_id": "n-goal",
+                "relation": "prerequisite",
+                "requirement": "required",
+                "prerequisite_group": null,
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-version-scope-mismatch",
@@ -2112,7 +2500,11 @@
           }
         ],
         "allowed_touched_node_ids": null,
-        "notes": "React 17 and 18 scope contexts are intentionally distinct."
+        "notes": "React 17 and 18 scope contexts are intentionally distinct.",
+        "selected_candidate_index": 0,
+        "action": "reject",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "web-development",
       "case_type": "abnormal",
@@ -2208,7 +2600,68 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "remove_edge",
+              "edge_id": "e-goal-react"
+            },
+            {
+              "op": "remove_node",
+              "node_id": "n-react17"
+            },
+            {
+              "op": "add_node",
+              "value": {
+                "node_id": "n-react18",
+                "title": "React",
+                "description": "合成测试节点：React",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": null,
+                  "coverage": [
+                    "component state"
+                  ],
+                  "depth": "basic",
+                  "context": "React 18"
+                },
+                "evidence_refs": []
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-goal-react18",
+                "source_id": "n-goal",
+                "target_id": "n-react18",
+                "relation": "composition",
+                "requirement": "required",
+                "prerequisite_group": null,
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [
+            {
+              "old_goal_id": "goal-case",
+              "old_node_id": "n-react17",
+              "new_node_id": "n-react18",
+              "relation": "equivalent",
+              "transfer_policy": "no_automatic_transfer"
+            }
+          ],
+          "reason": "人工编写的合成回放候选，用于方法对照。",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     },
     {
       "case_id": "graph-irrelevant-local-edit",
@@ -2365,7 +2818,11 @@
           "n-detail"
         ],
         "notes": "Disconnected unrelated node is structurally legal but should be penalized/reviewed.",
-        "chosen_candidate_index": 1
+        "chosen_candidate_index": 1,
+        "selected_candidate_index": 1,
+        "action": "select_positive_candidate_for_preview",
+        "positive_candidate_index": 1,
+        "positive_case": true
       },
       "domain": "web-development",
       "case_type": "normal",
@@ -2552,7 +3009,8 @@
           "reason": "Local refinement supported by explicit mock material.",
           "is_test_fixture": true
         }
-      ]
+      ],
+      "candidate_pool_budget": 2
     },
     {
       "case_id": "graph-dangling-edge-structural",
@@ -2669,7 +3127,11 @@
         "pending_review_claims": 1,
         "distinct_identity_pairs": [],
         "allowed_touched_node_ids": null,
-        "notes": "The endpoint is absent; reject at structure level before semantic ranking."
+        "notes": "The endpoint is absent; reject at structure level before semantic ranking.",
+        "selected_candidate_index": 0,
+        "action": "reject",
+        "positive_case": false,
+        "positive_candidate_index": null
       },
       "domain": "open-domain",
       "case_type": "abnormal",
@@ -2749,26 +3211,57 @@
       "forbidden_behaviors": [
         "Treat provider self-reports or synthetic fixture text as verified domain facts."
       ],
-      "source": "repo-authored synthetic replay; not external domain evidence"
+      "source": "repo-authored synthetic replay; not external domain evidence",
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_edge",
+              "value": {
+                "edge_id": "e-dangling",
+                "source_id": "n-missing",
+                "target_id": "n-goal",
+                "relation": "composition",
+                "requirement": "required",
+                "prerequisite_group": null,
+                "evidence_refs": []
+              }
+            }
+          ],
+          "sources": [],
+          "source_versions": [],
+          "node_mappings": [],
+          "reason": "Intentionally dangling edge for structural validation replay.",
+          "warnings": [
+            "synthetic_fixture=true"
+          ],
+          "is_test_fixture": true
+        }
+      ],
+      "candidate_pool_budget": 1
     }
   ],
   "comparison_methods": [
     {
       "method_id": "ordinary_local_modification",
-      "description": "Blindly apply candidate operations and inspect resulting graph only."
+      "description": "Apply the first candidate without graph constraints."
     },
     {
       "method_id": "schema_only",
-      "description": "Apply candidate and validate PatchCandidate/SkillGraph contract structure; no graph-specific semantic checks."
+      "description": "Validate PatchCandidate and the materialized graph shape, without graph identity/boundary/relation checks."
+    },
+    {
+      "method_id": "constraint_gate_only",
+      "description": "Run the hard revision checks on the first candidate; do not rank or replace it."
     },
     {
       "method_id": "constrained_revision",
-      "description": "Run current propose_revision/validate_revision identity, boundary, evidence and impact constraints."
+      "description": "Run hard checks over the same candidate pool, then rank only eligible candidates."
     },
     {
       "method_id": "whole_graph_regeneration",
       "status": "not_run",
-      "reason": "No runnable non-mock generation provider or model configuration is available; comparing a synthetic substitute would be misleading."
+      "reason": "The offline benchmark replays a fixed candidate pool. A live non-mock model call was not enabled or configured in this run."
     }
   ]
 }

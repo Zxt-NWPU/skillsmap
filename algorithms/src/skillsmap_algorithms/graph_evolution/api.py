@@ -123,8 +123,15 @@ def propose_revision_with_report(
     if not isinstance(context, Mapping):
         raise TypeError("context must be a mapping")
     goal, graph = _context_goal_graph(context)
+    candidate_context = context
     if provider is None:
-        raw = context.get("proposal")
+        proposal_input = context.get("proposal")
+        raw = proposal_input
+        if isinstance(raw, Mapping):
+            raw = _normalize_explicit_proposal(raw)
+            candidate_context = _legacy_rollback_source_versions_context(
+                context, proposal_input, raw, goal, graph
+            )
     else:
         try:
             raw = _call_provider(provider, _provider_context(context, goal, graph))
@@ -134,6 +141,13 @@ def propose_revision_with_report(
             ) from error
     if not isinstance(raw, Mapping):
         raise CandidateUnavailable("未配置修订 provider，也没有用户提供的结构候选")
+    if isinstance(raw.get("candidates"), list):
+        if set(raw) - {"candidates", "is_test_fixture"}:
+            raise CandidateUnavailable("provider candidate envelope contains unknown fields")
+        if not isinstance(raw.get("is_test_fixture", False), bool):
+            raise CandidateUnavailable("provider is_test_fixture must be boolean")
+    else:
+        _validate_proposal_fields(raw, allow_kind=provider is None)
 
     proposals = raw.get("candidates")
     if isinstance(proposals, list):
@@ -148,7 +162,7 @@ def propose_revision_with_report(
     for index, item in enumerate(candidate_items):
         if not isinstance(item, Mapping):
             continue
-        candidate = _candidate_from_proposal(item, context, goal, graph, provider)
+        candidate = _candidate_from_proposal(item, candidate_context, goal, graph, provider)
         report = validate_revision(graph, candidate, goal)
         candidate["validation"] = report
         analysis = analyze_revision(
@@ -443,19 +457,179 @@ def _call_provider(provider: Any, context: Mapping[str, Any]) -> Mapping[str, An
 def _provider_context(context: Mapping[str, Any], goal: Mapping[str, Any], graph: Mapping[str, Any] | None):
     """Pass explicit materials and the local graph, never reviewer decisions/events."""
     materials = _read_materials(context.get("materials", []))
+    source_versions = _clean_source_versions(context.get("source_versions", []))
     spec = goal.get("spec", {})
     return {
-        "goal": deepcopy(dict(goal)),
+        "goal": {
+            key: deepcopy(goal[key])
+            for key in ("goal_id", "goal_version", "spec")
+            if key in goal
+        },
         "boundary": deepcopy(dict(spec.get("boundary", {}))) if isinstance(spec, Mapping) else {},
-        "current_graph": deepcopy(dict(graph)) if isinstance(graph, Mapping) else None,
+        "current_graph": _provider_safe_graph(graph),
         "kind": context.get("kind", "expand"),
         "node_id": context.get("node_id"),
         "focus_node_id": context.get("focus_node_id", context.get("node_id")),
         "instruction": str(context.get("instruction", ""))[:2000],
         "base_graph_version": context.get("base_graph_version", graph.get("graph_version", 0) if graph else 0),
-        "source_versions": deepcopy(context.get("source_versions", [])),
+        "source_versions": source_versions,
         "materials": materials,
     }
+
+
+def _provider_safe_graph(graph: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(graph, Mapping):
+        return None
+    node_fields = ("node_id", "title", "description", "kind", "scope", "evidence_refs")
+    edge_fields = (
+        "edge_id", "source_id", "target_id", "relation", "requirement",
+        "prerequisite_group", "evidence_refs",
+    )
+    source_fields = ("source_id", "url", "title", "verification_status", "checked_at")
+    graph_sources = [
+        source for source in graph.get("sources", [])
+        if isinstance(source, Mapping)
+    ]
+    private_source_ids = {
+        str(source.get("source_id"))
+        for source in graph_sources
+        if _is_private_source(source)
+    }
+    public_sources = [source for source in graph_sources if not _is_private_source(source)]
+    safe_nodes = []
+    for node in graph.get("nodes", []):
+        if not isinstance(node, Mapping):
+            continue
+        clean_node = {key: deepcopy(node[key]) for key in node_fields if key in node}
+        if isinstance(clean_node.get("evidence_refs"), list):
+            clean_node["evidence_refs"] = [
+                ref for ref in clean_node["evidence_refs"]
+                if isinstance(ref, str) and ref not in private_source_ids
+            ]
+        safe_nodes.append(clean_node)
+    safe_edges = []
+    for edge in graph.get("edges", []):
+        if not isinstance(edge, Mapping):
+            continue
+        clean_edge = {key: deepcopy(edge[key]) for key in edge_fields if key in edge}
+        if isinstance(clean_edge.get("evidence_refs"), list):
+            clean_edge["evidence_refs"] = [
+                ref for ref in clean_edge["evidence_refs"]
+                if isinstance(ref, str) and ref not in private_source_ids
+            ]
+        safe_edges.append(clean_edge)
+    return {
+        key: deepcopy(graph[key])
+        for key in ("goal_id", "goal_version", "graph_version", "content_status")
+        if key in graph
+    } | {
+        "nodes": safe_nodes,
+        "edges": safe_edges,
+        "sources": [
+            {key: deepcopy(source[key]) for key in source_fields if key in source}
+            for source in public_sources
+        ],
+    }
+
+
+def _is_private_source(source: Mapping[str, Any]) -> bool:
+    visibility = str(source.get("visibility", "")).casefold()
+    source_kind = str(source.get("source_kind", "")).casefold()
+    source_id = str(source.get("source_id", "")).casefold()
+    return (
+        source.get("is_private") is True
+        or visibility in {"private", "user_private"}
+        or "private_wiki" in source_kind
+        or "private_wiki" in source_id
+    )
+
+
+def _clean_source_versions(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise CandidateUnavailable("source_versions must be a list")
+    clean = []
+    seen: set[tuple[str, int, int]] = set()
+    for index, item in enumerate(value):
+        if not isinstance(item, Mapping) or set(item) != {
+            "goal_id", "goal_version", "graph_version"
+        }:
+            raise CandidateUnavailable(f"source_versions[{index}] has invalid fields")
+        if (
+            not isinstance(item["goal_id"], str) or not item["goal_id"].strip()
+            or type(item["goal_version"]) is not int or item["goal_version"] < 1
+            or type(item["graph_version"]) is not int or item["graph_version"] < 1
+        ):
+            raise CandidateUnavailable(f"source_versions[{index}] has invalid version values")
+        identity = (item["goal_id"], item["goal_version"], item["graph_version"])
+        if identity in seen:
+            raise CandidateUnavailable("source_versions contains duplicate history entries")
+        seen.add(identity)
+        clean.append({
+            "goal_id": item["goal_id"],
+            "goal_version": item["goal_version"],
+            "graph_version": item["graph_version"],
+        })
+    return clean
+
+
+def _legacy_rollback_source_versions_context(
+    context: Mapping[str, Any],
+    proposal_input: Any,
+    normalized_proposal: Mapping[str, Any],
+    goal: Mapping[str, Any],
+    graph: Mapping[str, Any] | None,
+) -> Mapping[str, Any]:
+    """Bridge A's explicit rollback proposal without loosening provider paths.
+
+    A supplies one authorized historical SourceVersion inside proposal while
+    older context builders omit the top-level key. Only that exact call shape
+    is accepted; an explicit top-level value, provider response, or candidate
+    envelope never enters this compatibility branch.
+    """
+    if (
+        context.get("kind") != "rollback"
+        or "source_versions" in context
+        or not isinstance(proposal_input, Mapping)
+        or isinstance(proposal_input.get("candidates"), list)
+        or "source_versions" not in normalized_proposal
+        or not normalized_proposal["source_versions"]
+    ):
+        return context
+
+    versions = _validate_rollback_history_versions(
+        normalized_proposal["source_versions"], goal, graph
+    )
+    compatible = dict(context)
+    compatible["source_versions"] = versions
+    return compatible
+
+
+def _validate_rollback_history_versions(
+    value: Any,
+    goal: Mapping[str, Any],
+    graph: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """Validate the single historical version accepted for rollback input.
+
+    This validates the metadata shape and ordering only. B does not have the
+    authorized historical graph snapshot here and does not claim to verify its
+    database existence or compare every operation with that snapshot.
+    """
+    versions = _clean_source_versions(value)
+    if len(versions) != 1:
+        raise CandidateUnavailable("rollback source_versions must contain exactly one history entry")
+    if graph is None or type(graph.get("graph_version")) is not int:
+        raise CandidateUnavailable("rollback requires a current graph version")
+    if type(goal.get("goal_version")) is not int:
+        raise CandidateUnavailable("rollback requires a current goal version")
+    history = versions[0]
+    if history["goal_id"] != goal.get("goal_id"):
+        raise CandidateUnavailable("rollback source_versions must belong to the current goal")
+    if history["graph_version"] >= graph["graph_version"]:
+        raise CandidateUnavailable("rollback history graph_version must precede the current graph")
+    if history["goal_version"] > goal["goal_version"]:
+        raise CandidateUnavailable("rollback history goal_version cannot be newer than the current goal")
+    return versions
 
 
 def _read_materials(value: Any) -> list[dict[str, Any]]:
@@ -466,6 +640,7 @@ def _read_materials(value: Any) -> list[dict[str, Any]]:
     for index, item in enumerate(value):
         if not isinstance(item, Mapping):
             raise CandidateUnavailable(f"materials[{index}] 必须包含 source_ref 和 text")
+        _reject_private_material(item, index)
         source = item.get("source_ref", item.get("source"))
         text = item.get("text", item.get("content"))
         if not isinstance(source, Mapping) or not isinstance(text, str) or not text.strip():
@@ -490,9 +665,15 @@ def _candidate_from_proposal(
     base_graph: Mapping[str, Any] | None,
     provider: Any,
 ) -> dict[str, Any]:
+    _validate_proposal_fields(raw, allow_kind=provider is None)
     operations = deepcopy(raw.get("operations"))
     if not isinstance(operations, list) or not operations:
         raise CandidateUnavailable("局部修订必须至少包含一项真实 PatchOperation")
+    if "warnings" in raw and (
+        not isinstance(raw["warnings"], list)
+        or any(not isinstance(item, str) or not item.strip() for item in raw["warnings"])
+    ):
+        raise CandidateUnavailable("provider warnings must be a list of non-empty strings")
     goal_id = str(goal["goal_id"])
     goal_version = goal.get("goal_version", context.get("base_goal_version"))
     graph_version = base_graph.get("graph_version", 0) if base_graph else 0
@@ -515,19 +696,40 @@ def _candidate_from_proposal(
         raise CandidateUnavailable("provider sources 含重复 source_id")
     if returned_source_ids - set(provided_sources):
         raise CandidateUnavailable("provider 引用了未由调用方提供的来源；拒绝补造 SourceRef")
+    for item in returned_sources:
+        if set(item) - {"source_id", "url", "title", "verification_status", "checked_at"}:
+            raise CandidateUnavailable("provider SourceRef 含有未知字段")
+        source_id = str(item.get("source_id", ""))
+        if dict(item) != provided_sources.get(source_id):
+            raise CandidateUnavailable("provider 不得修改调用方提供的 SourceRef")
     sources = list(provided_sources.values())
-    source_versions = deepcopy(raw.get("source_versions", context.get("source_versions", [])))
+    context_has_source_versions = "source_versions" in context
+    source_versions = _clean_source_versions(context.get("source_versions", []))
+    if context_has_source_versions and (
+        "source_versions" not in raw or raw["source_versions"] != source_versions
+    ):
+        raise CandidateUnavailable("proposal source_versions must exactly match explicit context.source_versions")
+    if "source_versions" in raw and _clean_source_versions(raw["source_versions"]) != source_versions:
+        raise CandidateUnavailable("provider 不得修改调用方提供的 source_versions")
+    if kind == "rollback" and source_versions:
+        source_versions = _validate_rollback_history_versions(source_versions, goal, base_graph)
     mappings = deepcopy(raw.get("node_mappings", []))
     if not all(isinstance(value, list) for value in (sources, source_versions, mappings)):
         raise CandidateUnavailable("sources/source_versions/node_mappings 必须是列表")
+
+    source_ids = {
+        item.get("source_id") for item in (base_graph or {}).get("sources", [])
+        if isinstance(item, Mapping)
+    }
+    source_ids.update(item.get("source_id") for item in sources if isinstance(item, Mapping))
+    _validate_provider_claim_checks(raw.get("claim_checks"), operations, source_ids)
+    _validate_reviewed_claims(context.get("reviewed_claims"), operations, source_ids)
 
     mappings.extend(_infer_safe_mappings(base_graph, operations, mappings, goal_id))
     removed = {op.get("node_id") for op in operations if isinstance(op, Mapping) and op.get("op") == "remove_node"}
     mapped_old = {item.get("old_node_id") for item in mappings if isinstance(item, Mapping) and item.get("old_goal_id") == goal_id}
     orphaned = sorted(item for item in removed if isinstance(item, str) and item not in mapped_old)
 
-    source_ids = {item.get("source_id") for item in (base_graph or {}).get("sources", []) if isinstance(item, Mapping)}
-    source_ids.update(item.get("source_id") for item in sources if isinstance(item, Mapping))
     checks = _review_status(operations, source_ids, context.get("reviewed_claims"))
     is_mock = bool(raw.get("is_test_fixture", False)) or bool(getattr(provider, "is_test_fixture", False))
     if is_mock:
@@ -590,6 +792,10 @@ def _review_status(operations: list[Any], known_sources: set[Any], reviewed_clai
             all_supported = False
             issues.append(f"{claim_id} 缺少调用方提供的独立复核，semantic=pending。")
             continue
+        if check.get("review_kind") == "simulated":
+            all_supported = False
+            issues.append(f"{claim_id} 的复核被标记为模拟审核，不能作为专家复核。")
+            continue
         status = check.get("status")
         refs_in_check = set(check.get("source_ids", [])) if isinstance(check.get("source_ids"), list) else set()
         if status == "unsupported":
@@ -606,6 +812,143 @@ def _review_status(operations: list[Any], known_sources: set[Any], reviewed_clai
             all_supported = False
             issues.append(f"{claim_id} 的来源引用或支持说明不足，保留 pending。")
     return {"status": "failed" if unsupported else "passed" if all_supported else "pending", "issues": issues}
+
+
+def _validate_proposal_fields(raw: Mapping[str, Any], *, allow_kind: bool = False) -> None:
+    allowed = {
+        "operations", "sources", "source_versions", "node_mappings", "reason",
+        "warnings", "claim_checks", "is_test_fixture",
+    }
+    if allow_kind:
+        allowed.add("kind")
+    if set(raw) - allowed:
+        raise CandidateUnavailable("provider proposal contains unknown fields")
+    if "is_test_fixture" in raw and not isinstance(raw["is_test_fixture"], bool):
+        raise CandidateUnavailable("provider is_test_fixture must be boolean")
+    if "reason" in raw and not isinstance(raw["reason"], str):
+        raise CandidateUnavailable("provider reason must be a string")
+
+
+def _normalize_explicit_proposal(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep the pre-existing caller-authored PatchCandidate compatibility path.
+
+    The caller's validation/content status is not trusted or reused; the
+    operations and optional source/mapping data are rechecked below.
+    """
+    allowed = {
+        "operations", "sources", "source_versions", "node_mappings", "reason",
+        "warnings", "claim_checks", "kind", "goal_id", "base_goal_version",
+        "base_graph_version", "validation", "content_status", "orphaned_node_ids",
+        "method_version",
+    }
+    if set(raw) - allowed:
+        raise CandidateUnavailable("explicit proposal contains unknown fields")
+    return {
+        key: deepcopy(raw[key])
+        for key in (
+            "operations", "sources", "source_versions", "node_mappings",
+            "reason", "warnings", "claim_checks", "kind",
+        )
+        if key in raw
+    }
+
+
+def _validate_provider_claim_checks(
+    value: Any, operations: list[Any], source_ids: set[Any]
+) -> None:
+    if value is None:
+        return
+    if not isinstance(value, list):
+        raise CandidateUnavailable("model claim_checks must be a list")
+    claims: set[str] = set()
+    for operation in operations:
+        if not isinstance(operation, Mapping) or operation.get("op") not in {
+            "add_node", "update_node", "add_edge"
+        }:
+            continue
+        item = operation.get("value")
+        if not isinstance(item, Mapping):
+            continue
+        identity_key = "edge_id" if "edge_id" in item else "node_id"
+        if item.get(identity_key):
+            claims.add(("edge:" if identity_key == "edge_id" else "node:") + str(item[identity_key]))
+    seen: set[str] = set()
+    for index, check in enumerate(value):
+        if not isinstance(check, Mapping) or set(check) - {
+            "claim_id", "status", "source_ids", "basis"
+        }:
+            raise CandidateUnavailable(f"model claim_checks[{index}] is invalid")
+        claim_id = check.get("claim_id")
+        refs = check.get("source_ids", [])
+        if not isinstance(claim_id, str) or claim_id not in claims:
+            raise CandidateUnavailable("model claim_checks references an unknown claim")
+        if claim_id in seen:
+            raise CandidateUnavailable("model claim_checks contains a duplicate claim")
+        if check.get("status") not in {"supported", "unsupported", "pending"}:
+            raise CandidateUnavailable("model claim_checks status is invalid")
+        if not isinstance(refs, list) or any(
+            not isinstance(ref, str) or ref not in source_ids for ref in refs
+        ):
+            raise CandidateUnavailable("model claim_checks references an unknown source")
+        if not isinstance(check.get("basis", ""), str):
+            raise CandidateUnavailable("model claim_checks basis must be a string")
+        seen.add(claim_id)
+
+
+def _validate_reviewed_claims(
+    value: Any, operations: list[Any], source_ids: set[Any]
+) -> None:
+    if value is None:
+        return
+    if not isinstance(value, list):
+        raise CandidateUnavailable("reviewed_claims must be a list")
+    claims: set[str] = set()
+    for operation in operations:
+        if not isinstance(operation, Mapping) or operation.get("op") not in {
+            "add_node", "update_node", "add_edge"
+        }:
+            continue
+        item = operation.get("value")
+        if not isinstance(item, Mapping):
+            continue
+        identity_key = "edge_id" if "edge_id" in item else "node_id"
+        if item.get(identity_key):
+            claims.add(("edge:" if identity_key == "edge_id" else "node:") + str(item[identity_key]))
+    for index, check in enumerate(value):
+        if not isinstance(check, Mapping) or set(check) - {
+            "claim_id", "status", "source_ids", "basis", "reviewed_by", "review_kind"
+        }:
+            raise CandidateUnavailable(f"reviewed_claims[{index}] is invalid")
+        claim_id = check.get("claim_id")
+        refs = check.get("source_ids", [])
+        if not isinstance(claim_id, str) or claim_id not in claims:
+            raise CandidateUnavailable("reviewed_claims references an unknown claim")
+        if check.get("status") not in {"supported", "unsupported", "pending"}:
+            raise CandidateUnavailable("reviewed_claims status is invalid")
+        if not isinstance(refs, list) or any(
+            not isinstance(ref, str) or ref not in source_ids for ref in refs
+        ):
+            raise CandidateUnavailable("reviewed_claims references an unknown source")
+        if not all(isinstance(check.get(key), str) for key in ("basis", "reviewed_by")):
+            raise CandidateUnavailable("reviewed_claims needs reviewer and basis text")
+        if check.get("review_kind") not in (None, "independent", "simulated"):
+            raise CandidateUnavailable("reviewed_claims review_kind is invalid")
+
+
+def _reject_private_material(item: Mapping[str, Any], index: int) -> None:
+    source = item.get("source_ref", item.get("source"))
+    if not isinstance(source, Mapping):
+        return
+    visibility = str(source.get("visibility", item.get("visibility", ""))).casefold()
+    source_kind = str(source.get("source_kind", item.get("source_kind", ""))).casefold()
+    if (
+        source.get("is_private") is True
+        or item.get("is_private") is True
+        or visibility in {"private", "user_private"}
+        or "private_wiki" in source_kind
+        or "private_wiki" in str(source.get("source_id", "")).casefold()
+    ):
+        raise CandidateUnavailable(f"materials[{index}] is marked private and cannot be sent to a provider")
 
 
 def _apply_candidate(base_graph: Mapping[str, Any] | None, candidate: Mapping[str, Any]):

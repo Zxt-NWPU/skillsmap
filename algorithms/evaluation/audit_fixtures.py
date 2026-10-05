@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "algorithms"))
 sys.path.insert(0, str(REPO_ROOT / "algorithms" / "src"))
 
-from evaluation.core import validate_case_fixture  # noqa: E402
+from evaluation.core import classify_fixture_format, validate_case_fixture, validate_owner_fixture  # noqa: E402
 from evaluation.reporting import git_snapshot, write_run_report  # noqa: E402
 from evaluation.splits import split_case_families  # noqa: E402
 
@@ -25,20 +25,33 @@ def main() -> int:
     all_cases = []
     not_run_fixtures = []
     for path in fixture_paths:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            reports[path.name] = {"status": "measured_fail", "errors": [f"fixture_read_failed:{type(exc).__name__}"], "case_count": 0}
+            continue
+        if not isinstance(payload, dict):
+            reports[path.name] = {"status": "measured_fail", "errors": ["fixture_root_must_be_object"], "case_count": 0}
+            continue
         cases = payload.get("cases", [])
-        if payload.get("source_kind") == "hand_written_simulated":
+        fixture_format = classify_fixture_format(payload)
+        if fixture_format == "descriptive_case_envelope":
             report = validate_case_fixture(payload)
+            report["detected_format"] = fixture_format
             reports[path.name] = report
+        elif fixture_format in {"owner_executable_replay", "memory_owner_executable_replay"}:
+            reports[path.name] = validate_owner_fixture(payload, fixture_format)
         else:
             report = {
                 "status": "not_run",
-                "reason": "owner-specific replay fixture; use its owner experiment entrypoint",
+                "detected_format": fixture_format,
+                "reason": "unrecognized fixture format; use its registered owner validator",
                 "case_count": len(cases) if isinstance(cases, list) else 0,
             }
             reports[path.name] = report
             not_run_fixtures.append(path.name)
-        all_cases.extend(cases if isinstance(cases, list) else [])
+        if isinstance(cases, list):
+            all_cases.extend(case for case in cases if isinstance(case, dict))
 
     config_path = REPO_ROOT / "algorithms" / "configs" / "core-benchmark.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -48,9 +61,13 @@ def main() -> int:
             if family in assignments:
                 raise ValueError(f"case family assigned to multiple splits: {family}")
             assignments[family] = split
-    split_report = split_case_families(all_cases, assignments)
-    split_counts = {name: len(items) for name, items in split_report.items()}
     failures = [f"{name}:{error}" for name, report in reports.items() for error in report.get("errors", [])]
+    try:
+        split_report = split_case_families(all_cases, assignments)
+        split_counts = {name: len(items) for name, items in split_report.items()}
+    except ValueError as exc:
+        split_counts = {}
+        failures.append(f"family_split:{exc}")
     elapsed = perf_counter() - started
     now = datetime.now(timezone.utc)
     run_id = now.strftime("%Y%m%d-%H%M%S") + "-member-b-fixture-audit"

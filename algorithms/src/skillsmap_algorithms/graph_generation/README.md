@@ -1,15 +1,45 @@
 # graph_generation
 
-`api.generate_candidate(request, *, provider=None, materials=None, reviewed_claims=None)` 返回共享
-schema 中的 `PatchCandidate`。未配置 provider 时使用确定性目标节点降级，标记
-`source_missing` / `semantic=pending`；不会填充通用课程模板或伪造关系。
+api.generate_candidate(request, *, provider=None, materials=None,
+reviewed_claims=None) returns the shared PatchCandidate. With no provider, it
+returns only a deterministic goal node marked source_missing / semantic=pending.
+It does not create a generic curriculum.
 
-可替换 provider 实现 `generate(request)` 或为 callable，收到的内容只有显式给出的
-`goal`、`boundary`、`current_graph` 和 `materials=[{source_ref, text}]`。算法不会
-抓 URL 或读取本地文件；输出的 SourceRef 必须来自这些材料。provider 返回
-`nodes`、`edges`、`sources` 与私有 `claim_checks`，后者只作模型自报审计信息，
-即使它说 `supported` 也不会被视为事实。要将语义状态提升为 `passed`，调用方需
-单独传入 `reviewed_claims`，每项含 claim ID、材料来源、依据摘要和 `reviewed_by`。
-测试 provider 必须设 `is_test_fixture=True`，始终得到 `content_status=mock` 与
-`semantic=pending`。共用结构字段由 `packages/contracts/api/validation.py` 校验，
-图语义再由 `graph_evolution.validate_revision` 检查。
+The optional OpenAI-compatible JSON provider is in provider.py and uses only
+the Python standard library. Live calls require explicit environment opt-in:
+
+    SKILLSMAP_MODEL_ENABLED=1
+    SKILLSMAP_MODEL_ENDPOINT=https://host/v1/chat/completions
+    SKILLSMAP_MODEL_NAME=<model>
+    SKILLSMAP_MODEL_API_KEY=<provided outside the repository>
+
+Optional bounded settings are SKILLSMAP_MODEL_TIMEOUT_SECONDS,
+SKILLSMAP_MODEL_MAX_RETRIES (0..3), and SKILLSMAP_MODEL_CALL_BUDGET (1..10).
+The budget counts HTTP attempts, including retries. The default is six
+attempts per provider instance. No endpoint or key values enter reports/log
+messages; credential-like strings in task data are redacted before sending.
+
+Example:
+
+    from skillsmap_algorithms.graph_generation.provider import provider_from_environment
+    from skillsmap_algorithms.graph_generation.api import generate_candidate
+
+    provider = provider_from_environment()
+    candidate = generate_candidate(
+        algorithm_request,
+        provider=provider,
+        materials=[{"source_ref": source_ref, "text": already_read_public_text}],
+    )
+
+materials is an internal algorithm argument, not AlgorithmRequest. The provider
+gets only the structured goal, boundary, graph and caller-supplied materials.
+It cannot fetch URLs or read files. Private-marked materials are rejected.
+Returned source metadata must match a supplied SourceRef exactly. Unknown
+fields/references, empty graph output, invalid JSON and contract failures are
+rejected. Transport failure degrades to the target-only skeleton; malformed
+model output does not masquerade as a generated graph.
+
+Provider claim_checks are untrusted self-reports. Independently reviewed
+claims must be passed separately by an authorized caller. A review record
+marked review_kind=simulated remains pending. is_test_fixture providers always
+return mock / pending.

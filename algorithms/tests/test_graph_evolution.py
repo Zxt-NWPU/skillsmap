@@ -1,4 +1,6 @@
 import copy
+import io
+import json
 import unittest
 
 from packages.contracts.api.validation import validate
@@ -9,6 +11,10 @@ from skillsmap_algorithms.graph_evolution.api import (
     propose_revision,
     propose_revision_with_report,
     validate_revision,
+)
+from skillsmap_algorithms.graph_generation.provider import (
+    ModelProviderConfig,
+    OpenAICompatibleJSONProvider,
 )
 
 
@@ -132,6 +138,31 @@ def candidate_shell(base, operations, *, mappings=None, orphaned=None, kind="exp
 
 
 class GraphEvolutionTests(unittest.TestCase):
+    @staticmethod
+    def rollback_context(source_versions=None, *, include_versions=True):
+        base = graph(
+            extra_nodes=[node("n-later", "后续细分", "detail", ["后续细分"], context="网页表单")],
+            extra_edges=[edge("e-later", "n-form", "n-later")],
+        )
+        base["graph_version"] = 2
+        ctx = context(base)
+        ctx["kind"] = "rollback"
+        proposal = {
+            "operations": [
+                {"op": "remove_edge", "edge_id": "e-later"},
+                {"op": "remove_node", "node_id": "n-later"},
+            ],
+            "reason": "回退到同目标的合成历史结构",
+        }
+        if include_versions:
+            proposal["source_versions"] = copy.deepcopy(
+                source_versions if source_versions is not None else [
+                    {"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}
+                ]
+            )
+        ctx["proposal"] = proposal
+        return ctx
+
     def test_alias_equivalent_requires_matching_scope(self):
         old = node("old", "JS", coverage=["JavaScript syntax"], context="browser scripting")
         new = node("new", "JavaScript", coverage=["JavaScript syntax"], context="browser scripting")
@@ -188,8 +219,8 @@ class GraphEvolutionTests(unittest.TestCase):
     def test_private_claim_checks_and_ranking_stay_in_internal_report(self):
         base = graph()
         checks = [
-            {"claim_id": "node:n-validation", "status": "pending", "source_ids": ["fixture-source"], "basis": "测试依据摘要"},
-            {"claim_id": "edge:e-form-validation", "status": "pending", "source_ids": ["fixture-source"], "basis": "测试关系依据"},
+            {"claim_id": "node:n-validation", "status": "pending", "source_ids": [], "basis": "测试依据摘要"},
+            {"claim_id": "edge:e-form-validation", "status": "pending", "source_ids": [], "basis": "测试关系依据"},
         ]
         provider = FixtureRevisionProvider(claim_checks=checks)
         candidate, report = propose_revision_with_report(context(base), provider=provider)
@@ -370,6 +401,122 @@ class GraphEvolutionTests(unittest.TestCase):
         self.assertNotIn("learner_events", candidate)
         self.assertEqual(candidate["validation"]["structural"], "passed")
 
+    def test_a_rollback_proposal_source_versions_are_compatible_and_pending(self):
+        ctx = self.rollback_context()
+        original = copy.deepcopy(ctx)
+        candidate = propose_revision(ctx)
+        self.assertEqual(ctx, original)
+        self.assertEqual(
+            candidate["source_versions"],
+            [{"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}],
+        )
+        self.assertEqual(candidate["validation"]["structural"], "passed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+
+    def test_rollback_history_versions_must_be_one_strict_older_same_goal_entry(self):
+        valid = {"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}
+        invalid_versions = {
+            "current graph version": [{**valid, "graph_version": 2}],
+            "future graph version": [{**valid, "graph_version": 3}],
+            "cross goal": [{**valid, "goal_id": "goal-other"}],
+            "future goal version": [{**valid, "goal_version": 2}],
+            "boolean version": [{**valid, "graph_version": True}],
+            "missing field": [{"goal_id": "goal-1", "graph_version": 1}],
+            "multiple entries": [valid, {**valid, "graph_version": 2}],
+            "duplicate entry": [valid, valid],
+        }
+        for label, versions in invalid_versions.items():
+            with self.subTest(label=label), self.assertRaises(CandidateUnavailable):
+                propose_revision(self.rollback_context(versions))
+
+    def test_explicit_context_versions_take_precedence_and_must_match_proposal(self):
+        valid = [{"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}]
+        ctx = self.rollback_context(valid)
+        ctx["source_versions"] = copy.deepcopy(valid)
+        self.assertEqual(propose_revision(ctx)["source_versions"], valid)
+
+        empty_precedence = self.rollback_context(valid)
+        empty_precedence["source_versions"] = []
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(empty_precedence)
+
+        missing_raw_value = self.rollback_context(include_versions=False)
+        missing_raw_value["source_versions"] = copy.deepcopy(valid)
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(missing_raw_value)
+
+    def test_explicit_empty_and_missing_history_keep_legacy_b_replay_behavior(self):
+        for include_versions, versions in ((False, None), (True, [])):
+            with self.subTest(include_versions=include_versions, versions=versions):
+                ctx = self.rollback_context(versions, include_versions=include_versions)
+                candidate = propose_revision(ctx)
+                self.assertEqual(candidate["source_versions"], [])
+                self.assertEqual(candidate["validation"]["semantic"], "pending")
+
+    def test_provider_cannot_self_report_rollback_history_even_in_candidate_envelope(self):
+        valid = [{"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}]
+        operations = self.rollback_context()["proposal"]["operations"]
+
+        class Provider:
+            is_test_fixture = True
+            method_version = "offline-test"
+
+            def __init__(self, envelope=False):
+                self.envelope = envelope
+
+            def propose(self, _context):
+                item = {"operations": copy.deepcopy(operations), "source_versions": valid}
+                if self.envelope:
+                    return {"candidates": [item], "is_test_fixture": True}
+                return {**item, "is_test_fixture": True}
+
+        for envelope in (False, True):
+            ctx = self.rollback_context(include_versions=False)
+            with self.subTest(envelope=envelope), self.assertRaises(CandidateUnavailable):
+                propose_revision(ctx, provider=Provider(envelope=envelope))
+
+    def test_provider_rollback_history_must_match_explicit_context_for_each_candidate(self):
+        valid = [{"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}]
+        operations = self.rollback_context()["proposal"]["operations"]
+
+        class Provider:
+            is_test_fixture = True
+            method_version = "offline-test"
+
+            def __init__(self, versions, *, envelope=False):
+                self.versions = versions
+                self.envelope = envelope
+
+            def propose(self, _context):
+                item = {
+                    "operations": copy.deepcopy(operations),
+                    "source_versions": copy.deepcopy(self.versions),
+                }
+                if self.envelope:
+                    return {"candidates": [item], "is_test_fixture": True}
+                return {**item, "is_test_fixture": True}
+
+        explicit = self.rollback_context(include_versions=False)
+        explicit["source_versions"] = copy.deepcopy(valid)
+        candidate = propose_revision(explicit, provider=Provider(valid))
+        self.assertEqual(candidate["source_versions"], valid)
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+
+        for envelope in (False, True):
+            with self.subTest(envelope=envelope), self.assertRaises(CandidateUnavailable):
+                propose_revision(
+                    explicit,
+                    provider=Provider([], envelope=envelope),
+                )
+
+    def test_manual_and_expand_proposals_cannot_use_rollback_compatibility(self):
+        valid = [{"goal_id": "goal-1", "goal_version": 1, "graph_version": 1}]
+        for kind in ("manual", "expand"):
+            ctx = self.rollback_context(valid)
+            ctx["kind"] = kind
+            with self.subTest(kind=kind), self.assertRaises(CandidateUnavailable):
+                propose_revision(ctx)
+
     def test_unmapped_scope_change_cannot_be_claimed_equivalent(self):
         old = node("n-react", "React", coverage=["component state"], context="React 17")
         base = graph(extra_nodes=[old])
@@ -415,6 +562,7 @@ class GraphEvolutionTests(unittest.TestCase):
             "title": "明确提供资料", "verification_status": "unverified", "checked_at": None,
         }
         ctx = context(graph())
+        ctx["goal"]["private_wiki"] = {"note": "private wiki must not reach provider"}
         ctx["materials"] = [{"source_ref": source, "text": "只用于测试回放的已提供文本。"}]
         provider = CapturingProvider()
         propose_revision(ctx, provider=provider)
@@ -424,6 +572,7 @@ class GraphEvolutionTests(unittest.TestCase):
         self.assertEqual(provider.seen["materials"][0]["text"], ctx["materials"][0]["text"])
         self.assertNotIn("reviewed_claims", provider.seen)
         self.assertNotIn("learner_events", provider.seen)
+        self.assertNotIn("private_wiki", provider.seen)
 
     def test_revision_sorting_discards_illegal_candidate_before_scoring(self):
         base = graph()
@@ -450,6 +599,171 @@ class GraphEvolutionTests(unittest.TestCase):
         self.assertEqual(candidate["reason"].startswith("合法局部候选"), True)
         self.assertNotIn("n-bad-app", str(candidate["operations"]))
         self.assertIn("不代表学习收益", candidate["reason"])
+
+    def test_real_provider_protocol_proposes_local_patch_and_excludes_learner_events(self):
+        base = graph()
+        new_node = node("n-model-detail", "报名字段校验", "detail", ["报名字段校验"])
+        operations = [
+            {"op": "add_node", "value": new_node},
+            {"op": "add_edge", "value": edge("e-model-detail", "n-form", "n-model-detail")},
+        ]
+        captured = {}
+
+        class Response(io.BytesIO):
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                self.close()
+
+        content = json.dumps({"operations": operations, "reason": "在焦点表单下增加字段校验。"})
+        envelope = json.dumps({"choices": [{"message": {"content": content}}]}).encode("utf-8")
+
+        def opener(request, timeout):
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return Response(envelope)
+
+        provider = OpenAICompatibleJSONProvider(
+            ModelProviderConfig(
+                endpoint="https://model.example/v1/chat/completions",
+                model="test-model",
+                api_key="test-only-secret",
+                max_retries=0,
+                call_budget=1,
+            ),
+            opener=opener,
+        )
+        ctx = context(base)
+        ctx["learner_events"][0]["note"] = "must not be sent to provider"
+        candidate = propose_revision(ctx, provider=provider)
+        validate(candidate, "PatchCandidate")
+        sent_user_json = captured["body"]["messages"][1]["content"]
+        self.assertNotIn("learner_events", sent_user_json)
+        self.assertNotIn("must not be sent to provider", sent_user_json)
+        self.assertEqual(candidate["validation"]["structural"], "passed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["content_status"], "source_missing")
+        self.assertEqual(provider.calls_used, 1)
+
+    def test_revision_rejects_unknown_reference_and_empty_or_malformed_operations(self):
+        base = graph()
+        unknown = [
+            {"op": "add_node", "value": {
+                **node("n-invalid-ref", "无来源节点"),
+                "evidence_refs": ["unknown-source"],
+            }},
+        ]
+        candidate = propose_revision(
+            context(base), provider=FixtureRevisionProvider(unknown)
+        )
+        self.assertEqual(candidate["validation"]["structural"], "failed")
+
+        class EmptyProvider:
+            method_version = "empty-v1"
+            def propose(self, _ctx):
+                return {"operations": []}
+
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(context(base), provider=EmptyProvider())
+
+        class UnknownFieldProvider:
+            method_version = "unknown-field-v1"
+            def propose(self, _ctx):
+                return {"operations": [
+                    {"op": "add_node", "value": node("n-extra", "extra"), "confidence": 0.99}
+                ]}
+
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(context(base), provider=UnknownFieldProvider())
+
+    def test_revision_model_timeout_and_stale_base_version_are_rejected(self):
+        base = graph()
+
+        def timeout(_request, _timeout):
+            raise TimeoutError("do not expose endpoint secret")
+
+        provider = OpenAICompatibleJSONProvider(
+            ModelProviderConfig(
+                endpoint="https://model.example/v1/chat/completions",
+                model="test-model",
+                api_key="test-only-secret",
+                max_retries=0,
+                call_budget=1,
+            ),
+            opener=timeout,
+        )
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(context(base), provider=provider)
+
+        ctx = context(base)
+        ctx["base_graph_version"] = 0
+        stale = propose_revision(ctx, provider=FixtureRevisionProvider())
+        self.assertEqual(stale["base_graph_version"], 0)
+        self.assertEqual(stale["validation"]["structural"], "failed")
+        self.assertTrue(any("图快照不一致" in issue for issue in stale["validation"]["issues"]))
+
+    def test_provider_claim_self_report_is_untrusted_and_unknown_claims_are_rejected(self):
+        base = graph()
+        valid = FixtureRevisionProvider(claim_checks=[{
+            "claim_id": "node:n-validation", "status": "supported",
+            "source_ids": [], "basis": "model self-report",
+        }])
+        candidate = propose_revision(context(base), provider=valid)
+        self.assertEqual(candidate["content_status"], "mock")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+
+        unknown = FixtureRevisionProvider(claim_checks=[{
+            "claim_id": "edge:not-in-candidate", "status": "supported",
+            "source_ids": [], "basis": "invalid reference",
+        }])
+        with self.assertRaises(CandidateUnavailable):
+            propose_revision(context(base), provider=unknown)
+
+    def test_simulated_review_cannot_promote_non_mock_revision(self):
+        base = graph()
+        source = {
+            "source_id": "review-source", "url": "https://example.test/review",
+            "title": "Synthetic review material", "verification_status": "unverified",
+            "checked_at": None,
+        }
+        child = node(
+            "n-reviewed-child", "字段校验", "detail", ["字段校验"],
+            context="网页表单",
+        )
+        child["evidence_refs"] = [source["source_id"]]
+        relation = edge(
+            "e-reviewed-child", "n-form", child["node_id"],
+            evidence_refs=[source["source_id"]],
+        )
+        operations = [
+            {"op": "add_node", "value": child},
+            {"op": "add_edge", "value": relation},
+        ]
+
+        class LiveLikeProvider:
+            method_version = "live-like-test-provider"
+            is_test_fixture = False
+            def propose(self, _context):
+                return {"operations": copy.deepcopy(operations), "sources": [source]}
+
+        ctx = context(base)
+        ctx["materials"] = [{"source_ref": source, "text": "Synthetic only."}]
+        ctx["reviewed_claims"] = [
+            {
+                "claim_id": "node:n-reviewed-child", "status": "supported",
+                "source_ids": [source["source_id"]], "basis": "Synthetic only.",
+                "reviewed_by": "test-reviewer", "review_kind": "simulated",
+            },
+            {
+                "claim_id": "edge:e-reviewed-child", "status": "supported",
+                "source_ids": [source["source_id"]], "basis": "Synthetic only.",
+                "reviewed_by": "test-reviewer", "review_kind": "simulated",
+            },
+        ]
+        candidate = propose_revision(ctx, provider=LiveLikeProvider())
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["content_status"], "source_missing")
+        self.assertTrue(any("模拟审核" in issue for issue in candidate["validation"]["issues"]))
 
 
 if __name__ == "__main__":

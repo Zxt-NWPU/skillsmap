@@ -133,6 +133,17 @@ class PlanningApiTests(unittest.TestCase):
         result = plan_next_actions(context)
         self.assertFalse(any(item["kind"] == "check" for item in result["actions"]))
         self.assertTrue(any(item["kind"] == "learn" and item["target_node_id"] == "css" for item in result["actions"]))
+        self.assertTrue(any(item.get("reason_code") == "user_declined_diagnostic" and item.get("candidate_id") == "check-css" for item in result["blocked_candidates"]))
+
+    def test_explicit_diagnostic_node_mapping_keeps_candidate_identity_and_coverage(self) -> None:
+        context = all_context()
+        candidate = {"candidate_id": "assessment:css-v2", "coverage": ["different exact coverage"], "expected_burden": {"minutes": 3}, "candidate_version": "v2"}
+        context["diagnostic_candidates"] = [candidate]
+        context["diagnostic_node_mapping"] = {"assessment:css-v2": "css"}
+        result = plan_next_actions(context)
+        check = next(item for item in result["actions"] if item["kind"] == "check")
+        self.assertEqual("css", check["target_node_id"])
+        self.assertEqual(candidate, check["candidate_ref"])
 
     def test_assessment_candidate_with_ambiguous_coverage_becomes_clarification(self) -> None:
         context = all_context()

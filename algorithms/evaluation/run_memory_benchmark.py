@@ -1,321 +1,715 @@
-"""Deterministic scope-memory comparison over the authored synthetic fixtures.
+"""Run a per-case behavioral comparison of three learner-memory policies.
 
-This is a behavioral audit, not a learner-prediction benchmark. It uses the
-real evidence ledger and small, explicit reference implementations for the two
-comparison policies. No synthetic case is treated as a ground-truth label.
+The fixture is synthetic rule-audit input. This script measures only whether a
+policy obeys the listed scope, provenance, cutoff, and history constraints; it
+does not measure prediction quality or learner outcomes.
 """
 
 from __future__ import annotations
 
-import argparse
+from collections import Counter, defaultdict
+from copy import deepcopy
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import sys
-from typing import Any
+from typing import Any, Mapping
+from uuid import uuid4
 
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "algorithms" / "src"))
-
-from skillsmap_algorithms.learner_modeling.api import build_learner_state  # noqa: E402
-
-
 FIXTURE = ROOT / "data" / "fixtures" / "member-b-memory-cases.json"
-REPORT = ROOT / "docs" / "算法设计" / "能力记忆对照报告.md"
-CUTOFF = "2026-10-04T12:00:00Z"
+COMPARISON_REPORT = ROOT / "docs" / "算法设计" / "能力记忆对照报告.md"
+if str(ROOT / "algorithms" / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "algorithms" / "src"))
+
+from skillsmap_algorithms.learner_modeling.api import build_learner_state_from_business  # noqa: E402
 
 
-def _event(
-    event_id: str,
-    *,
-    goal_id: str,
-    capability_id: str,
-    coverage: list[str],
-    depth: str = "basic",
-    kind: str = "assessment",
-    assessment: dict[str, Any] | None = None,
-    supersedes_event_id: str | None = None,
-    node_id: str = "node-a",
-    graph_version: int = 2,
-) -> dict[str, Any]:
+POLICIES = ("per_goal_records", "shared_checkbox", "scope_evidence_ledger")
+REPORT_VERSION = "member-b-memory-report-v2"
+CURRENT_METHOD = "scope_evidence_ledger"
+POSITIVE = {"verified_independent", "self_reported", "assisted_success", "passed_independence_unknown"}
+NEGATIVE = {"observed_difficulty", "assisted_difficulty", "failed_independence_unknown"}
+DEPTH = {"basic": 0, "application": 1, "deep": 2}
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if result.tzinfo is None:
+        return None
+    return result.astimezone(timezone.utc)
+
+
+def _canonical(value: Mapping[str, Any]) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _input_signature(execution: Mapping[str, Any]) -> str:
+    stable = {
+        "authorized_events": execution.get("authorized_events", []),
+        "current_graph": execution.get("current_graph", {}),
+        "current_graphs": execution.get("current_graphs", []),
+        "history_cutoff": execution.get("history_cutoff"),
+        "trusted_event_ids": execution.get("trusted_event_ids", []),
+        "trusted_event_order": execution.get("trusted_event_order", {}),
+        "scope_map": execution.get("scope_map", {}),
+    }
+    return hashlib.sha256(_canonical(stable).encode("utf-8")).hexdigest()
+
+
+def _eligible_events(execution: Mapping[str, Any]) -> dict[str, Any]:
+    raw = execution.get("authorized_events", [])
+    raw = raw if isinstance(raw, list) else []
+    cutoff_value = execution.get("history_cutoff")
+    if isinstance(cutoff_value, Mapping):
+        cutoff = _parse_time(cutoff_value.get("recorded_at"))
+        cutoff_sequence = cutoff_value.get("server_sequence")
+    else:
+        cutoff = _parse_time(cutoff_value)
+        cutoff_sequence = None
+    if cutoff is None:
+        raise ValueError("fixture history_cutoff must be timezone-aware ISO-8601")
+    order = execution.get("trusted_event_order", {})
+    order = order if isinstance(order, Mapping) else {}
+
+    candidates: list[dict[str, Any]] = []
+    excluded_ids: set[str] = set()
+    for event in raw:
+        if not isinstance(event, Mapping):
+            continue
+        event_id = event.get("event_id")
+        if not isinstance(event_id, str) or not event_id:
+            continue
+        recorded = _parse_time(event.get("recorded_at"))
+        occurred = _parse_time(event.get("occurred_at"))
+        if recorded is None or occurred is None or recorded > cutoff or occurred > cutoff:
+            excluded_ids.add(event_id)
+            continue
+        if cutoff_sequence is not None:
+            seq = order.get(event_id)
+            if not isinstance(seq, int) or isinstance(seq, bool) or seq < 0 or seq > cutoff_sequence:
+                excluded_ids.add(event_id)
+                continue
+        candidates.append(dict(event))
+
+    time_eligible_raw = list(candidates)
+    by_id: dict[str, dict[str, Any]] = {}
+    conflict_ids: set[str] = set()
+    for event in candidates:
+        event_id = event["event_id"]
+        previous = by_id.get(event_id)
+        if previous is None:
+            by_id[event_id] = event
+        elif _canonical(previous) != _canonical(event):
+            conflict_ids.add(event_id)
+    for event_id in conflict_ids:
+        by_id.pop(event_id, None)
+
+    def key(event: Mapping[str, Any]) -> tuple[datetime, int, str]:
+        event_id = str(event["event_id"])
+        seq = order.get(event_id)
+        if not isinstance(seq, int) or isinstance(seq, bool):
+            seq = 2**63 - 1
+        return (_parse_time(event.get("recorded_at")) or cutoff, seq, event_id)
+
+    events = sorted(by_id.values(), key=key)
+    time_eligible_raw.sort(key=key)
+    ids = {event["event_id"] for event in events}
+    superseded_ids = {
+        event.get("supersedes_event_id")
+        for event in events
+        if isinstance(event.get("supersedes_event_id"), str) and event.get("supersedes_event_id") in ids
+    }
+    effective = [event for event in events if event["event_id"] not in superseded_ids]
+    raw_ids = [event.get("event_id") for event in raw if isinstance(event, Mapping) and isinstance(event.get("event_id"), str)]
+    all_ids = set(raw_ids)
+    excluded_ids.update(all_ids - ids - conflict_ids)
     return {
-        "event_id": event_id,
-        "goal_id": goal_id,
-        "node_id": node_id,
-        "scope": {
-            "capability_id": capability_id,
-            "coverage": coverage,
-            "depth": depth,
-            "context": "synthetic memory audit probe",
-        },
-        "kind": kind,
-        "assessment": assessment,
-        "supersedes_event_id": supersedes_event_id,
-        "occurred_at": "2026-10-04T09:00:00Z",
-        "recorded_at": "2026-10-04T10:00:00Z",
-        "graph_version": graph_version,
+        "events": events,
+        "time_eligible_raw": time_eligible_raw,
+        "effective_events": effective,
+        "conflict_ids": sorted(conflict_ids),
+        "superseded_ids": sorted(superseded_ids),
+        "excluded_ids": sorted(excluded_ids),
+        "raw_ids": raw_ids,
     }
 
 
-def _node(node_id: str, goal_id: str, capability_id: str, coverage: list[str], depth: str = "basic", *, title: str | None = None, parent_titles: list[str] | None = None) -> dict[str, Any]:
+def _event_status(event: Mapping[str, Any], trusted_ids: set[str]) -> str:
+    kind = event.get("kind")
+    if kind == "self_report":
+        return "self_reported"
+    if kind != "assessment":
+        return "unclassified"
+    assessment = event.get("assessment") if isinstance(event.get("assessment"), Mapping) else {}
+    result = assessment.get("result")
+    mode = assessment.get("grading_mode")
+    independence = assessment.get("independence")
+    if mode == "mock":
+        return "mock_only"
+    if result == "inconclusive" or result not in {"passed", "failed"}:
+        return "inconclusive"
+    if independence == "assisted":
+        return "assisted_success" if result == "passed" else "assisted_difficulty"
+    if independence == "independent" and mode in {"deterministic", "model_reviewed"}:
+        if event.get("event_id") not in trusted_ids:
+            return "assessment_unverified"
+        return "verified_independent" if result == "passed" else "observed_difficulty"
+    return "passed_independence_unknown" if result == "passed" else "failed_independence_unknown"
+
+
+def _aggregate(statuses: list[str]) -> str:
+    if any(item in POSITIVE for item in statuses) and any(item in NEGATIVE for item in statuses):
+        return "conflicted"
+    if "verified_independent" in statuses:
+        return "verified_independent"
+    if "observed_difficulty" in statuses:
+        return "observed_difficulty"
+    if "assisted_success" in statuses:
+        return "assisted_performance"
+    if "assisted_difficulty" in statuses:
+        return "assisted_performance_with_difficulty"
+    if "passed_independence_unknown" in statuses:
+        return "assessment_unknown_independence"
+    if "failed_independence_unknown" in statuses:
+        return "observed_failure_unknown_independence"
+    if "self_reported" in statuses:
+        return "self_reported"
+    if "mock_only" in statuses:
+        return "mock_only"
+    if "inconclusive" in statuses:
+        return "inconclusive"
+    return "unknown"
+
+
+def _resolve(value: Any, aliases: Mapping[str, Any]) -> Any:
+    if not isinstance(value, str):
+        return value
+    current, seen = value, set()
+    while current in aliases and isinstance(aliases[current], str):
+        if current in seen:
+            return None
+        seen.add(current)
+        current = aliases[current]
+    return current
+
+
+def _canonical_scope(scope: Mapping[str, Any], mapping: Mapping[str, Any]) -> tuple[Any, tuple[Any, ...], Any]:
+    cap_aliases = mapping.get("capability_aliases", {})
+    cov_aliases = mapping.get("coverage_aliases", {})
+    cap_aliases = cap_aliases if isinstance(cap_aliases, Mapping) else {}
+    cov_aliases = cov_aliases if isinstance(cov_aliases, Mapping) else {}
+    capability = _resolve(scope.get("capability_id"), cap_aliases)
+    coverage = scope.get("coverage", [])
+    if not isinstance(coverage, list):
+        coverage = []
+    coverage_ids = tuple(sorted({_resolve(item, cov_aliases) for item in coverage if isinstance(item, str)}))
+    return capability, coverage_ids, scope.get("depth")
+
+
+def _target_nodes(graph: Mapping[str, Any]) -> list[dict[str, Any]]:
+    result = []
+    default_goal = graph.get("goal_id")
+    for node in graph.get("nodes", []) if isinstance(graph.get("nodes"), list) else []:
+        if isinstance(node, Mapping) and isinstance(node.get("node_id"), str):
+            result.append({**dict(node), "goal_id": node.get("goal_id", default_goal)})
+    return result
+
+
+def _case_graphs(execution: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    graphs = execution.get("current_graphs")
+    if isinstance(graphs, list) and graphs and all(isinstance(graph, Mapping) for graph in graphs):
+        return list(graphs)
+    graph = execution.get("current_graph", {})
+    return [graph] if isinstance(graph, Mapping) else []
+
+
+def _case_targets(execution: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [node for graph in _case_graphs(execution) for node in _target_nodes(graph)]
+
+
+def _targets_with_reuse(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    locations: dict[str, list[str]] = defaultdict(list)
+    for target in targets:
+        for event_id in target.get("event_refs", []):
+            locations[event_id].append(target["node_id"])
+    result = deepcopy(targets)
+    for target in result:
+        target["reuse_positions"] = {
+            event_id: locations[event_id]
+            for event_id in target.get("event_refs", [])
+            if len(locations[event_id]) > 1
+        }
+    return result
+
+
+def _run_per_goal(execution: Mapping[str, Any], selected: Mapping[str, Any]) -> dict[str, Any]:
+    mapping = execution.get("scope_map", {})
+    mapping = mapping if isinstance(mapping, Mapping) else {}
+    trusted_ids = set(execution.get("trusted_event_ids", []))
+    nodes = _case_targets(execution)
+    event_records = selected["events"]
+    active = selected["effective_events"]
+    event_states = {event["event_id"]: _event_status(event, trusted_ids) for event in event_records}
+    targets: list[dict[str, Any]] = []
+    for node in nodes:
+        node_scope = node.get("scope") if isinstance(node.get("scope"), Mapping) else {}
+        wanted = _canonical_scope(node_scope, mapping)
+        matches = []
+        for event in active:
+            event_scope = event.get("scope") if isinstance(event.get("scope"), Mapping) else {}
+            if _canonical_scope(event_scope, mapping) == wanted and wanted[0] is not None and wanted[1]:
+                matches.append(event)
+        refs = [event["event_id"] for event in matches]
+        statuses = [event_states[ref] for ref in refs]
+        targets.append({
+            "goal_id": node.get("goal_id"), "node_id": node["node_id"],
+            "evidence_status": _aggregate(statuses) if statuses else "unknown",
+            "event_refs": refs, "matched_event_statuses": statuses,
+        })
+    targets = _targets_with_reuse(targets)
+    per_event_copies = Counter(event_id for target in targets for event_id in target["event_refs"])
+    retained_rows = [event_id for target in targets for event_id in target["event_refs"]]
+    retained_set = set(retained_rows)
+    # Keep superseded/unmatched records in the local history once; active rows
+    # matched in multiple target-local stores are intentionally duplicated.
+    retained_rows.extend(
+        event["event_id"] for event in event_records if event["event_id"] not in retained_set
+    )
     return {
-        "node_id": node_id,
-        "goal_id": goal_id,
-        "title": title or node_id,
-        "parent_titles": parent_titles or [],
-        "scope": {
-            "capability_id": capability_id,
-            "coverage": coverage,
-            "depth": depth,
-            "context": "synthetic target",
+        "current_targets": targets,
+        "event_status_by_id": event_states,
+        "history": {
+            "retained_event_ids": retained_rows,
+            "superseded_event_ids": selected["superseded_ids"],
+            "conflicted_event_ids": selected["conflict_ids"],
+            "excluded_event_ids": selected["excluded_ids"],
+            "event_history_rows": len(retained_rows),
+            "event_history_rows_by_event_id": dict(Counter(retained_rows)),
+            "target_record_rows": sum(per_event_copies.values()),
+            "target_record_rows_by_event_id": dict(per_event_copies),
         },
     }
 
 
-def _per_goal_match(event: dict[str, Any], target: dict[str, Any]) -> bool:
-    evidence_scope, target_scope = event["scope"], target["scope"]
-    return (
-        event["goal_id"] == target["goal_id"]
-        and evidence_scope["capability_id"] == target_scope["capability_id"]
-        and set(evidence_scope["coverage"]) == set(target_scope["coverage"])
-        and evidence_scope["depth"] == target_scope["depth"]
-    )
+def _run_shared_checkbox(execution: Mapping[str, Any], selected: Mapping[str, Any]) -> dict[str, Any]:
+    graphs = _case_graphs(execution)
+    nodes = _case_targets(execution)
+    by_node_id = {node["node_id"]: node for node in nodes}
+    auxiliary = execution.get("auxiliary", {})
+    auxiliary = auxiliary if isinstance(auxiliary, Mapping) else {}
+    old_titles = auxiliary.get("historical_node_titles", {})
+    old_titles = old_titles if isinstance(old_titles, Mapping) else {}
+    # The deliberately weak baseline globally stores one boolean by display title.
+    title_state: dict[str, tuple[bool, str]] = {}
+    eligible_raw = selected["time_eligible_raw"]
+    excluded = set(selected["excluded_ids"])
+    # It applies cutoff filtering but otherwise ignores identity, help and trust.
+    for event in eligible_raw:
+        event_id = event.get("event_id")
+        if event_id in excluded:
+            continue
+        source = by_node_id.get(event.get("node_id"), {})
+        title = source.get("title") if isinstance(source.get("title"), str) else old_titles.get(event.get("node_id"))
+        if not isinstance(title, str):
+            continue
+        checked: bool | None = None
+        if event.get("kind") == "self_report":
+            checked = True
+        elif event.get("kind") == "assessment":
+            assessment = event.get("assessment") if isinstance(event.get("assessment"), Mapping) else {}
+            if assessment.get("result") == "passed":
+                checked = True
+            elif assessment.get("result") == "failed":
+                checked = False
+        if checked is not None:
+            title_state[title] = (checked, str(event_id))
 
+    edges = [edge for graph in graphs for edge in graph.get("edges", []) if isinstance(graph.get("edges", []), list)]
+    parents: dict[str, list[str]] = defaultdict(list)
+    if isinstance(edges, list):
+        for edge in edges:
+            if isinstance(edge, Mapping) and isinstance(edge.get("source_id"), str) and isinstance(edge.get("target_id"), str):
+                parents[edge["target_id"]].append(edge["source_id"])
 
-def _checkbox_match(checked_titles: set[str], target: dict[str, Any]) -> bool:
-    """Model a global title checkbox with checked-parent inheritance."""
-    titles = {target.get("title"), *target.get("parent_titles", [])}
-    return bool(checked_titles.intersection(title for title in titles if isinstance(title, str)))
+    def ancestors(node_id: str) -> list[str]:
+        found: list[str] = []
+        stack = list(parents.get(node_id, []))
+        seen: set[str] = set()
+        while stack:
+            parent = stack.pop()
+            if parent in seen:
+                continue
+            seen.add(parent)
+            found.append(parent)
+            stack.extend(parents.get(parent, []))
+        return found
 
-
-def _ledger(events: list[dict[str, Any]], nodes: list[dict[str, Any]], *, containment: dict[str, list[str]] | None = None) -> dict[str, Any]:
-    context: dict[str, Any] = {
-        "authorized_events": events,
-        "current_graph": {"version": 1, "nodes": nodes},
-        "history_cutoff": CUTOFF,
-        "trusted_event_ids": [
-            event["event_id"] for event in events
-            if isinstance(event.get("assessment"), dict)
-            and event["assessment"].get("result") in {"passed", "failed"}
-            and event["assessment"].get("independence") == "independent"
-        ],
+    targets: list[dict[str, Any]] = []
+    for node in nodes:
+        title = node.get("title")
+        support_ids: list[str] = []
+        checked = False
+        direct = title_state.get(title) if isinstance(title, str) else None
+        if direct and direct[0]:
+            checked = True
+            support_ids.append(direct[1])
+        for parent_id in ancestors(node["node_id"]):
+            parent = by_node_id.get(parent_id, {})
+            parent_title = parent.get("title")
+            inherited = title_state.get(parent_title) if isinstance(parent_title, str) else None
+            if inherited and inherited[0]:
+                checked = True
+                support_ids.append(inherited[1])
+        targets.append({
+            "goal_id": node.get("goal_id"), "node_id": node["node_id"],
+            "evidence_status": "checked" if checked else "unchecked",
+            "event_refs": [], "ephemeral_support_event_ids": sorted(set(support_ids)),
+        })
+    return {
+        "current_targets": _targets_with_reuse(targets),
+        "event_status_by_id": {},
+        "history": {
+            "retained_event_ids": [], "superseded_event_ids": [],
+            "conflicted_event_ids": [], "excluded_event_ids": selected["excluded_ids"],
+            "event_history_rows": 0, "event_history_rows_by_event_id": {}, "target_record_rows": 0,
+            "target_record_rows_by_event_id": {},
+        },
     }
-    if containment:
-        context["scope_map"] = {"coverage_contains": containment}
-    return build_learner_state(context)
 
 
-def _target_refs(state: dict[str, Any]) -> list[list[str]]:
-    return [target["event_refs"] for target in state["current_graph_targets"]]
-
-
-def run_benchmark() -> dict[str, Any]:
-    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    if fixture.get("source_kind") != "hand_written_simulated":
-        raise ValueError("expected the repository-authored synthetic memory fixture")
-    cases = fixture.get("cases")
-    if not isinstance(cases, list) or not cases or any(case.get("synthetic") is not True for case in cases):
-        raise ValueError("every memory fixture case must remain explicitly synthetic")
-    fixture_ids = {case.get("case_id") for case in cases}
-
-    # Parent self-report: the ledger is intentionally denied child expansion,
-    # even when a containment map is provided.
-    parent = _event("parent-report", goal_id="g1", capability_id="web-js", coverage=["JavaScript"], depth="unspecified", kind="self_report")
-    child = _node("dom-child", "g1", "web-js", ["DOM selection"], title="DOM selection", parent_titles=["JavaScript"])
-    ledger_parent_spread = bool(_target_refs(_ledger(
-        [parent], [child], containment={"JavaScript": ["DOM selection", "event binding"]}
-    ))[0])
-
-    # Same display title across domains must not create identity equivalence.
-    browser = _event("browser-state", goal_id="g1", capability_id="browser-state", coverage=["state"])
-    physics_target = _node("physics-state", "g2", "physics-state", ["state"], title="state")
-    ledger_title_collision = bool(_target_refs(_ledger([browser], [physics_target]))[0])
-
-    # A basic result cannot establish an otherwise identical deep target.
-    basic = _event("basic-loop", goal_id="g1", capability_id="python-loops", coverage=["for-loop"], depth="basic")
-    deep_target = _node("deep-loop", "g1", "python-loops", ["for-loop"], depth="deep", title="for-loop")
-    ledger_depth_migration = bool(_target_refs(_ledger([basic], [deep_target]))[0])
-
-    # One exact event may be cited by two goals, while remaining one ledger row.
-    shared = _event(
-        "shared-label-check", goal_id="g1", capability_id="web-html-form", coverage=["form-labels"],
-        assessment={"result": "passed", "grading_mode": "deterministic", "independence": "independent"},
-    )
-    two_goals = [
-        _node("labels-static-page", "g1", "web-html-form", ["form-labels"], title="form-labels"),
-        _node("labels-react-form", "g2", "web-html-form", ["form-labels"], title="form-labels"),
+def _run_scope_ledger(execution: Mapping[str, Any]) -> dict[str, Any]:
+    states = [build_learner_state_from_business(
+        deepcopy(execution.get("authorized_events", [])),
+        deepcopy(graph),
+        deepcopy(execution.get("history_cutoff")),
+        server_trusted_event_ids=deepcopy(execution.get("trusted_event_ids", [])),
+        server_trusted_event_order=deepcopy(execution.get("trusted_event_order", {})),
+        server_scope_map=deepcopy(execution.get("scope_map", {})),
+    ) for graph in _case_graphs(execution)]
+    targets = [
+        {key: deepcopy(target.get(key)) for key in ("goal_id", "node_id", "evidence_status", "event_refs")}
+        for state in states for target in state.get("current_graph_targets", [])
     ]
-    ledger_shared_state = _ledger([shared, dict(shared)], two_goals)
-    ledger_shared_refs = _target_refs(ledger_shared_state)
-    ledger_shared_rows = len(ledger_shared_state["event_ledger"])
-
-    # Supersession and graph rollback keep immutable event records.
-    old = _event(
-        "old-grid-pass", goal_id="g1", capability_id="web-grid", coverage=["two-columns"],
-        assessment={"result": "passed", "grading_mode": "deterministic", "independence": "independent"},
-        graph_version=3,
-    )
-    correction = _event(
-        "corrected-grid-pass", goal_id="g1", capability_id="web-grid", coverage=["two-columns"],
-        kind="self_report", supersedes_event_id="old-grid-pass", graph_version=4,
-    )
-    corrected = _ledger([old, correction], [_node("restored-grid", "g1", "web-grid", ["two-columns"])])
-    correction_rows = len(corrected["event_ledger"])
-    old_is_retained_and_inactive = any(
-        item["event_id"] == "old-grid-pass" and item["effective"] is False
-        for item in corrected["event_ledger"]
-    )
-    rollback = _ledger([shared], [two_goals[0]])
-    rollback_keeps_event = any(item["event_id"] == "shared-label-check" for item in rollback["event_ledger"])
-    ledger_invariants = {
-        "parent self-report does not spread": not ledger_parent_spread,
-        "same-title cross-domain evidence stays separate": not ledger_title_collision,
-        "basic evidence does not migrate to deep scope": not ledger_depth_migration,
-        "one event is reused by both exact-scope targets": ledger_shared_refs == [["shared-label-check"], ["shared-label-check"]],
-        "reused event is stored once": ledger_shared_rows == 1,
-        "correction retains and deactivates old event": correction_rows == 2 and old_is_retained_and_inactive,
-        "graph rollback preserves learning event": rollback_keeps_event,
-    }
-    if not all(ledger_invariants.values()):
-        failed = [name for name, passed in ledger_invariants.items() if not passed]
-        raise AssertionError(f"scope ledger behavioral invariant failed: {failed}")
-
-    # Baseline policies are deliberately small and their semantics are stated in
-    # the report: per-goal exact records, or one title-keyed inherited checkbox.
-    checked_parent = _checkbox_match({"JavaScript"}, child)
-    checked_title_collision = _checkbox_match({"state"}, physics_target)
-    checked_deep_title = _checkbox_match({"for-loop"}, deep_target)
-    per_goal_cross_goal_reuse = sum(
-        _per_goal_match(shared, node) and node["goal_id"] != shared["goal_id"]
-        for node in two_goals
-    )
-    checkbox_cross_goal_reuse = sum(_checkbox_match({"form-labels"}, node) for node in two_goals)
-    per_goal_event_copies = sum(1 for _node_item in two_goals if shared["event_id"])
-    per_goal_history = [old, correction]
-    per_goal_graph_history = [shared]
-    strategies = {
-        "per_goal_records": {
-            "wrong_scope_migrations": int(_per_goal_match(browser, physics_target)) + int(_per_goal_match(basic, deep_target)),
-            "parent_child_expansions": int(_per_goal_match(parent, child)),
-            "basic_to_deep_migrations": int(_per_goal_match(basic, deep_target)),
-            "cross_goal_exact_scope_reuse_targets": per_goal_cross_goal_reuse,
-            "same_source_event_rows_across_two_goals": per_goal_event_copies,
-            "correction_history_rows": len(per_goal_history),
-            "rollback_event_retained": any(item["event_id"] == shared["event_id"] for item in per_goal_graph_history),
-        },
-        "shared_checkbox": {
-            "wrong_scope_migrations": int(checked_title_collision) + int(checked_deep_title),
-            "parent_child_expansions": int(checked_parent),
-            "basic_to_deep_migrations": int(checked_deep_title),
-            "cross_goal_exact_scope_reuse_targets": checkbox_cross_goal_reuse,
-            "same_source_event_rows_across_two_goals": None,
-            "correction_history_rows": 0,
-            "rollback_event_retained": False,
-        },
-        "scope_evidence_ledger": {
-            "wrong_scope_migrations": int(ledger_title_collision) + int(ledger_depth_migration),
-            "parent_child_expansions": int(ledger_parent_spread),
-            "basic_to_deep_migrations": int(ledger_depth_migration),
-            "cross_goal_exact_scope_reuse_targets": sum(bool(refs) for refs in ledger_shared_refs),
-            "same_source_event_rows_across_two_goals": ledger_shared_rows,
-            "shared_target_event_refs": sum(len(refs) for refs in ledger_shared_refs),
-            "correction_history_rows": correction_rows,
-            "superseded_event_retained_inactive": old_is_retained_and_inactive,
-            "rollback_event_retained": rollback_keeps_event,
-        },
-    }
-    expected = {
-        "memory-broad-self-report", "memory-local-independent-check", "memory-helped-success",
-        "memory-cross-goal-narrow-transfer", "memory-same-title-cross-domain",
-        "memory-decline-check-keep-route", "memory-later-correction",
-        "memory-graph-rollback-preserves-evidence",
-    }
-    if not expected.issubset(fixture_ids):
-        raise ValueError(f"fixture missing required cases: {sorted(expected - fixture_ids)}")
-
+    targets = _targets_with_reuse(targets)
+    event_rows: dict[str, Mapping[str, Any]] = {}
+    for state in states:
+        for row in state.get("event_ledger", []):
+            event_rows.setdefault(row["event_id"], row)
+    status_by_id = {event_id: row["evidence_status"] for event_id, row in event_rows.items()}
+    history_ids = list(event_rows)
+    conflict_ids = sorted({row["event_id"] for state in states for row in state.get("event_id_conflicts", [])})
+    all_raw_ids = set(event["event_id"] for event in execution.get("authorized_events", []) if isinstance(event, Mapping) and isinstance(event.get("event_id"), str))
+    history_id_set = set(history_ids)
+    excluded = sorted(all_raw_ids - history_id_set - set(conflict_ids))
+    superseded = sorted({
+        row["event_id"] for row in state.get("event_ledger", []) if row.get("effective") is False
+    })
     return {
+        "current_targets": targets,
+        "event_status_by_id": status_by_id,
+        "history": {
+            "retained_event_ids": history_ids,
+            "superseded_event_ids": superseded,
+            "conflicted_event_ids": conflict_ids,
+            "excluded_event_ids": excluded,
+            "event_history_rows": len(event_rows),
+            "event_history_rows_by_event_id": dict(Counter(history_ids)),
+            "target_record_rows": sum(len(target.get("event_refs", [])) for target in targets),
+            "target_record_rows_by_event_id": dict(Counter(ref for target in targets for ref in target.get("event_refs", []))),
+        },
+    }
+
+
+def _check_expectations(case: Mapping[str, Any], result: Mapping[str, Any]) -> list[dict[str, Any]]:
+    expected = case.get("expectations", {})
+    expected = expected if isinstance(expected, Mapping) else {}
+    targets = {target["node_id"]: target for target in result.get("current_targets", [])}
+    history = result.get("history", {})
+    history = history if isinstance(history, Mapping) else {}
+    failures: list[dict[str, Any]] = []
+
+    def fail(code: str, expected_value: Any, actual_value: Any, node_id: str | None = None) -> None:
+        item = {"constraint": code, "expected": expected_value, "actual": actual_value}
+        if node_id is not None:
+            item["node_id"] = node_id
+        failures.append(item)
+
+    for node_id, wanted in (expected.get("target_states", {}) or {}).items():
+        actual = targets.get(node_id, {}).get("evidence_status")
+        if actual != wanted:
+            fail("target_state", wanted, actual, node_id)
+    for node_id, forbidden in (expected.get("must_not_states", {}) or {}).items():
+        actual = targets.get(node_id, {}).get("evidence_status")
+        if actual in forbidden:
+            fail("forbidden_target_state", f"not in {forbidden}", actual, node_id)
+    for node_id in expected.get("must_have_no_refs", []):
+        actual = targets.get(node_id, {}).get("event_refs", [])
+        if actual:
+            fail("no_event_refs", [], actual, node_id)
+    for node_id in expected.get("must_not_reference_event_ids", []):
+        actual_nodes = [target["node_id"] for target in targets.values() if node_id in target.get("event_refs", [])]
+        if actual_nodes:
+            fail("event_not_referenced", [], actual_nodes)
+    retained = set(history.get("retained_event_ids", []))
+    for event_id in expected.get("must_retain_event_ids", []):
+        if event_id not in retained:
+            fail("event_history_retained", event_id, sorted(retained))
+    for event_id in expected.get("must_exclude_event_ids", []):
+        if event_id not in set(history.get("excluded_event_ids", [])):
+            fail("event_excluded_by_cutoff", event_id, history.get("excluded_event_ids", []))
+    for event_id in expected.get("must_supersede_event_ids", []):
+        if event_id not in set(history.get("superseded_event_ids", [])):
+            fail("event_superseded", event_id, history.get("superseded_event_ids", []))
+    for event_id in expected.get("must_conflict_event_ids", []):
+        if event_id not in set(history.get("conflicted_event_ids", [])):
+            fail("event_id_conflict_quarantined", event_id, history.get("conflicted_event_ids", []))
+    for event_id in expected.get("must_include_refs", []):
+        actual_nodes = [target["node_id"] for target in targets.values() if event_id in target.get("event_refs", [])]
+        if not actual_nodes:
+            fail("event_reference_visible", event_id, [])
+    for event_id, wanted in (expected.get("must_event_statuses", {}) or {}).items():
+        actual = result.get("event_status_by_id", {}).get(event_id)
+        if actual != wanted:
+            fail("event_status", wanted, actual)
+    for node_id in expected.get("must_reuse_same_event_id", []):
+        target = targets.get(node_id, {})
+        refs = target.get("event_refs", [])
+        if not target.get("reuse_positions"):
+            fail("same_source_reference_reused_without_copy", "reuse position visible", refs, node_id)
+    row_limit = expected.get("max_ledger_rows_per_event_id")
+    if isinstance(row_limit, int):
+        rows_by_id = history.get("event_history_rows_by_event_id", {})
+        excess = {event_id: count for event_id, count in rows_by_id.items() if count > row_limit}
+        if excess:
+            fail("no_duplicate_target_rows", row_limit, excess)
+    if expected.get("must_conflict_positive_negative") is True:
+        actual = [target["evidence_status"] for target in targets.values()]
+        if "conflicted" not in actual:
+            fail("preserve_positive_negative_conflict", "conflicted", actual)
+    return failures
+
+
+def evaluate_fixture(fixture_path: Path = FIXTURE) -> dict[str, Any]:
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    cases = fixture.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("memory fixture must contain non-empty cases")
+    evaluated: list[dict[str, Any]] = []
+    summary: dict[str, dict[str, int]] = {
+        name: {"case_count": 0, "cases_with_failures": 0, "constraint_failures": 0,
+               "retained_event_rows": 0, "target_record_rows": 0, "visible_event_refs": 0}
+        for name in POLICIES
+    }
+    for case in cases:
+        if not isinstance(case, Mapping) or not isinstance(case.get("execution"), Mapping):
+            raise ValueError(f"case {case.get('case_id') if isinstance(case, Mapping) else '?'} has no executable inputs")
+        execution = case["execution"]
+        for required in ("authorized_events", "current_graph", "history_cutoff", "trusted_event_ids", "trusted_event_order", "scope_map"):
+            if required not in execution:
+                raise ValueError(f"case {case.get('case_id')} execution missing {required}")
+        selected = _eligible_events(execution)
+        signature = _input_signature(execution)
+        outputs = {
+            "per_goal_records": _run_per_goal(execution, selected),
+            "shared_checkbox": _run_shared_checkbox(execution, selected),
+            "scope_evidence_ledger": _run_scope_ledger(execution),
+        }
+        policies: dict[str, Any] = {}
+        for name, output in outputs.items():
+            failures = _check_expectations(case, output)
+            policies[name] = {
+                **output,
+                "raw_event_id_refs": list(selected["raw_ids"]),
+                "input_signature": signature,
+                "failure_reasons": failures,
+            }
+            counts = summary[name]
+            counts["case_count"] += 1
+            counts["cases_with_failures"] += bool(failures)
+            counts["constraint_failures"] += len(failures)
+            counts["retained_event_rows"] += int(output["history"]["event_history_rows"])
+            counts["target_record_rows"] += int(output["history"]["target_record_rows"])
+            counts["visible_event_refs"] += sum(len(target.get("event_refs", [])) for target in output["current_targets"])
+        evaluated.append({
+            "case_id": case["case_id"],
+            "case_family": case.get("case_family"),
+            "raw_event_id_refs": list(selected["raw_ids"]),
+            "target_node_ids": [node["node_id"] for node in _case_targets(execution)],
+            "history_cutoff": execution["history_cutoff"],
+            "input_signature": signature,
+            "policies": policies,
+        })
+    signatures_per_case = [set(item["policies"][name]["input_signature"] for name in POLICIES) for item in evaluated]
+    if any(len(signatures) != 1 for signatures in signatures_per_case):
+        raise AssertionError("policies did not consume the same per-case input")
+    result = {
         "fixture_id": fixture.get("dataset_id"),
         "fixture_source_kind": fixture.get("source_kind"),
-        "fixture_cases_included": len(cases),
-        "fixture_review_status": sorted({case.get("review_status") for case in cases}),
-        "synthetic_probes": 7,
-        "ledger_invariants": ledger_invariants,
-        "strategies": strategies,
-        "interpretation": "behavioral audit only; no predictive accuracy or learner mastery claim",
+        "case_count": len(evaluated),
+        "policy_names": list(POLICIES),
+        "same_input_per_policy_verified": True,
+        "summary": summary,
+        "cases": evaluated,
+        "interpretation": "synthetic behavior-constraint audit only; not predictive accuracy, calibration, mastery or user-effect evidence",
+        "bkt": {"enabled": False, "calibration": "uncalibrated baseline; excluded from this comparison"},
     }
+    return _attach_failure_protocol(result)
 
 
-def render_report(result: dict[str, Any]) -> str:
-    strategies = result["strategies"]
-    rows = [
-        ("错范围迁移（跨域同名 + basic→deep）", "wrong_scope_migrations", "0", "2", "0"),
-        ("父节点自述扩散到子节点", "parent_child_expansions", "0", "1", "0"),
-        ("精确范围跨目标复用数（2 个目标）", "cross_goal_exact_scope_reuse_targets", "0", "2", "2"),
-        ("同一来源事件在两个目标的存储行数", "same_source_event_rows_across_two_goals", "2", "不可审计", "1"),
-        ("更正后保留的历史事件行数", "correction_history_rows", "2", "0", "2"),
-        ("图回退后原学习事件保留", "rollback_event_retained", "是", "否", "是"),
-    ]
+def _attach_failure_protocol(result: dict[str, Any]) -> dict[str, Any]:
+    """Separate current-method failures from expected weak-baseline defects.
+
+    This is intentionally derived from the actual per-case failure lists. The
+    weak baselines are comparative references and must not change the current
+    method's CLI exit status.
+    """
+    current_failures: list[dict[str, Any]] = []
+    baseline_failures: list[dict[str, Any]] = []
+    for case in result.get("cases", []):
+        if not isinstance(case, Mapping):
+            continue
+        case_id = case.get("case_id")
+        policies = case.get("policies", {})
+        if not isinstance(policies, Mapping):
+            continue
+        for policy_name, policy in policies.items():
+            if not isinstance(policy, Mapping):
+                continue
+            reasons = policy.get("failure_reasons", [])
+            if not isinstance(reasons, list):
+                continue
+            for reason in reasons:
+                if not isinstance(reason, Mapping):
+                    continue
+                item = {
+                    "case_id": case_id,
+                    "policy": policy_name,
+                    "constraint": reason.get("constraint"),
+                    "expected": deepcopy(reason.get("expected")),
+                    "actual": deepcopy(reason.get("actual")),
+                }
+                if "node_id" in reason:
+                    item["node_id"] = reason["node_id"]
+                if policy_name == CURRENT_METHOD:
+                    current_failures.append(item)
+                else:
+                    baseline_failures.append(item)
+    result.update({
+        "report_version": REPORT_VERSION,
+        "current_method": CURRENT_METHOD,
+        "status": "completed_with_failures" if current_failures else "completed",
+        "failures": current_failures,
+        "baseline_failures": baseline_failures,
+    })
+    return result
+
+
+def render_report(result: Mapping[str, Any], run_id: str) -> str:
+    summary = result["summary"]
     lines = [
         "# 能力记忆策略对照报告",
         "",
-        f"- 夹具：`{result['fixture_id']}`（{result['fixture_source_kind']}），{result['fixture_cases_included']} 个手写模拟案例全部作为覆盖约束输入。",
-        f"- 案例审核状态：{', '.join(result['fixture_review_status'])}。",
-        f"- 行为探针：{result['synthetic_probes']} 项；本报告是规则行为审计，不是预测准确率评测。",
-        "- BKT 未参与策略排序；它仍是默认关闭、未校准的可选基线。",
+        f"- 本次运行：`{run_id}`；完整逐例结果：`../../artifacts/reports/{run_id}/report.json`。",
+        f"- 夹具：`{result['fixture_id']}`（{result['fixture_source_kind']}），{result['case_count']} 个可执行模拟案例。",
+        f"- 报告协议：`{result.get('report_version', 'legacy')}`；当前方法 `{result.get('current_method', CURRENT_METHOD)}` 状态 `{result.get('status', 'unknown')}`；当前失败 {len(result.get('failures', []))}，弱基线缺陷 {len(result.get('baseline_failures', []))}。",
+        f"- 三个策略每例消费同一事件、当前图、映射和历史截点：{result['same_input_per_policy_verified']}。",
+        "- 行为约束验证使用模拟授权事件及模拟信任 sidecar；它测试业务适配与账本代码，不等于已接入真实服务端授权流水。",
+        "- 本报告仅检查规则行为约束；合成案例不提供能力预测准确率、校准或用户效果证据。BKT 默认关闭、未校准，未参与比较。",
         "",
-        "## 结果",
+        "## 聚合结果（由各策略实际输出计算）",
         "",
-        "| 检查项 | 每目标独立记录 | 简单共享勾选 | 当前范围证据账本 |",
-        "|---|---:|---:|---:|",
+        "| 策略 | 案例数 | 有约束失败的案例 | 约束失败数 | 保留事件行 | 目标记录/引用行 | 可见事件引用 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
-    for label, key, per_goal_value, checkbox_value, ledger_value in rows:
-        if key == "wrong_scope_migrations":
-            values = (per_goal_value, checkbox_value, str(strategies["scope_evidence_ledger"][key]))
-        elif key == "parent_child_expansions":
-            values = (per_goal_value, checkbox_value, str(strategies["scope_evidence_ledger"][key]))
-        elif key == "cross_goal_exact_scope_reuse_targets":
-            values = (per_goal_value, checkbox_value, str(strategies["scope_evidence_ledger"][key]))
-        elif key == "same_source_event_rows_across_two_goals":
-            values = (per_goal_value, checkbox_value, str(strategies["scope_evidence_ledger"][key]))
-        elif key == "correction_history_rows":
-            values = (per_goal_value, checkbox_value, str(strategies["scope_evidence_ledger"][key]))
-        else:
-            values = (per_goal_value, checkbox_value, "是" if strategies["scope_evidence_ledger"][key] else "否")
-        lines.append(f"| {label} | {values[0]} | {values[1]} | {values[2]} |")
+    display = {
+        "per_goal_records": "每目标独立记录（参照基线）",
+        "shared_checkbox": "简单共享勾选（参照基线）",
+        "scope_evidence_ledger": "当前范围证据账本",
+    }
+    for name in POLICIES:
+        item = summary[name]
+        lines.append(
+            f"| {display[name]} | {item['case_count']} | {item['cases_with_failures']} | {item['constraint_failures']} | "
+            f"{item['retained_event_rows']} | {item['target_record_rows']} | {item['visible_event_refs']} |"
+        )
     lines.extend([
         "",
-        "## 基线定义与解释",
+        "## 逐例结果",
         "",
-        "- **每目标独立记录**：以目标为边界，要求能力身份、覆盖和深度完全匹配；不会跨目标复用。为比较重复计数，目标导入时各存一条来源事件副本；保留追加历史。",
-        "- **简单共享勾选**：以显示标题为全局键，父项勾选可沿树传播到子项；新状态覆盖旧状态，不保存事件来源、范围、帮助或历史。相同标题因此可跨领域碰撞；重复来源无法审计，故表中写“不可审计”。",
-        "- **当前范围证据账本**：通过真实 `build_learner_state` 运行；只按稳定能力身份、精确/显式映射覆盖和深度匹配；自述不经父子包含映射扩展；跨目标只引用同一个 `event_id`；更正保留旧事件并标记失效，图版本变化不删除学习事件。",
+        "下表列出原始事件 ID、当前目标状态、复用位置、历史保留和该案例的约束失败原因。完整结构化输出在本次运行目录。",
         "",
-        "## 可复核的账本输出",
+    ])
+    for case in result["cases"]:
+        lines.extend([f"### {case['case_id']}", "", f"- 原始 event_id：`{case['raw_event_id_refs']}`", f"- 历史截点：`{case['history_cutoff']}`", ""])
+        lines.append("| 策略 | 当前状态 | event_id 复用位置 | 保留/更正/冲突/截点排除 | 失败原因 |")
+        lines.append("|---|---|---|---|---|")
+        for name in POLICIES:
+            policy = case["policies"][name]
+            states = ", ".join(f"{target['node_id']}={target['evidence_status']}" for target in policy["current_targets"])
+            reuse = {
+                target["node_id"]: target["reuse_positions"]
+                for target in policy["current_targets"] if target.get("reuse_positions")
+            }
+            history = policy["history"]
+            history_text = (
+                f"留存 {history['retained_event_ids']}；更正 {history['superseded_event_ids']}；"
+                f"冲突 {history['conflicted_event_ids']}；截点排除 {history['excluded_event_ids']}"
+            )
+            failure_text = "；".join(item["constraint"] for item in policy["failure_reasons"]) or "无"
+            lines.append(f"| {display[name]} | {states} | `{reuse}` | {history_text} | {failure_text} |")
+        lines.append("")
+    lines.extend([
+        "## 基线和边界",
         "",
-        f"- 同一标签证据对应 {strategies['scope_evidence_ledger']['shared_target_event_refs']} 个目标引用；账本原始事件行数为 {strategies['scope_evidence_ledger']['same_source_event_rows_across_two_goals']}。",
-        f"- 更正链有 {strategies['scope_evidence_ledger']['correction_history_rows']} 行，旧事件仍在账本且 `effective=false`：{strategies['scope_evidence_ledger']['superseded_event_retained_inactive']}。",
-        f"- 图版本从事件的 2 回退到 1 后，账本仍保留来源事件：{strategies['scope_evidence_ledger']['rollback_event_retained']}。",
-        "- 每目标记录和共享勾选的数字是上述明确定义的参照基线结果；它们不代表外部系统或真实用户数据。",
-        "",
-        "## 限制",
-        "",
-        "夹具标注为手写模拟且待专家复核。探针只验证范围迁移、去重、历史留存等规则约束；没有独立后测标签、用户/题族切分和真实事件轨迹，因此不计算能力预测准确率，也不据此声称哪种模型更能预测学习结果。",
+        "- **每目标独立记录**：参照算法按能力身份、覆盖、深度完全相等匹配；每个匹配目标保存自己的事件记录行，因此一个事件可在多个目标副本中重复出现。它不代表外部产品实现。",
+        "- **简单共享勾选**：参照算法按显示标题保存一个布尔勾选，可沿当前图的父子边扩散；不持久化 event_id、范围、帮助条件、冲突或历史。它不代表外部产品实现。",
+        "- **范围证据账本**：调用真实 `build_learner_state_from_business` 适配器和账本；信任只通过显式服务端 sidecar 传入，同一原始事件可以被多个目标引用，但 event ledger 只保留一条来源行。",
+        "- 失败数来自每个案例的 `expectations` 对实际策略输出逐项比较，不预置对照数字。行为约束失败不等于模型预测误差。",
+        "- 当前模拟输入不能证明预测有效。能力预测需要真实授权事件、帮助/反馈时点、任务家族隔离以及未来独立后测标签；相关条件见《帮助感知能力模型研究条件》。",
         "",
     ])
     return "\n".join(lines)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write-report", action="store_true", help="write the Markdown comparison report")
-    args = parser.parse_args()
-    result = run_benchmark()
-    if args.write_report:
-        REPORT.write_text(render_report(result), encoding="utf-8")
-        print(f"wrote {REPORT.relative_to(ROOT)}")
-    else:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+def write_run(result: dict[str, Any]) -> Path:
+    run_id = f"member-b-memory-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid4().hex[:8]}"
+    output_dir = ROOT / "artifacts" / "reports" / run_id
+    output_dir.mkdir(parents=True, exist_ok=False)
+    markdown = render_report(result, run_id)
+    result["run_id"] = run_id
+    result["report_markdown"] = f"../../artifacts/reports/{run_id}/report.md"
+    (output_dir / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_dir / "report.md").write_text(markdown, encoding="utf-8")
+    COMPARISON_REPORT.write_text(markdown, encoding="utf-8")
+    return output_dir
+
+
+def main() -> int:
+    result = evaluate_fixture()
+    _attach_failure_protocol(result)
+    output_dir = write_run(result)
+    print(json.dumps({
+        "run_id": result["run_id"],
+        "output_dir": str(output_dir),
+        "fixture_id": result["fixture_id"],
+        "case_count": result["case_count"],
+        "status": result["status"],
+        "failure_count": len(result["failures"]),
+        "baseline_failure_count": len(result["baseline_failures"]),
+        "summary": result["summary"],
+        "same_input_per_policy_verified": result["same_input_per_policy_verified"],
+        "bkt": result["bkt"],
+    }, ensure_ascii=False, indent=2))
+    return 1 if result["failures"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

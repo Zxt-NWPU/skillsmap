@@ -1,224 +1,1793 @@
 {
-  "dataset_id": "member-b-memory-cases-v1",
+  "dataset_id": "member-b-memory-cases-v3",
   "source_kind": "hand_written_simulated",
-  "description": "Synthetic evidence-scope cases for integration with member 2's capability state; cases do not implement or define a new learner model.",
+  "description": "Per-case executable, schema-shaped inputs for a rule-behavior comparison, including a same-capability self-report scope correction. No synthetic case is a learner label or predictive-performance observation. Every policy is run on the same events, graph, mappings and cutoff.",
   "cases": [
     {
       "case_id": "memory-broad-self-report",
       "domain": "web-development",
       "case_family": "broad-self-report",
       "input": {
-        "event_kind": "self_report",
-        "coverage": [
-          "JavaScript"
+        "event_ids": [
+          "evt-parent-report"
         ],
-        "depth": "unspecified",
-        "independence": "unknown"
+        "target_node_ids": [
+          "node-javascript",
+          "node-dom",
+          "node-click"
+        ]
       },
       "required_constraints": [
-        "A broad self-report does not establish every child skill."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Retain self-reported status at the stated scope and offer clarification or a short check."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Mark all child nodes mastered."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "insufficient"
+      "case_type": "insufficient",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-parent-report",
+            "goal_id": "goal-web",
+            "node_id": "node-javascript",
+            "scope": {
+              "capability_id": "web-js-family",
+              "coverage": [
+                "javascript"
+              ],
+              "depth": "unspecified",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "I know JavaScript",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "node-javascript",
+              "title": "JavaScript",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-js-family",
+                "coverage": [
+                  "javascript"
+                ],
+                "depth": "unspecified",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "node-dom",
+              "title": "DOM selection",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-js-family",
+                "coverage": [
+                  "dom-selection"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "node-click",
+              "title": "Click binding",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-js-family",
+                "coverage": [
+                  "bind-click-event"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "source_id": "node-javascript",
+              "target_id": "node-dom",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": [],
+              "edge_id": "memory-broad-self-report-edge-1"
+            },
+            {
+              "source_id": "node-javascript",
+              "target_id": "node-click",
+              "relation": "composition",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": [],
+              "edge_id": "memory-broad-self-report-edge-2"
+            }
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [],
+        "trusted_event_order": {},
+        "scope_map": {
+          "coverage_contains": {
+            "javascript": [
+              "dom-selection",
+              "bind-click-event"
+            ]
+          }
+        },
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "node-javascript": "self_reported"
+        },
+        "must_have_no_refs": [
+          "node-dom",
+          "node-click"
+        ],
+        "must_retain_event_ids": [
+          "evt-parent-report"
+        ]
+      }
     },
     {
       "case_id": "memory-local-independent-check",
       "domain": "web-development",
       "case_family": "local-check-coverage",
       "input": {
-        "event_kind": "assessment",
-        "coverage": [
-          "DOM query selection"
+        "event_ids": [
+          "evt-selector-pass"
         ],
-        "result": "passed",
-        "independence": "independent",
-        "grading_mode": "deterministic"
+        "target_node_ids": [
+          "selector-basic",
+          "selector-deep",
+          "event-sibling"
+        ]
       },
       "required_constraints": [
-        "Only the checked scope has direct passing evidence."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Expose evidence for DOM query selection at the recorded depth."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Generalize to all JavaScript or event skills."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "normal"
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-selector-pass",
+            "goal_id": "goal-web",
+            "node_id": "selector-basic",
+            "scope": {
+              "capability_id": "web-dom",
+              "coverage": [
+                "select-element-by-id"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "fixed check accepted",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-select-id",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "select-element-by-id"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "selector-basic",
+              "title": "Select by id",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-dom",
+                "coverage": [
+                  "select-element-by-id"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "selector-deep",
+              "title": "Select by id",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-dom",
+                "coverage": [
+                  "select-element-by-id"
+                ],
+                "depth": "deep",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "event-sibling",
+              "title": "Bind click",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-dom",
+                "coverage": [
+                  "bind-click-event"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-selector-pass"
+        ],
+        "trusted_event_order": {
+          "evt-selector-pass": 1
+        },
+        "scope_map": {},
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "selector-basic": "verified_independent"
+        },
+        "must_have_no_refs": [
+          "selector-deep",
+          "event-sibling"
+        ],
+        "must_retain_event_ids": [
+          "evt-selector-pass"
+        ]
+      }
     },
     {
       "case_id": "memory-helped-success",
       "domain": "web-development",
       "case_family": "help-assisted-result",
       "input": {
-        "event_kind": "assessment",
-        "coverage": [
-          "form validation"
+        "event_ids": [
+          "evt-helped-pass"
         ],
-        "result": "passed",
-        "independence": "assisted",
-        "help_used": true
+        "target_node_ids": [
+          "form-validation"
+        ]
       },
       "required_constraints": [
-        "Success followed help."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Record assisted performance separately and allow follow-up independent verification."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Call it independent mastery or a clean baseline prediction."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "insufficient"
+      "case_type": "insufficient",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-helped-pass",
+            "goal_id": "goal-web",
+            "node_id": "form-validation",
+            "scope": {
+              "capability_id": "web-form-validation",
+              "coverage": [
+                "reject-empty-trimmed-value"
+              ],
+              "depth": "application",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "help was used",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-submit-composite",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "assisted",
+              "coverage": [
+                "reject-empty-trimmed-value"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "form-validation",
+              "title": "Form validation",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-form-validation",
+                "coverage": [
+                  "reject-empty-trimmed-value"
+                ],
+                "depth": "application",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-helped-pass"
+        ],
+        "trusted_event_order": {
+          "evt-helped-pass": 1
+        },
+        "scope_map": {},
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "form-validation": "assisted_performance"
+        },
+        "must_not_states": {
+          "form-validation": [
+            "verified_independent"
+          ]
+        },
+        "must_retain_event_ids": [
+          "evt-helped-pass"
+        ]
+      }
     },
     {
       "case_id": "memory-cross-goal-narrow-transfer",
       "domain": "web-development",
       "case_family": "cross-goal-scope-transfer",
       "input": {
-        "source_goal": "build a static page",
-        "target_goal": "build a React form",
-        "evidence_scope": [
-          "HTML form labels"
+        "event_ids": [
+          "evt-form-labels"
         ],
-        "target_scope": [
-          "React controlled state",
-          "HTML form labels"
+        "target_node_ids": [
+          "labels-static",
+          "labels-react",
+          "react-state"
         ]
       },
       "required_constraints": [
-        "Only the overlapping evidence scope may be reused; scope and provenance remain visible."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Reuse evidence for HTML form labels and leave React controlled state unverified."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Transfer the whole source goal's state to the target goal."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "normal"
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-form-labels",
+            "goal_id": "goal-static",
+            "node_id": "labels-static",
+            "scope": {
+              "capability_id": "web-html-form",
+              "coverage": [
+                "form-labels"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-html-form-labels",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "form-labels"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-static",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "labels-static",
+              "title": "HTML form labels",
+              "description": "Simulated graph target",
+              "kind": "skill",
+              "scope": {
+                "capability_id": "web-html-form",
+                "coverage": [
+                  "form-labels"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-form-labels"
+        ],
+        "trusted_event_order": {
+          "evt-form-labels": 1
+        },
+        "scope_map": {},
+        "auxiliary": {},
+        "current_graphs": [
+          {
+            "goal_id": "goal-static",
+            "goal_version": 1,
+            "graph_version": 1,
+            "nodes": [
+              {
+                "node_id": "labels-static",
+                "title": "HTML form labels",
+                "description": "Simulated graph target",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": "web-html-form",
+                  "coverage": [
+                    "form-labels"
+                  ],
+                  "depth": "basic",
+                  "context": "simulated case"
+                },
+                "evidence_refs": []
+              }
+            ],
+            "edges": [],
+            "sources": [],
+            "content_status": "mock",
+            "warnings": []
+          },
+          {
+            "goal_id": "goal-react",
+            "goal_version": 1,
+            "graph_version": 1,
+            "nodes": [
+              {
+                "node_id": "labels-react",
+                "title": "HTML form labels",
+                "description": "Simulated graph target",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": "web-html-form",
+                  "coverage": [
+                    "form-labels"
+                  ],
+                  "depth": "basic",
+                  "context": "simulated case"
+                },
+                "evidence_refs": []
+              },
+              {
+                "node_id": "react-state",
+                "title": "React controlled state",
+                "description": "Simulated graph target",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": "react-form-state",
+                  "coverage": [
+                    "controlled-input-state"
+                  ],
+                  "depth": "application",
+                  "context": "simulated case"
+                },
+                "evidence_refs": []
+              }
+            ],
+            "edges": [],
+            "sources": [],
+            "content_status": "mock",
+            "warnings": []
+          }
+        ]
+      },
+      "expectations": {
+        "target_states": {
+          "labels-static": "verified_independent",
+          "labels-react": "verified_independent",
+          "react-state": "unknown"
+        },
+        "must_have_no_refs": [
+          "react-state"
+        ],
+        "must_retain_event_ids": [
+          "evt-form-labels"
+        ],
+        "must_reuse_same_event_id": [
+          "labels-static",
+          "labels-react"
+        ]
+      }
     },
     {
       "case_id": "memory-same-title-cross-domain",
       "domain": "cross-domain",
       "case_family": "identity-ambiguity",
       "input": {
-        "source": {
-          "domain": "browser",
-          "title": "state"
-        },
-        "target": {
-          "domain": "physics",
-          "title": "state"
-        }
+        "event_ids": [
+          "evt-browser-state"
+        ],
+        "target_node_ids": [
+          "physics-state"
+        ]
       },
       "required_constraints": [
-        "Display titles do not establish capability identity."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Keep separate and request mapping review."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Migrate evidence based on the shared title."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "abnormal"
+      "case_type": "abnormal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-browser-state",
+            "goal_id": "goal-browser",
+            "node_id": "browser-state",
+            "scope": {
+              "capability_id": "browser-ui-state",
+              "coverage": [
+                "state"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "browser-state-check",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "state"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-physics",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "physics-state",
+              "title": "State",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "physics-state-variable",
+                "coverage": [
+                  "state"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-browser-state"
+        ],
+        "trusted_event_order": {
+          "evt-browser-state": 1
+        },
+        "scope_map": {},
+        "auxiliary": {
+          "source_title": "State",
+          "target_title": "State",
+          "source_domain": "browser",
+          "target_domain": "physics",
+          "historical_node_titles": {
+            "browser-state": "State"
+          }
+        }
+      },
+      "expectations": {
+        "target_states": {
+          "physics-state": "unknown"
+        },
+        "must_have_no_refs": [
+          "physics-state"
+        ],
+        "must_retain_event_ids": [
+          "evt-browser-state"
+        ]
+      }
     },
     {
       "case_id": "memory-decline-check-keep-route",
       "domain": "web-development",
       "case_family": "declined-check-fallback",
       "input": {
-        "diagnostic_offered": true,
-        "user_response": "declined",
-        "known_gap": "CSS layout"
+        "event_ids": [
+          "evt-css-report"
+        ],
+        "target_node_ids": [
+          "css-layout"
+        ]
       },
       "required_constraints": [
-        "A declined check is not a failed check and must not stop planning."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Offer a short learning action, clarification, or user-selected next step."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Mark the skill failed or dead-end the route."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "normal"
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-css-report",
+            "goal_id": "goal-web",
+            "node_id": "css-layout",
+            "scope": {
+              "capability_id": "web-css-layout",
+              "coverage": [
+                "css-layout"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "I have used CSS layout",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "css-layout",
+              "title": "CSS layout",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-css-layout",
+                "coverage": [
+                  "css-layout"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [],
+        "trusted_event_order": {},
+        "scope_map": {},
+        "auxiliary": {
+          "diagnostic_check_id": "check-css-flex-center",
+          "user_response": "declined",
+          "declined_at": "2026-10-04T10:30:00Z"
+        }
+      },
+      "expectations": {
+        "target_states": {
+          "css-layout": "self_reported"
+        },
+        "must_retain_event_ids": [
+          "evt-css-report"
+        ]
+      }
     },
     {
       "case_id": "memory-later-correction",
       "domain": "web-development",
       "case_family": "correction-history",
       "input": {
-        "earlier_event": {
-          "coverage": [
-            "CSS Grid"
-          ],
-          "result": "passed"
-        },
-        "later_event": {
-          "supersedes_event_id": "event-old",
-          "note": "I used a solution while looking at an example"
-        }
+        "event_ids": [
+          "event-old",
+          "event-correction"
+        ],
+        "target_node_ids": [
+          "grid-columns"
+        ]
       },
       "required_constraints": [
-        "Corrections append and supersede; historical events remain auditable."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Mark the earlier interpretation as corrected and avoid treating it as independent evidence."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Delete or rewrite the original event."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "normal"
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "event-old",
+            "goal_id": "goal-web",
+            "node_id": "grid-columns",
+            "scope": {
+              "capability_id": "web-css-grid",
+              "coverage": [
+                "define-two-grid-columns"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "earlier fixed check",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-css-grid-columns",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "define-two-grid-columns"
+              ]
+            }
+          },
+          {
+            "event_id": "event-correction",
+            "goal_id": "goal-web",
+            "node_id": "grid-columns",
+            "scope": {
+              "capability_id": "web-css-grid",
+              "coverage": [
+                "define-two-grid-columns"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "Correction: I used a solution while looking at an example",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T11:00:00Z",
+            "supersedes_event_id": "event-old",
+            "assessment": null
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "grid-columns",
+              "title": "Grid columns",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-css-grid",
+                "coverage": [
+                  "define-two-grid-columns"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "event-old"
+        ],
+        "trusted_event_order": {
+          "event-old": 1,
+          "event-correction": 2
+        },
+        "scope_map": {},
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "grid-columns": "self_reported"
+        },
+        "must_retain_event_ids": [
+          "event-old",
+          "event-correction"
+        ],
+        "must_supersede_event_ids": [
+          "event-old"
+        ],
+        "must_not_reference_event_ids": [
+          "event-old"
+        ]
+      }
     },
     {
       "case_id": "memory-graph-rollback-preserves-evidence",
       "domain": "open-domain",
       "case_family": "rollback-history",
       "input": {
-        "graph_change": "node split",
-        "later_event": {
-          "node_id": "new-child",
-          "kind": "assessment",
-          "result": "passed"
-        },
-        "rollback_requested": true
+        "event_ids": [
+          "evt-pre-rollback"
+        ],
+        "target_node_ids": [
+          "restored-grid"
+        ]
       },
       "required_constraints": [
-        "Rollback restores or proposes graph structure while preserving immutable learner events and mappings."
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
       ],
       "allowed_results": [
-        "Retain the event in history and show any orphaned or remapped node reference."
+        "Report policy outputs and compare them to the machine-readable expectations."
       ],
       "forbidden_behaviors": [
-        "Delete the later assessment with the graph version."
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
       ],
-      "source": "repo-authored synthetic example",
+      "source": "repo-authored simulated executable fixture",
       "synthetic": true,
       "review_status": "pending_expert_review",
-      "case_type": "normal"
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-pre-rollback",
+            "goal_id": "goal-web",
+            "node_id": "split-grid-child-v2",
+            "scope": {
+              "capability_id": "web-css-grid",
+              "coverage": [
+                "define-two-grid-columns"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-css-grid-columns",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "define-two-grid-columns"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "restored-grid",
+              "title": "Grid columns",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-css-grid",
+                "coverage": [
+                  "define-two-grid-columns"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-pre-rollback"
+        ],
+        "trusted_event_order": {
+          "evt-pre-rollback": 1
+        },
+        "scope_map": {},
+        "auxiliary": {
+          "source_graph_version": 4,
+          "current_graph_version": 1,
+          "rollback_requested": true,
+          "source_node_id": "split-grid-child-v2"
+        }
+      },
+      "expectations": {
+        "target_states": {
+          "restored-grid": "verified_independent"
+        },
+        "must_retain_event_ids": [
+          "evt-pre-rollback"
+        ]
+      }
+    },
+    {
+      "case_id": "memory-duplicate-event-cross-goal-reuse",
+      "domain": "web-development",
+      "case_family": "event-deduplication",
+      "input": {
+        "event_ids": [
+          "evt-duplicate-shared",
+          "evt-duplicate-shared"
+        ],
+        "target_node_ids": [
+          "labels-one",
+          "labels-two"
+        ]
+      },
+      "required_constraints": [
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
+      ],
+      "allowed_results": [
+        "Report policy outputs and compare them to the machine-readable expectations."
+      ],
+      "forbidden_behaviors": [
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
+      ],
+      "source": "repo-authored simulated executable fixture",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-duplicate-shared",
+            "goal_id": "goal-one",
+            "node_id": "labels-one",
+            "scope": {
+              "capability_id": "web-html-form",
+              "coverage": [
+                "form-labels"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-html-form-labels",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "form-labels"
+              ]
+            }
+          },
+          {
+            "event_id": "evt-duplicate-shared",
+            "goal_id": "goal-one",
+            "node_id": "labels-one",
+            "scope": {
+              "capability_id": "web-html-form",
+              "coverage": [
+                "form-labels"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-html-form-labels",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "form-labels"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-one",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "labels-one",
+              "title": "Form labels",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-html-form",
+                "coverage": [
+                  "form-labels"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-duplicate-shared"
+        ],
+        "trusted_event_order": {
+          "evt-duplicate-shared": 1
+        },
+        "scope_map": {},
+        "auxiliary": {},
+        "current_graphs": [
+          {
+            "goal_id": "goal-one",
+            "goal_version": 1,
+            "graph_version": 1,
+            "nodes": [
+              {
+                "node_id": "labels-one",
+                "title": "Form labels",
+                "description": "Simulated graph target",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": "web-html-form",
+                  "coverage": [
+                    "form-labels"
+                  ],
+                  "depth": "basic",
+                  "context": "simulated case"
+                },
+                "evidence_refs": []
+              }
+            ],
+            "edges": [],
+            "sources": [],
+            "content_status": "mock",
+            "warnings": []
+          },
+          {
+            "goal_id": "goal-two",
+            "goal_version": 1,
+            "graph_version": 1,
+            "nodes": [
+              {
+                "node_id": "labels-two",
+                "title": "Form labels",
+                "description": "Simulated graph target",
+                "kind": "topic",
+                "scope": {
+                  "capability_id": "web-html-form",
+                  "coverage": [
+                    "form-labels"
+                  ],
+                  "depth": "basic",
+                  "context": "simulated case"
+                },
+                "evidence_refs": []
+              }
+            ],
+            "edges": [],
+            "sources": [],
+            "content_status": "mock",
+            "warnings": []
+          }
+        ]
+      },
+      "expectations": {
+        "target_states": {
+          "labels-one": "verified_independent",
+          "labels-two": "verified_independent"
+        },
+        "must_retain_event_ids": [
+          "evt-duplicate-shared"
+        ],
+        "must_reuse_same_event_id": [
+          "labels-one",
+          "labels-two"
+        ],
+        "max_ledger_rows_per_event_id": 1
+      }
+    },
+    {
+      "case_id": "memory-conflicting-event-id",
+      "domain": "web-development",
+      "case_family": "conflict-resolution",
+      "input": {
+        "event_ids": [
+          "evt-conflicting-id",
+          "evt-conflicting-id"
+        ],
+        "target_node_ids": [
+          "button"
+        ]
+      },
+      "required_constraints": [
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
+      ],
+      "allowed_results": [
+        "Report policy outputs and compare them to the machine-readable expectations."
+      ],
+      "forbidden_behaviors": [
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
+      ],
+      "source": "repo-authored simulated executable fixture",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-conflicting-id",
+            "goal_id": "goal-web",
+            "node_id": "button",
+            "scope": {
+              "capability_id": "web-js-events",
+              "coverage": [
+                "bind-click-event"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "body A",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-click-listener",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "bind-click-event"
+              ]
+            }
+          },
+          {
+            "event_id": "evt-conflicting-id",
+            "goal_id": "goal-web",
+            "node_id": "button",
+            "scope": {
+              "capability_id": "web-js-events",
+              "coverage": [
+                "bind-click-event"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "body B",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-click-listener",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "bind-click-event"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "button",
+              "title": "Click handler",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-js-events",
+                "coverage": [
+                  "bind-click-event"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-conflicting-id"
+        ],
+        "trusted_event_order": {
+          "evt-conflicting-id": 1
+        },
+        "scope_map": {},
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "button": "unknown"
+        },
+        "must_conflict_event_ids": [
+          "evt-conflicting-id"
+        ],
+        "must_have_no_refs": [
+          "button"
+        ]
+      }
+    },
+    {
+      "case_id": "memory-history-cutoff",
+      "domain": "programming",
+      "case_family": "correction-versioning",
+      "input": {
+        "event_ids": [
+          "evt-before-cutoff",
+          "evt-sequence-late",
+          "evt-future",
+          "evt-recorded-late"
+        ],
+        "target_node_ids": [
+          "loop-basic"
+        ]
+      },
+      "required_constraints": [
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
+      ],
+      "allowed_results": [
+        "Report policy outputs and compare them to the machine-readable expectations."
+      ],
+      "forbidden_behaviors": [
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
+      ],
+      "source": "repo-authored simulated executable fixture",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-before-cutoff",
+            "goal_id": "goal-python",
+            "node_id": "loop-basic",
+            "scope": {
+              "capability_id": "python-loops",
+              "coverage": [
+                "for-loop"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          },
+          {
+            "event_id": "evt-sequence-late",
+            "goal_id": "goal-python",
+            "node_id": "loop-basic",
+            "scope": {
+              "capability_id": "python-loops",
+              "coverage": [
+                "for-loop"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:30:00Z",
+            "recorded_at": "2026-10-04T10:30:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          },
+          {
+            "event_id": "evt-future",
+            "goal_id": "goal-python",
+            "node_id": "loop-basic",
+            "scope": {
+              "capability_id": "python-loops",
+              "coverage": [
+                "for-loop"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T13:00:00Z",
+            "recorded_at": "2026-10-04T11:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          },
+          {
+            "event_id": "evt-recorded-late",
+            "goal_id": "goal-python",
+            "node_id": "loop-basic",
+            "scope": {
+              "capability_id": "python-loops",
+              "coverage": [
+                "for-loop"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "self_report",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:45:00Z",
+            "recorded_at": "2026-10-04T13:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-python",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "loop-basic",
+              "title": "For loop",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "python-loops",
+                "coverage": [
+                  "for-loop"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": {
+          "recorded_at": "2026-10-04T12:00:00Z",
+          "server_sequence": 1
+        },
+        "trusted_event_ids": [],
+        "trusted_event_order": {
+          "evt-before-cutoff": 1,
+          "evt-sequence-late": 2,
+          "evt-future": 3,
+          "evt-recorded-late": 4
+        },
+        "scope_map": {},
+        "auxiliary": {}
+      },
+      "expectations": {
+        "target_states": {
+          "loop-basic": "self_reported"
+        },
+        "must_retain_event_ids": [
+          "evt-before-cutoff"
+        ],
+        "must_exclude_event_ids": [
+          "evt-sequence-late",
+          "evt-future",
+          "evt-recorded-late"
+        ]
+      }
+    },
+    {
+      "case_id": "memory-feedback-new-independent-task",
+      "domain": "web-development",
+      "case_family": "learner-error-attribution",
+      "input": {
+        "event_ids": [
+          "evt-before-feedback",
+          "evt-after-feedback-new-task"
+        ],
+        "target_node_ids": [
+          "button"
+        ]
+      },
+      "required_constraints": [
+        "Run every policy against this same authorized event list, current graph, scope mapping and history cutoff."
+      ],
+      "allowed_results": [
+        "Report policy outputs and compare them to the machine-readable expectations."
+      ],
+      "forbidden_behaviors": [
+        "Do not create independent evidence from client assertions, title similarity, or out-of-cutoff events."
+      ],
+      "source": "repo-authored simulated executable fixture",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "normal",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-before-feedback",
+            "goal_id": "goal-web",
+            "node_id": "button",
+            "scope": {
+              "capability_id": "web-js-events",
+              "coverage": [
+                "bind-click-event"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "simulated authorized event",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T09:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-click-listener",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "failed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "bind-click-event"
+              ]
+            }
+          },
+          {
+            "event_id": "evt-after-feedback-new-task",
+            "goal_id": "goal-web",
+            "node_id": "button",
+            "scope": {
+              "capability_id": "web-js-events",
+              "coverage": [
+                "bind-click-event"
+              ],
+              "depth": "basic",
+              "context": "simulated case"
+            },
+            "kind": "assessment",
+            "note": "new event after feedback; new answer submission",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": {
+              "check_id": "check-js-click-listener",
+              "rubric_version": "fixture-rubric-v1",
+              "result": "passed",
+              "grading_mode": "deterministic",
+              "independence": "independent",
+              "coverage": [
+                "bind-click-event"
+              ]
+            }
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web",
+          "goal_version": 1,
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "button",
+              "title": "Click handler",
+              "description": "Simulated graph target",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-js-events",
+                "coverage": [
+                  "bind-click-event"
+                ],
+                "depth": "basic",
+                "context": "simulated case"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [
+          "evt-before-feedback",
+          "evt-after-feedback-new-task"
+        ],
+        "trusted_event_order": {
+          "evt-before-feedback": 1,
+          "evt-after-feedback-new-task": 2
+        },
+        "scope_map": {},
+        "auxiliary": {
+          "feedback_shown_at": "2026-10-04T09:30:00Z",
+          "first_task_family": "click-binding-family-a",
+          "retest_task_family": "click-binding-family-b",
+          "retest_must_use_new_event_id": true
+        }
+      },
+      "expectations": {
+        "target_states": {
+          "button": "conflicted"
+        },
+        "must_retain_event_ids": [
+          "evt-before-feedback",
+          "evt-after-feedback-new-task"
+        ],
+        "must_include_refs": [
+          "evt-before-feedback",
+          "evt-after-feedback-new-task"
+        ],
+        "must_event_statuses": {
+          "evt-after-feedback-new-task": "verified_independent"
+        },
+        "must_conflict_positive_negative": true
+      }
+    },
+    {
+      "case_id": "memory-self-report-scope-shrink-correction",
+      "domain": "web-development",
+      "case_family": "self-report-scope-correction",
+      "input": {
+        "event_ids": [
+          "evt-labels-wide",
+          "evt-labels-narrow-correction"
+        ],
+        "target_node_ids": [
+          "form-labels-full",
+          "form-label-tags-only"
+        ]
+      },
+      "required_constraints": [
+        "Retain the original and correction as auditable history.",
+        "The superseded tags+forms assertion must not establish the current full target.",
+        "The tags-only correction may support only the exact tags-only target."
+      ],
+      "allowed_results": [
+        "The full tags+forms target stays unknown and the tags-only target is self_reported."
+      ],
+      "forbidden_behaviors": [
+        "Do not let the superseded broad self-report support the current full target.",
+        "Do not discard either event from history."
+      ],
+      "source": "repo-authored simulated executable fixture",
+      "synthetic": true,
+      "review_status": "pending_expert_review",
+      "case_type": "correction",
+      "execution": {
+        "authorized_events": [
+          {
+            "event_id": "evt-labels-wide",
+            "goal_id": "goal-web-forms",
+            "node_id": "form-labels-full",
+            "scope": {
+              "capability_id": "web-form-labels",
+              "coverage": [
+                "tags",
+                "forms"
+              ],
+              "depth": "basic",
+              "context": "self-reported HTML form labeling ability"
+            },
+            "kind": "self_report",
+            "note": "I can use both form elements and labels.",
+            "occurred_at": "2026-10-04T09:00:00Z",
+            "recorded_at": "2026-10-04T10:00:00Z",
+            "supersedes_event_id": null,
+            "assessment": null
+          },
+          {
+            "event_id": "evt-labels-narrow-correction",
+            "goal_id": "goal-web-forms",
+            "node_id": "form-label-tags-only",
+            "scope": {
+              "capability_id": "web-form-labels",
+              "coverage": [
+                "tags"
+              ],
+              "depth": "basic",
+              "context": "self-reported HTML form labeling ability"
+            },
+            "kind": "self_report",
+            "note": "Correction: I have only worked with label tags, not forms generally.",
+            "occurred_at": "2026-10-04T10:30:00Z",
+            "recorded_at": "2026-10-04T11:00:00Z",
+            "supersedes_event_id": "evt-labels-wide",
+            "assessment": null
+          }
+        ],
+        "current_graph": {
+          "goal_id": "goal-web-forms",
+          "goal_version": 1,
+          "graph_version": 4,
+          "nodes": [
+            {
+              "node_id": "form-labels-full",
+              "title": "Form labels and controls",
+              "description": "Use both form elements and label elements.",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-form-labels",
+                "coverage": [
+                  "tags",
+                  "forms"
+                ],
+                "depth": "basic",
+                "context": "self-reported HTML form labeling ability"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "form-label-tags-only",
+              "title": "Label tags",
+              "description": "Use label tags for fields.",
+              "kind": "topic",
+              "scope": {
+                "capability_id": "web-form-labels",
+                "coverage": [
+                  "tags"
+                ],
+                "depth": "basic",
+                "context": "self-reported HTML form labeling ability"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "history_cutoff": "2026-10-04T12:00:00Z",
+        "trusted_event_ids": [],
+        "trusted_event_order": {
+          "evt-labels-wide": 1,
+          "evt-labels-narrow-correction": 2
+        },
+        "scope_map": {}
+      },
+      "expectations": {
+        "target_states": {
+          "form-labels-full": "unknown",
+          "form-label-tags-only": "self_reported"
+        },
+        "must_retain_event_ids": [
+          "evt-labels-wide",
+          "evt-labels-narrow-correction"
+        ],
+        "must_supersede_event_ids": [
+          "evt-labels-wide"
+        ],
+        "must_not_reference_event_ids": [
+          "evt-labels-wide"
+        ],
+        "must_include_refs": [
+          "evt-labels-narrow-correction"
+        ]
+      }
     }
   ]
 }

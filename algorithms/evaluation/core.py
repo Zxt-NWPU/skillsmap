@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import datetime
+import math
 from typing import Any, Iterable, Mapping
 
 
@@ -83,6 +85,169 @@ def validate_case_fixture(payload: Any, minimum_cases: int = 5) -> dict[str, Any
         "family_count": len(families),
         "case_family_counts": dict(sorted(families.items())),
         "case_types": dict(sorted(case_types.items())),
+    }
+
+
+def classify_fixture_format(payload: Any) -> str:
+    """Classify the fixture's envelope before applying an owner-specific validator.
+
+    ``source_kind`` describes provenance and is deliberately not used as a schema tag.
+    Graph-owner cases carry ``algorithm_input``/``expected``; memory-owner cases carry
+    authorized events, a current graph, cutoff and executable expectations. Only other
+    descriptive learner cases use the shared case envelope.
+    """
+    if not isinstance(payload, Mapping):
+        return "unknown"
+    cases = payload.get("cases")
+    # Identify the intended envelope before checking its types. A malformed owner
+    # case must stay in its owner validator rather than fall back to another format.
+    if isinstance(cases, list) and any(
+        isinstance(case, Mapping) and ("execution" in case or "expectations" in case)
+        for case in cases
+    ):
+        return "memory_owner_executable_replay"
+    if isinstance(cases, list) and any(
+        isinstance(case, Mapping) and ("algorithm_input" in case or "expected" in case)
+        for case in cases
+    ):
+        return "owner_executable_replay"
+    if "generation_replay_cases" in payload:
+        return "owner_executable_replay"
+    if isinstance(cases, list) and all(isinstance(case, Mapping) for case in cases):
+        return "descriptive_case_envelope"
+    return "unknown"
+
+
+def validate_owner_fixture(payload: Any, fixture_format: str | None = None) -> dict[str, Any]:
+    """Check executable input shapes only; the owner still runs and scores them.
+
+    Memory expectations need not match output here. This check neither interprets
+    trusted events as evidence nor validates graph/domain correctness.
+    """
+    detected = fixture_format or classify_fixture_format(payload)
+    errors: list[str] = []
+    malformed: list[str] = []
+    case_count = 0
+    executable_count = 0
+    generation_count = 0
+
+    def reject(case_id: str, reason: str) -> None:
+        errors.append(f"case_{case_id}_{reason}")
+        if case_id not in malformed:
+            malformed.append(case_id)
+
+    def graph_shape(value: Any) -> bool:
+        return isinstance(value, Mapping) and all(
+            isinstance(value.get(field), list) and all(isinstance(item, Mapping) for item in value[field])
+            for field in ("nodes", "edges")
+        )
+
+    if not isinstance(payload, Mapping):
+        errors.append("fixture_root_must_be_object")
+        cases = []
+    else:
+        cases = payload.get("cases", [])
+        if not isinstance(cases, list):
+            errors.append("cases_must_be_array")
+            cases = []
+        case_count = len(cases)
+    if detected not in {"memory_owner_executable_replay", "owner_executable_replay"}:
+        errors.append("fixture_is_not_owner_executable_format")
+    elif detected == "memory_owner_executable_replay" and not cases:
+        errors.append("memory_cases_must_be_nonempty_array")
+
+    seen_ids: set[str] = set()
+    for index, case in enumerate(cases):
+        case_id = str(case.get("case_id", index)) if isinstance(case, Mapping) else str(index)
+        before = len(errors)
+        if not isinstance(case, Mapping):
+            reject(case_id, "must_be_object")
+            continue
+        if not isinstance(case.get("case_id"), str) or not case["case_id"]:
+            reject(case_id, "case_id_required")
+        elif case["case_id"] in seen_ids:
+            reject(case_id, "duplicate_case_id")
+        else:
+            seen_ids.add(case["case_id"])
+        if detected == "memory_owner_executable_replay":
+            execution = case.get("execution")
+            if not isinstance(execution, Mapping):
+                reject(case_id, "execution_must_be_object")
+                continue
+            events = execution.get("authorized_events")
+            if not isinstance(events, list) or any(not isinstance(item, Mapping) for item in events):
+                reject(case_id, "authorized_events_must_be_object_array")
+            if not graph_shape(execution.get("current_graph")):
+                reject(case_id, "current_graph_must_have_node_and_edge_arrays")
+            cutoff = execution.get("history_cutoff")
+            cutoff_time = cutoff.get("recorded_at") if isinstance(cutoff, Mapping) else cutoff
+            try:
+                if not isinstance(cutoff_time, str) or not cutoff_time or datetime.fromisoformat(cutoff_time.replace("Z", "+00:00")).tzinfo is None:
+                    raise ValueError("missing timezone-aware timestamp")
+            except ValueError:
+                reject(case_id, "history_cutoff_must_be_timezone_aware_timestamp")
+            if isinstance(cutoff, Mapping) and cutoff.get("server_sequence") is not None and (
+                not isinstance(cutoff["server_sequence"], int) or isinstance(cutoff["server_sequence"], bool) or cutoff["server_sequence"] < 0
+            ):
+                reject(case_id, "history_cutoff_server_sequence_must_be_integer")
+            trusted_ids = execution.get("trusted_event_ids")
+            if not isinstance(trusted_ids, list) or any(not isinstance(item, str) or not item for item in trusted_ids):
+                reject(case_id, "trusted_event_ids_must_be_string_array")
+            order = execution.get("trusted_event_order")
+            if not isinstance(order, Mapping) or any(
+                not isinstance(key, str) or not key or not isinstance(value, int) or isinstance(value, bool) or value < 0
+                for key, value in order.items()
+            ):
+                reject(case_id, "trusted_event_order_must_be_integer_map")
+            if not isinstance(execution.get("scope_map"), Mapping):
+                reject(case_id, "scope_map_must_be_object")
+            if "current_graphs" in execution and (
+                not isinstance(execution["current_graphs"], list)
+                or any(not graph_shape(graph) for graph in execution["current_graphs"])
+            ):
+                reject(case_id, "current_graphs_must_be_graph_array")
+            if not isinstance(case.get("expectations"), Mapping):
+                reject(case_id, "expectations_must_be_object")
+        else:
+            for field in ("algorithm_input", "expected"):
+                if not isinstance(case.get(field), Mapping):
+                    reject(case_id, f"{field}_must_be_object")
+        executable_count += len(errors) == before
+
+    if detected == "owner_executable_replay" and isinstance(payload, Mapping):
+        replay = payload.get("generation_replay_cases", [])
+        if not isinstance(replay, list):
+            errors.append("generation_replay_cases_must_be_array")
+        else:
+            generation_count = len(replay)
+            for index, case in enumerate(replay):
+                case_id = str(case.get("case_id", index)) if isinstance(case, Mapping) else str(index)
+                replay_id = f"generation_replay:{case_id}"
+                if not isinstance(case, Mapping):
+                    reject(replay_id, "must_be_object")
+                    continue
+                if not isinstance(case.get("case_id"), str) or not case["case_id"]:
+                    reject(replay_id, "case_id_required")
+                elif case["case_id"] in seen_ids:
+                    reject(replay_id, "duplicate_case_id")
+                else:
+                    seen_ids.add(case["case_id"])
+                for field in ("algorithm_input", "expected"):
+                    if not isinstance(case.get(field), Mapping):
+                        reject(replay_id, f"{field}_must_be_object")
+        if not cases and not generation_count:
+            errors.append("owner_cases_or_generation_replay_must_be_nonempty")
+
+    return {
+        "valid": not errors,
+        "status": "measured_fail" if errors else "owner_executable_format_recognized",
+        "detected_format": detected,
+        "case_count": case_count,
+        "executable_case_count": executable_count,
+        "generation_replay_case_count": generation_count,
+        "malformed_executable_case_ids": malformed,
+        "errors": errors,
+        "execution_owner": "owner experiment entrypoint; format checks do not replay or rescore",
     }
 
 
@@ -404,6 +569,7 @@ def resource_ranking_metrics(
     ranked_items: Iterable[Mapping[str, Any]],
     reviewed_relevant_resource_ids: Iterable[str] = (),
     k: int = 5,
+    relevance_grades: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     """Evaluate match ordering only against explicit reviewed relevance labels.
 
@@ -413,6 +579,9 @@ def resource_ranking_metrics(
         raise ValueError("k must be positive")
     items = [item for item in ranked_items if isinstance(item, Mapping)]
     relevant = set(str(item) for item in reviewed_relevant_resource_ids)
+    grades = {str(key): max(0, int(value)) for key, value in (relevance_grades or {}).items()}
+    for resource_id in relevant:
+        grades.setdefault(resource_id, 1)
     top = items[:k]
     top_ids = {
         str(item.get("resource", {}).get("resource_id"))
@@ -420,21 +589,43 @@ def resource_ranking_metrics(
         if isinstance(item.get("resource"), Mapping) and item.get("resource", {}).get("resource_id")
     }
     relevant_in_top = len(top_ids & relevant)
-    unreachable = unknown_difficulty = no_quality_basis = 0
+    unreachable = unknown_difficulty = no_quality_basis = quality_basis_recorded = unmapped = 0
+    access_counts: Counter[str] = Counter()
     for item in top:
         resource = item.get("resource") if isinstance(item.get("resource"), Mapping) else {}
-        if resource.get("verification_status") == "unreachable":
+        access = str(resource.get("verification_status", "unknown"))
+        access_counts[access] += 1
+        if access == "unreachable":
             unreachable += 1
         if resource.get("difficulty") == "unknown":
             unknown_difficulty += 1
         if not resource.get("quality_basis"):
             no_quality_basis += 1
+        else:
+            quality_basis_recorded += 1
+        ranking = item.get("ranking") if isinstance(item.get("ranking"), Mapping) else {}
+        signals = ranking.get("signals") if isinstance(ranking.get("signals"), Mapping) else {}
+        if signals.get("explicit_node_match") is not True and signals.get("explicit_target_node_match") is not True:
+            unmapped += 1
+    top_ids_ordered = [
+        str(item.get("resource", {}).get("resource_id"))
+        for item in top if isinstance(item.get("resource"), Mapping) and item.get("resource", {}).get("resource_id")
+    ]
+    dcg = sum((2 ** grades.get(resource_id, 0) - 1) / math.log2(position + 1) for position, resource_id in enumerate(top_ids_ordered, 1))
+    ideal_grades = sorted((grades.get(resource_id, 0) for resource_id in relevant), reverse=True)[:k]
+    ideal_dcg = sum((2 ** grade - 1) / math.log2(position + 1) for position, grade in enumerate(ideal_grades, 1))
+    first_relevant_rank = next((index for index, resource_id in enumerate(top_ids_ordered, 1) if grades.get(resource_id, 0) > 0), None)
     return {
         "precision_at_k": safe_rate(relevant_in_top, min(k, len(top_ids)), "no top-k resource IDs"),
         "recall_at_k": safe_rate(relevant_in_top, len(relevant), "no manually reviewed relevant resources"),
+        "ndcg_at_k": safe_rate(int(round(dcg * 1_000_000)), int(round(ideal_dcg * 1_000_000)), "no relevant resource grades") if ideal_dcg > 0 else safe_rate(0, 0, "no relevant resource grades"),
+        "mrr_at_k": {"value": (1.0 / first_relevant_rank) if first_relevant_rank else 0.0, "status": "measured" if relevant else "not_applicable", "numerator": int(first_relevant_rank is not None), "denominator": 1 if relevant else 0, **({"reason": "no manually reviewed relevant resources"} if not relevant else {})},
         "unreachable_in_top_k": unreachable,
         "unknown_difficulty_in_top_k": unknown_difficulty,
         "missing_quality_basis_in_top_k": no_quality_basis,
+        "quality_basis_recorded_in_top_k": quality_basis_recorded,
+        "access_state_counts_in_top_k": dict(sorted(access_counts.items())),
+        "without_explicit_target_node_mapping_in_top_k": unmapped,
         "quality_score": {"value": None, "status": "not_applicable", "reason": "resource quality is not derived by this ranker"},
     }
 

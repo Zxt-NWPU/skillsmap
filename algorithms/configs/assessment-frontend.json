@@ -12,7 +12,10 @@
       "rubric_version": "selector-v2",
       "correct_answer": "const button = document.querySelector(\"#save\");",
       "criteria": [{"coverage": "select-element-by-id", "grammar": "js_dom_lookup", "variable": "button", "forms": [{"method": "querySelector", "argument": "#save"}, {"method": "getElementById", "argument": "save"}]}],
-      "typical_error": "document.querySelector(\"save\")（缺少 ID 选择器的 #）。"
+      "typical_error": "document.querySelector(\"save\")（缺少 ID 选择器的 #）。",
+      "typical_error_answer": "const button = document.querySelector(\"save\");",
+      "equivalent_answer": "let button = document.getElementById('save')",
+      "indeterminate_answer": "请用自己的话说明为什么这个选择器能定位按钮。"
     },
     {
       "check_id": "check-js-select-class",
@@ -22,7 +25,10 @@
       "rubric_version": "selector-v2",
       "correct_answer": "const card = document.querySelector(\".card\");",
       "criteria": [{"coverage": "select-element-by-class", "grammar": "js_dom_lookup", "variable": "card", "forms": [{"method": "querySelector", "argument": ".card"}]}],
-      "typical_error": "document.querySelector(\"card\")（缺少 class 选择器的 .）。"
+      "typical_error": "document.querySelector(\"card\")（缺少 class 选择器的 .）。",
+      "typical_error_answer": "const card = document.querySelector(\"card\");",
+      "equivalent_answer": "var card=document.querySelector('.card');",
+      "indeterminate_answer": "请用自己的话说明如何找到第一个 card 元素。"
     },
     {
       "check_id": "check-js-click-listener",
@@ -32,7 +38,10 @@
       "rubric_version": "events-v2",
       "correct_answer": "button.addEventListener(\"click\", handleClick);",
       "criteria": [{"coverage": "bind-click-event", "grammar": "js_click_binding", "receiver": "button", "handler": "handleClick"}],
-      "typical_error": "button.onclick = handleClick()（绑定时就调用了函数）。"
+      "typical_error": "button.onclick = handleClick()（绑定时就调用了函数）。",
+      "typical_error_answer": "button.onclick = handleClick();",
+      "equivalent_answer": "button.onclick = handleClick;",
+      "indeterminate_answer": "点击后按钮会正常处理，请解释原因。"
     },
     {
       "check_id": "check-js-form-prevent-default",
@@ -42,7 +51,10 @@
       "rubric_version": "events-v2",
       "correct_answer": "event.preventDefault();",
       "criteria": [{"coverage": "prevent-default-form-submit", "grammar": "js_prevent_default"}],
-      "typical_error": "event.stopPropagation()（阻止冒泡不等于阻止表单默认提交）。"
+      "typical_error": "event.stopPropagation()（阻止冒泡不等于阻止表单默认提交）。",
+      "typical_error_answer": "event.stopPropagation();",
+      "equivalent_answer": "e.preventDefault()",
+      "indeterminate_answer": "请解释浏览器提交表单时会发生什么。"
     },
     {
       "check_id": "check-js-null-guard",
@@ -52,7 +64,10 @@
       "rubric_version": "condition-v2",
       "correct_answer": "if (input === null) return;",
       "criteria": [{"coverage": "guard-null-element", "grammar": "js_null_guard"}],
-      "typical_error": "if (input) return;（判断方向相反）。"
+      "typical_error": "if (input) return;（判断方向相反）。",
+      "typical_error_answer": "if (input) return;",
+      "equivalent_answer": "if (null === input) { return; }",
+      "indeterminate_answer": "变量缺失时函数会退出，请用自己的话说明。"
     },
     {
       "check_id": "check-js-empty-value",
@@ -62,7 +77,10 @@
       "rubric_version": "condition-v2",
       "correct_answer": "input.value.trim() === \"\"",
       "criteria": [{"coverage": "detect-empty-input", "grammar": "js_empty_value"}],
-      "typical_error": "input.value === \"\"（只判断空串，没有处理纯空格输入）。"
+      "typical_error": "input.value === \"\"（只判断空串，没有处理纯空格输入）。",
+      "typical_error_answer": "input.value === \"\"",
+      "equivalent_answer": "input.value.trim().length === 0",
+      "indeterminate_answer": "空输入也包括只含空格的情况。"
     },
     {
       "check_id": "check-js-submit-composite",
@@ -76,7 +94,10 @@
         {"coverage": "prevent-default-submit", "grammar": "js_submit_prevent_default"},
         {"coverage": "reject-empty-trimmed-value", "grammar": "js_submit_validation"}
       ],
-      "typical_error": "只绑定 submit 事件但没有空值条件，或有条件判断却没有阻止默认提交。"
+      "typical_error": "只绑定 submit 事件但没有空值条件，或有条件判断却没有阻止默认提交。",
+      "typical_error_answer": "form.addEventListener(\"submit\", (event) => { event.preventDefault(); });",
+      "equivalent_answer": "form.addEventListener('submit',(e)=>{e.preventDefault();if(input.value.trim() === '')return;})",
+      "indeterminate_answer": "提交时应该阻止默认行为并检查空内容。"
     },
     {
       "check_id": "check-css-flex-display",
@@ -86,7 +107,10 @@
       "rubric_version": "flex-v2",
       "correct_answer": "display: flex;",
       "criteria": [{"coverage": "enable-flex-container", "grammar": "css_declaration", "property": "display", "accepted_values": ["flex"]}],
-      "typical_error": "display: grid;（启用了另一种布局模式）。"
+      "typical_error": "display: grid;（启用了另一种布局模式）。",
+      "typical_error_answer": "display: grid;",
+      "equivalent_answer": "DISPLAY: FLEX",
+      "indeterminate_answer": "请解释 Flex 容器是怎样启用的。"
     },
     {
       "check_id": "check-css-flex-center",
@@ -96,7 +120,10 @@
       "rubric_version": "flex-v2",
       "correct_answer": "justify-content: center; align-items: center;",
       "criteria": [{"coverage": "center-items-with-flex", "grammar": "css_flex_center"}],
-      "typical_error": "只写 justify-content，没有处理交叉轴。"
+      "typical_error": "只写 justify-content，没有处理交叉轴。",
+      "typical_error_answer": "justify-content: center;",
+      "equivalent_answer": "align-items: center; justify-content: center",
+      "indeterminate_answer": "沿主轴和交叉轴居中能让子项位于容器中间。"
     },
     {
       "check_id": "check-css-grid-columns",
@@ -106,7 +133,10 @@
       "rubric_version": "grid-v2",
       "correct_answer": "grid-template-columns: 1fr 1fr;",
       "criteria": [{"coverage": "define-two-grid-columns", "grammar": "css_grid_columns"}],
-      "typical_error": "grid-template-columns: 2fr;（只有一列）。"
+      "typical_error": "grid-template-columns: 2fr;（只有一列）。",
+      "typical_error_answer": "grid-template-columns: 2fr;",
+      "equivalent_answer": "grid-template-columns: repeat(2, 1fr)",
+      "indeterminate_answer": "请解释如何在 Grid 中创建两列。"
     },
     {
       "check_id": "check-css-grid-gap",
@@ -116,7 +146,10 @@
       "rubric_version": "grid-v2",
       "correct_answer": "gap: 12px;",
       "criteria": [{"coverage": "set-grid-gap", "grammar": "css_declaration", "properties": ["gap", "grid-gap"], "accepted_values": ["12px"]}],
-      "typical_error": "padding: 12px;（改变的是容器内边距）。"
+      "typical_error": "padding: 12px;（改变的是容器内边距）。",
+      "typical_error_answer": "padding: 12px;",
+      "equivalent_answer": "grid-gap: 12px",
+      "indeterminate_answer": "12px 的空间应留在相邻网格轨道之间。"
     },
     {
       "check_id": "check-css-media-query",
@@ -126,7 +159,10 @@
       "rubric_version": "responsive-v2",
       "correct_answer": "@media (max-width: 600px) { .layout { grid-template-columns: 1fr; } }",
       "criteria": [{"coverage": "write-width-media-query", "grammar": "css_media_query"}],
-      "typical_error": "@media (min-width: 600px)（方向相反，会在较宽屏幕触发）。"
+      "typical_error": "@media (min-width: 600px)（方向相反，会在较宽屏幕触发）。",
+      "typical_error_answer": "@media (min-width: 600px) { .layout { grid-template-columns: 1fr; } }",
+      "equivalent_answer": "@MEDIA(max-width:600px){.layout{GRID-TEMPLATE-COLUMNS:repeat(1,1fr)}}",
+      "indeterminate_answer": "视口较窄时页面应该切换为单列布局。"
     }
   ],
   "diagnostic_sets": {

@@ -6,7 +6,11 @@ from copy import deepcopy
 import math
 import unittest
 
-from skillsmap_algorithms.learner_modeling.api import build_learner_state
+from skillsmap_algorithms.learner_modeling.api import (
+    adapt_business_learner_context,
+    build_learner_state,
+    build_learner_state_from_business,
+)
 from skillsmap_algorithms.learner_modeling.soft_bkt import load_default_config, update_probability
 
 
@@ -55,6 +59,55 @@ def target(node_id="target", *, goal_id="goal-a", capability_id="cap-web", cover
 
 
 class MemoryLedgerTests(unittest.TestCase):
+    def test_business_adapter_strips_client_trust_fields_and_requires_server_side_trust(self):
+        raw = event("business-check", kind="assessment", assessment={
+            "check_id": "check-js-click-listener",
+            "rubric_version": "events-v2",
+            "result": "passed",
+            "grading_mode": "deterministic",
+            "independence": "independent",
+            "coverage": ["bind-click-event"],
+            "trusted": True,
+        })
+        raw["trusted_event_ids"] = ["business-check"]
+        raw["server_sequence"] = 17
+        graph = {
+            "goal_id": "goal-web", "goal_version": 1, "graph_version": 3,
+            "nodes": [{"node_id": "button-node", "title": "Click handler", "description": "Bind click.",
+                       "kind": "topic", "scope": scope(), "evidence_refs": []}],
+            "edges": [], "sources": [], "content_status": "mock", "warnings": [],
+        }
+        adapted = adapt_business_learner_context(
+            [raw], graph, CUTOFF, server_trusted_event_ids=[], server_trusted_event_order={"business-check": 2}
+        )
+        self.assertNotIn("trusted_event_ids", adapted["authorized_events"][0])
+        self.assertNotIn("server_sequence", adapted["authorized_events"][0])
+        self.assertEqual(adapted["trusted_event_ids"], [])
+        state = build_learner_state_from_business([raw], graph, CUTOFF)
+        self.assertEqual(state["current_graph_targets"][0]["evidence_status"], "unknown")
+
+    def test_business_adapter_trust_is_only_supplied_by_server_sidecar(self):
+        item = event("server-check", kind="assessment", assessment={
+            "check_id": "check-js-click-listener", "rubric_version": "events-v2", "result": "passed",
+            "grading_mode": "deterministic", "independence": "independent", "coverage": ["bind-click-event"],
+        })
+        graph = {"goal_id": "goal-a", "graph_version": 1, "nodes": [{
+            "node_id": "node-button", "title": "Button", "description": "", "kind": "topic",
+            "scope": scope(), "evidence_refs": [],
+        }]}
+        result = build_learner_state_from_business([item], graph, CUTOFF, server_trusted_event_ids=["server-check"])
+        self.assertEqual(result["current_graph_targets"][0]["evidence_status"], "verified_independent")
+
+    def test_business_adapter_rejects_missing_contract_event_fields(self):
+        with self.assertRaisesRegex(ValueError, "missing fields"):
+            adapt_business_learner_context([{"event_id": "incomplete"}], {"nodes": []}, CUTOFF)
+
+    def test_business_adapter_does_not_treat_feedback_as_a_formal_learner_event(self):
+        feedback = event("feedback", kind="self_report")
+        feedback["kind"] = "feedback"
+        with self.assertRaisesRegex(ValueError, "not a formal LearnerEvent kind"):
+            adapt_business_learner_context([feedback], {"nodes": []}, CUTOFF)
+
     def test_duplicate_events_are_counted_once(self):
         item = event()
         result = build_learner_state(base_context([item, deepcopy(item)]))
@@ -74,6 +127,7 @@ class MemoryLedgerTests(unittest.TestCase):
         report = event("report")
         check = event("check", kind="assessment", assessment={
             "result": "failed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["bind-click-event"],
         })
         result = build_learner_state(base_context([report, check], trusted_event_ids=["check"]))
         self.assertEqual(result["capabilities"][0]["evidence_status"], "conflicted")
@@ -100,10 +154,105 @@ class MemoryLedgerTests(unittest.TestCase):
     def test_narrow_basic_check_does_not_cover_deep_scope(self):
         item = event(kind="assessment", coverage=["bind-click-event"], depth="basic", assessment={
             "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["bind-click-event"],
         })
         node = target(coverage=["bind-click-event"], depth="deep")
         result = build_learner_state(base_context([item], [node], trusted_event_ids=["e1"]))
         self.assertEqual(result["current_graph_targets"][0]["event_refs"], [])
+
+    def test_internal_assessment_missing_or_invalid_coverage_is_audited_without_reuse(self):
+        for coverage in (None, [], "bind-click-event", ["bind-click-event", 7], [" "]):
+            for result_value, independence in (("passed", "independent"), ("failed", "independent"), ("passed", "assisted")):
+                with self.subTest(coverage=coverage, result=result_value, independence=independence):
+                    outcome = {
+                        "result": result_value, "grading_mode": "deterministic", "independence": independence,
+                    }
+                    if coverage is not None:
+                        outcome["coverage"] = coverage
+                    item = event(kind="assessment", assessment=outcome)
+                    state = build_learner_state(base_context([item], [target()], trusted_event_ids=["e1"], soft_bkt={"enabled": True}))
+                    self.assertEqual(state["current_graph_targets"][0]["evidence_status"], "unknown")
+                    self.assertEqual(state["current_graph_targets"][0]["event_refs"], [])
+                    self.assertEqual(state["capabilities"], [])
+                    self.assertEqual(state["event_ledger"][0]["evidence_status"], "assessment_coverage_unavailable")
+                    self.assertEqual(state["event_ledger"][0]["raw_event"], item)
+                    self.assertIn("assessment_coverage_missing_or_invalid:e1", state["warnings"])
+
+    def test_internal_disjoint_coverage_cannot_create_capability_or_node_evidence(self):
+        item = event(kind="assessment", assessment={
+            "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["unrelated-checked-skill"],
+        })
+        nodes = [target("declared"), target("checked", coverage=["unrelated-checked-skill"])]
+        state = build_learner_state(base_context([item], nodes, trusted_event_ids=["e1"]))
+        self.assertEqual(state["capabilities"], [])
+        self.assertEqual([node["event_refs"] for node in state["current_graph_targets"]], [[], []])
+        self.assertIn("assessment_scope_no_checked_overlap:e1", state["warnings"])
+
+    def test_internal_malformed_declared_scope_fails_closed_without_changing_raw_event(self):
+        for field, value in (("coverage", None), ("coverage", "bind-click-event"), ("coverage", ["bind-click-event", 3]),
+                             ("depth", None), ("depth", "arbitrary"), ("depth", []), ("depth", {}), ("depth", 7)):
+            with self.subTest(field=field, value=value):
+                item = event(kind="assessment", assessment={
+                    "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+                    "coverage": ["bind-click-event"],
+                })
+                item["scope"][field] = value
+                state = build_learner_state(base_context([item], [target()], trusted_event_ids=["e1"]))
+                self.assertEqual(state["capabilities"], [])
+                self.assertEqual(state["current_graph_targets"][0]["event_refs"], [])
+                self.assertEqual(state["event_ledger"][0]["raw_event"], item)
+
+    def test_assessment_scope_intersection_uses_only_server_controlled_alias_and_containment(self):
+        item = event(kind="assessment", coverage=["form-family"], assessment={
+            "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["label-alias"],
+        })
+        nodes = [target("labels", coverage=["label-field"]), target("other", coverage=["submit-form"])]
+        without_mapping = build_learner_state(base_context([item], nodes, trusted_event_ids=["e1"]))
+        self.assertEqual(without_mapping["capabilities"], [])
+        mappings = {
+            "coverage_aliases": {"label-alias": "label-field"},
+            "coverage_contains": {"form-family": ["label-field", "submit-form"]},
+        }
+        with_mapping = build_learner_state(base_context([item], nodes, trusted_event_ids=["e1"], scope_map=mappings))
+        self.assertEqual(with_mapping["capabilities"][0]["scope"]["coverage"], ["label-field"])
+        self.assertEqual(with_mapping["current_graph_targets"][0]["evidence_status"], "verified_independent")
+        self.assertEqual(with_mapping["current_graph_targets"][1]["event_refs"], [])
+        self.assertEqual(with_mapping["event_ledger"][0]["raw_event"]["scope"]["coverage"], ["form-family"])
+
+    def test_assessment_checked_parent_can_support_only_declared_subset_with_explicit_mapping(self):
+        item = event(kind="assessment", coverage=["label-field"], assessment={
+            "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["form-family"],
+        })
+        state = build_learner_state(base_context(
+            [item], [target("labels", coverage=["label-field"]), target("other", coverage=["submit-form"])],
+            trusted_event_ids=["e1"], scope_map={"coverage_contains": {"form-family": ["label-field", "submit-form"]}},
+        ))
+        self.assertEqual(state["capabilities"][0]["scope"]["coverage"], ["label-field"])
+        self.assertEqual(state["current_graph_targets"][0]["event_refs"], ["e1"])
+        self.assertEqual(state["current_graph_targets"][1]["event_refs"], [])
+
+    def test_existing_assessment_ledger_replay_recomputes_scope_from_original_outcome(self):
+        item = event(kind="assessment", coverage=["bind-click-event", "extra"], assessment={
+            "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["bind-click-event"],
+        })
+        historical_state = {"event_ledger": [{
+            "raw_event": deepcopy(item), "evidence_status": "verified_independent", "scope": deepcopy(item["scope"]),
+        }]}
+        original = deepcopy(historical_state)
+        state = build_learner_state(base_context(
+            [], [target("broad", coverage=["bind-click-event", "extra"]), target("narrow")],
+            existing_state=historical_state, trusted_event_ids=["e1"], soft_bkt={"enabled": True},
+        ))
+        self.assertEqual(state["current_graph_targets"][0]["event_refs"], [])
+        self.assertEqual(state["current_graph_targets"][1]["event_refs"], ["e1"])
+        self.assertEqual(len(state["capabilities"]), 1)
+        self.assertEqual(state["capabilities"][0]["scope"]["coverage"], ["bind-click-event"])
+        self.assertEqual(state["event_ledger"][0]["raw_event"], item)
+        self.assertEqual(historical_state, original)
 
     def test_same_coverage_name_in_different_domain_does_not_reuse(self):
         item = event(capability_id="web-form", coverage=["submit"])
@@ -133,9 +282,9 @@ class MemoryLedgerTests(unittest.TestCase):
 
     def test_assisted_unknown_independence_and_mock_are_distinct(self):
         events = [
-            event("assisted", kind="assessment", assessment={"result": "passed", "grading_mode": "deterministic", "independence": "assisted"}),
-            event("unknown", kind="assessment", assessment={"result": "passed", "grading_mode": "deterministic", "independence": "unknown"}, coverage=["unknown-test"]),
-            event("mock", kind="assessment", assessment={"result": "passed", "grading_mode": "mock", "independence": "independent"}, coverage=["mock-test"]),
+            event("assisted", kind="assessment", assessment={"result": "passed", "grading_mode": "deterministic", "independence": "assisted", "coverage": ["bind-click-event"]}),
+            event("unknown", kind="assessment", assessment={"result": "passed", "grading_mode": "deterministic", "independence": "unknown", "coverage": ["unknown-test"]}, coverage=["unknown-test"]),
+            event("mock", kind="assessment", assessment={"result": "passed", "grading_mode": "mock", "independence": "independent", "coverage": ["mock-test"]}, coverage=["mock-test"]),
         ]
         result = build_learner_state(base_context(events, trusted_event_ids=["assisted", "unknown", "mock"]))
         statuses = {item["event_id"]: item["evidence_status"] for item in result["event_ledger"]}
@@ -147,6 +296,7 @@ class MemoryLedgerTests(unittest.TestCase):
         feedback = event("feedback", kind="feedback_shown", coverage=["bind-click-event"])
         independent = event("later-check", kind="assessment", coverage=["bind-click-event"], assessment={
             "result": "passed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["bind-click-event"],
         }, recorded_at="2026-10-04T11:00:00Z")
         result = build_learner_state(base_context([feedback, independent], trusted_event_ids=["later-check"]))
         statuses = {item["event_id"]: item["evidence_status"] for item in result["event_ledger"]}
@@ -194,6 +344,7 @@ class MemoryLedgerTests(unittest.TestCase):
     def test_scope_containment_works_only_when_explicitly_mapped(self):
         item = event(kind="assessment", coverage=["form-family"], assessment={
             "result": "passed", "grading_mode": "deterministic", "independence": "unknown",
+            "coverage": ["form-family"],
         })
         node = target(coverage=["required-field"])
         no_mapping = build_learner_state(base_context([item], [node]))

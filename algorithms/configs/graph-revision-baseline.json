@@ -1,6 +1,9 @@
 {
-  "config_version": "graph-revision-ranking-config-v2",
-  "method_version": "graph-evolution-rules-v2.0.0",
+  "config_version": "graph-revision-ranking-config-v3",
+  "method_version": "graph-evolution-rules-v3.1.0",
+  "provider_protocol": "openai-compatible-chat-completions-json-object",
+  "explicit_live_enable_required": true,
+  "reject_unknown_provider_fields": true,
   "hard_constraints_before_ranking": true,
   "provider_self_reported_claim_checks_are_trusted": false,
   "provider_materials_are_explicit_input_only": true,

@@ -1,6 +1,15 @@
 {
-  "config_version": "graph-generation-pipeline-config-v2",
-  "method_version": "graph-generation-pipeline-v2.0.0",
+  "config_version": "graph-generation-pipeline-config-v3",
+  "method_version": "graph-generation-pipeline-v3.0.0",
+  "provider_protocol": {
+    "name": "openai-compatible-chat-completions",
+    "structured_output": "response_format-json_object",
+    "environment_enable": "SKILLSMAP_MODEL_ENABLED",
+    "explicit_opt_in_required": true,
+    "default_offline": true,
+    "maximum_retries": 3,
+    "maximum_call_budget": 10
+  },
   "policy": {
     "offline_without_provider": "target-node-only",
     "invent_domain_nodes_or_relations": false,
@@ -11,5 +20,6 @@
     "content_status_without_supporting_sources": "source_missing",
     "id_strategy": "uuid5-from-goal-and-explicit-candidate-key"
   },
+  "reject_unknown_provider_fields": true,
   "notes": "Provider outputs are candidate proposals. Only separate caller-supplied reviewed_claims may promote source-supported claims; this config is not a learned model."
 }

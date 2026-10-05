@@ -1,5 +1,14 @@
 # content/prompts
 
-版本化提示词及其用途说明，不在文档中复制另一份生产提示词。
+This directory contains the versioned prompt resources used by the opt-in
+member B JSON provider:
 
-目录与命名规则以 [项目结构与命名规范](../../docs/开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
+- goal-clarification.md: evidence-anchored goal draft, ability-polarity and
+  included/excluded scope checks, and short clarification.
+- graph-generation.md: structured three-relation graph candidate generation.
+- graph-revision.md: structured local patch proposals and source boundaries.
+
+The model is a candidate proposer. Prompt text does not provide independent
+source review, user confirmation, or expert labels. The provider reports the
+SHA-256 prompt fingerprints in its runtime metadata and the offline benchmark
+report.

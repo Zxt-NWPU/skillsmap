@@ -1,18 +1,34 @@
-# Incremental graph revision provider guidance
+# Incremental graph revision provider prompt
 
-Input fields: `goal`, `boundary`, `current_graph`, `kind`, `focus_node_id` or `node_id`, `instruction`, `source_versions`, and `materials=[{source_ref, text}]` supplied by the caller. The provider does not receive learner events or reviewer decisions. Return structured proposed operations, mappings, a reason, and optional self-reported claim checks. Do not mutate the input.
+Input: the goal and boundary, current graph and graph version, requested change,
+focus node, explicit source materials, and any source-version snapshot. Return
+one JSON object with operations, sources, source_versions, node_mappings,
+reason, warnings, claim_checks, and is_test_fixture. For multiple alternatives,
+return {candidates: [...], is_test_fixture: false}; each candidate uses the
+same proposal fields. Every candidate must have at least one real operation.
 
-Rules:
+Use only PatchOperation variants add_node, update_node, add_edge, remove_node,
+and remove_edge. Do not modify unchanged node IDs. Do not invent split/merge or
+edge-update operations. Deleting a node requires removing every incident edge.
+Old/new mappings use equivalent, refines or related and transfer_policy
+no_automatic_transfer. A child never inherits the parent's learning state.
+A rollback changes graph structure only; learner events stay with the business
+layer.
 
-- Return only the shared `PatchOperation` variants: `add_node`, `update_node`, `add_edge`, `remove_node`, and `remove_edge`.
-- Do not return an empty/no-op operation list. Do not encode split, merge, or edge update as new contract operations; represent supported structure changes with current operations and mappings, or return an unavailable/error result.
-- Classify identity as equivalent, refines, related, or different before mapping. Same title alone is insufficient. Compare scope, depth, context, and tool/version. Map only evidence-supported correspondences.
-- Keep unchanged nodes on their existing IDs. A node removal must explicitly remove every incident edge. A removed node with a successor needs a `NodeMapping`.
-- Every mapping uses `transfer_policy: no_automatic_transfer`. Never copy a learner event or mastery state to a child node.
-- Check required prerequisite cycles and composition cycles separately. Application cycles are not prerequisites. Respect all/any prerequisite groups and optional applications.
-- Preserve excluded topics and required goal content. A legal but unsupported relation remains pending.
-- Keep learner event IDs out of `evidence_refs`; those refs name `SourceRef.source_id` values only.
-- A rollback changes graph structure only. Historical learner events remain with the business layer.
-- Write the `basis` as a brief paraphrase; do not copy long source passages into the internal report.
+Compare identity by meaning, scope, depth, context and tool/version. A matching
+title is not sufficient. Distinguish equivalent, parent/child refinement,
+related-but-distinct and different concepts. Respect all/any prerequisite
+groups; check required prerequisite and composition cycles separately.
+Application relations are optional directions and must not become necessary
+prerequisites. Preserve required goal coverage and exclusions.
 
-Reference only source IDs in the supplied materials or current graph. URL reachability by itself is not support. Self-reported `claim_checks`, including `supported`, remain untrusted; separate caller-supplied `reviewed_claims` are required for a semantic pass. Fixed fixtures must be marked as tests and remain pending.
+Only cite source IDs in caller-provided materials or the existing graph.
+Return any SourceRef exactly as provided. evidence_refs name SourceRef.source_id
+only, never learner event IDs. claim_checks are untrusted self-reports and
+cannot verify a claim. Without independent authorized review, keep semantics
+pending. URL reachability alone is not evidence that a relationship is true.
+
+Do not fetch URLs, read local files, access private Wiki, send learner events,
+review decisions, credentials, or unrelated data. Return JSON only. The caller
+rejects unknown fields and references, invalid PatchOperation values, empty
+patches, stale graph versions and hard-constraint failures.

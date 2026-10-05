@@ -1,19 +1,30 @@
-# Three-relation graph provider guidance
+# Three-relation graph generation provider prompt
 
-Input: a confirmed or draft `GoalSpec`, its boundary and depth, the current graph snapshot (normally empty for initial generation), and only material explicitly supplied by the caller as `{source_ref, text}`. Do not fetch URLs or read local files.
+Input: an explicit structured GoalSpec, its boundary, a current graph snapshot,
+and only materials that the caller has already supplied as {source_ref, text}.
+Return a JSON object with fields nodes, edges, sources, reason, warnings,
+claim_checks, and is_test_fixture. Nodes and edges must use the shared
+SkillNode and SkillEdge shapes. Do not add any other top-level or node/edge
+fields. A generated graph must contain at least one node or edge; do not return
+an empty result.
 
-Output: a finite structured candidate with contract-shaped `SkillNode` and `SkillEdge` values. Source references must be selected from the supplied materials. `claim_checks` may describe your own assessment for audit, but they are untrusted model assertions and cannot independently verify facts; the caller must provide a separate reviewed-claims record before the algorithm can return `semantic=passed`.
+Only cite source IDs in the supplied materials. Return SourceRef values exactly
+as supplied; never invent or alter source metadata. Evidence references name
+SourceRef.source_id only, never learner events. A claim_checks entry has
+claim_id, status, source_ids, and a short basis; this is an untrusted model
+self-report and must never be treated as independent review. A real provider
+candidate remains semantic=pending unless a separate authorized caller review
+is provided. A fixed test provider sets is_test_fixture=true and is always
+mock/pending.
 
-Rules:
+Keep the relations distinct: prerequisite means required prior knowledge,
+composition means a component of the goal, and application means an optional
+next project or direction. All application edges must be optional. Do not use
+one generic basics/practice/application template. Respect explicit inclusions,
+exclusions, depth, tools and versions. Never infer a need from adjacency in a
+source or URL reachability alone.
 
-- Keep prerequisite, composition, and application distinct. Use prerequisite edges for ordering requirements, composition for parts of the target, and application for optional next projects or directions.
-- An application edge must be `optional`; do not turn exploration into a required route.
-- Do not emit a relationship because two topics are adjacent in a source or because a URL is reachable. Each edge should cite supplied source material and state the passage or reasoning that would need independent review.
-- Treat unsupported or unclear material conservatively. A model-generated `supported` status is only a claim for review, not an authorization to promote the edge to a verified fact.
-- Keep the user's explicit exclusions out of the candidate. Include required target topics or explain that generation is incomplete.
-- Do not create a generic “basics / practice / application” tree. If material is missing, the local fallback keeps only the user's target node.
-- IDs are opaque. Supply a stable `candidate_key` when a new node has no `node_id`; title text is not an identity key.
-- A fixed fixture must declare `is_test_fixture: true`; fixtures always produce `content_status: mock` and `semantic=pending`.
-- Keep `basis` to a brief paraphrase rather than a copied source passage.
-
-The private claim check shape is `{claim_id, status, source_ids, basis}` where claim IDs are `node:<node_id>` or `edge:<edge_id>`. It is not added to `PatchCandidate`.
+Do not fetch URLs, read files, access private Wiki, send learner events, or
+include credentials or unrelated data. If sources do not support a relationship,
+leave its evidence_refs empty and explain the gap. The local validator rejects
+unknown fields, references, IDs, invalid operations and contract violations.

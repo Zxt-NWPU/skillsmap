@@ -94,6 +94,12 @@ def generate_candidate(
     try:
         raw = _call_provider(provider, _provider_request(goal, spec, existing_graph, request, supplied_materials))
     except Exception as error:
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+
+        if isinstance(error, CandidateUnavailable):
+            raise
+        if isinstance(error, ModelOutputError):
+            raise CandidateUnavailable("model output rejected: invalid JSON/object response") from None
         return _fallback_candidate(
             spec,
             goal_id,
@@ -151,8 +157,13 @@ def _provider_request(
     request: Mapping[str, Any], materials: list[dict[str, Any]],
 ):
     """Expose only the caller's explicit goal, graph and source materials."""
+    safe_goal = {
+        key: deepcopy(goal[key])
+        for key in ("goal_id", "goal_version", "spec")
+        if key in goal
+    }
     return {
-        "goal": deepcopy(dict(goal)),
+        "goal": safe_goal,
         "boundary": deepcopy(dict(spec.get("boundary", {}))),
         "current_graph": deepcopy(dict(graph)) if isinstance(graph, Mapping) else None,
         "materials": materials,
@@ -174,6 +185,7 @@ def _read_materials(value: Any) -> list[dict[str, Any]]:
     for index, item in enumerate(value):
         if not isinstance(item, Mapping):
             raise CandidateUnavailable(f"materials[{index}] 必须包含 source_ref 和 text")
+        _reject_private_material(item, index)
         source = item.get("source_ref", item.get("source"))
         text = item.get("text", item.get("content"))
         if not isinstance(source, Mapping) or not isinstance(text, str) or not text.strip():
@@ -264,6 +276,15 @@ def _candidate_from_provider(
     materials: list[dict[str, Any]],
     reviewed_claims: list[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
+    allowed_fields = {
+        "nodes", "edges", "sources", "claim_checks", "reason", "warnings", "is_test_fixture"
+    }
+    if set(raw) - allowed_fields:
+        raise CandidateUnavailable("provider 输出包含未知字段")
+    if not isinstance(raw.get("is_test_fixture", False), bool):
+        raise CandidateUnavailable("provider is_test_fixture 必须是布尔值")
+    if "reason" in raw and not isinstance(raw["reason"], str):
+        raise CandidateUnavailable("provider reason 必须是字符串")
     nodes_raw = raw.get("nodes", [])
     edges_raw = raw.get("edges", [])
     sources_raw = raw.get("sources", [])
@@ -271,6 +292,11 @@ def _candidate_from_provider(
         raise CandidateUnavailable("provider nodes/edges/sources must be lists")
     if any(not isinstance(item, Mapping) for item in sources_raw):
         raise CandidateUnavailable("provider sources 必须全部是 SourceRef 对象")
+    if "warnings" in raw and (
+        not isinstance(raw["warnings"], list)
+        or any(not isinstance(item, str) or not item.strip() for item in raw["warnings"])
+    ):
+        raise CandidateUnavailable("provider warnings 必须是非空字符串列表")
     nodes = [_clean_node(item, goal_id, index) for index, item in enumerate(nodes_raw)]
     edges = [_clean_edge(item, index) for index, item in enumerate(edges_raw)]
     provided_sources = {item["source_ref"]["source_id"]: item["source_ref"] for item in materials}
@@ -281,23 +307,24 @@ def _candidate_from_provider(
         raise CandidateUnavailable("provider sources 含重复 source_id")
     if returned_source_ids - set(provided_sources):
         raise CandidateUnavailable("provider 引用了未由调用方提供的来源；拒绝补造 SourceRef")
+    for item in sources_raw:
+        if set(item) - set(_SOURCE_FIELDS):
+            raise CandidateUnavailable("provider SourceRef 含有未知字段")
+        source_id = str(item.get("source_id", ""))
+        if dict(item) != provided_sources.get(source_id):
+            raise CandidateUnavailable("provider 不得修改调用方提供的 SourceRef")
     sources = list(provided_sources.values())
 
+    if not nodes and not edges:
+        raise CandidateUnavailable("provider 返回空图；拒绝伪装成有效生成结果")
     if not any(node["kind"] == "goal" or node["title"].casefold() == spec["title"].strip().casefold() for node in nodes):
         nodes.insert(0, _target_node(spec, goal_id))
 
     operations = [{"op": "add_node", "value": node} for node in nodes]
     operations.extend({"op": "add_edge", "value": edge} for edge in edges)
-    if not operations:
-        return _fallback_candidate(
-            spec,
-            goal_id,
-            goal_version,
-            base_graph_version,
-            warning="provider 未返回可用节点；已降级为目标骨架。",
-        )
-
     source_ids = {source["source_id"] for source in sources}
+    _validate_model_claim_checks(raw.get("claim_checks"), nodes, edges, source_ids)
+    _validate_reviewed_claims(reviewed_claims, nodes, edges, source_ids)
     checks = _review_status(nodes, edges, source_ids, reviewed_claims)
     is_mock = bool(raw.get("is_test_fixture", False)) or bool(
         getattr(provider, "is_test_fixture", False)
@@ -348,6 +375,12 @@ def _clean_node(node: Any, goal_id: str, index: int) -> dict[str, Any]:
         raise CandidateUnavailable(f"provider node[{index}] must be an object")
     value = deepcopy(dict(node))
     candidate_key = value.pop("candidate_key", value.pop("_candidate_key", None))
+    if set(value) - set(_NODE_FIELDS):
+        raise CandidateUnavailable(f"provider node[{index}] 含有未知字段")
+    if candidate_key is not None and (
+        not isinstance(candidate_key, str) or not candidate_key.strip()
+    ):
+        raise CandidateUnavailable(f"provider node[{index}] candidate_key 无效")
     if not value.get("node_id"):
         identity = candidate_key or f"{index}:{value.get('title', '')}:{value.get('description', '')}"
         value["node_id"] = _stable_id("node", f"{goal_id}:candidate:{identity}")
@@ -358,6 +391,8 @@ def _clean_edge(edge: Any, index: int) -> dict[str, Any]:
     if not isinstance(edge, Mapping):
         raise CandidateUnavailable(f"provider edge[{index}] must be an object")
     value = deepcopy(dict(edge))
+    if set(value) - set(_EDGE_FIELDS):
+        raise CandidateUnavailable(f"provider edge[{index}] 含有未知字段")
     if not value.get("edge_id"):
         identity = ":".join(
             str(value.get(key, "")) for key in ("source_id", "target_id", "relation", "prerequisite_group")
@@ -394,6 +429,10 @@ def _review_status(
             all_supported = False
             issues.append(f"{claim_id} 缺少调用方提供的独立复核记录，保持 pending。")
             continue
+        if check.get("review_kind") == "simulated":
+            all_supported = False
+            issues.append(f"{claim_id} 的复核被标记为模拟审核，不能作为专家复核。")
+            continue
         status = check.get("status")
         check_sources = set(check.get("source_ids", [])) if isinstance(check.get("source_ids"), list) else set()
         if status == "unsupported":
@@ -414,6 +453,90 @@ def _review_status(
         "status": "failed" if has_unsupported else "passed" if all_supported else "pending",
         "issues": issues,
     }
+
+
+def _validate_model_claim_checks(
+    value: Any,
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    source_ids: set[str],
+) -> None:
+    if value is None:
+        return
+    if not isinstance(value, list):
+        raise CandidateUnavailable("model claim_checks 必须是列表")
+    claims = {"node:" + node["node_id"] for node in nodes}
+    claims.update("edge:" + edge["edge_id"] for edge in edges)
+    seen: set[str] = set()
+    for index, check in enumerate(value):
+        if not isinstance(check, Mapping) or set(check) - {
+            "claim_id", "status", "source_ids", "basis"
+        }:
+            raise CandidateUnavailable(f"model claim_checks[{index}] 结构无效")
+        claim_id = check.get("claim_id")
+        refs = check.get("source_ids", [])
+        if not isinstance(claim_id, str) or claim_id not in claims:
+            raise CandidateUnavailable("model claim_checks 引用了未知主张")
+        if claim_id in seen:
+            raise CandidateUnavailable("model claim_checks 含重复主张")
+        if check.get("status") not in {"supported", "unsupported", "pending"}:
+            raise CandidateUnavailable("model claim_checks status 无效")
+        if not isinstance(refs, list) or any(
+            not isinstance(ref, str) or ref not in source_ids for ref in refs
+        ):
+            raise CandidateUnavailable("model claim_checks 引用了未知来源")
+        if not isinstance(check.get("basis", ""), str):
+            raise CandidateUnavailable("model claim_checks basis 必须是字符串")
+        seen.add(str(claim_id))
+
+
+def _validate_reviewed_claims(
+    reviewed_claims: Any,
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    source_ids: set[str],
+) -> None:
+    if reviewed_claims is None:
+        return
+    if not isinstance(reviewed_claims, list):
+        raise CandidateUnavailable("reviewed_claims 必须是列表")
+    claims = {"node:" + node["node_id"] for node in nodes}
+    claims.update("edge:" + edge["edge_id"] for edge in edges)
+    for index, check in enumerate(reviewed_claims):
+        if not isinstance(check, Mapping) or set(check) - {
+            "claim_id", "status", "source_ids", "basis", "reviewed_by", "review_kind"
+        }:
+            raise CandidateUnavailable(f"reviewed_claims[{index}] 结构无效")
+        refs = check.get("source_ids", [])
+        claim_id = check.get("claim_id")
+        if not isinstance(claim_id, str) or claim_id not in claims:
+            raise CandidateUnavailable("reviewed_claims 引用了候选中不存在的主张")
+        if check.get("status") not in {"supported", "unsupported", "pending"}:
+            raise CandidateUnavailable("reviewed_claims status 无效")
+        if not isinstance(refs, list) or any(
+            not isinstance(ref, str) or ref not in source_ids for ref in refs
+        ):
+            raise CandidateUnavailable("reviewed_claims 引用了未知来源")
+        if not all(isinstance(check.get(key), str) for key in ("basis", "reviewed_by")):
+            raise CandidateUnavailable("reviewed_claims 缺少复核者或依据")
+        if check.get("review_kind") not in (None, "independent", "simulated"):
+            raise CandidateUnavailable("reviewed_claims review_kind 无效")
+
+
+def _reject_private_material(item: Mapping[str, Any], index: int) -> None:
+    source = item.get("source_ref", item.get("source"))
+    if not isinstance(source, Mapping):
+        return
+    visibility = str(source.get("visibility", item.get("visibility", ""))).casefold()
+    source_kind = str(source.get("source_kind", item.get("source_kind", ""))).casefold()
+    if (
+        source.get("is_private") is True
+        or item.get("is_private") is True
+        or visibility in {"private", "user_private"}
+        or "private_wiki" in source_kind
+        or "private_wiki" in str(source.get("source_id", "")).casefold()
+    ):
+        raise CandidateUnavailable(f"materials[{index}] 标记为私有资料，拒绝发送给 provider")
 
 
 def _candidate_shell(

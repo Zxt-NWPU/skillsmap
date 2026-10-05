@@ -24,7 +24,7 @@
 }
 ```
 
-能力状态是对话 2／能力模块计算后的输入。适配现有 `build_learner_state` 时，将 `current_graph_targets` 中 `evidence_status: "verified_independent"` 映射为节点已验证；显式 `status: "verified"` 和 `verified_node_ids` 也可用。这里不从事件、帮助或回答重算能力分。其余状态一律保守看作未充分验证。诊断候选保留原 `candidate_id`、`coverage`、`related_goal_ids`、`expected_burden`、`basis` 和候选版本；成员 2 当前的候选不带 `node_id`，业务适配层可传 `diagnostic_node_mapping`，否则仅在完整 coverage 与单一图节点精确匹配时绑定，多义时退回澄清。规划器不评分答案、不生成第二套错因，也不覆盖候选身份。
+能力状态是对话 2／能力模块计算后的输入。将 `build_learner_state` 的完整输出直接作为 `capability_state` 传入，保留其 `current_graph_targets`，不在 B05 再推断、归一化或重算能力状态。规划器只读取 `evidence_status: "verified_independent"`（或兼容字段）作为已验证证据，其余状态保守处理。诊断候选保留原 `candidate_id`、`coverage`、`related_goal_ids`、`expected_burden`、`basis` 和候选版本；缺 `node_id` 时优先使用业务明确提供的 `diagnostic_node_mapping[candidate_id]`，否则仅在完整 `coverage` 与图上恰好一个节点的 coverage 集合完全相等时绑定，多义或无匹配退回澄清。拒绝检查会产生明确原因 `user_declined_diagnostic`，同时保留学习动作和原能力状态。规划器不评分答案、不生成第二套错因，也不覆盖候选身份。
 
 顺序为：检查目标／图身份和目标边界 → 应用必要先修硬约束 → 为未满足条件保留学习、短检查或澄清动作 → 仅对可行候选按代理信号稳定排序。`prerequisite` 按基础到后继读取；无组边和 `all` 组逐项满足，`any` 组至少一个替代项满足或继续保留候选路线。`composition` 沿正式契约整体到部分方向保留为展开上下文；仅凭组成边不推断掌握状态或添加隐含硬先修。`application` 不进入默认必修队列。
 
@@ -32,7 +32,7 @@
 
 返回内部结构含 `status`、按 `proxy_score` 排序的 `actions`、`selected_action`、`blocked_candidates`、`expansion_suggestions`、`warnings`、预算镜像、`history_cursor` 和 `method_version`。`proxy_components` 分解相关性、缺口、可检查性、偏好、归一成本和越界信号。它们只是选择次序的代理量，不是已证实的信息增益、校准风险或学习收益。硬约束不能由排序分抵消。缺目标时只澄清；超预算或成本未知且存在有限用户预算的动作会被挡下。
 
-接口示例见 `data/fixtures/member-b-planning-cases.json`；比较用固定深度基线见 `algorithms/baselines/planning_fixed_depth.py`。权重只通过 `algorithms/configs/planning-core.json` 提供并在验证数据选择。先验方法为单步排序，MPC／束搜索独立开展，不属于当前入口。
+接口示例见 `data/fixtures/member-b-planning-cases.json`；固定深度、同硬约束目标相关性贪心见 `algorithms/baselines/planning_fixed_depth.py` 与 `algorithms/baselines/planning_relevance_greedy.py`。公平基线不复制约束：每例先调用当前规划器得到硬过滤后的共同动作池，之后对全部方法使用同一累计选择器，比较固定深度优先、全池稳定顺序、纯目标相关性和当前代理排序。三项预算分别是用户学习分钟、系统调用和新增节点。原始固定深度／全图候选展开另作为枚举诊断；它们没有共用约束投影，不能据此宣称排序改善。权重只通过 `algorithms/configs/planning-core.json` 管理。MPC／束搜索为条件研究，不属于当前入口。
 
 ## 2. B07：`compile_wiki(context)`
 
@@ -55,7 +55,7 @@
 
 `event_summary` 由结构化事件字段确定性生成，并省略原始私有 note。`source_fact` 只有在来源人工核验、`is_current: true` 且 `reviewed_claim_ids` 明确覆盖该候选时，才成为有支持依据的提案；unreachable 来源拒绝。链接可达与内容已核验不同。`error_hypothesis` 不因模型解释或一次失败变成已确认错因；默认 `pending_human_review`。更正追加版本，引用旧条目，保留旧版。相同 event ID 先去重；不同载荷冲突时不择一。事件引用和知识来源引用始终分别列出，失效／缺失引用拒绝或待复核。
 
-领域 Wiki 默认拒绝任何个人事件。只有业务层同时授予发布授权、用户同意和去标识复核后，才形成受限提案；私有审计引用不作为公开来源引用。私有 Wiki 要求请求授权用户、事件所有者和 Wiki 所有者一致。该模块不访问认证系统，不创建身份，也不写数据库。所有变化带原 Wiki 版本，仅为提案；确认、权限、版本冲突和回退由业务层执行。结构例见 `content/wiki/templates/wiki-entry.json` 和 `content/wiki/examples/wiki-patch-example.json`。普通摘要比较器只供离线实验，见 `algorithms/baselines/wiki_plain_summary.py`。
+领域 Wiki 默认拒绝任何个人事件。只有业务层同时授予发布授权、用户同意和去标识复核后，才形成受限提案；私有审计引用不作为公开来源引用。私有 Wiki 要求请求授权用户、事件所有者和 Wiki 所有者一致。该模块不访问认证系统，不创建身份，也不写数据库。所有变化带原 Wiki 版本，仅为提案；确认、权限、版本冲突和回退由业务层执行。结构例见 `content/wiki/templates/wiki-entry.json` 和 `content/wiki/examples/wiki-patch-example.json`。离线评测比较普通摘要、引用／所有者门基线 `wiki_citation_only.py` 与完整当前编译器。前者不解析冲突或更正历史，不能作为持久化 writer。
 
 ## 3. B07：`rank_resources(context)`
 
@@ -68,7 +68,7 @@
 }
 ```
 
-输出 `items` 包含原样的正式 `resource` 和并列的 `ranking` 内部包装，后者给出匹配分解、理由、可访问状态及单独的 `quality_observation`。规划器要从该排序结果反向绑定资源时，带上 `resource_rank_target_node_id`，或使用含 `match_context.node_ids` 的目录包装。`match_score` 只表示与当前目标／偏好的匹配代理；`quality_basis` 保持事实原文，不合成质量分。难度 `unknown` 不补猜；`reachable` 只表示核验时可访问；不可访问项降至末位或拒绝。重复 ID、非法 URL、schema 外字段会被拒绝。首批外部入口清单在 `content/sources/member-b-resource-seed.json`；核验时间和实际阅读范围均有记录，部分仅核标题和发布者，不能说已审阅全文。
+输出 `items` 保留 `{ "resource": ..., "ranking": ... }` 包装，`resource` 是原样正式对象，`ranking` 给出匹配信号、理由、可访问状态及单独的 `quality_observation`。调用时显式传 `target_node_id`；节点对应关系放在目录包装的 `match_context.node_ids`，不猜标题身份，不把映射塞进正式对象。规划器绑定已排序资源时传 `resource_rank_target_node_id` 或保留该包装。`match_score` 只表示与当前目标／偏好的匹配代理；`quality_basis` 保持事实原文，不合成质量分。难度 `unknown` 不补猜；`unverified` 不改成已访问，`reachable` 也只表示核验时可访问。重复 ID、非法 URL、schema 外字段会被拒绝。资源基线 `resource_match.py` 使用相同的有效候选池，只按显式节点映射和范围词重合排序，不把访问状态、难度或质量标签用作相关性。首批外部入口清单在 `content/sources/member-b-resource-seed.json`；核验时间和实际阅读范围均有记录，部分仅核标题和发布者，不能说已审阅全文。
 
 ## 4. 接入、超时和版本
 
@@ -76,8 +76,88 @@
 
 ## 5. 本轮统一核心实验入口
 
-从仓库根目录运行 `python algorithms/evaluation/run_core_benchmark.py`。入口直接调用 `build_learner_state`、assessment `propose_checks`、`plan_next_actions` 和 `compile_wiki`，不内嵌第二套能力或诊断评分。它检查自述仍是 `self_reported`、assessment 候选 ID/coverage 原样抵达规划器、独立受信检查可映射为 `verified_independent`，并运行先修 `all/any`、application 可选、拒绝检查退路和三类预算场景。
+从仓库根目录运行 `python algorithms/evaluation/run_core_benchmark.py`。入口直接调用 `build_learner_state`、assessment `propose_checks`、`plan_next_actions`、`rank_resources` 和 `compile_wiki`，不内嵌第二套能力、诊断或质量评分。它检查自述仍是 `self_reported`、assessment 候选 ID/coverage 原样抵达规划器、独立受信检查可映射为 `verified_independent`，并运行先修 `all/any`、application 可选、拒绝检查退路和三类预算场景。
 
-固定深度、全量候选枚举、纯目标相关性和透明单步规划使用同一输入图与候选成本，由公共评测选择器施加同一累计预算；全量臂枚举已有图节点后再受限，不会暗中生成预算外节点。Wiki 将相同事件／来源快照送入普通摘要基线和当前编译 API，对比引用、冲突、更正与私有事件隔离。实验输入和结果分别见 `data/fixtures/member-b-core-benchmark-v1.json`、`artifacts/reports/<run-id>/report.json`。
+规划主比较中，固定深度优先、全可行池稳定枚举、纯目标相关性贪心和当前规划器都在同一次硬约束投影的相同候选及三项预算上选择。另有六个接线／边界／预算场景逐例记录实际状态来源、诊断来源、候选拒绝原因、分母、输入哈希和耗时。未约束的全量／固定深度枚举仅是补充诊断。Wiki 将同一事件／来源／候选和授权输入送入普通摘要、引用门控和当前编译 API，对比缺引用、冲突、更正和私有事件隔离。资源排序将同一显式 target mapping 和候选池送入两种排序方法；相关性为手写待审理由，资源质量分为 `not_applicable`。实验输入和结果分别见 `data/fixtures/member-b-core-benchmark-v1.json`、`artifacts/reports/<run-id>/report.json`。
 
-对话 1、2 的实验入口由其各自负责。统一命令调用这两个入口并原样嵌入 stdout JSON，不复算指标；入口缺失时才读取声明 `experiment_namespace: "dialogue_1"` 或 `"dialogue_2"` 的归档报告，无任一种结果时显示 `not_run`。当前基线运行、消融与未运行项目见 `docs/算法设计/核心实验与消融方案.md`。
+对话 1、2 的实验入口由其各自负责。统一命令调用这两个入口并原样嵌入本次 stdout JSON，不复算指标；已配置入口缺失、超时、非零退出、无效 JSON 或 peer 声明失败都会标成顶层失败并返回非零。本次失败不会被历史成功报告遮盖；入口明确未配置才是 `not_run`。当前运行、owner 消融、失败与待审项目见 `docs/算法设计/核心实验与消融方案.md`。
+
+## 6. 给主控的接线示例
+
+以下是内部适配示例，不改变共享契约。目标图与授权上下文由业务层提供；能力状态和诊断候选直接消费各自 owner 的公开输出。
+
+```python
+learner_state = build_learner_state(learner_context)
+diagnostic_candidates = propose_checks(assessment_context)
+
+planner_context = {
+    "goal": goal,
+    "graph": graph,
+    "target_node_ids": [target_node_id],
+    # 直接传 owner 输出，保留 current_graph_targets，不重算能力状态。
+    "capability_state": learner_state,
+    # 原候选对象原样传入，保留 candidate_id、coverage、basis 和版本。
+    "diagnostic_candidates": diagnostic_candidates,
+    # 仅当业务有明确映射时填写；否则规划器只做完整 coverage 的唯一精确匹配。
+    "diagnostic_node_mapping": {"diagnosis-id": "graph-node-id"},
+    "budgets": {
+        "learning_minutes_remaining": 30,
+        "system_call_budget_remaining": 2,
+        "generated_node_budget_remaining": 4,
+    },
+}
+plan = plan_next_actions(planner_context)
+```
+
+资源目录包装要将身份映射放在 `match_context.node_ids`，并把排序结果整体交给规划器；正式资源对象仍保持共享 schema：
+
+```python
+ranked_resources = rank_resources({
+    "target_node_id": target_node_id,
+    "target_node": target_node,
+    "available_resources": [{
+        "resource": resource_candidate,
+        "match_context": {
+            "node_ids": [target_node_id],
+            "scope_terms": ["CSS", "layout"],
+            "required_foundation_node_ids": ["html-basics"],
+        },
+    }],
+    "capability_state": learner_state,
+})
+planner_context["resource_rank_target_node_id"] = target_node_id
+planner_context["available_resources"] = ranked_resources["items"]  # 保留 {resource, ranking}
+plan = plan_next_actions(planner_context)
+```
+
+Wiki 调用时学习事件引用和知识来源引用分开传入；授权决定由业务层提供。编译器只返回待审提案，不写业务存储：
+
+```python
+wiki_proposal = compile_wiki({
+    "events": authorized_learning_events,
+    "knowledge_sources": reviewed_source_records,
+    "existing_wiki": current_wiki_snapshot,
+    "candidates": wiki_candidates,
+    "authorization_context": authorization_context,
+})
+```
+
+`event_refs` 只放学习事件 ID，`source_refs` 只放知识来源 ID。Wiki 编译结果里的 `evidence_refs.learning_event_ids` 与 `evidence_refs.knowledge_source_ids` 也始终分开；所有更正、冲突及私有可见性结果都等待业务审核。
+
+## 7. 对话 3：分层模块组合与失败协议验收
+
+验收分成 A 直连接口与 B 内部组合两层，不能互相代替。A 直连只通过 A 已有的真实 `MemberBAlgorithmAdapter` 测试来核对 `clarify`、`propose` 和契约形状；它检查的是当前适配器边界，不代表登录账户、真实授权存储或线上服务已完成。本轮没有改 A、正式契约、图／检查／账本实现或 peer 实验入口。
+
+B 内部组合回归位于 `algorithms/tests/test_member_a_module_wiring.py`。它用 schema validator 检验 `GoalSpec`、`SkillGraph`、`Check`、`AnswerRequest`、`AssessmentOutcome`、`LearnerEvent` 与 `ResourceCandidate`，并按 owner 输出依次调用真实账本 API、`propose_checks`、`rank_resources`、`plan_next_actions` 与 `compile_wiki`。规划器直接消费账本的 `current_graph_targets`：自述仍为 `self_reported`，独立服务器侧检查才成为 `verified_independent`；诊断用显式 `diagnostic_node_mapping`，候选 ID 与 coverage 原样保留。正式图包含必要 all 先修、可择一 any 组、可选应用关系及边界外节点；拒绝检查后仍保留学习动作和原证据。资源映射通过 `match_context.node_ids` 进入，排序包装保持 `{resource, ranking}`，未知难度、未核验可访问性和未知质量依据均不补值。
+
+Wiki 回归只将已授权事件、审核来源和当前候选传给编译器。它核对事件引用和知识来源引用分别落位、缺失引用／冲突 ID 被拒绝、旧条目更正以新版本提案追加、私有所有者不匹配和无同意／去标识审查的个人事件不能进入领域 Wiki。账本保留授权事件原文供审计；Wiki 提案不复制私有 note。测试持有的另一个用户事件不会进入账本或 Wiki 的授权输入索引。这是模拟的本地组合测试，不是账号隔离服务验收。
+
+统一评测按输入结构识别 peer 夹具格式：图 owner 的 `algorithm_input`／`expected` replay、记忆 owner 的 `execution.authorized_events/current_graph/history_cutoff` replay，以及共享描述型 envelope 分别走对应识别路径，不用 `source_kind` 推断字段协议。记忆 v2 的 `failures` 由 owner 产生；core 只复制当前方法失败，不重算其指标。`baseline_failures` 保留在原始报告及 `memory_failure_protocol` 中，但不改变 peer 或 core 退出码。旧版 memory 报告继续兼容；本轮故障回归覆盖 v2 当前方法故障、基线单独故障、非零退出、格式不完整、超时、无效 JSON、历史成功不遮盖当前失败及顶层 CLI 返回码。
+
+对话 3 适配阶段的历史记录：当时 planning（10）、Wiki（9）、resource ranking（4）、benchmark failure protocol（12）、内部组合（1）、evaluation core（9）、共享 contract（8）、A 实际 adapter（14）和 A graph adapter 兼容（5）项通过，完整 owner 实验留给总控执行。随后总控已实跑 v2 与统一实验；最新状态见下节。内部合成样例通过、格式识别通过和单元回归通过均不代表真实用户效果或账号服务上线。
+
+## 8. 2026-10-05：自包含失败测试与统一格式校验
+
+memory v2 故障测试已用临时目录与真实 JSON 读写，保留当前失败/弱基线区分和 CLI 传播断言，不依赖本机历史 `artifacts`。新增路径越界、缺报告及坏 JSON 回归。独立 audit 与 core 复用 `validate_owner_fixture` 检查图/记忆回放输入形状；坏格式和家族切分失败进入报告 failures。记忆算法与指标继续由 owner 执行，形状校验不重新评分；结构化历史截点和仅生成回放格式保持兼容。
+
+总控 242 项算法、14 项 A adapter、8 项契约、14 项 basic smoke 全通过；独立审计和完整 core 当前/夹具失败均为 0，两个 owner 子入口实际执行并聚合。统一状态仍包含弱基线缺陷及 8 项未执行研究/消融。真实账号规划、Wiki/资源服务与模型调用仍未接入，详见 [B 算法实现与 A 接入状态](B算法实现与A接入状态.md)。

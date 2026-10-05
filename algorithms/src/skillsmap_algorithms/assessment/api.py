@@ -48,6 +48,56 @@ def get_public_checks(check_id: str | None = None) -> list[dict[str, Any]]:
     return [_public_check(template) for template in _CONFIG["checks"]]
 
 
+def adapt_business_assessment_input(
+    public_check: Mapping[str, Any],
+    answer_request: Mapping[str, Any],
+    *,
+    server_observation: Mapping[str, Any] | None = None,
+    private_rubric: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build the internal grading context from contract input and server sidecars.
+
+    ``answer_request`` is client supplied and is limited to its two contract
+    fields. Help telemetry is accepted only through the separate
+    ``server_observation`` parameter; similarly, rubrics are never copied from
+    the answer request. The caller must pass an observation read from its
+    server-side event/telemetry store, not values echoed by a browser.
+    """
+    raw_answer = answer_request.get("answer") if isinstance(answer_request, Mapping) else None
+    help_used = answer_request.get("help_used") if isinstance(answer_request, Mapping) else None
+    safe_answer = {"answer": raw_answer, "help_used": help_used}
+    safe_observation: dict[str, bool] = {}
+    if isinstance(server_observation, Mapping):
+        for key in ("help_capture_complete", "help_seen", "isolated_check"):
+            value = server_observation.get(key)
+            if isinstance(value, bool):
+                safe_observation[key] = value
+    context: dict[str, Any] = {
+        "check": deepcopy(dict(public_check)) if isinstance(public_check, Mapping) else {},
+        "answer": safe_answer,
+        "trusted_observation": safe_observation,
+    }
+    if isinstance(private_rubric, Mapping):
+        context["private_rubric"] = deepcopy(dict(private_rubric))
+    return context
+
+
+def grade_business_answer(
+    public_check: Mapping[str, Any],
+    answer_request: Mapping[str, Any],
+    *,
+    server_observation: Mapping[str, Any] | None = None,
+    private_rubric: Mapping[str, Any] | None = None,
+) -> AssessmentOutcome:
+    """Business adapter entry point; never derives trusted facts from the request."""
+    return grade_answer(adapt_business_assessment_input(
+        public_check,
+        answer_request,
+        server_observation=server_observation,
+        private_rubric=private_rubric,
+    ))
+
+
 def _safe_coverage(check: Mapping[str, Any]) -> list[str]:
     scope = check.get("scope")
     if isinstance(scope, Mapping):

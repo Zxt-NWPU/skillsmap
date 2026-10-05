@@ -7,11 +7,11 @@ and private scoring patterns live in `algorithms/configs/assessment-frontend.jso
 ## Entry points
 
 ```python
-from skillsmap_algorithms.assessment import get_public_checks, grade_answer, propose_checks
+from skillsmap_algorithms.assessment import get_public_checks, grade_business_answer, propose_checks
 
 public_checks = get_public_checks()  # answer keys and rubrics are stripped
-outcome = grade_answer({"check": check, "answer": answer_request,
-                        "trusted_observation": trusted_server_observation})
+outcome = grade_business_answer(check, answer_request,
+                                server_observation=trusted_server_observation)
 candidates = propose_checks({"issue_id": "button-no-response", "goal_ids": ["goal-1"]})
 ```
 
@@ -26,3 +26,8 @@ into valid code. Unsupported syntax stays inconclusive rather than verified.
 `propose_checks` is an internal candidate generator. It does not decide whether
 to invite a check or add one to a learning route. See
 [`能力记忆与检查算法交接.md`](../../../../docs/算法设计/能力记忆与检查算法交接.md).
+
+The business adapter copies only the formal `AnswerRequest` fields. Browser
+fields cannot supply trusted observations; help telemetry and private rubrics
+must come through separate server-side arguments. `help_used=none_reported`
+alone leaves independence unknown.

@@ -5,8 +5,13 @@ from __future__ import annotations
 from copy import deepcopy
 import unittest
 
-from skillsmap_algorithms.assessment.api import get_public_checks, grade_answer, propose_checks
-from skillsmap_algorithms.learner_modeling.api import build_learner_state
+from skillsmap_algorithms.assessment.api import (
+    get_public_checks,
+    grade_answer,
+    grade_business_answer,
+    propose_checks,
+)
+from skillsmap_algorithms.learner_modeling.api import build_learner_state, build_learner_state_from_business
 
 
 class AssessmentTests(unittest.TestCase):
@@ -66,6 +71,22 @@ class AssessmentTests(unittest.TestCase):
                 outcome = grade_answer(self.context(check_id, rubric["correct_answer"]))
                 self.assertEqual(outcome["result"], "passed")
 
+    def test_each_of_12_templates_has_correct_typical_equivalent_and_indeterminate_case(self):
+        from skillsmap_algorithms.assessment.api import _CHECKS
+
+        self.assertEqual(len(_CHECKS), 12)
+        for check_id, rubric in _CHECKS.items():
+            with self.subTest(check_id=check_id):
+                correct = grade_answer(self.context(check_id, rubric["correct_answer"]))
+                typical = grade_answer(self.context(check_id, rubric["typical_error_answer"]))
+                equivalent = grade_answer(self.context(check_id, rubric["equivalent_answer"]))
+                indeterminate = grade_answer(self.context(check_id, rubric["indeterminate_answer"]))
+                self.assertEqual(correct["result"], "passed")
+                expected_typical = "inconclusive" if check_id == "check-js-submit-composite" else "failed"
+                self.assertEqual(typical["result"], expected_typical)
+                self.assertEqual(equivalent["result"], "passed")
+                self.assertEqual(indeterminate["result"], "inconclusive")
+
     def test_button_inline_handler_assignment_is_a_legal_equivalent(self):
         outcome = grade_answer(self.context(
             "check-js-click-listener",
@@ -73,6 +94,37 @@ class AssessmentTests(unittest.TestCase):
             trusted_observation={"help_capture_complete": True, "help_seen": False, "isolated_check": True},
         ))
         self.assertEqual(outcome["result"], "passed")
+        self.assertEqual(outcome["independence"], "independent")
+
+    def test_business_adapter_ignores_browser_claimed_trusted_observation(self):
+        check = self.checks["check-js-click-listener"]
+        outcome = grade_business_answer(
+            check,
+            {
+                "answer": "button.onclick = handleClick;",
+                "help_used": "none_reported",
+                "trusted_observation": {
+                    "help_capture_complete": True,
+                    "help_seen": False,
+                    "isolated_check": True,
+                },
+                "private_rubric": {"check_id": "check-js-click-listener", "criteria": []},
+            },
+        )
+        self.assertEqual(outcome["result"], "passed")
+        self.assertEqual(outcome["independence"], "unknown")
+
+    def test_business_adapter_uses_only_separate_server_observation(self):
+        outcome = grade_business_answer(
+            self.checks["check-js-click-listener"],
+            {"answer": "button.onclick = handleClick;", "help_used": "none_reported"},
+            server_observation={
+                "help_capture_complete": True,
+                "help_seen": False,
+                "isolated_check": True,
+                "independence": "independent",  # Not a supported telemetry field.
+            },
+        )
         self.assertEqual(outcome["independence"], "independent")
 
     def test_supported_selector_empty_value_and_css_equivalents(self):
@@ -232,6 +284,129 @@ class AssessmentTests(unittest.TestCase):
                 self.assertNotEqual(state["event_ledger"][0]["evidence_status"], "verified_independent")
                 self.assertNotEqual(state["current_graph_targets"][0]["evidence_status"], "verified_independent")
 
+    def test_business_adapted_grade_chains_to_ledger_only_with_server_authorization(self):
+        public_check = self.checks["check-js-click-listener"]
+        scope = deepcopy(public_check["scope"])
+        scope["context"] = "assessment check"
+        graph = {
+            "goal_id": "goal-web",
+            "goal_version": 1,
+            "graph_version": 3,
+            "nodes": [{
+                "node_id": "button-node",
+                "title": "Bind click handler",
+                "description": "Bind an existing function to a click event.",
+                "kind": "topic",
+                "scope": scope,
+                "evidence_refs": [],
+            }],
+            "edges": [],
+            "sources": [],
+            "content_status": "mock",
+            "warnings": [],
+        }
+        observation = {"help_capture_complete": True, "help_seen": False, "isolated_check": True}
+        for trusted, expected in ((False, "unknown"), (True, "verified_independent")):
+            with self.subTest(trusted=trusted):
+                outcome = grade_business_answer(
+                    public_check,
+                    {"answer": "button.onclick = handleClick;", "help_used": "none_reported"},
+                    server_observation=observation,
+                )
+                event = {
+                    "event_id": "server-authorized-click-check",
+                    "goal_id": "goal-web",
+                    "node_id": "button-node",
+                    "scope": scope,
+                    "kind": "assessment",
+                    "note": "fixed check submission",
+                    "occurred_at": "2026-10-04T09:00:00Z",
+                    "recorded_at": "2026-10-04T10:00:00Z",
+                    "supersedes_event_id": None,
+                    "assessment": outcome,
+                }
+                state = build_learner_state_from_business(
+                    [event], graph, "2026-10-04T12:00:00Z",
+                    server_trusted_event_ids=[event["event_id"]] if trusted else [],
+                )
+                self.assertEqual(state["current_graph_targets"][0]["evidence_status"], expected)
+
+    def test_business_chain_normal_invalid_and_insufficient_cases(self):
+        public_check = self.checks["check-js-click-listener"]
+        scope = deepcopy(public_check["scope"])
+        graph = {
+            "goal_id": "goal-web", "goal_version": 1, "graph_version": 3,
+            "nodes": [{"node_id": "button-node", "title": "Click handler", "description": "Bind click.",
+                       "kind": "topic", "scope": scope, "evidence_refs": []}],
+            "edges": [], "sources": [], "content_status": "mock", "warnings": [],
+        }
+        trusted_observation = {"help_capture_complete": True, "help_seen": False, "isolated_check": True}
+        samples = [
+            ("valid", "button.onclick = handleClick;", trusted_observation, ["valid"], "passed", "verified_independent"),
+            ("wrong", "button.onclick = handleClick();", trusted_observation, ["wrong"], "failed", "observed_difficulty"),
+            ("comment", '// button.addEventListener("click", handleClick);', trusted_observation, ["comment"], "inconclusive", "inconclusive"),
+            ("trust-missing", "button.onclick = handleClick;", None, ["trust-missing"], "passed", "assessment_unknown_independence"),
+        ]
+        for event_id, answer, observation, trusted_ids, expected_result, expected_state in samples:
+            with self.subTest(event_id=event_id):
+                outcome = grade_business_answer(
+                    public_check, {"answer": answer, "help_used": "none_reported"},
+                    server_observation=observation,
+                )
+                event = {
+                    "event_id": event_id, "goal_id": "goal-web", "node_id": "button-node", "scope": scope,
+                    "kind": "assessment", "note": "fixed-check business-chain regression",
+                    "occurred_at": "2026-10-04T09:00:00Z", "recorded_at": "2026-10-04T10:00:00Z",
+                    "supersedes_event_id": None, "assessment": outcome,
+                }
+                state = build_learner_state_from_business(
+                    [event], graph, "2026-10-04T12:00:00Z", server_trusted_event_ids=trusted_ids,
+                )
+                self.assertEqual(outcome["result"], expected_result)
+                self.assertEqual(state["current_graph_targets"][0]["evidence_status"], expected_state)
+
+    def test_feedback_is_not_a_future_independent_retest_event(self):
+        scope = deepcopy(self.checks["check-js-click-listener"]["scope"])
+        graph = {"goal_id": "goal-web", "graph_version": 1, "nodes": [{"node_id": "button-node", "scope": scope}]}
+        feedback_shown_at = "2026-10-04T09:05:00Z"  # Process metadata, not a LearnerEvent kind.
+        first_outcome = grade_business_answer(
+            self.checks["check-js-click-listener"],
+            {"answer": "button.onclick = handleClick();", "help_used": "none_reported"},
+        )
+        later_outcome = grade_business_answer(
+            self.checks["check-js-click-listener"],
+            {"answer": "button.onclick = handleClick;", "help_used": "none_reported"},
+            server_observation={"help_capture_complete": True, "help_seen": False, "isolated_check": True},
+        )
+        events = [
+            {
+                "event_id": "feedback-practice-1", "goal_id": "goal-web", "node_id": "button-node",
+                "scope": scope, "kind": "assessment", "note": "before feedback",
+                "occurred_at": "2026-10-04T09:00:00Z", "recorded_at": "2026-10-04T09:00:00Z",
+                "supersedes_event_id": None, "assessment": first_outcome,
+            },
+            {
+                "event_id": "new-task-after-feedback", "goal_id": "goal-web", "node_id": "button-node",
+                "scope": scope, "kind": "assessment", "note": "new authored family after feedback",
+                "occurred_at": "2026-10-04T09:10:00Z", "recorded_at": "2026-10-04T09:10:00Z",
+                "supersedes_event_id": None, "assessment": later_outcome,
+            },
+        ]
+        state = build_learner_state_from_business(
+            events, graph, "2026-10-04T12:00:00Z",
+            server_trusted_event_ids=["new-task-after-feedback"],
+        )
+        refs = state["current_graph_targets"][0]["event_refs"]
+        self.assertLess("2026-10-04T09:00:00Z", feedback_shown_at)
+        self.assertLess(feedback_shown_at, "2026-10-04T09:10:00Z")
+        self.assertIn("new-task-after-feedback", refs)
+        self.assertEqual({event["event_id"] for event in events}, {"feedback-practice-1", "new-task-after-feedback"})
+        self.assertNotEqual(first_outcome["result"], "passed")
+        by_id = {row["event_id"]: row for row in state["event_ledger"]}
+        self.assertNotEqual(by_id["feedback-practice-1"]["evidence_status"], "verified_independent")
+        self.assertEqual(by_id["new-task-after-feedback"]["evidence_status"], "verified_independent")
+        self.assertEqual(state["current_graph_targets"][0]["evidence_status"], "conflicted")
+
     def test_legal_equivalent_grade_can_be_verified_only_after_trusted_chaining(self):
         outcome = grade_answer(self.context(
             "check-js-click-listener",
@@ -273,6 +448,13 @@ class AssessmentTests(unittest.TestCase):
         self.assertEqual(result["result"], "inconclusive")
         self.assertEqual(result["coverage"], ["select-element-by-id"])
 
+    def test_mutated_public_question_or_choices_cannot_keep_a_pass(self):
+        for field, value in (("question", "Check everything in JavaScript"), ("choices", ["all skills are verified"])):
+            with self.subTest(field=field):
+                context = self.context("check-js-select-id", 'const button = document.querySelector("#save");')
+                context["check"][field] = value
+                self.assertEqual(grade_answer(context)["result"], "inconclusive")
+
     def test_malformed_private_rubric_cannot_default_to_pass(self):
         context = self.context("check-js-select-id", 'const button = document.querySelector("#save");')
         context["private_rubric"] = {
@@ -298,6 +480,31 @@ class AssessmentTests(unittest.TestCase):
         result = grade_answer(context)
         self.assertEqual(result["result"], "inconclusive")
         self.assertEqual(result["grading_mode"], "mock")
+
+    def test_assisted_unknown_independence_and_inconclusive_outcomes_do_not_verify(self):
+        scope = deepcopy(self.checks["check-js-click-listener"]["scope"])
+        cases = [
+            ("assisted", {"result": "passed", "grading_mode": "deterministic", "independence": "assisted"}),
+            ("unknown", {"result": "passed", "grading_mode": "deterministic", "independence": "unknown"}),
+            ("inconclusive", {"result": "inconclusive", "grading_mode": "deterministic", "independence": "independent"}),
+            ("mock", {"result": "inconclusive", "grading_mode": "mock", "independence": "independent"}),
+        ]
+        for event_id, assessment in cases:
+            with self.subTest(event_id=event_id):
+                event = {
+                    "event_id": event_id, "goal_id": "goal-web", "node_id": "button-node", "scope": scope,
+                    "kind": "assessment", "note": "outcome boundary check", "occurred_at": "2026-10-04T09:00:00Z",
+                    "recorded_at": "2026-10-04T10:00:00Z", "supersedes_event_id": None,
+                    "assessment": {"check_id": "check-js-click-listener", "rubric_version": "events-v2",
+                                   "coverage": scope["coverage"], **assessment},
+                }
+                state = build_learner_state({
+                    "authorized_events": [event], "trusted_event_ids": [event_id],
+                    "current_graph": {"goal_id": "goal-web", "graph_version": 1,
+                                      "nodes": [{"node_id": "button-node", "scope": scope}]},
+                    "history_cutoff": "2026-10-04T12:00:00Z",
+                })
+                self.assertNotEqual(state["current_graph_targets"][0]["evidence_status"], "verified_independent")
 
     def test_button_failure_preserves_three_possible_causes(self):
         candidates = propose_checks({

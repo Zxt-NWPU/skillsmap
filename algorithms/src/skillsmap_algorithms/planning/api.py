@@ -357,6 +357,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             blocked.append({"target_node_id": target_id, "reason_codes": ["target_node_missing"], "missing_prerequisites": []})
 
     raw_actions: list[dict[str, Any]] = []
+    diagnostic_rejections: list[dict[str, Any]] = []
     catalog = context.get("action_catalog") if isinstance(context.get("action_catalog"), Mapping) else {}
     catalog = dict(catalog)
     for study in _as_list(context.get("study_actions")):
@@ -388,7 +389,13 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "required_for_target": True,
             "alternative_group_ids": group_ids,
             "estimated_minutes": details.get("estimated_minutes"),
+            "system_calls": details.get("system_calls", 0),
+            "estimated_new_nodes": details.get("estimated_new_nodes", 0),
             "resource_ids": resource_ids,
+            "goal_relevance": details.get("goal_relevance", 1.0),
+            "evidence_gap": details.get("evidence_gap", 1.0),
+            "scope_overshoot": details.get("scope_overshoot", 0.0),
+            "checkability": details.get("checkability", 0.0),
         }
         raw_actions.append(action)
 
@@ -411,8 +418,14 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "reason": _text(study.get("reason")) or "Use the supplied learning action for an unsatisfied prerequisite.",
             "candidate_ref": deepcopy(study),
             "estimated_minutes": study.get("estimated_minutes"),
+            "system_calls": study.get("system_calls", 0),
+            "estimated_new_nodes": study.get("estimated_new_nodes", 0),
             "resource_ids": _as_list(study.get("resource_ids")) or _resource_ids_for_node(context, node_id),
             "required_for_target": True,
+            "goal_relevance": study.get("goal_relevance", 1.0),
+            "evidence_gap": study.get("evidence_gap", 1.0),
+            "scope_overshoot": study.get("scope_overshoot", 0.0),
+            "checkability": study.get("checkability", 0.0),
         })
         generated_action_ids.add(action_id)
 
@@ -425,10 +438,15 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             continue
         candidate_id = _text(candidate.get("candidate_id"))
         node_id, ambiguous_mapping = _diagnostic_node_id(candidate, context, nodes)
-        if not candidate_id or candidate_id in declined:
+        if not candidate_id:
+            diagnostic_rejections.append({"candidate_id": None, "reason_code": "diagnostic_candidate_id_missing"})
+            continue
+        if candidate_id in declined:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "user_declined_diagnostic"})
             continue
         related_goals = [str(value) for value in _as_list(candidate.get("related_goal_ids"))]
         if related_goals and active_goal_id and active_goal_id not in related_goals:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_goal_mismatch"})
             continue
         if ambiguous_mapping or node_id is None:
             warnings.append(f"diagnostic_candidate_scope_needs_mapping:{candidate_id}")
@@ -444,7 +462,15 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                 "estimated_minutes": candidate.get("estimated_minutes", burden.get("minutes")),
             })
             continue
-        if node_id not in nodes or (node_id not in unmet and node_id not in targets) or _is_excluded(nodes[node_id], excluded):
+        if node_id not in nodes:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_node_missing", "node_id": node_id})
+            continue
+        if node_id not in unmet and node_id not in targets:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_not_actionable_for_current_state", "node_id": node_id})
+            continue
+        excluded_term = _is_excluded(nodes[node_id], excluded)
+        if excluded_term:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "goal_boundary_conflict", "node_id": node_id, "excluded_topic": excluded_term})
             continue
         burden = candidate.get("expected_burden") if isinstance(candidate.get("expected_burden"), Mapping) else {}
         action = {
@@ -457,6 +483,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "candidate_ref": deepcopy(candidate),
             "estimated_minutes": candidate.get("estimated_minutes", burden.get("minutes")),
             "system_calls": candidate.get("system_calls", 0),
+            "estimated_new_nodes": candidate.get("estimated_new_nodes", 0),
             "goal_relevance": candidate.get("goal_relevance", 1.0),
             "checkability": candidate.get("checkability", 1.0),
             "required_for_target": True,
@@ -577,6 +604,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             continue
         parent = nodes[parent_id]
         if _is_excluded(parent, excluded):
+            expansion_rejections.append({"action_id": _candidate_id(candidate, f"expand:{parent_id}"), "reason_code": "goal_boundary_conflict"})
             continue
         suggestion = {
             "action_id": _candidate_id(candidate, f"expand:{parent_id}"),
@@ -592,7 +620,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
         raw_actions.append({**suggestion, "target_node_id": parent_id, "goal_relevance": candidate.get("goal_relevance", 0.5), "evidence_gap": candidate.get("evidence_gap", 0.0), "scope_overshoot": candidate.get("scope_overshoot", 0.0), "estimated_minutes": candidate.get("estimated_minutes")})
 
     eligible: list[dict[str, Any]] = []
-    rejected: list[dict[str, Any]] = list(expansion_rejections)
+    rejected: list[dict[str, Any]] = list(expansion_rejections) + diagnostic_rejections
     for action in raw_actions:
         if action.get("kind") != "expand" and action.get("target_node_id"):
             node = nodes.get(str(action["target_node_id"]))

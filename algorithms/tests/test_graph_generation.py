@@ -1,4 +1,6 @@
 import copy
+import io
+import json
 import unittest
 
 from packages.contracts.api.validation import validate
@@ -7,6 +9,10 @@ from skillsmap_algorithms.graph_generation.api import (
     CandidateUnavailable,
     METHOD_VERSION,
     generate_candidate,
+)
+from skillsmap_algorithms.graph_generation.provider import (
+    ModelProviderConfig,
+    OpenAICompatibleJSONProvider,
 )
 
 
@@ -187,6 +193,39 @@ class GraphGenerationTests(unittest.TestCase):
         self.assertEqual(candidate["validation"]["semantic"], "pending")
         self.assertEqual(candidate["content_status"], "mock")
 
+    def test_review_marked_simulated_cannot_promote_a_non_mock_candidate(self):
+        class LiveLikeProvider(FixtureProvider):
+            is_test_fixture = False
+
+            def generate(self, request):
+                result = super().generate(request)
+                result["is_test_fixture"] = False
+                return result
+
+        raw = LiveLikeProvider().generate({"goal": request()["goal"]})
+        reviewed = [
+            {
+                "claim_id": "node:" + item["node_id"], "status": "supported",
+                "source_ids": ["fixture-source"], "basis": "synthetic review only",
+                "reviewed_by": "test-reviewer", "review_kind": "simulated",
+            }
+            for item in raw["nodes"]
+        ] + [
+            {
+                "claim_id": "edge:" + item["edge_id"], "status": "supported",
+                "source_ids": ["fixture-source"], "basis": "synthetic review only",
+                "reviewed_by": "test-reviewer", "review_kind": "simulated",
+            }
+            for item in raw["edges"]
+        ]
+        candidate = generate_candidate(
+            request(), provider=LiveLikeProvider(), materials=materials(),
+            reviewed_claims=reviewed,
+        )
+        self.assertEqual(candidate["content_status"], "source_missing")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertTrue(any("模拟审核" in issue for issue in candidate["validation"]["issues"]))
+
     def test_provider_sees_explicit_goal_boundary_graph_and_materials_only(self):
         class CapturingProvider(FixtureProvider):
             def generate(self, value):
@@ -210,6 +249,136 @@ class GraphGenerationTests(unittest.TestCase):
 
         with self.assertRaises(CandidateUnavailable):
             generate_candidate(request(), provider=InventedSourceProvider(), materials=materials())
+
+    def test_real_provider_protocol_candidate_is_validated_and_remains_pending(self):
+        source = materials()[0]["source_ref"]
+        raw = {
+            "nodes": [
+                node("n-goal-real", request()["goal"]["spec"]["title"], "goal", ["报名网页"]),
+                node("n-form-real", "成员信息与提交校验", "topic", ["成员信息", "提交校验"]),
+            ],
+            "edges": [
+                edge("e-goal-form-real", "n-goal-real", "n-form-real", "composition", "required")
+            ],
+            "sources": [source],
+            "claim_checks": [{
+                "claim_id": "edge:e-goal-form-real",
+                "status": "supported",
+                "source_ids": [source["source_id"]],
+                "basis": "模型自评不得视为独立复核",
+            }],
+            "reason": "使用调用方提供的资料提出组成关系。",
+            "warnings": [],
+        }
+
+        class Response(io.BytesIO):
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                self.close()
+
+        envelope = json.dumps({
+            "choices": [{"message": {"content": json.dumps(raw, ensure_ascii=False)}}]
+        }).encode("utf-8")
+        provider = OpenAICompatibleJSONProvider(
+            ModelProviderConfig(
+                endpoint="https://model.example/v1/chat/completions",
+                model="test-model",
+                api_key="test-only-secret",
+                max_retries=0,
+                call_budget=1,
+            ),
+            opener=lambda *_args, **_kwargs: Response(envelope),
+        )
+        candidate = generate_candidate(request(), provider=provider, materials=materials())
+        validate(candidate, "PatchCandidate")
+        self.assertEqual(candidate["validation"]["structural"], "passed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["content_status"], "source_missing")
+        self.assertEqual(provider.calls_used, 1)
+
+    def test_provider_unknown_fields_unknown_references_and_empty_result_are_rejected(self):
+        class UnknownNodeField(FixtureProvider):
+            def generate(self, value):
+                raw = super().generate(value)
+                raw["nodes"][0]["confidence"] = 0.99
+                return raw
+
+        class UnknownEvidenceRef(FixtureProvider):
+            def generate(self, value):
+                raw = super().generate(value)
+                raw["edges"][0]["evidence_refs"] = ["not-provided"]
+                raw["sources"] = []
+                return raw
+
+        class EmptyProvider:
+            method_version = "empty-provider-v1"
+            def generate(self, _value):
+                return {"nodes": [], "edges": [], "sources": []}
+
+        for provider in (UnknownNodeField(), EmptyProvider()):
+            with self.subTest(provider=type(provider).__name__):
+                with self.assertRaises(CandidateUnavailable):
+                    generate_candidate(request(), provider=provider, materials=materials())
+
+        failed = generate_candidate(
+            request(), provider=UnknownEvidenceRef(), materials=materials()
+        )
+        self.assertEqual(failed["validation"]["structural"], "failed")
+
+    def test_private_materials_never_cross_provider_boundary(self):
+        with self.assertRaises(CandidateUnavailable):
+            generate_candidate(
+                request(),
+                provider=FixtureProvider(),
+                materials=[{
+                    "source_ref": {
+                        **materials()[0]["source_ref"],
+                        "source_kind": "private_wiki",
+                    },
+                    "text": "private user wiki",
+                }],
+            )
+
+    def test_invalid_model_json_is_rejected_and_transport_timeout_degrades_safely(self):
+        class Response(io.BytesIO):
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                self.close()
+
+        malformed = Response(json.dumps({
+            "choices": [{"message": {"content": "{bad json"}}]
+        }).encode("utf-8"))
+        invalid_provider = OpenAICompatibleJSONProvider(
+            ModelProviderConfig(
+                endpoint="https://model.example/v1/chat/completions",
+                model="test-model",
+                api_key="test-only-secret",
+                max_retries=0,
+                call_budget=1,
+            ),
+            opener=lambda *_args, **_kwargs: malformed,
+        )
+        with self.assertRaises(CandidateUnavailable):
+            generate_candidate(request(), provider=invalid_provider, materials=materials())
+
+        timeout_provider = OpenAICompatibleJSONProvider(
+            ModelProviderConfig(
+                endpoint="https://model.example/v1/chat/completions",
+                model="test-model",
+                api_key="test-only-secret",
+                max_retries=0,
+                call_budget=1,
+            ),
+            opener=lambda *_args, **_kwargs: (_ for _ in ()).throw(TimeoutError()),
+        )
+        fallback = generate_candidate(request(), provider=timeout_provider, materials=materials())
+        self.assertEqual(fallback["content_status"], "source_missing")
+        self.assertEqual(fallback["validation"]["semantic"], "pending")
+        self.assertEqual([item["op"] for item in fallback["operations"]], ["add_node"])
 
 
 if __name__ == "__main__":

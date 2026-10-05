@@ -8,13 +8,20 @@ only when the caller supplies explicit controlled mappings.
 from __future__ import annotations
 
 from collections import defaultdict
+from copy import deepcopy
 from datetime import datetime, timezone
 import json
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 
 _DEPTH_RANK = {"basic": 0, "application": 1, "deep": 2}
 _ASSESSMENT_RESULTS = {"passed", "failed", "inconclusive"}
+_LEARNER_EVENT_FIELDS = {
+    "event_id", "goal_id", "node_id", "scope", "kind", "note", "occurred_at",
+    "recorded_at", "supersedes_event_id", "assessment",
+}
+_SCOPE_FIELDS = {"capability_id", "coverage", "depth", "context"}
+_ASSESSMENT_FIELDS = {"check_id", "rubric_version", "result", "grading_mode", "independence", "coverage"}
 
 
 def _parse_time(value: Any, field: str) -> datetime:
@@ -44,6 +51,163 @@ def _canonical_json(value: Mapping[str, Any]) -> str:
 
 def _as_mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
+
+
+def adapt_business_learner_context(
+    authorized_learner_events: list[Mapping[str, Any]],
+    current_skill_graph: Mapping[str, Any],
+    history_cutoff: str | Mapping[str, Any],
+    *,
+    server_trusted_event_ids: Iterable[str] = (),
+    server_trusted_event_order: Mapping[str, int] | None = None,
+    server_scope_map: Mapping[str, Any] | None = None,
+    existing_state: Mapping[str, Any] | None = None,
+    soft_bkt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Adapt schema-shaped, already-authorized business data to the local ledger.
+
+    The three `server_*` arguments are explicit trusted sidecars. Nothing in a
+    LearnerEvent, Check, AnswerRequest, graph node, or browser payload is used
+    to create them. Unknown public event fields are discarded and trusted IDs
+    or ordering are never read from an event body.
+    """
+    if not isinstance(authorized_learner_events, list):
+        raise ValueError("authorized_learner_events must be a list")
+    if not isinstance(current_skill_graph, Mapping):
+        raise ValueError("current_skill_graph must be a mapping")
+    raw_nodes = current_skill_graph.get("nodes")
+    if not isinstance(raw_nodes, list):
+        raise ValueError("current_skill_graph.nodes must be a list")
+
+    safe_events: list[dict[str, Any]] = []
+    required_event_fields = _LEARNER_EVENT_FIELDS
+    for index, raw_event in enumerate(authorized_learner_events):
+        if not isinstance(raw_event, Mapping):
+            raise ValueError(f"authorized_learner_events[{index}] must be an object")
+        missing = required_event_fields.difference(raw_event)
+        if missing:
+            raise ValueError(f"authorized_learner_events[{index}] missing fields: {sorted(missing)}")
+        event = {key: deepcopy(raw_event[key]) for key in _LEARNER_EVENT_FIELDS}
+        if (
+            not isinstance(event.get("event_id"), str) or not event["event_id"].strip()
+            or not isinstance(event.get("goal_id"), str) or not event["goal_id"].strip()
+            or not isinstance(event.get("note"), str) or not event["note"].strip()
+            or event.get("node_id") is not None and not isinstance(event.get("node_id"), str)
+        ):
+            raise ValueError(f"authorized_learner_events[{index}] has invalid identity or note fields")
+        if not isinstance(event.get("scope"), Mapping):
+            raise ValueError(f"authorized_learner_events[{index}].scope must be an object")
+        raw_scope = event["scope"]
+        if (
+            raw_scope.get("capability_id") is not None and not isinstance(raw_scope.get("capability_id"), str)
+            or
+            not isinstance(raw_scope.get("coverage"), list)
+            or not raw_scope["coverage"]
+            or any(not isinstance(item, str) or not item.strip() for item in raw_scope["coverage"])
+            or not isinstance(raw_scope.get("depth"), str)
+            or raw_scope["depth"] not in {*_DEPTH_RANK, "unspecified"}
+            or not isinstance(raw_scope.get("context"), str)
+            or not raw_scope["context"].strip()
+        ):
+            raise ValueError(f"authorized_learner_events[{index}].scope is not contract-shaped")
+        if event.get("kind") not in {"self_report", "assessment"}:
+            raise ValueError(f"authorized_learner_events[{index}].kind is not a formal LearnerEvent kind")
+        if event.get("kind") == "self_report" and event.get("assessment") is not None:
+            raise ValueError(f"authorized_learner_events[{index}].assessment must be null for self_report")
+        if event.get("kind") == "assessment" and not isinstance(event.get("assessment"), Mapping):
+            raise ValueError(f"authorized_learner_events[{index}].assessment must be an AssessmentOutcome")
+        event["scope"] = {key: deepcopy(event["scope"].get(key)) for key in _SCOPE_FIELDS}
+        assessment = event.get("assessment")
+        if isinstance(assessment, Mapping):
+            missing_assessment = _ASSESSMENT_FIELDS.difference(assessment)
+            if missing_assessment:
+                raise ValueError(
+                    f"authorized_learner_events[{index}].assessment missing fields: {sorted(missing_assessment)}"
+                )
+            if (
+                not isinstance(assessment.get("check_id"), str)
+                or not assessment["check_id"].strip()
+                or not isinstance(assessment.get("rubric_version"), str)
+                or not assessment["rubric_version"].strip()
+                or assessment.get("result") not in _ASSESSMENT_RESULTS
+                or assessment.get("grading_mode") not in {"mock", "deterministic", "model_reviewed"}
+                or assessment.get("independence") not in {"unknown", "assisted", "independent"}
+                or not isinstance(assessment.get("coverage"), list)
+                or not assessment["coverage"]
+                or any(not isinstance(item, str) or not item.strip() for item in assessment["coverage"])
+            ):
+                raise ValueError(f"authorized_learner_events[{index}].assessment is not contract-shaped")
+            event["assessment"] = {key: deepcopy(assessment.get(key)) for key in _ASSESSMENT_FIELDS}
+        elif event.get("kind") == "assessment":
+            raise ValueError(f"authorized_learner_events[{index}].assessment must be an AssessmentOutcome")
+        elif assessment is not None:
+            raise ValueError(f"authorized_learner_events[{index}].assessment must be null for self_report")
+        safe_events.append(event)
+
+    graph = deepcopy(dict(current_skill_graph))
+    graph["version"] = current_skill_graph.get("graph_version", current_skill_graph.get("version"))
+    goal_id = current_skill_graph.get("goal_id")
+    graph["nodes"] = []
+    for index, raw_node in enumerate(raw_nodes):
+        if not isinstance(raw_node, Mapping):
+            raise ValueError(f"current_skill_graph.nodes[{index}] must be an object")
+        node = deepcopy(dict(raw_node))
+        node["goal_id"] = node.get("goal_id", goal_id)
+        scope = node.get("scope")
+        if isinstance(scope, Mapping):
+            node["scope"] = {key: deepcopy(scope.get(key)) for key in _SCOPE_FIELDS}
+        graph["nodes"].append(node)
+
+    trusted_ids = sorted({item for item in server_trusted_event_ids if isinstance(item, str) and item})
+    trusted_order: dict[str, int] = {}
+    if isinstance(server_trusted_event_order, Mapping):
+        trusted_order = {
+            event_id: order
+            for event_id, order in server_trusted_event_order.items()
+            if isinstance(event_id, str)
+            and isinstance(order, int)
+            and not isinstance(order, bool)
+            and order >= 0
+        }
+
+    result: dict[str, Any] = {
+        "authorized_events": safe_events,
+        "current_graph": graph,
+        "history_cutoff": deepcopy(history_cutoff),
+        "trusted_event_ids": trusted_ids,
+        "trusted_event_order": trusted_order,
+        "scope_map": deepcopy(dict(server_scope_map)) if isinstance(server_scope_map, Mapping) else {},
+    }
+    if isinstance(existing_state, Mapping):
+        result["existing_state"] = deepcopy(dict(existing_state))
+    if isinstance(soft_bkt, Mapping):
+        result["soft_bkt"] = deepcopy(dict(soft_bkt))
+    return result
+
+
+def build_learner_state_from_business(
+    authorized_learner_events: list[Mapping[str, Any]],
+    current_skill_graph: Mapping[str, Any],
+    history_cutoff: str | Mapping[str, Any],
+    *,
+    server_trusted_event_ids: Iterable[str] = (),
+    server_trusted_event_order: Mapping[str, int] | None = None,
+    server_scope_map: Mapping[str, Any] | None = None,
+    existing_state: Mapping[str, Any] | None = None,
+    soft_bkt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run the internal state suggestion through the business input adapter."""
+    context = adapt_business_learner_context(
+        authorized_learner_events,
+        current_skill_graph,
+        history_cutoff,
+        server_trusted_event_ids=server_trusted_event_ids,
+        server_trusted_event_order=server_trusted_event_order,
+        server_scope_map=server_scope_map,
+        existing_state=existing_state,
+        soft_bkt=soft_bkt,
+    )
+    return build_learner_state(context)
 
 
 def _resolve_alias(value: str | None, aliases: Mapping[str, Any]) -> str | None:
@@ -112,7 +276,11 @@ def _scope_covers(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, 
     if depth_from == "unspecified" or depth_to == "unspecified":
         if depth_from != depth_to:
             return False
-    elif depth_from not in _DEPTH_RANK or depth_to not in _DEPTH_RANK or _DEPTH_RANK[depth_from] < _DEPTH_RANK[depth_to]:
+    elif (
+        not isinstance(depth_from, str) or not isinstance(depth_to, str)
+        or depth_from not in _DEPTH_RANK or depth_to not in _DEPTH_RANK
+        or _DEPTH_RANK[depth_from] < _DEPTH_RANK[depth_to]
+    ):
         return False
 
     coverage_aliases = _as_mapping(scope_map.get("coverage_aliases"))
@@ -139,6 +307,56 @@ def _self_report_matches_exact_scope(evidence_scope: Mapping[str, Any], target_s
     evidence = _scope_signature(evidence_scope, evidence_identity, scope_map)
     target = _scope_signature(target_scope, target_identity, scope_map)
     return evidence == target
+
+
+def _effective_evidence_scope(event: Mapping[str, Any], scope_map: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Limit assessment reuse to checked coverage without rewriting history.
+
+    An authorized event's scope is a boundary, not evidence that every token
+    within it was assessed. Both successful and unsuccessful checks use the
+    overlap with the outcome's actual coverage. Only server-owned controlled
+    aliases/containment establish that overlap; missing metadata fails closed.
+    """
+    declared = dict(_as_mapping(event.get("scope")))
+    if event.get("kind") != "assessment":
+        return declared, []
+
+    event_id = event.get("event_id")
+    assessment = _as_mapping(event.get("assessment"))
+    checked_tokens = assessment.get("coverage")
+    declared_tokens = declared.get("coverage")
+
+    def valid_tokens(value: Any) -> bool:
+        return isinstance(value, list) and bool(value) and all(
+            isinstance(item, str) and bool(item.strip()) for item in value
+        )
+
+    invalid = []
+    if not valid_tokens(checked_tokens):
+        invalid.append(f"assessment_coverage_missing_or_invalid:{event_id}")
+    if not valid_tokens(declared_tokens):
+        invalid.append(f"assessment_scope_coverage_missing_or_invalid:{event_id}")
+    if not isinstance(declared.get("depth"), str) or declared["depth"] not in {*_DEPTH_RANK, "unspecified"}:
+        invalid.append(f"assessment_scope_depth_invalid:{event_id}")
+    if invalid:
+        return {**declared, "coverage": []}, invalid
+
+    aliases = _as_mapping(scope_map.get("coverage_aliases"))
+    contains = _as_mapping(scope_map.get("coverage_contains"))
+    declared_coverage = _coverage_closure(declared_tokens, aliases, contains)
+    checked_coverage = _coverage_closure(checked_tokens, aliases, contains)
+    overlap = declared_coverage.intersection(checked_coverage)
+    warnings = []
+    if checked_coverage.difference(declared_coverage):
+        warnings.append(f"assessment_coverage_outside_declared_scope:{event_id}")
+    if overlap != declared_coverage:
+        warnings.append(f"assessment_scope_limited_to_checked_coverage:{event_id}")
+    if not overlap:
+        warnings.append(f"assessment_scope_no_checked_overlap:{event_id}")
+    # Retain the declared controlled tokens when they are wholly checked;
+    # otherwise only the shared canonical tokens may influence state.
+    coverage = declared_tokens if overlap and overlap == declared_coverage else sorted(overlap)
+    return {**declared, "coverage": list(coverage)}, warnings
 
 
 def _event_kind(event: Mapping[str, Any]) -> str:
@@ -346,10 +564,13 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
     effective_events = [event for event in events if event["event_id"] not in superseded_ids]
 
     event_records: list[dict[str, Any]] = []
+    effective_scopes: dict[str, dict[str, Any]] = {}
     grouped: dict[tuple[str, tuple[str, ...], str], list[dict[str, Any]]] = defaultdict(list)
     unmapped: list[str] = []
     for event in events:
-        scope = _as_mapping(event.get("scope"))
+        scope, scope_warnings = _effective_evidence_scope(event, scope_map)
+        effective_scopes[event["event_id"]] = scope
+        warnings.extend(scope_warnings)
         capability_id = _scope_identity(scope, event.get("node_id"), scope_map)
         if capability_id is None:
             unmapped.append(event["event_id"])
@@ -357,6 +578,8 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         if not signature[1]:
             warnings.append(f"event_without_mappable_coverage:{event['event_id']}")
         status = _status_for_event(event, trusted_ids)
+        if event.get("kind") == "assessment" and not signature[1]:
+            status = "assessment_coverage_unavailable"
         record = {
             "event_id": event["event_id"],
             "goal_id": event.get("goal_id"),
@@ -421,7 +644,7 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         target_scope = _as_mapping(node.get("scope"))
         matching: list[dict[str, Any]] = []
         for event in effective_events:
-            evidence_scope = _as_mapping(event.get("scope"))
+            evidence_scope = effective_scopes[event["event_id"]]
             if event.get("kind") == "self_report":
                 scope_match = _self_report_matches_exact_scope(
                     evidence_scope, target_scope, scope_map, event.get("node_id"), node_id
