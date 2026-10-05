@@ -2118,7 +2118,8 @@
             "mock",
             "member_b_offline",
             "member_b_model",
-            "not_configured"
+            "not_configured",
+            "member_b_live"
           ]
         }
       }
@@ -2173,10 +2174,365 @@
             "mock",
             "member_b_offline",
             "member_b_model",
-            "not_configured"
+            "not_configured",
+            "member_b_live"
           ]
         }
       }
+    },
+    "AIStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "text_ready": {
+          "type": "boolean"
+        },
+        "vision_ready": {
+          "type": "boolean"
+        },
+        "search_ready": {
+          "type": "boolean"
+        },
+        "text_model": {
+          "const": "glm-4.7-flash"
+        },
+        "vision_model": {
+          "const": "glm-4.6v-flash"
+        },
+        "search_depth": {
+          "const": "basic"
+        }
+      },
+      "required": [
+        "enabled",
+        "text_ready",
+        "vision_ready",
+        "search_ready",
+        "text_model",
+        "vision_model",
+        "search_depth"
+      ]
+    },
+    "AIChatHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 3000,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ]
+    },
+    "AIChatImage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "data_url": {
+          "type": "string",
+          "maxLength": 2800000,
+          "minLength": 1,
+          "pattern": "^data:image/(png|jpeg|webp);base64,"
+        }
+      },
+      "required": [
+        "name",
+        "data_url"
+      ]
+    },
+    "AIChatContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "type": "string",
+          "maxLength": 300,
+          "minLength": 0
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 0
+        }
+      },
+      "required": [
+        "topic",
+        "description"
+      ]
+    },
+    "AIChatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string",
+          "maxLength": 6000,
+          "minLength": 0
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AIChatHistory"
+          },
+          "maxItems": 10
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AIChatImage"
+          },
+          "maxItems": 1
+        },
+        "use_search": {
+          "type": "boolean"
+        },
+        "search_query": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 600,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "explanation_preference": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 0
+        },
+        "goal_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "node_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AIChatContext"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "history",
+        "images",
+        "use_search",
+        "search_query",
+        "explanation_preference",
+        "goal_id",
+        "node_id",
+        "context"
+      ]
+    },
+    "AIChatSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "reachable",
+            "unreachable"
+          ]
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "pattern": "^S[1-5]$"
+        }
+      },
+      "required": [
+        "source_id",
+        "url",
+        "title",
+        "verification_status",
+        "checked_at",
+        "citation_id"
+      ]
+    },
+    "AIChatUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "search_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "search_credits": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "model_calls",
+        "search_calls",
+        "search_credits"
+      ]
+    },
+    "AIChatResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "type": "string",
+          "maxLength": 30000,
+          "minLength": 1
+        },
+        "model": {
+          "const": "glm-4.7-flash"
+        },
+        "vision_model": {
+          "anyOf": [
+            {
+              "const": "glm-4.6v-flash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AIChatSource"
+          },
+          "maxItems": 5
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "maxItems": 10
+        },
+        "usage": {
+          "$ref": "#/$defs/AIChatUsage"
+        },
+        "search_depth": {
+          "anyOf": [
+            {
+              "const": "basic"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "answer",
+        "model",
+        "vision_model",
+        "sources",
+        "warnings",
+        "usage",
+        "search_depth"
+      ]
     }
   }
 }

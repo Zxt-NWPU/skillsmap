@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure, new_id, failure_handler
 from skillsmap.core.contracts import validate
@@ -41,12 +42,14 @@ from skillsmap.services.graph_service import (
 )
 from skillsmap.services.jobs import worker_loop, job_payload
 from skillsmap.integrations.algorithm_adapter import create_adapter
+from skillsmap.integrations.ai_provider import AIRuntime
+from skillsmap.services.ai_service import AIService
 
 
-async def body(request, definition):
+async def body(request, definition, max_bytes=262144):
     try:
         raw = await request.body()
-        if len(raw) > 262144:
+        if len(raw) > max_bytes:
             raise ValueError()
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             raise ValueError()
@@ -78,7 +81,7 @@ def create_app(settings=None):
     db = Database(settings.database_url)
     service = BusinessService(settings)
     if settings.algorithm_mode != "not_configured":
-        create_adapter(settings.algorithm_mode, enable_mock=settings.enable_mock)
+        create_adapter(settings.algorithm_mode, enable_mock=settings.enable_mock, settings=settings)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -99,6 +102,7 @@ def create_app(settings=None):
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db = db
     app.state.settings = settings
+    app.state.ai = AIService(AIRuntime(settings))
     app.add_exception_handler(ApiFailure, failure_handler)
 
     @app.exception_handler(RequestValidationError)
@@ -176,6 +180,40 @@ def create_app(settings=None):
 
     def user(s, request, write=False):
         return current_session(s, request, settings, write).user_id
+
+    @app.get("/api/v1/ai/status")
+    def ai_status():
+        result = app.state.ai.runtime.status()
+        validate(result, "AIStatus")
+        return result
+
+    @app.post("/api/v1/ai/chat")
+    async def ai_chat(request: Request):
+        # Guests use an issued session too. Account context is loaded only
+        # from the authorized database snapshot; no owner ID is accepted.
+        with db.transaction() as s:
+            session = current_session(s, request, settings, True, False)
+            owner = session.user_id
+        value = await body(request, "AIChatRequest", max_bytes=3_000_000)
+        context = value["context"] or {}
+        if value["goal_id"] is not None:
+            if owner is None:
+                raise ApiFailure("UNAUTHENTICATED", "账号学习上下文需要登录", 401)
+            with db.transaction() as s:
+                goal = owned_goal(s, owner, value["goal_id"])
+                context = dict(topic=goal.spec["title"], goal=goal.spec)
+                if value["node_id"] is not None:
+                    graph = current_graph(s, goal)
+                    node = next((n for n in (graph or {}).get("nodes", []) if n["node_id"] == value["node_id"]), None)
+                    if node is None:
+                        raise ApiFailure("NOT_FOUND", "找不到当前目标中的节点", 404)
+                    context["node"] = node
+                    context["topic"] = node["title"]
+        elif value["node_id"] is not None:
+            raise ApiFailure("VALIDATION_FAILED", "账号节点必须同时指定所属目标")
+        result = await run_in_threadpool(app.state.ai.reply, value, context)
+        validate(result, "AIChatResponse")
+        return result
 
     async def mutate(request, definition, operation, action, status=200):
         value = await body(request, definition)

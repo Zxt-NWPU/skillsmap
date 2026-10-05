@@ -54,7 +54,9 @@ def run_once(db, adapter=None, settings=None):
         if not job:
             return False
         job.status = "running"
-        job.lease_until = now + 30
+        # A live job may spend 20s searching and up to 60s on GLM. Keep its
+        # lease beyond that bounded request window to avoid duplicate calls.
+        job.lease_until = now + (180 if job.payload.get("algorithm_mode") == "member_b_live" else 30)
         job.lease_token = claim
         id = job.id
         payload = job.payload
@@ -63,8 +65,8 @@ def run_once(db, adapter=None, settings=None):
     try:
         # Mode is captured when queued; changing configuration cannot relabel old jobs.
         mode = payload.get("algorithm_mode", "mock")
-        selected = adapter or create_adapter(mode, enable_mock=settings.enable_mock)
-        if mode == "member_b_model":
+        selected = adapter or create_adapter(mode, enable_mock=settings.enable_mock, settings=settings)
+        if mode in ("member_b_model", "member_b_live"):
             renewal = Thread(target=renew_lease, args=(db, id, claim, renewal_stop), daemon=True)
             renewal.start()
         candidate = selected.propose(payload)
@@ -118,6 +120,14 @@ def run_once(db, adapter=None, settings=None):
                     "shape_valid_drafts": wrapped.successful_drafts,
                     "json_schema": bool(provider.response_schemas),
                     "prompt_versions": provider.prompt_versions,
+                }}
+            if mode == "member_b_live" and getattr(selected, "generation_provider", None):
+                wrapped = selected.generation_provider
+                job.payload = {**job.payload, "model_execution": {
+                    "model": "glm-4.7-flash", "calls_used": wrapped.provider.calls_used,
+                    "shape_valid_drafts": wrapped.successful_drafts,
+                    "json_schema": False, "search_depth": "basic",
+                    "last_error": wrapped.provider.last_error,
                 }}
     except Exception as error:
         failure = (

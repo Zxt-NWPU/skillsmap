@@ -11,12 +11,27 @@ import {
   Send,
   Sparkles,
   Columns2,
+  ImagePlus,
+  X,
+  Globe,
 } from "lucide-react";
+import type { AIChatImage } from "../../../../../packages/contracts/api/contracts";
+import type { AssistantMessage } from "./use-ai-chat";
+import "./assistant.css";
 type Props = {
   title: string;
   style: string;
   setStyle: (value: string) => void;
-  messages: { role: "user" | "assistant"; text: string }[];
+  messages: AssistantMessage[];
+  mode: "live" | "mock" | "unavailable";
+  error: string;
+  image: AIChatImage | null;
+  onAttach: (file: File) => Promise<void>;
+  onClearImage: () => void;
+  visionReady: boolean;
+  searchReady: boolean;
+  useSearch: boolean;
+  onSearch: (value: boolean) => void;
   message: string;
   setMessage: (value: string) => void;
   busy: boolean;
@@ -121,7 +136,13 @@ export default function AgentPane(p: Props) {
         <div>
           <Sparkles size={17} />
           <strong>SkillsMap Agent</strong>
-          <span>模拟对话</span>
+          <span>
+            {p.mode === "live"
+              ? "AI 对话"
+              : p.mode === "mock"
+                ? "模拟对话"
+                : "AI 待配置"}
+          </span>
         </div>
         <div>
           <button
@@ -139,7 +160,13 @@ export default function AgentPane(p: Props) {
       <div className="agent-context">
         <span>当前讨论</span>
         <strong>{p.title}</strong>
-        <small>未接入真实模型</small>
+        <small>
+          {p.mode === "live"
+            ? "结合当前问题与学习上下文"
+            : p.mode === "mock"
+              ? "未接入真实模型"
+              : "请先配置后端 AI 服务"}
+        </small>
       </div>
       <details className="agent-preferences">
         <summary>讲解方式 · {p.style}</summary>
@@ -189,8 +216,49 @@ export default function AgentPane(p: Props) {
         ) : (
           p.messages.map((m, i) => (
             <article className={`chat-bubble ${m.role}`} key={i}>
-              <span>{m.role === "assistant" ? "SkillsMap · 模拟" : "你"}</span>
+              <span>
+                {m.role === "assistant"
+                  ? m.mock
+                    ? "SkillsMap · 模拟"
+                    : "SkillsMap"
+                  : "你"}
+              </span>
+              {m.imageName && (
+                <small className="assistant-image-name">
+                  图片 · {m.imageName}
+                </small>
+              )}
               <p>{m.text}</p>
+              {m.result && (
+                <>
+                  {m.result.sources.length > 0 && (
+                    <div
+                      className="assistant-sources"
+                      aria-label="本次搜索资料来源"
+                    >
+                      <strong>资料来源 · 搜索摘要</strong>
+                      {m.result.sources.map((source) => (
+                        <a
+                          key={source.citation_id}
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>
+                            [{source.citation_id}] {source.title}
+                          </span>
+                          <ArrowUpRight size={14} />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  {m.result.warnings.map((warning) => (
+                    <small className="assistant-warning" key={warning}>
+                      {warning}
+                    </small>
+                  ))}
+                </>
+              )}
             </article>
           ))
         )}
@@ -210,6 +278,59 @@ export default function AgentPane(p: Props) {
           p.onSend();
         }}
       >
+        {p.error && (
+          <div className="assistant-error" role="alert">
+            {p.error}
+          </div>
+        )}
+        {p.image && (
+          <div className="assistant-attachment">
+            <img src={p.image.data_url} alt="待发送的学习图片" />
+            <span>{p.image.name}</span>
+            <button
+              type="button"
+              aria-label="移除图片"
+              onClick={p.onClearImage}
+              disabled={p.busy}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        {p.mode === "live" && (
+          <div className="assistant-tools">
+            <label
+              className="assistant-upload"
+              aria-disabled={!p.visionReady || p.busy}
+            >
+              <ImagePlus size={15} />
+              添加图片
+              <input
+                type="file"
+                aria-label="上传学习图片"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={!p.visionReady || p.busy}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) void p.onAttach(file);
+                }}
+              />
+            </label>
+            <label className="assistant-search">
+              <input
+                type="checkbox"
+                aria-label="联网查资料"
+                checked={p.useSearch}
+                disabled={!p.searchReady || p.busy}
+                onChange={(e) => p.onSearch(e.target.checked)}
+              />
+              <Globe size={15} />
+              联网查资料
+            </label>
+            {!p.searchReady && <small>搜索服务待配置</small>}
+          </div>
+        )}
         <textarea
           ref={input}
           aria-label="向 AI 提问"
@@ -223,7 +344,7 @@ export default function AgentPane(p: Props) {
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault();
-              if (!p.busy && p.message.trim()) p.onSend();
+              if (!p.busy && (p.message.trim() || p.image)) p.onSend();
             }
           }}
         />
@@ -232,7 +353,11 @@ export default function AgentPane(p: Props) {
           <button
             className="primary"
             aria-label="发送问题"
-            disabled={p.busy || !p.message.trim()}
+            disabled={
+              p.busy ||
+              p.mode === "unavailable" ||
+              (!p.message.trim() && !p.image)
+            }
           >
             <Send size={16} />
           </button>

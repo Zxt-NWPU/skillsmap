@@ -1,4 +1,5 @@
 import AgentPane from "../features/tutor/AgentPane";
+import useAIChat from "../features/tutor/use-ai-chat";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -90,7 +91,6 @@ import {
   saveWorkspace,
 } from "../shared/lib/workspace-storage";
 import {
-  explain,
   generateGoal,
   proposeExpansion,
   type MockScenario,
@@ -174,11 +174,15 @@ export default function App() {
   }, [tab]);
   const [navExpanded, setNavExpanded] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<
-    { role: "user" | "assistant"; text: string }[]
-  >([]);
   const [style, setStyle] = useState("用直觉和类比");
+  const assistant = useAIChat({
+    open: chatOpen,
+    cloud,
+    owner: account.session?.user?.user_id ?? "",
+    goalId: goal.id,
+    selected,
+    style,
+  });
   const [resourceType, setResourceType] = useState("全部");
   const [resourceInfo, setResourceInfo] = useState(false);
   const [answer, setAnswer] = useState<number | null>(null);
@@ -222,7 +226,6 @@ export default function App() {
     setSelectedId(goal.skills[4]?.id ?? goal.skills[0]?.id);
     setArrivals({});
     setProposal(null);
-    setMessages([]);
     setChatOpen(false);
     setShowDetails(false);
     setQuery("");
@@ -244,7 +247,6 @@ export default function App() {
     setViewDirty(false);
     setLayout(view?.layout ?? "map");
     setSelectedId(view?.focused_node_id ?? goal.skills[0]?.id);
-    setMessages([]);
     setChatOpen(false);
     setRightOpen(false);
     // Restoration is explicit; ordinary event/patch refreshes preserve the user's viewport.
@@ -738,23 +740,6 @@ export default function App() {
       setJob("");
     }
   };
-  const send = async () => {
-    if (!message.trim() || busy) return;
-    if (cloud) {
-      notify("账号答疑服务尚未接入。可切换本地演示体验模拟对话。");
-      return;
-    }
-    const text = message.trim();
-    setMessage("");
-    setMessages((m) => [...m, { role: "user", text }]);
-    setJob("正在组织模拟讲解…");
-    try {
-      const result = await explain(selected, text, style);
-      setMessages((m) => [...m, { role: "assistant", text: result }]);
-    } finally {
-      setJob("");
-    }
-  };
   const addManual = () => {
     if (cloud) {
       if (!selected.id || busy || !manual.trim()) return;
@@ -1154,7 +1139,9 @@ export default function App() {
         <div className="prototype-indicator">
           {cloud
             ? `账号工作台 · ${algorithmLabel(account.session?.algorithm_mode)}`
-            : "本地原型 · 模拟 AI"}
+            : assistant.mode === "live"
+              ? "本地示例地图 · AI 答疑"
+              : "本地原型 · 模拟 AI"}
           {!cloud && !saved && (
             <span className="error">未保存，请导出备份</span>
           )}
@@ -1918,12 +1905,21 @@ export default function App() {
           title={selected.title}
           style={style}
           setStyle={setStyle}
-          messages={messages}
-          message={message}
-          setMessage={setMessage}
-          busy={busy}
+          messages={assistant.messages}
+          message={assistant.message}
+          setMessage={assistant.setMessage}
+          busy={busy || assistant.busy}
+          mode={assistant.mode}
+          error={assistant.error}
+          image={assistant.image}
+          onAttach={assistant.attach}
+          onClearImage={assistant.clearImage}
+          visionReady={assistant.status.vision_ready}
+          searchReady={assistant.status.search_ready}
+          useSearch={assistant.useSearch}
+          onSearch={assistant.setUseSearch}
           onSend={() => {
-            void send();
+            void assistant.send();
           }}
           onClose={() => setChatOpen(false)}
           width={agentSplit.width}

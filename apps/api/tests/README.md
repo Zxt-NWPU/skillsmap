@@ -9,3 +9,5 @@
 根目录执行 `python -m unittest discover -s apps/api/tests -v`。HTTP、任务队列及事务验收位于 `tests/integration`，需要独立 PostgreSQL 测试数据库。
 
 `test_model_runtime.py` 验证显式模型工厂、独立预算、资料配置、形状纠错、解码 schema 投影与完整验证、续租 token/status。全部为合成/模拟传输，不发网络请求。
+
+`test_ai_integration.py` 验证 GLM 固定路由、Tavily basic 参数、搜索预算持久化、异常脱敏、图片限制、引用与 JSON 预算；一次性 SQLite HTTP 验证 Origin/CSRF、账号上下文及答疑不写学习记录。外部传输均模拟，不使用真实密钥。

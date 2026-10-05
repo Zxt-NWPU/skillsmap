@@ -4,7 +4,7 @@
 
 目录与命名规则以 [项目结构与命名规范](../../docs/开发协作/项目结构与命名规范.md) 为准。
 
-现已实现 FastAPI / PostgreSQL 业务服务：账号、会话、目标、图版本、学习事件、候选确认与否决、回退、独立视图版本、数据库任务队列。算法支持 mock、member_b_offline 和显式 member_b_model；模型与可选材料文件由服务器配置，尚无自动搜索或独立复核服务。见 [模型说明](../../docs/部署运维/模型接入与本地测试.md)。待复核候选保存为提案，可预览/否决，不能接受为正式图。
+现已实现 FastAPI / PostgreSQL 业务服务：账号、会话、目标、图版本、学习事件、候选确认与否决、回退、独立视图版本、数据库任务队列。算法支持 mock、member_b_offline 和显式 member_b_model；模型与可选材料文件由服务器配置，新增 member_b_live 的固定 GLM 图文答疑/图生成及 Tavily basic 搜索；没有独立复核服务。见 [免费图文与搜索说明](../../docs/部署运维/免费多模态AI与基础搜索接入.md)及 [模型说明](../../docs/部署运维/模型接入与本地测试.md)。待复核候选保存为提案，可预览/否决，不能接受为正式图。
 
 启动与环境见[本地全栈运行](../../docs/部署运维/本地全栈运行.md)。首次必须执行 Alembic 迁移，服务不隐式建表。`src/skillsmap` 按 core/api/services/models/repositories/integrations 分层，数据库版本位于 migrations/versions。机读接口在 packages/contracts，OpenAPI 标注 implemented/planned；检查评分、澄清接口尚未实现。
 

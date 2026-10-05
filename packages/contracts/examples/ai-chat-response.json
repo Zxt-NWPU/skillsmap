@@ -1,0 +1,26 @@
+{
+  "answer": "合成回答：矩阵可以表示线性变换 [S1]。",
+  "model": "glm-4.7-flash",
+  "vision_model": null,
+  "sources": [
+    {
+      "citation_id": "S1",
+      "source_id": "tavily-synthetic",
+      "url": "https://example.com/reference",
+      "title": "合成资料",
+      "verification_status": "unverified",
+      "checked_at": null
+    }
+  ],
+  "warnings": [
+    "合成协议样例，不代表真实资料或模型输出。"
+  ],
+  "usage": {
+    "input_tokens": 12,
+    "output_tokens": 20,
+    "model_calls": 1,
+    "search_calls": 1,
+    "search_credits": 1
+  },
+  "search_depth": "basic"
+}

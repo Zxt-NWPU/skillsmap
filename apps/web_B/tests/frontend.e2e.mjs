@@ -90,6 +90,9 @@ try {
   const childEvidence = structuredClone((await state(page)).abilities['ability-prompt-detail-1']);
   await page.locator('.panel-tabs').getByRole('button', { name: '修改预览', exact: true }).click();
   await page.getByRole('button', { name: '退回上个版本', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '退回结构预览' })).toBeVisible();
+  assert.equal((await state(page)).history.length, 1, '预览阶段不得撤回地图');
+  await page.getByRole('button', { name: '确认退回结构', exact: true }).click();
   await expect.poll(async () => (await state(page)).history.length).toBe(0);
   snapshot = await state(page);
   assert.equal(snapshot.trees.find((tree) => tree.id === 'tree-ai').nodeIds.includes('ai-prompt-detail-1'), false);

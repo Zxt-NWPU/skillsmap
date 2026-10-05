@@ -1,0 +1,14 @@
+{
+  "message": "解释矩阵",
+  "history": [],
+  "images": [],
+  "use_search": true,
+  "search_query": null,
+  "explanation_preference": "直觉",
+  "goal_id": null,
+  "node_id": null,
+  "context": {
+    "topic": "矩阵",
+    "description": "基础"
+  }
+}

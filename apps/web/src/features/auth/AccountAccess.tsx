@@ -5,11 +5,13 @@ export type AccountState = ReturnType<typeof useAccountWorkspace>;
 export function algorithmLabel(mode?: string) {
   return mode === "mock"
     ? "模拟生成"
-    : mode === "member_b_offline"
-      ? "B 离线适配"
-      : mode === "member_b_model"
-        ? "模型生成 · 待复核"
-        : "算法未配置";
+    : mode === "member_b_live"
+      ? "AI 生成 · 待复核"
+      : mode === "member_b_offline"
+        ? "B 离线适配"
+        : mode === "member_b_model"
+          ? "模型生成 · 待复核"
+          : "算法未配置";
 }
 export default function AccountAccess({
   account: a,

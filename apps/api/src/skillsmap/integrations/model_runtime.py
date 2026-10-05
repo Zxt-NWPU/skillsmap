@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from skillsmap.core.config import ROOT
+from skillsmap.core.config import ROOT, local_environment
 from skillsmap.core.errors import ApiFailure
 from skillsmap.core.contracts import validate
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
@@ -120,11 +120,12 @@ def create_model_adapter():
     from skillsmap_algorithms.graph_generation.provider import ModelProviderError, provider_from_environment
 
     try:
-        provider = provider_from_environment()
+        env = local_environment()
+        provider = provider_from_environment(env)
         if provider is None:
             raise ValueError("Model is disabled")
         wrapped = ContractJSONProvider(provider)
-        path = os.getenv("SKILLSMAP_SOURCE_MATERIALS_FILE")
+        path = env.get("SKILLSMAP_SOURCE_MATERIALS_FILE")
         materials = []
         if path:
             file = Path(path)
@@ -136,8 +137,8 @@ def create_model_adapter():
             # Reuse B's source/privacy/schema validation; no URL fetch or user path input.
             from skillsmap_algorithms.graph_generation.api import _read_materials
             materials = _read_materials(materials)
-        if os.getenv("SKILLSMAP_MODEL_JSON_SCHEMA", "false") == "true":
-            provider = provider_from_environment(response_schemas={"generate": wrapped.generation_schema(materials)})
+        if env.get("SKILLSMAP_MODEL_JSON_SCHEMA", "false") == "true":
+            provider = provider_from_environment(env, response_schemas={"generate": wrapped.generation_schema(materials)})
             wrapped.provider = provider
             wrapped.method_version = provider.method_version
         return MemberBAlgorithmAdapter(generation_provider=wrapped, revision_provider=wrapped,

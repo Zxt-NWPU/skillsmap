@@ -395,7 +395,8 @@ function Workspace({ onClose }: { onClose: () => void }) {
   const algorithmLabel =
     session?.algorithm_mode === "member_b_offline"
       ? "基础算法 · 未接入模型"
-      : session?.algorithm_mode === "member_b_model"
+      : session?.algorithm_mode === "member_b_model" ||
+          session?.algorithm_mode === "member_b_live"
         ? "模型生成 · 待独立复核"
         : session?.algorithm_mode === "mock"
           ? "演示算法"
