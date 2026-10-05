@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure, new_id, failure_handler
 from skillsmap.core.contracts import validate
@@ -30,6 +31,7 @@ from skillsmap.models.entities import (
     LearnerEvent,
     View,
     Job,
+    GoalConversation,
 )
 from skillsmap.repositories.database import Database, owned_goal
 from skillsmap.services.business import BusinessService
@@ -41,6 +43,8 @@ from skillsmap.services.graph_service import (
 )
 from skillsmap.services.jobs import worker_loop, job_payload
 from skillsmap.integrations.algorithm_adapter import create_adapter
+from skillsmap.services.goal_conversations import GoalConversationService, owned_conversation
+from skillsmap.services.graph_service import replay_idempotent
 
 
 async def body(request, definition):
@@ -77,6 +81,7 @@ def create_app(settings=None):
     settings = settings or Settings.environment()
     db = Database(settings.database_url)
     service = BusinessService(settings)
+    conversations = GoalConversationService(settings)
     if settings.algorithm_mode != "not_configured":
         create_adapter(settings.algorithm_mode, enable_mock=settings.enable_mock)
 
@@ -190,6 +195,50 @@ def create_app(settings=None):
                 lambda: action(s, owner, value),
             )
             return JSONResponse(result, status_code=status)
+
+    @app.get("/api/v1/goal-conversations")
+    def conversation_list(request: Request):
+        with db.transaction() as s:
+            return [r.data for r in s.scalars(select(GoalConversation).where(
+                GoalConversation.owner_id == user(s, request), GoalConversation.status == "draft"
+            ).order_by(GoalConversation.updated_at.desc()).limit(50)).all()]
+
+    @app.get("/api/v1/goal-conversations/{conversation_id}")
+    def conversation_get(conversation_id: str, request: Request):
+        with db.transaction() as s:
+            return owned_conversation(s, user(s, request), conversation_id).data
+
+    async def conversation_turn(request, definition, conversation_id=None):
+        value = await body(request, definition)
+        operation = "POST /goal-conversations" + (f"/{conversation_id}/turns" if conversation_id else "")
+        key = request.headers.get("idempotency-key")
+        with db.transaction() as s:
+            owner = user(s, request, True)
+            # Replay completed requests before repeating inference; never send another owner's draft.
+            replay = replay_idempotent(s, owner, operation, key, value)
+            if replay is not None:
+                return replay
+            snapshot = conversations.prepare(s, owner, value, conversation_id)
+        output = await run_in_threadpool(conversations.clarify, snapshot)
+        with db.transaction() as s:
+            current_owner = user(s, request, True)
+            if current_owner != owner:
+                raise ApiFailure("UNAUTHENTICATED", "请重新登录", 401)
+            return idempotent(s, owner, operation, key, value,
+                lambda: conversations.save(s, owner, value, snapshot, output, conversation_id))
+
+    @app.post("/api/v1/goal-conversations")
+    async def conversation_start(request: Request):
+        return await conversation_turn(request, "GoalConversationStart")
+
+    @app.post("/api/v1/goal-conversations/{conversation_id}/turns")
+    async def conversation_continue(conversation_id: str, request: Request):
+        return await conversation_turn(request, "GoalConversationTurnRequest", conversation_id)
+
+    @app.post("/api/v1/goal-conversations/{conversation_id}/confirm")
+    async def conversation_confirm(conversation_id: str, request: Request):
+        return await mutate(request, "GoalConversationConfirm", f"POST /goal-conversations/{conversation_id}/confirm",
+            lambda s, u, b: conversations.confirm(s, u, conversation_id, b))
 
     @app.get("/api/v1/goals")
     def goals(request: Request):

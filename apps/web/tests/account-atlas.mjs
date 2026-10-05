@@ -59,24 +59,31 @@ try {
     .locator(".account-empty")
     .getByRole("button", { name: "创建学习目标", exact: true })
     .click();
-  await page.getByLabel("我想学习", { exact: true }).fill("账号天赋地图验收");
-  await page.getByLabel("希望把它用在什么地方？").fill("完成合成联调项目");
-  await button("继续").click();
-  await page.getByLabel("你现在会什么？").fill("有编程基础");
+  await page.getByLabel("学习目标", { exact: true }).fill("账号天赋地图验收");
+  await page.getByLabel("目标领域", { exact: true }).fill("跨领域");
+  await page.getByLabel("目标用途", { exact: true }).fill("完成合成联调项目");
+  await page.getByLabel("已有基础", { exact: true }).fill("有编程基础");
   await page
-    .getByLabel("学习边界与深度")
-    .fill("学习基础和核心概念，暂不深入部署");
+    .getByLabel("完成标准与边界备注", { exact: true })
+    .fill("验收为完成一个联调项目，暂不深入部署");
   await page
-    .getByLabel("本次包含的主题", { exact: true })
+    .getByLabel("包含的内容", { exact: true })
     .fill("基础概念、核心方法");
-  await page.getByLabel("本次暂不学习", { exact: true }).fill("复杂部署");
+  await page.getByLabel("暂不学习的内容", { exact: true }).fill("复杂部署");
+  await page.getByLabel("讲解偏好", { exact: true }).fill("举例说明");
   await page
-    .getByLabel("目标深度", { exact: true })
+    .getByLabel("希望达到的深度", { exact: true })
     .selectOption("application");
-  await button("保存账号目标").click();
-  await button("确认边界并生成候选").waitFor();
+  await page
+    .getByLabel("想学什么，或补充你的回答", { exact: true })
+    .fill("请核对这份学习目标");
+  await button("发送并保存").click();
+  await page.locator(".goal-conversation-review").waitFor();
+  await page.getByRole("checkbox").check();
+  await button("确认目标").click();
+  await button("生成候选地图").waitFor();
   assert.equal(await page.locator(".react-flow__node").count(), 0);
-  await button("确认边界并生成候选").click();
+  await button("生成候选地图").click();
   await page
     .getByRole("dialog", { name: "审阅账号候选", exact: true })
     .waitFor();

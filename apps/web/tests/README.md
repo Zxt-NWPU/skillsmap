@@ -21,3 +21,5 @@ v0.9.1：server-algorithm.mjs（verify:server-algorithm）4 组 UI 契约夹具�
 v0.10.1：`account-semantics.mjs` 在 Vite 5173 导入编译模块，5 组验证边条件、更正链、部分测评及 any/all/optional。`server-algorithm.mjs` 扩为 9 组，增加 UI 夹具中的模型模式、更正后节点/能力/审计历史；仍不调用真实模型。`journey.mjs` 节点定位按标题元素匹配，避免关系说明重复包含标题导致歧义。
 
 `theme-surfaces.mjs`（verify:theme-surfaces）检查四主题三页面说明、知识关系分组/卡片标题/说明/空状态、详情答疑入口、候选子行、自查答案/结果、导出、设置和账号表单的配色；关系卡片覆盖悬停及键盘焦点，检查焦点轮廓。补充打开知识关系和设置弹窗时切换四主题，业务数据不变；390px 手机检查关系卡片可读性、无横向溢出及点击导航不改写学习记录。共 7 组，关系截图含四主题桌面和粒子星系手机。文本对比度按实际 computed color 与逐层 alpha 背景计算，保持 4.5 下限；渐变、全屏背景与透明效果仍须人工检查，不能视作整站可访问性认证。账号请求全部拦截为匿名合成响应，没有真实账号写入。截图/采样存忽略的 artifacts。
+
+v0.11：`goal-conversation.mjs`（verify:goal-conversation）要求显式 `SKILLSMAP_GOAL_TEST_API` 指向已迁移、可丢弃的测试API；浏览器转发真实HTTP，创建合成账号，6组验证交流/恢复/同键重试/旧窗口冲突/确认锁/四主题与手机/模拟候选闭环。不伪造业务响应；数据库类型按健康检查记录。`account-atlas.mjs` 的创建流程同步改为目标交流与确认；其真实PostgreSQL运行仍需要正常测试环境。

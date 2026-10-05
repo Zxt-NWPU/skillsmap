@@ -364,3 +364,50 @@ export type Health = {
   storage: string;
   algorithm_mode: "mock" | "member_b_offline" | "member_b_model" | "not_configured";
 };
+
+export type GoalDraft = {
+  title?: string;
+  domain?: string;
+  purpose?: string;
+  current_level?: string;
+  boundary?: {
+  included_topics?: (string)[];
+  excluded_topics?: (string)[];
+  target_depth?: "basic" | "application" | "deep" | "unspecified";
+  notes?: string;
+};
+  explanation_preference?: string;
+};
+
+export type GoalConversationStart = {
+  message: string;
+  draft_spec: GoalDraft;
+};
+
+export type GoalConversationTurnRequest = {
+  base_conversation_version: number;
+  message: string;
+  draft_spec: GoalDraft;
+};
+
+export type GoalConversationConfirm = {
+  base_conversation_version: number;
+  spec: GoalInput;
+};
+
+export type GoalConversationTurn = {
+  message: string;
+  clarification: Clarification;
+  created_at: string;
+};
+
+export type GoalConversation = {
+  conversation_id: Id;
+  conversation_version: number;
+  status: "draft" | "confirmed";
+  draft_spec: GoalDraft;
+  turns: (GoalConversationTurn)[];
+  mode: "rules" | "model";
+  goal_id: (Id) | (null);
+  updated_at: string;
+};

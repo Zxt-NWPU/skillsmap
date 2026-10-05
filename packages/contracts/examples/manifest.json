@@ -48,5 +48,20 @@
     "file": "model-session.json",
     "definition": "AuthSession",
     "expected_valid": true
+  },
+  {
+    "file": "goal-conversation-start.json",
+    "definition": "GoalConversationStart",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-conversation-draft.json",
+    "definition": "GoalConversation",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-conversation-invalid-owner.json",
+    "definition": "GoalConversationStart",
+    "expected_valid": false
   }
 ]

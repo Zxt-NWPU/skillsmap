@@ -1,4 +1,5 @@
 import AgentPane from "../features/tutor/AgentPane";
+import GoalConversationDialog from "../features/goals/GoalConversationDialog";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -983,6 +984,11 @@ export default function App() {
           onTab={setTab}
           onGoal={switchGoal}
           onNew={() => {
+            if (cloud && !account.session?.user) {
+              setAccountOpen(true);
+              void account.open();
+              return;
+            }
             setNewStep(0);
             setInput({
               title: "",
@@ -1960,7 +1966,21 @@ export default function App() {
       {cloud && account.preview && (
         <AccountCandidate key={account.preview.patch_id} account={account} />
       )}
-      {(modal === "new" || modal === "edit") && (
+      {cloud && modal === "new" && account.session?.user && (
+        <GoalConversationDialog
+          onClose={() => setModal(null)}
+          onConfirmed={async (id) => {
+            const ok = await account.loadGoal(id);
+            if (ok) {
+              setModal(null);
+              setNewStep(0);
+              setTab("map");
+            }
+            return ok;
+          }}
+        />
+      )}
+      {((modal === "new" && !cloud) || modal === "edit") && (
         <Modal
           title={
             modal === "edit"

@@ -1,0 +1,133 @@
+/* Geometry belongs to this dialog; every surface/foreground follows theme tokens. */
+:root[data-theme] .app:has(.goal-conversation-dialog) > .theme-switcher {
+  visibility: hidden;
+  pointer-events: none;
+}
+:root[data-theme] .water-theme .modal.goal-conversation-dialog {
+  max-width: 1040px;
+}
+:root[data-theme] .water-theme .goal-conversation {
+  color: var(--theme-text);
+}
+.goal-conversation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.goal-conversation-drafts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+  max-height: 100px;
+  overflow: auto;
+}
+.goal-conversation-chat,
+.goal-conversation-editor {
+  min-width: 0;
+}
+.goal-conversation-editor fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.goal-conversation-editor .goal-field-wide {
+  grid-column: 1 / -1;
+}
+.goal-conversation h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--theme-heading);
+}
+.goal-conversation-editor > p,
+.goal-conversation-mode {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.goal-conversation-transcript {
+  max-height: 330px;
+  overflow: auto;
+  margin: 14px 0;
+  scrollbar-width: thin;
+}
+.goal-conversation-transcript > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.goal-conversation-message,
+.goal-conversation-reply,
+.goal-conversation-review {
+  background: var(--theme-input);
+  border: 1px solid var(--theme-stroke);
+  padding: 12px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.goal-conversation-message {
+  background: var(--theme-soft);
+  color: var(--theme-heading);
+}
+.goal-conversation-reply {
+  margin-bottom: 18px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.goal-conversation-reply ul {
+  padding-left: 18px;
+  margin: 0;
+}
+:root[data-theme] .water-theme .goal-conversation-warning {
+  color: var(--theme-warning, var(--theme-text));
+  font-size: 11px;
+}
+.goal-conversation-review {
+  margin-top: 20px;
+}
+.goal-conversation-review dl {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.goal-conversation-review dt {
+  color: var(--muted);
+}
+.goal-conversation-review dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.goal-conversation-review .toggle-label {
+  margin: 16px 0;
+}
+.goal-conversation-error {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--theme-stroke);
+  font-size: 13px;
+}
+.goal-conversation-confirmed {
+  padding: 24px 0;
+}
+@media (max-width: 760px) {
+  .goal-conversation-grid {
+    grid-template-columns: 1fr;
+  }
+  .goal-conversation-editor fieldset {
+    grid-template-columns: 1fr;
+  }
+  .goal-conversation-review dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .goal-conversation-review dd {
+    margin-bottom: 8px;
+  }
+}

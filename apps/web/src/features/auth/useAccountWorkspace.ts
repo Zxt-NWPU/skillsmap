@@ -323,6 +323,11 @@ export default function useAccountWorkspace() {
         setPreview(null);
         setNotice("账号数据已刷新");
       }),
+    loadGoal: (id: string) =>
+      run(async () => {
+        await load(id, true);
+        setNotice("目标已确认，可以生成候选地图");
+      }),
     selectGoal: (id: string) => {
       if (locked.current) return;
       selected.current = id;

@@ -21,3 +21,5 @@
 - [共用主工作台的账号数据接入](0010-account-atlas-workbench.md)。
 
 - [开发模型接入与证据展示修复](0011-model-provider-and-evidence-display.md)。
+
+- [目标澄清草稿独立持久化](0012-goal-conversations.md)。

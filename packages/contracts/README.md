@@ -1,6 +1,6 @@
 # 共享接口契约
 
-版本 v0.2.2，2026-10-05。账号与业务端点已有运行 API，OpenAPI 标注 implemented/planned。本次在 AuthSession/Health 的 algorithm_mode 增加 member_b_model（保留 member_b_offline），并同步示例、生成类型及调用方；保留 v0.2 schema 家族 URI，既有实体与请求字段不变。B 基础模块已接入业务候选流程，模型 provider 可显式配置，自动搜索及独立复核未配置，检查与澄清 HTTP 端点仍 planned。
+版本 v0.2.3，2026-10-06。新增 GoalDraft、GoalConversation 及开始/继续/确认请求，独立目标交流接口已实现；保留 v0.2 schema 家族 URI 和既有实体/请求字段。草稿可缺项，身份来自服务端，建议须显式确认才成为 GoalSpec。旧 `/goals/{goal_id}/clarifications` 单次预留及检查接口仍 planned。此前 v0.2.2 增加 member_b_model 状态；自动检索与独立复核仍未配置，pending 图候选不能接受。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
 - [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。

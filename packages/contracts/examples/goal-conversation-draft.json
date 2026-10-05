@@ -1,0 +1,29 @@
+{
+  "conversation_id": "conversation-synthetic",
+  "conversation_version": 1,
+  "status": "draft",
+  "draft_spec": {
+    "title": "学习摄影"
+  },
+  "turns": [
+    {
+      "message": "想学摄影，但不会拍摄",
+      "created_at": "2026-10-05T00:00:00Z",
+      "clarification": {
+        "questions": [
+          "这个目标属于什么领域或工作场景？",
+          "你想用这个目标完成什么具体事情？",
+          "你已经学过或能独立完成哪些相关内容？"
+        ],
+        "suggested_spec": null,
+        "ready_to_confirm": false,
+        "warnings": [
+          "合成示例，未知内容未补写。"
+        ]
+      }
+    }
+  ],
+  "mode": "rules",
+  "goal_id": null,
+  "updated_at": "2026-10-05T00:00:00Z"
+}

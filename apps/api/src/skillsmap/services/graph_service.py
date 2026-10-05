@@ -52,7 +52,7 @@ def check_base(goal, goal_version, graph_version):
         )
 
 
-def idempotent(session, owner, operation, key, body, action):
+def idempotency_identity(owner, operation, key, body):
     if not key or len(key) > 160:
         raise ApiFailure("VALIDATION_FAILED", "缺少有效的Idempotency-Key")
     token = hashlib.sha256(json.dumps([owner, operation, key]).encode()).hexdigest()
@@ -61,17 +61,28 @@ def idempotent(session, owner, operation, key, body, action):
             body, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode()
     ).hexdigest()
+    return token, request_hash
+
+
+def replay_idempotent(session, owner, operation, key, body):
+    token, request_hash = idempotency_identity(owner, operation, key, body)
+    record = session.get(Idempotency, token)
+    if record:
+        if record.request_hash != request_hash:
+            raise ApiFailure("IDEMPOTENCY_CONFLICT", "相同请求标识不能用于不同内容", 409)
+        return deepcopy(record.response)
+    return None
+
+
+def idempotent(session, owner, operation, key, body, action):
+    token, request_hash = idempotency_identity(owner, operation, key, body)
     if session.bind.dialect.name == "postgresql":
         session.execute(
             text("SELECT pg_advisory_xact_lock(:key)"), {"key": int(token[:15], 16)}
         )
-    record = session.get(Idempotency, token)
-    if record:
-        if record.request_hash != request_hash:
-            raise ApiFailure(
-                "IDEMPOTENCY_CONFLICT", "相同请求标识不能用于不同内容", 409
-            )
-        return deepcopy(record.response)
+    replay = replay_idempotent(session, owner, operation, key, body)
+    if replay is not None:
+        return replay
     result = action()
     session.add(
         Idempotency(
