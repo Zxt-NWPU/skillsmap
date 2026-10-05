@@ -61,57 +61,143 @@
 :root[data-theme="cosmos"] .atlas-domains button strong {
   color: var(--theme-text);
 }
-:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-orb {
+:root[data-theme="cosmos"][data-theme-base="game"] .skill-node {
+  --beacon-rgb: 111, 185, 255;
+}
+:root[data-theme="cosmos"][data-theme-base="game"] .skill-node.foundation {
+  --beacon-rgb: 102, 223, 255;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .skill-node:is(.goal, .application) {
+  --beacon-rgb: 174, 151, 255;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .node-orb {
   width: 43px;
   height: 43px;
   transform: none;
   border-radius: 50%;
-  background: #080d19df;
-  border: 1px solid #92b4ff50;
-  box-shadow: 0 0 18px #4e74ff21;
-  color: #b5d3ff;
+  background:
+    radial-gradient(
+      circle at 30% 22%,
+      rgba(var(--beacon-rgb), 0.32),
+      transparent 52%
+    ),
+    radial-gradient(circle at 70% 85%, #756bdb28, transparent 60%), #090e20eb;
+  border: 1px solid rgba(var(--beacon-rgb), 0.65);
+  box-shadow:
+    inset 0 1px 7px #e0edff22,
+    inset 0 -6px 14px #03071780,
+    0 0 0 3px rgba(var(--beacon-rgb), 0.045),
+    0 0 23px rgba(var(--beacon-rgb), 0.2);
+  color: rgb(var(--beacon-rgb));
+  isolation: isolate;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s,
+    background 0.25s,
+    color 0.25s;
 }
-:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .orb-halo {
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-halo {
   inset: -7px;
-  border: 1px solid #8294eb29;
+  border: 1px solid rgba(var(--beacon-rgb), 0.25);
   border-radius: 50%;
   transform: none;
-  box-shadow: none;
+  box-shadow: 0 0 12px rgba(var(--beacon-rgb), 0.07);
+  opacity: 0.85;
+  animation: cosmos-orbit 32s linear var(--float-delay, 0s) infinite;
 }
-:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-orb svg {
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-halo::before {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  top: 13%;
+  left: 13%;
+  border-radius: 50%;
+  background: #dfedff;
+  box-shadow: 0 0 6px 1px rgba(var(--beacon-rgb), 0.75);
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-shine {
+  display: block;
+  inset: 0;
+  background: radial-gradient(ellipse at 31% 17%, #e4eaff28, transparent 48%);
+  animation: none;
+  mix-blend-mode: screen;
+  z-index: -1;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .node-orb
+  > svg {
   width: 19px;
   height: 19px;
   transform: none;
+  filter: drop-shadow(0 0 4px rgba(var(--beacon-rgb), 0.5));
 }
-:root[data-theme="cosmos"]
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node:is(
+    .active,
+    :has(.skill-button:hover),
+    :has(.skill-button:focus-visible)
+  )
+  .node-orb {
+  color: #e5f3ff;
+  border-color: #c1eaff;
+  box-shadow:
+    inset 0 0 16px rgba(var(--beacon-rgb), 0.25),
+    0 0 0 4px rgba(var(--beacon-rgb), 0.1),
+    0 0 32px rgba(var(--beacon-rgb), 0.4);
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
   .water-theme.game-theme
   .skill-node.active
-  .node-orb {
-  border-color: #66dfff;
-  box-shadow: 0 0 28px #66dfff40;
+  .orb-halo {
+  inset: -10px;
+  border-color: rgba(var(--beacon-rgb), 0.65);
 }
-:root[data-theme="cosmos"] .water-theme.game-theme .skill-node.goal .node-orb {
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.goal
+  .node-orb {
   width: 67px;
   height: 67px;
-  border-color: #a28fff88;
-  background: #111529df;
+  background:
+    radial-gradient(circle at 35% 27%, #c4aaff40, transparent 55%),
+    radial-gradient(circle at 65% 80%, #537be838, transparent 65%), #100e27ed;
+  box-shadow:
+    inset 0 0 20px #a38dff30,
+    0 0 32px #8865ff33;
 }
-:root[data-theme="cosmos"]
+:root[data-theme="cosmos"][data-theme-base="game"]
   .water-theme.game-theme
   .skill-node.goal
   .node-orb
-  svg {
+  > svg {
   width: 30px;
   height: 30px;
 }
-:root[data-theme="cosmos"]
+:root[data-theme="cosmos"][data-theme-base="game"]
   .water-theme.game-theme
   .skill-node.detail
   .node-orb {
   width: 31px;
   height: 31px;
 }
-:root[data-theme="cosmos"]
+:root[data-theme="cosmos"][data-theme-base="game"]
   .water-theme.game-theme
   .skill-node
   :is(strong, small) {
@@ -119,16 +205,59 @@
     0 1px 12px #000,
     0 2px 5px #000;
 }
-:root[data-theme="cosmos"] .water-theme.game-theme .skill-node .node-state {
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  strong {
+  color: #dce8ff;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  small {
+  color: #a6b6d2;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .node-state {
   transform: none;
   right: -4px;
   bottom: -4px;
+  background: #102633;
+  color: #8bdfff;
+  border-color: #5fb4d4;
+  box-shadow: 0 0 8px #66dfff20;
 }
-:root[data-theme="cosmos"]
+:root[data-theme="cosmos"][data-theme-base="game"]
   .water-theme.game-theme
-  .skill-node
-  :is(.orb-shine, .detail-game-emblem) {
+  .skill-node.checked
+  .node-state {
+  background: #24203d;
+  color: #d3c4ff;
+  border-color: #a28fff;
+}
+:root[data-theme="cosmos"] .detail-game-emblem {
   display: none;
+}
+@keyframes cosmos-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="cosmos"][data-theme-base="game"]
+    .water-theme.game-theme
+    .skill-node
+    .orb-halo {
+    animation: none;
+  }
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme.reduced-motion
+  .skill-node
+  .orb-halo {
+  animation: none;
 }
 :root[data-theme="cosmos"] .theme-frame {
   opacity: 0.35;

@@ -10,7 +10,7 @@ export default function Backdrop({ reduced }: { reduced: boolean }) {
       <ParticleGalaxy
         zoom={1}
         focus={null}
-        center={{ x: 0.59, y: 0.49 }}
+        center={{ x: 0.5, y: 0.5 }}
         paused={reduced}
         reducedMotion={reduced}
         className="particle-galaxy"
