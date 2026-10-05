@@ -119,6 +119,38 @@ try {
     await page
       .getByRole("button", { name: "查看节点 Transformer", exact: true })
       .click();
+    await page.getByRole("button", { name: "知识关系", exact: true }).click();
+    await readable(page.locator(".relation-group h3"), "关系分组标题");
+    await readable(
+      page.locator(".relation-group button > span"),
+      "关系卡片标题",
+    );
+    await readable(
+      page.locator(".relation-group button small"),
+      "关系卡片说明",
+    );
+    await readable(page.locator(".detail-footer button"), "详情答疑入口");
+    if (await page.locator(".relation-group p").count())
+      await readable(page.locator(".relation-group p"), "关系空状态说明");
+    const relationCard = page.locator(".relation-group button").first();
+    await relationCard.hover();
+    await readable(relationCard.locator("span"), "关系卡片悬停标题");
+    await readable(relationCard.locator("small"), "关系卡片悬停说明");
+    await page.keyboard.press("Tab");
+    await relationCard.focus();
+    assert(await relationCard.evaluate((el) => el.matches(":focus-visible")));
+    assert.notEqual(
+      await relationCard.evaluate((el) => getComputedStyle(el).outlineStyle),
+      "none",
+      "关系卡片应有键盘焦点轮廓",
+    );
+    await readable(relationCard.locator("span"), "关系卡片焦点标题");
+    await readable(relationCard.locator("small"), "关系卡片焦点说明");
+    await page.screenshot({
+      path: out + `/screenshots/theme-surfaces-${id}-relations.png`,
+    });
+    assert.equal(await read(), before, "查看关系不得修改图和学习记录");
+    await page.getByRole("button", { name: "学习与资源", exact: true }).click();
     await page
       .getByRole("button", { name: "让 AI 细分这个节点", exact: true })
       .click();
@@ -173,9 +205,61 @@ try {
     );
     await page.getByRole("button", { name: "返回原型", exact: false }).click();
     results.push(
-      id + " 三页面、嵌套候选、自查、导出、设置、账号与原生选择框检查通过",
+      id +
+        " 三页面、知识关系卡片及悬停/焦点、嵌套候选、自查、导出、设置、账号与原生选择框检查通过",
     );
   }
+  await page
+    .getByRole("button", { name: "查看节点 Transformer", exact: true })
+    .click();
+  await page.getByRole("button", { name: "知识关系", exact: true }).click();
+  const relationSnapshot = await read();
+  for (const id of ["game", "water", "galaxy", "cosmos"]) {
+    await select(id);
+    await readable(
+      page.locator(".relation-group h3"),
+      "打开的关系标题跟随切换",
+    );
+    await readable(
+      page.locator(".relation-group button > span"),
+      "打开的关系卡片跟随切换",
+    );
+    await readable(
+      page.locator(".relation-group button small"),
+      "打开的关系说明跟随切换",
+    );
+    assert.equal(await read(), relationSnapshot);
+  }
+  results.push("打开的知识关系面板实时跟随四主题切换，业务数据不变");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await readable(
+    page.locator(".relation-group button > span"),
+    "手机关系卡片标题",
+  );
+  await readable(
+    page.locator(".relation-group button small"),
+    "手机关系卡片说明",
+  );
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({
+    path: out + "/screenshots/theme-surfaces-cosmos-relations-mobile.png",
+  });
+  const destination = await page
+    .locator(".relation-group button > span")
+    .first()
+    .evaluate((el) => el.firstChild.textContent.trim());
+  await page.locator(".relation-group button").first().click();
+  assert.equal(
+    await page.locator(".detail-panel h2").textContent(),
+    destination,
+  );
+  assert.equal(await read(), relationSnapshot);
+  results.push("手机知识关系无横向溢出，卡片可导航且不改写学习记录");
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await page.getByRole("button", { name: "学习者设置", exact: true }).click();
   for (const id of ["water", "galaxy", "cosmos", "game"]) {
     const before = await read();
