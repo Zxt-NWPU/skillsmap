@@ -284,7 +284,7 @@
   box-shadow: none;
 }
 :root[data-color-scheme="dark"] .water-theme .primary {
-  background: linear-gradient(135deg, var(--theme-soft), #6d70422b);
+  background: linear-gradient(135deg, var(--theme-soft), var(--theme-input));
   border: 1px solid var(--theme-stroke);
 }
 :root[data-color-scheme="dark"]

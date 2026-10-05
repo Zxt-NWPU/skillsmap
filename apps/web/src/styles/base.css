@@ -570,10 +570,10 @@ strong {
   font-size: 9px !important;
   bottom: 7px !important;
   right: 10px !important;
-  color: #345e48 !important;
+  color: var(--muted) !important;
 }
 .react-flow__attribution a {
-  color: #345e48 !important;
+  color: var(--muted) !important;
 }
 .react-flow__edge-path {
   filter: drop-shadow(0 0 3px #345e4915);
@@ -728,8 +728,8 @@ strong {
 .react-flow__minimap {
   width: 116px !important;
   height: 74px !important;
-  background: #eef5f1 !important;
-  border: 1px solid #e1eee7;
+  background: var(--theme-panel, var(--panel)) !important;
+  border: 1px solid var(--theme-stroke, var(--border));
   border-radius: 7px;
   bottom: 87px !important;
   right: 24px !important;

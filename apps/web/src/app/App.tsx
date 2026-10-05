@@ -1491,8 +1491,8 @@ export default function App() {
                   <MiniMap
                     nodeColor={(n) =>
                       (n.data.skill as Skill).kind === "application"
-                        ? "#9581c1"
-                        : "#508c91"
+                        ? themeDefinition.relations.application
+                        : themeDefinition.relations.prerequisite
                     }
                     maskColor={themeDefinition.minimapMask}
                     pannable

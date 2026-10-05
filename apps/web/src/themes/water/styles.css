@@ -633,12 +633,12 @@
   display: none;
 }
 .water-theme .react-flow__attribution {
-  color: #4b7351 !important;
+  color: var(--muted) !important;
   bottom: 4px !important;
   right: 18px !important;
 }
 .water-theme .react-flow__attribution a {
-  color: #4b7351 !important;
+  color: var(--muted) !important;
 }
 .water-theme .reopen-details {
   top: auto;

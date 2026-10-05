@@ -18,10 +18,14 @@ export default function LuminousEdge(props: EdgeProps) {
       />
       {props.data?.active && (
         <g className="path-glimmer" aria-hidden="true">
-          <circle r="6" fill="#ffffdf" opacity=".3">
+          <circle
+            r="6"
+            fill={props.style?.stroke ?? "var(--theme-accent)"}
+            opacity=".3"
+          >
             <animateMotion dur="3.8s" repeatCount="indefinite" path={path} />
           </circle>
-          <circle r="2.3" fill="#f8ffcf">
+          <circle r="2.3" fill="var(--theme-heading)">
             <animateMotion dur="3.8s" repeatCount="indefinite" path={path} />
           </circle>
         </g>

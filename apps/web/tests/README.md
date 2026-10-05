@@ -19,3 +19,5 @@ v0.9：refinements.mjs（verify:ui）6 组改为统一 atlas 的实际几何检�
 v0.9.1：server-algorithm.mjs（verify:server-algorithm）4 组 UI 契约夹具检查：B 模式提示、待复核不允许接受、警告确认不能绕过、刷新保持限制以及旧演示接受兼容。默认先构建并启动 npm run preview（4173）；可用 SKILLSMAP_WEB_TEST_URL 指向其他端口。通过拦截 HTTP 返回合成契约验证组件，实际 PostgreSQL 接入另见 tests/integration，不把夹具结果当真实后端或模型验收。
 
 v0.10.1：`account-semantics.mjs` 在 Vite 5173 导入编译模块，5 组验证边条件、更正链、部分测评及 any/all/optional。`server-algorithm.mjs` 扩为 9 组，增加 UI 夹具中的模型模式、更正后节点/能力/审计历史；仍不调用真实模型。`journey.mjs` 节点定位按标题元素匹配，避免关系说明重复包含标题导致歧义。
+
+`theme-surfaces.mjs`（verify:theme-surfaces）检查四主题三页面说明、候选子行、自查答案/结果、导出、设置和账号表单的配色；补充打开设置弹窗时切换主题，业务数据不变。文本对比度按实际 computed color 与逐层 alpha 背景计算，保持 4.5 下限；渐变、全屏背景与透明效果仍须人工检查，不能视作整站可访问性认证。账号请求全部拦截为匿名合成响应，没有真实账号写入。截图/采样存忽略的 artifacts。

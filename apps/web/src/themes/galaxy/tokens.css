@@ -12,6 +12,9 @@
   --theme-soft: #a596d828;
   --theme-stroke: #9b90cb50;
   --theme-input: #121b32e6;
+  --theme-positive: #8bddd0;
+  --theme-warning: #e5bd93;
+  --theme-danger: #f0abc5;
   color-scheme: dark;
   color: var(--theme-text);
   background: var(--bg);

@@ -5,3 +5,5 @@
 `atlas.css` 是四种主界面统一几何的唯一位置，按 data-theme-layout=atlas 与 atlas-layout 应用导航、目标、画布、详情和手机位置；颜色来自主题 token。公共皮肤按 data-theme-base 或 data-color-scheme 定义，专属配色/装饰放成员自己的目录。不加入学习业务状态或数据写入。
 
 `transition.css` 管理左向右主题遮罩、幕布降级、操作锁定层和固定选择器位置；行为在 ThemeProvider。`agent.css` 管理跨主题 AI 分屏、拖动柄、输入和手机全宽，使用公共 token 与 --agent-width，不写学习数据。
+
+`controls.css` 最后加载，管理四主题嵌套控件、弹窗候选行、导出/合并说明、自查反馈、原生选择框、状态提醒和高级账号输入。颜色从主题 token 读取；`--theme-positive`、`--theme-warning`、`--theme-danger` 提供可读的状态色，未定义时回退到主题强调色。浅绿定义 `--theme-control-text` 作为按钮文字色，避免强调色在半透明浅色按钮上的对比度不足。
