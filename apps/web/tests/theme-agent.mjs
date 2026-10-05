@@ -10,6 +10,11 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } }),
   errors = [],
   results = [];
+// This visual/mock regression must never consume locally configured provider credits.
+await page.route("**/api/v1/ai/status", (route) => route.fulfill({
+  json: {enabled:false,text_ready:false,vision_ready:false,search_ready:false,
+    text_model:"glm-4.7-flash",vision_model:"glm-4.6v-flash",search_depth:"basic"},
+}));
 page.on("pageerror", (e) => errors.push(e.message));
 const out = "../../artifacts/reports/web-prototype";
 await mkdir(out + "/screenshots", { recursive: true });

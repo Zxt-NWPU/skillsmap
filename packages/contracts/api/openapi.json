@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.3",
+    "version": "0.2.4",
     "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
   },
   "servers": [
@@ -2842,6 +2842,149 @@
           }
         },
         "x-implementation-status": "implemented"
+      }
+    },
+    "/ai/status": {
+      "get": {
+        "operationId": "get_ai_status",
+        "x-implementation-status": "implemented",
+        "description": "只返回服务是否配置及固定模型名，不返回密钥或配置值；不触发外部调用。",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AIStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/chat": {
+      "post": {
+        "operationId": "post_ai_chat",
+        "x-implementation-status": "implemented",
+        "x-idempotency-exempt": true,
+        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 严格 basic，每轮至多一次。",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 512,
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

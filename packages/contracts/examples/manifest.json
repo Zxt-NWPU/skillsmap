@@ -63,5 +63,20 @@
     "file": "goal-conversation-invalid-owner.json",
     "definition": "GoalConversationStart",
     "expected_valid": false
+  },
+  {
+    "file": "ai-chat-request.json",
+    "definition": "AIChatRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "ai-chat-response.json",
+    "definition": "AIChatResponse",
+    "expected_valid": true
+  },
+  {
+    "file": "invalid-ai-search-mode.json",
+    "definition": "AIChatRequest",
+    "expected_valid": false
   }
 ]

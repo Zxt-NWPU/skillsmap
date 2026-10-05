@@ -1,6 +1,6 @@
 # tests/integration
 
-`test_goal_conversation_api.py` 复用账号目标交流的10项HTTP用例，使用独立PostgreSQL测试schema并迁移至head；缺 `SKILLSMAP_TEST_DATABASE_URL` 时跳过，不计作通过。对应SQLite自包含检查在apps/api/tests。
+`test_goal_conversation_api.py` 复用账号目标交流的12项HTTP用例，使用独立PostgreSQL测试schema并迁移至head；缺 `SKILLSMAP_TEST_DATABASE_URL` 时跳过，不计作通过。对应SQLite自包含检查在apps/api/tests。
 
 账号、业务后端、算法和持久化的联调测试。
 

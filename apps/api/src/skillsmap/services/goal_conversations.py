@@ -1,10 +1,11 @@
 """User-owned drafts; algorithm inference never holds a database transaction."""
 from copy import deepcopy
+from dataclasses import replace
 import json
-import os
 from sqlalchemy import select
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure, new_id, timestamp
+from skillsmap.core.config import local_environment
 from skillsmap.models.entities import GoalConversation
 from skillsmap.services.business import BusinessService
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
@@ -53,7 +54,7 @@ class GoalConversationService:
         if self.settings.algorithm_mode == "member_b_model":
             from skillsmap_algorithms.graph_generation import provider as p
             # One bounded synchronous clarification call, independent of generation budgets.
-            env = dict(os.environ)
+            env = local_environment()
             try:
                 env[p.ENV_TIMEOUT] = str(min(float(env.get(p.ENV_TIMEOUT, "8")), 8))
                 env[p.ENV_RETRIES] = "0"
@@ -64,6 +65,13 @@ class GoalConversationService:
                 mode = "model"
             except (ValueError, p.ModelProviderError):
                 raise ApiFailure("JOB_FAILED", "目标澄清模型配置无效；草稿保留，请检查服务器配置", 503, True) from None
+        elif self.settings.algorithm_mode == "member_b_live":
+            from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider
+            runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 8)))
+            runtime._require(runtime.settings.glm_api_key, "目标澄清模型")
+            # Clarification uses one text call; it never invokes materials/search or graph repair.
+            adapter.clarification_provider = GLMGraphProvider(runtime)
+            mode = "model"
         result = adapter.clarify({"message": snapshot["message"], "spec": snapshot["draft"]})
         return {"mode": mode, "clarification": result}
 

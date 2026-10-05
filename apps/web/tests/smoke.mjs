@@ -14,6 +14,11 @@ const context = await browser.newContext({
   acceptDownloads: true,
 });
 const page = await context.newPage();
+// Mock workflow regression is independent of the developer's AI configuration.
+await page.route("**/api/v1/ai/status", (route) => route.fulfill({
+  json: {enabled:false,text_ready:false,vision_ready:false,search_ready:false,
+    text_model:"glm-4.7-flash",vision_model:"glm-4.6v-flash",search_depth:"basic"},
+}));
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const results = [];

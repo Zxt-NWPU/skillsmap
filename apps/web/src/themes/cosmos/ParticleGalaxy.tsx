@@ -34,6 +34,9 @@ interface ViewState {
   reducedMotion: boolean;
 }
 
+// Tilt the disc into the reference's roughly horizontal, oblique ellipse.
+const GALAXY_TILT = Math.PI / 3;
+
 const vertexShader = /* glsl */ `
   attribute float aSize;
   attribute float aRadius;
@@ -50,7 +53,7 @@ const vertexShader = /* glsl */ `
 
   void main() {
     vec3 p = position;
-    float angle = uTime * (0.004 + (1.0 - aRadius) * 0.009);
+    float angle = uTime * (0.004 + (1.0 - aRadius) * 0.009) * 1.68;
     float c = cos(angle);
     float s = sin(angle);
     p.xy = mat2(c, -s, s, c) * p.xy;
@@ -311,7 +314,7 @@ export function GalaxyCanvas({
     );
     camera.position.z = 20;
     const galaxy = new Group();
-    galaxy.rotation.set(0.29, -0.1, -0.22);
+    galaxy.rotation.set(GALAXY_TILT, -0.1, 0);
     galaxy.scale.setScalar(currentZoom);
     scene.add(galaxy);
 
@@ -386,14 +389,13 @@ export function GalaxyCanvas({
       fallbackContext.fillRect(0, 0, width, height);
       fallbackContext.save();
       fallbackContext.translate(centerX, centerY);
-      fallbackContext.rotate(-0.22);
       fallbackContext.globalCompositeOperation = "lighter";
       for (const particle of fallbackParticles) {
         fallbackContext.fillStyle = `rgba(${particle.color},${particle.alpha})`;
         fallbackContext.beginPath();
         fallbackContext.arc(
           particle.x * radius * 1.12,
-          particle.y * radius * 0.85,
+          particle.y * radius * 0.85 * Math.cos(GALAXY_TILT),
           particle.size,
           0,
           Math.PI * 2,
@@ -447,7 +449,7 @@ export function GalaxyCanvas({
         0,
       );
       galaxy.scale.setScalar(currentZoom);
-      galaxy.rotation.x = 0.29 + pointerY * 0.017;
+      galaxy.rotation.x = GALAXY_TILT + pointerY * 0.017;
       galaxy.rotation.y = -0.1 + pointerX * 0.017;
       galaxyMaterial.uniforms.uTime.value = elapsed;
       cloudMaterial.uniforms.uTime.value = elapsed;

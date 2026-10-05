@@ -1,0 +1,183 @@
+{
+  "meta": {
+    "name": "SkillsMap — A living skill universe",
+    "description": "Design DNA inferred from the BlueYard interactive galaxy video. Exact fonts, token values and rendering implementation cannot be recovered from video; the values below are explicit implementation estimates. Main apps/web is a functional reference only and is not a visual source.",
+    "source_references": [
+      { "url": "https://www.douyin.com/user/self?modal_id=7226996134596627771&showTab=record", "type": "observed_video", "time_seconds": 12, "observation": "Black negative space, a luminous blue-purple particle galaxy and restrained white navigation." },
+      { "url": "https://www.douyin.com/user/self?modal_id=7226996134596627771&showTab=record", "type": "observed_video", "time_seconds": 18, "observation": "Subtle pointer-led gravity and a dark-centered cursor disturbance, rather than an ordinary spotlight." },
+      { "url": "https://www.douyin.com/user/self?modal_id=7226996134596627771&showTab=record", "type": "observed_video", "time_seconds": 12, "observation": "Small section labels coexist with the immersive galaxy; labels do not become large boxed cards." },
+      { "url": "https://www.douyin.com/user/self?modal_id=7226996134596627771&showTab=record", "type": "observed_video", "time_seconds": 30, "observation": "Clicking a section draws the camera inward with a light rotational transition." },
+      { "url": "https://www.douyin.com/user/self?modal_id=7226996134596627771&showTab=record", "type": "observed_video", "time_seconds": 37, "observation": "The entered Biology section uses a purple particle atmosphere, a central double-helix topic and small contextual labels; a later text-led section at 54 seconds is more restrained." },
+      { "path": "C:/Users/Lenovo/AppData/Local/Temp/codex-clipboard-66ba4083-9ad3-4666-afbf-94ba9d78f461.png", "type": "functional_reference_only", "observation": "Requested detail functions, learning actions, resources and relationships. Its visual styling is not copied." }
+    ],
+    "created_at": "2026-10-04",
+    "measurement_status": "inferred: CSS token values and timings are implementation choices based on observed appearance, not measured source code"
+  },
+  "design_system": {
+    "color": {
+      "palette_type": "analogous",
+      "primary": { "hex": "#5678ff", "role": "inferred: quiet blue interaction emphasis" },
+      "secondary": { "hex": "#b1a0ff", "role": "inferred: violet application paths and entered-section atmosphere" },
+      "accent": { "hex": "#86dcff", "role": "inferred: learned skill illumination, focus and active paths" },
+      "neutral": { "scale": ["#eef3ff", "#d5deed", "#b0b8cb", "#91a0b6", "#344152", "#17283d", "#101727", "#09101b", "#030407"], "usage": "White topic names; slate supporting labels; nearly black full-bleed space; restrained transparent blue-white borders." },
+      "semantic": { "success": "#9ae4c6", "warning": "#f1c48c", "error": "#ff969f", "info": "#86dcff" },
+      "surface": { "background": "#030407", "card": "#09101bda", "elevated": "#101727" },
+      "contrast_strategy": "Light readable text on opaque-enough dark controls. The scene uses luminosity to distinguish dark unknown planets from cyan learned planets; text labels remain visible for every state."
+    },
+    "typography": {
+      "type_scale": {
+        "display": { "size": "35px", "weight": "350", "line_height": "1.5", "tracking": "-0.8px" },
+        "heading_1": { "size": "30px", "weight": "350", "line_height": "1.65", "tracking": "-0.8px" },
+        "heading_2": { "size": "28px", "weight": "350", "line_height": "1.45", "tracking": "-0.4px" },
+        "heading_3": { "size": "16px", "weight": "400", "line_height": "1.6", "tracking": "0px" },
+        "body": { "size": "13px", "weight": "400", "line_height": "1.95", "tracking": "0px" },
+        "body_small": { "size": "12px", "weight": "400", "line_height": "1.85", "tracking": "0px" },
+        "caption": { "size": "10px", "weight": "400", "line_height": "1.8", "tracking": "0.2px" },
+        "overline": { "size": "8px", "weight": "400", "line_height": "1.5", "tracking": "1.8px" }
+      },
+      "font_families": {
+        "heading": "Inter, Microsoft YaHei, PingFang SC, system-ui, sans-serif",
+        "body": "Inter, Microsoft YaHei, PingFang SC, system-ui, sans-serif",
+        "mono": "IBM Plex Mono, SFMono-Regular, Consolas, monospace"
+      },
+      "font_style_notes": "inferred: unobtrusive, light sans serif with local Chinese system fallbacks. No externally loaded font required; original source font cannot be identified reliably."
+    },
+    "spacing": { "base_unit": "4px", "scale": ["4px", "8px", "12px", "16px", "24px", "32px", "48px", "64px"], "content_density": "spacious scene; comfortable detail", "section_rhythm": "inferred: 24–32px between detail sections and wide unoccupied space around the galaxy" },
+    "layout": {
+      "grid_system": "Full-viewport immersive canvas with transparent top navigation, small corner HUD and progressive side-panel reveal.",
+      "max_content_width": "960px for route/history content; scene fills viewport",
+      "columns": "One dominant scene plus an optional detail column; AI panel can be resized independently.",
+      "gutter": "inferred: 40–48px desktop scene inset, 22px mobile inset, 26px detail padding",
+      "breakpoints": { "mobile": "700px", "tablet": "1000px", "compact_desktop": "1200px", "wide_desktop": "1600px" },
+      "alignment_tendency": "Asymmetric overview around a luminous galaxy; centered topic heading when entering a skill."
+    },
+    "shape": { "border_radius": { "small": "7px", "medium": "14px", "large": "22px", "pill": "999px" }, "border_usage": "Subtle 1px translucent blue-white edges on controls; no card grid across the galaxy.", "divider_style": "Fine low-opacity rules only between distinct information groups." },
+    "elevation": {
+      "shadow_style": "soft diffused",
+      "levels": { "low": "0 8px 24px #0003", "medium": "0 16px 56px #0006", "high": "0 32px 100px #0009" },
+      "depth_cues": "Planet limb shading, luminous learned halos, overlapping layers, restrained panel blur and star density."
+    },
+    "iconography": { "style": "Small open outline symbols, subordinate to planet volume and readable topic labels.", "stroke_weight": "1.1–1.5px inferred", "size_scale": ["13px", "16px", "20px", "28px", "35px"], "preferred_set": "Existing Lucide icons; no additional icon dependency." },
+    "motion": {
+      "easing": "cubic-bezier(.22, .68, .2, 1)",
+      "duration_scale": { "micro": "180ms", "normal": "360ms", "macro": "1100ms" },
+      "entrance_pattern": "inferred: slight orbit/camera turn and inward zoom on skill entry, followed by a soft panel reveal.",
+      "exit_pattern": "Smooth return to the same overview; dialogs fade with a short displacement.",
+      "philosophy": "Cinematic navigation with small functional feedback. Respect reduced motion, pointer type and explicit animation pause."
+    },
+    "components": {
+      "button_style": "Quiet text navigation and outlined translucent actions; no bright solid CTA blocking the scene.",
+      "input_style": "Dark translucent fields, fine cool edge, visible keyboard focus, readable local text.",
+      "card_style": "A single floating dark glass detail shell; resources use calm ruled lists rather than stacked heavy cards.",
+      "navigation_pattern": "Restrained persistent top navigation, compact overview controls and an explicit return-to-galaxy breadcrumb.",
+      "modal_style": "Dark frosted overlay with a softly illuminated blue-violet rounded dialog and visible focus.",
+      "list_style": "Open rows with circular marks, short labels and fine dividers. History distinguishes learning evidence from graph changes.",
+      "component_notes": "Functional affordances come from main web capabilities only. Layout and styling are independently derived from video; the supplied screenshot informs feature inventory, not appearance."
+    }
+  },
+  "design_style": {
+    "aesthetic": {
+      "mood": ["quiet", "cosmic", "curious", "immersive"],
+      "visual_metaphor": "A living universe where each skill is a planet, knowledge relationships are starlanes, and learning brings light.",
+      "era_influence": "Contemporary interactive WebGL editorial experiments, inferred from the observed reference.",
+      "genre": "Immersive navigable knowledge space",
+      "personality_traits": ["patient", "precise", "exploratory", "restrained"],
+      "adjectives": ["dark", "luminous", "spacious", "cinematic", "legible"]
+    },
+    "visual_language": {
+      "complexity": "Rich particle rendering, minimal interface ornament.",
+      "ornamentation": "Subtle orbital rings, thin light paths and restrained corner labels.",
+      "whitespace_usage": "Black negative space is a principal visual material, not unused dashboard space.",
+      "visual_weight_distribution": "Most visual energy belongs to the galaxy and learned planets; the HUD and navigation recede.",
+      "focal_strategy": "Progressive reveal from the galaxy to a selected skill and its practical learning actions.",
+      "contrast_level": "High contrast text with soft, low-density control outlines.",
+      "texture_usage": "Particle grain in space; subtle radial/cloud banding and limb shadows on planets."
+    },
+    "composition": {
+      "hierarchy_method": "Spatial isolation, planet scale and luminosity; typography supports rather than competes with the scene.",
+      "balance_type": "Asymmetric overview, radial skill neighborhood and a centered detail hero.",
+      "flow_direction": "Explore the star field, enter a planet, read local relationships, then act or return.",
+      "grouping_strategy": "Three graph relationships have separate line patterns; details group evidence, resources and actions.",
+      "negative_space_role": "Preserves scale, visual calm and room for the pointer gravity interaction."
+    },
+    "imagery": {
+      "photo_treatment": "No photographic hero imagery is present or needed.",
+      "illustration_style": "Procedural cosmic particles and volumetric-looking planets; source assets are not reproduced as raster illustrations.",
+      "graphic_elements": "Dark-to-lit spheres, orbital arcs, narrow starlanes and small sans-serif labels.",
+      "pattern_usage": "Sparse orbit hints and layered galaxy particles; no tiled page pattern.",
+      "image_shape": "Full-viewport canvas and circular skill worlds."
+    },
+    "interaction_feel": {
+      "feedback_style": "Local changes in light, fine active edges and short contextual notices.",
+      "hover_behavior": "Dark-centered gravity in the scene; planets gain a gentle limb highlight without turning into bright interface buttons.",
+      "transition_personality": "Smooth inward glide with a restrained orbit twist.",
+      "loading_style": "Keep controls and skill labels usable if WebGL is unavailable; static space provides the fallback.",
+      "microinteraction_density": "Low for menus and forms; the scene concentrates the richer interaction."
+    },
+    "brand_voice_in_ui": {
+      "tone": "Clear, calm and encouraging without claiming proven mastery.",
+      "formality": "Conversational Chinese with precise learning-state labels.",
+      "cta_style": "Friendly direct actions such as explore, start learning, self-check and return.",
+      "empty_state_approach": "Explain what is missing and provide a small useful next action.",
+      "error_tone": "Specific and factual; preserve user records and identify prototype limitations."
+    }
+  },
+  "visual_effects": {
+    "overview": { "effect_intensity": "heavy-immersive", "performance_tier": "heavy", "fallback_strategy": "Reduce particle density on constrained devices; static Canvas/CSS space when WebGL is unavailable; disable nonessential animation for reduced motion or pause.", "primary_technology": "Existing WebGL/Three.js renderer plus SVG starlanes and CSS planets/panels" },
+    "background_effects": {
+      "type": "generative-art",
+      "description": "Dense blue/cyan/violet spiral particles recede into black; entered skills shift toward a closer violet particle atmosphere.",
+      "technology": "Three.js Points and custom GLSL; static Canvas fallback",
+      "params": { "color_palette": ["#5678ff", "#86dcff", "#b1a0ff", "#eef3ff"], "speed": "inferred: restrained ongoing orbit; user-adjusted render speed remains under the scene implementation", "density": "Dense central arms and sparse background stars", "opacity": "Bright core with decreasing peripheral intensity", "blend_mode": "Additive particles over a nearly black opaque scene" }
+    },
+    "particle_systems": {
+      "enabled": true,
+      "type": "custom",
+      "description": "A spiral galaxy, soft dust and distant stars form the scene; interaction disturbs local particles rather than attaching a cursor badge.",
+      "technology": "Three.js GPU point rendering",
+      "params": { "count": "Adaptive to device capability; retain the renderer's existing density budget", "shape": "Soft luminous points", "size_range": "inferred: subpixel distant stars through 2–3px highlights", "movement_pattern": "Differential orbital rotation and low-amplitude depth movement", "color_behavior": "Cool core, blue/cyan arms and violet outskirts; entered-section tint is contextual", "interaction": "mouse-attract with dark-centered gravitational curl", "spawn_area": "Galaxy disc and full-view distant star field" }
+    },
+    "3d_elements": {
+      "enabled": true,
+      "type": "scene-bg",
+      "description": "The particle galaxy has depth and an oblique view. Skill planets are lightweight CSS shaded spheres, not asserted to be true 3D meshes.",
+      "technology": "Three.js galaxy plus CSS radial sphere shading",
+      "params": { "renderer": "Existing WebGLRenderer", "lighting": "Emissive particle color; CSS planet highlight is inferred from an upper-left virtual source", "camera": "Existing oblique galaxy camera with local focus and travel transform", "materials": "Additive points and dark layered radial gradients", "geometry": "Procedural spiral-disc points; round CSS skill surfaces", "post_processing": ["Soft point falloff and restrained CSS halos; no new post-processing dependency"], "interaction_model": "Drag/zoom overview; click a skill for inward travel; explicit return preserves graph and learning state" }
+    },
+    "shader_effects": {
+      "enabled": true,
+      "type": "custom-GLSL",
+      "description": "Differential galaxy motion and localized gravitational deformation around a dark pointer center.",
+      "technology": "Existing vertex and fragment shaders, extended by the scene renderer",
+      "params": { "uniforms": ["elapsed time", "pointer position and strength", "skill travel/focus progress", "viewport and pixel ratio"], "vertex_manipulation": "Orbital movement plus bounded local pull/curl; retain stable seeded base geometry", "fragment_output": "Luminous soft points with a dark-centered cursor region and a subdued rim", "noise_type": "Seeded geometric variation; no claimed recovery of the reference shader", "distortion": "Local gravitational warp, inferred from observed video interaction" }
+    },
+    "scroll_effects": {
+      "parallax": { "enabled": false, "layers": "No scroll parallax layers", "depth_range": "Not applicable; navigation is scene-based", "speed_curve": "Not applicable; static page shell" },
+      "scroll_triggered_animations": { "enabled": false, "trigger_points": "None", "animation_type": "No scroll-triggered animation", "scrub_behavior": "Disabled; wheel changes scene zoom, not page-story progress" },
+      "scroll_morphing": { "enabled": false, "description": "No scroll morphing; the clicked skill controls scene entry." }
+    },
+    "text_effects": { "type": "none", "description": "Keep topics and labels stable and readable during exploration.", "technology": "Normal DOM text with modest scene-transition opacity", "params": { "split_strategy": "No splitting", "animation_per_unit": "None", "stagger": "None", "effect_style": "Subtle opacity only; no typewriter or glitch" } },
+    "cursor_effects": {
+      "enabled": true,
+      "type": "custom gravity field",
+      "description": "The pointer creates a dark gravitational center with a faint lens-like ring and locally curving particles. Standard cursor remains available for controls and accessibility.",
+      "params": { "shape": "Dark circular center and thin, elliptical accretion impression", "size": "inferred: localized field of roughly 100–180px, adapted to viewport", "blend_mode": "Dark center with additive rim", "trail": "Short particle deformation response rather than a long cursor trail", "interaction_zone": "Desktop scene only; disabled for coarse pointer, touch, pause and reduced motion" }
+    },
+    "image_effects": { "type": "none", "description": "No image hover distortions; scene is procedurally rendered.", "technology": "No image effect library", "params": { "filter_pipeline": "None", "hover_transform": "None", "reveal_animation": "None", "distortion_type": "None" } },
+    "glassmorphism_neumorphism": { "enabled": true, "style": "frosted-layers", "params": { "blur_radius": "inferred: 26px desktop panel, 24px mobile panel, 17px modal backdrop", "transparency": "About 85–94% dark surface opacity for readable text", "border_treatment": "1px cool translucent edge with one thin top-edge highlight", "shadow_type": "Soft black separation with negligible colored glow", "light_source_angle": "inferred: upper-left planet light; panel edge light from above" } },
+    "canvas_drawings": {
+      "enabled": true,
+      "type": "data-visualization",
+      "description": "Canvas/WebGL space under stable DOM skill nodes, plus a static fallback that leaves all controls usable.",
+      "technology": "Existing Three.js rendering and Canvas 2D fallback",
+      "params": { "draw_method": "GPU points for the scene; seeded 2D points for fallback", "animation_loop": "requestAnimationFrame with visibility, pause and reduced-motion handling", "color_scheme": "Blue/cyan/violet light on nearly black", "responsiveness": "Resize-observed viewport and bounded pixel ratio; lower density on mobile", "interaction": "Pointer gravity, scene pan/zoom and selected-skill focus" }
+    },
+    "svg_animations": {
+      "enabled": true,
+      "type": "path-draw",
+      "description": "Fine curved starlanes connect skills. Solid, dotted and long-dashed patterns distinguish prerequisite, composition and application; highlighted dashed paths have slow directional light flow.",
+      "params": { "animation_method": "CSS stroke-dashoffset on SVG paths", "path_morphing": "No uncontrolled path morphing; graph endpoints determine paths", "stroke_animation": "Slow 8-second highlighted-dash flow, disabled for touch and reduced motion", "filter_effects": "Small drop-shadow only on highlighted paths" }
+    },
+    "composite_notes": "Video appearance is a design reference, not source-code evidence or a promise of identical shaders. The galaxy remains the focal scene; planets and links express actual skill state and graph relations. Panels expose requested main-web functions without copying its skin. Shader work belongs to the scene renderer, while this profile and CSS define the visual system. Particle effects, scene travel and DOM transitions must share reduced-motion and pause behavior. Learned light means self-marked learning unless separate evidence indicates a verified check. The source video is not downloaded into the shipped frontend."
+  }
+}

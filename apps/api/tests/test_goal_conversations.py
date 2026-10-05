@@ -159,6 +159,31 @@ class GoalConversationCases:
         self.assertTrue(result["clarification"]["warnings"])
         self.assertTrue(result["clarification"]["questions"])
 
+    def test_live_clarification_is_single_bounded_text_call_without_search(self):
+        from skillsmap.integrations.ai_provider import AIRuntime
+        service = GoalConversationService(Settings(self.url, run_worker=False,
+            algorithm_adapter="member_b_live", ai_enabled=True, glm_api_key="synthetic-glm", ai_timeout_seconds=60))
+        captured = []
+        def failing_chat(runtime, messages, **kwargs):
+            captured.append((runtime.settings.ai_timeout_seconds, kwargs))
+            raise TimeoutError("synthetic only")
+        with patch.object(AIRuntime, "chat", failing_chat), patch.object(AIRuntime, "search", side_effect=AssertionError("Clarification must not search")):
+            result = service.clarify({"message": "想学摄影", "draft": {}})
+        self.assertEqual(captured, [(8, {"json_mode": True, "max_tokens": 6000})])
+        self.assertEqual(result["mode"], "model")
+        self.assertFalse(result["clarification"]["ready_to_confirm"])
+        self.assertTrue(result["clarification"]["warnings"])
+        self.assertTrue(result["clarification"]["questions"])
+
+    def test_live_missing_config_is_explicit_and_does_not_call_or_save(self):
+        from skillsmap.core.errors import ApiFailure
+        from skillsmap.integrations.ai_provider import AIRuntime
+        service = GoalConversationService(Settings(self.url, run_worker=False, algorithm_adapter="member_b_live"))
+        with patch.object(AIRuntime, "chat", side_effect=AssertionError("disabled")), self.assertRaises(ApiFailure) as error:
+            service.clarify({"message": "想学摄影", "draft": {}})
+        self.assertEqual(error.exception.status, 503)
+        self.assertEqual(self.client.get("/api/v1/goal-conversations").json(), [])
+
 
 class GoalConversationTests(GoalConversationCases, unittest.TestCase):
     def setUp(self):

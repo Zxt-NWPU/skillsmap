@@ -1,6 +1,8 @@
 import type {
   AuthSession,
   ApiError,
+  AIChatRequest,
+  AIChatResponse,
 } from "../../../../../packages/contracts/api/contracts";
 export class BusinessError extends Error {
   constructor(
@@ -44,6 +46,19 @@ export class BusinessClient {
   read<T>(path: string) {
     return this.request<T>(path, "GET");
   }
+  async assist(payload: AIChatRequest, signal?: AbortSignal) {
+    // Refresh CSRF after an account switch; no model key ever reaches this client.
+    await this.session();
+    return this.request<AIChatResponse>(
+      "/ai/chat",
+      "POST",
+      payload,
+      undefined,
+      signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(150000)])
+        : AbortSignal.timeout(150000),
+    );
+  }
   async write<T>(path: string, body: unknown, method = "POST") {
     const fingerprint = method + path;
     const pending = this.pending.get(fingerprint) ?? {
@@ -64,13 +79,14 @@ export class BusinessClient {
     method: string,
     body?: unknown,
     key?: string,
+    signal?: AbortSignal,
   ): Promise<T> {
     let response: Response;
     try {
       response = await fetch("/api/v1" + path, {
         method,
         credentials: "same-origin",
-        signal: AbortSignal.timeout(15000),
+        signal: signal ?? AbortSignal.timeout(15000),
         headers: {
           ...(body !== undefined
             ? { "Content-Type": "application/json", "X-CSRF-Token": this.csrf }

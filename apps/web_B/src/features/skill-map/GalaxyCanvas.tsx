@@ -5,11 +5,14 @@ import {
   BufferGeometry,
   Color,
   Group,
+  Mesh,
   OrthographicCamera,
+  PlaneGeometry,
   Points,
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
+  Vector2,
   WebGLRenderer,
 } from 'three';
 
@@ -22,6 +25,8 @@ export interface GalaxyCanvasProps {
   pan?: { x: number; y: number };
   paused?: boolean;
   reducedMotion?: boolean;
+  /** A brief camera orbit accompanying entry into a skill, rather than continuous rotation. */
+  travelling?: boolean;
   className?: string;
 }
 
@@ -32,7 +37,10 @@ interface ViewState {
   pan: { x: number; y: number };
   paused: boolean;
   reducedMotion: boolean;
+  travelling: boolean;
 }
+
+const DISC_TILT = Math.PI * 0.18;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -44,6 +52,8 @@ const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uScale;
   uniform float uDust;
+  uniform vec2 uPointer;
+  uniform float uBlackHole;
   varying vec3 vColor;
   varying float vOpacity;
   varying float vPhase;
@@ -55,11 +65,51 @@ const vertexShader = /* glsl */ `
     float s = sin(angle);
     p.xy = mat2(c, -s, s, c) * p.xy;
     p.z += sin(uTime * 0.11 + aPhase) * 0.028;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    vec4 worldPosition = modelMatrix * vec4(p, 1.0);
+    vec2 offset = worldPosition.xy - uPointer;
+    float distanceToHole = length(offset);
+    vec2 direction = offset / max(distanceToHole, 0.0001);
+    float lens = exp(-distanceToHole * distanceToHole * 1.65) * uBlackHole;
+    // Stable, bounded displacement: no per-particle integration or accumulating drift.
+    vec2 tangent = vec2(-direction.y, direction.x);
+    worldPosition.xy += (-direction * 0.18 + tangent * 0.22) * lens;
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
     gl_PointSize = aSize * uPixelRatio * mix(1.0, sqrt(uScale), 0.55);
-    vColor = aColor;
+    float rimDistance = (distanceToHole - 0.36) * 8.0;
+    float rim = exp(-rimDistance * rimDistance) * uBlackHole;
+    vColor = aColor + vec3(0.05, 0.27, 0.4) * rim;
     vOpacity = aOpacity;
     vPhase = aPhase;
+  }
+`;
+
+const holeVertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const holeFragmentShader = /* glsl */ `
+  uniform float uStrength;
+  varying vec2 vUv;
+  void main() {
+    vec2 p = vUv * 2.0 - 1.0;
+    float radius = length(p);
+    float aperture = 1.0 - smoothstep(0.31, 0.44, radius);
+    float ringDistance = (radius - 0.48) * 52.0;
+    float haloDistance = (radius - 0.48) * 9.0;
+    float ring = exp(-ringDistance * ringDistance);
+    float halo = exp(-haloDistance * haloDistance);
+    float sweep = 0.56 + 0.44 * (p.y * cos(0.7) + p.x * sin(0.7)) / max(radius, 0.0001);
+    vec3 cyan = vec3(0.3, 0.82, 1.0);
+    vec3 violet = vec3(0.44, 0.3, 0.93);
+    vec3 color = mix(violet, cyan, sweep) * (ring * 0.88 + halo * 0.2);
+    float alpha = max(aperture * 0.96, ring * 0.67 + halo * 0.11) * uStrength;
+    if (alpha < 0.002) discard;
+    gl_FragColor = vec4(color, alpha);
+    #include <colorspace_fragment>
   }
 `;
 
@@ -192,6 +242,8 @@ function createMaterial(dust: boolean, pixelRatio: number) {
       uPixelRatio: { value: pixelRatio },
       uScale: { value: 1 },
       uDust: { value: dust ? 1 : 0 },
+      uPointer: { value: new Vector2() },
+      uBlackHole: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -211,22 +263,24 @@ export function GalaxyCanvas({
   pan = { x: 0, y: 0 },
   paused = false,
   reducedMotion = false,
+  travelling = false,
   className = '',
 }: GalaxyCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
-  const viewRef = useRef<ViewState>({ zoom, focus, center, pan, paused, reducedMotion });
+  const viewRef = useRef<ViewState>({ zoom, focus, center, pan, paused, reducedMotion, travelling });
 
   useEffect(() => {
-    viewRef.current = { zoom, focus, center, pan, paused, reducedMotion };
+    viewRef.current = { zoom, focus, center, pan, paused, reducedMotion, travelling };
     wakeRef.current?.();
-  }, [zoom, focus, center, pan, paused, reducedMotion]);
+  }, [zoom, focus, center, pan, paused, reducedMotion, travelling]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     const mobile = window.matchMedia('(max-width: 760px)').matches;
     const lowPower = navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
     let width = Math.max(1, host.clientWidth);
@@ -263,13 +317,16 @@ export function GalaxyCanvas({
     let currentY = -(initialAnchor.y * 2 - 1 + viewRef.current.pan.y) * 5;
     let pointerX = 0;
     let pointerY = 0;
+    let pointerPresent = false;
+    let holeStrength = 0;
+    let travelAmount = 0;
     const pointerTarget = { x: 0, y: 0 };
 
     const scene = new Scene();
     const camera = new OrthographicCamera(-5 * width / height, 5 * width / height, 5, -5, 0.1, 100);
     camera.position.z = 20;
     const galaxy = new Group();
-    galaxy.rotation.set(0.29, -0.1, -0.22);
+    galaxy.rotation.set(DISC_TILT, -0.1, 0);
     galaxy.scale.setScalar(currentZoom);
     scene.add(galaxy);
 
@@ -281,6 +338,7 @@ export function GalaxyCanvas({
     const cloudMaterial = createMaterial(true, pixelRatio);
     const starfieldGeometry = createStarfieldGeometry(mobile ? 650 : 1300, width / height);
     const starfieldMaterial = createMaterial(false, pixelRatio);
+    const pointerMaterials = [galaxyMaterial, cloudMaterial, starfieldMaterial];
     const stars = new Points(galaxyGeometry, galaxyMaterial);
     const dust = new Points(cloudGeometry, cloudMaterial);
     const background = new Points(starfieldGeometry, starfieldMaterial);
@@ -289,6 +347,22 @@ export function GalaxyCanvas({
     background.frustumCulled = false;
     galaxy.add(dust, stars);
     scene.add(background);
+
+    const holeGeometry = new PlaneGeometry(1.4, 1.4);
+    const holeMaterial = new ShaderMaterial({
+      uniforms: { uStrength: { value: 0 } },
+      vertexShader: holeVertexShader,
+      fragmentShader: holeFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    });
+    const hole = new Mesh(holeGeometry, holeMaterial);
+    hole.position.z = 8;
+    hole.renderOrder = 10;
+    hole.frustumCulled = false;
+    scene.add(hole);
 
     const fallbackRandom = seededRandom(8712);
     const fallbackParticles = Array.from({ length: 3400 }, () => {
@@ -325,12 +399,12 @@ export function GalaxyCanvas({
       fallbackContext.fillRect(0, 0, width, height);
       fallbackContext.save();
       fallbackContext.translate(centerX, centerY);
-      fallbackContext.rotate(-0.22);
+      fallbackContext.rotate(-travelAmount * 0.09);
       fallbackContext.globalCompositeOperation = 'lighter';
       for (const particle of fallbackParticles) {
         fallbackContext.fillStyle = `rgba(${particle.color},${particle.alpha})`;
         fallbackContext.beginPath();
-        fallbackContext.arc(particle.x * radius * 1.12, particle.y * radius * 0.85, particle.size, 0, Math.PI * 2);
+        fallbackContext.arc(particle.x * radius * 1.12, particle.y * radius * 0.85 * Math.cos(DISC_TILT), particle.size, 0, Math.PI * 2);
         fallbackContext.fill();
       }
       fallbackContext.restore();
@@ -353,24 +427,38 @@ export function GalaxyCanvas({
       const anchor = view.center ?? { x: width < 700 ? 0.5 : 0.59, y: 0.49 };
       const targetX = (anchor.x * 2 - 1 + view.pan.x - (view.focus?.x ?? 0) * targetZoom * 0.25) * (width / height) * 5;
       const targetY = -(anchor.y * 2 - 1 + view.pan.y - (view.focus?.y ?? 0) * targetZoom * 0.25) * 5;
-      const easing = quiet ? 1 : 1 - Math.exp(-delta * 5.2);
+      const easing = quiet ? 1 : 1 - Math.exp(-delta * (view.travelling ? 3.7 : 5.2));
       currentZoom += (targetZoom - currentZoom) * easing;
       currentX += (targetX - currentX) * easing;
       currentY += (targetY - currentY) * easing;
-      pointerX += ((activeMotion ? pointerTarget.x : 0) - pointerX) * easing;
-      pointerY += ((activeMotion ? pointerTarget.y : 0) - pointerY) * easing;
+      const cursorEnabled = activeMotion && finePointer.matches && pointerPresent && !usingFallback;
+      pointerX += ((cursorEnabled ? pointerTarget.x : 0) - pointerX) * easing;
+      pointerY += ((cursorEnabled ? pointerTarget.y : 0) - pointerY) * easing;
+      holeStrength += ((cursorEnabled ? 1 : 0) - holeStrength) * (quiet ? 1 : 1 - Math.exp(-delta * 8));
+      const targetTravel = activeMotion && view.travelling ? 1 : 0;
+      travelAmount += (targetTravel - travelAmount) * (quiet ? 1 : 1 - Math.exp(-delta * 5));
       galaxy.position.set(currentX + pointerX * 0.035, currentY - pointerY * 0.035, 0);
       galaxy.scale.setScalar(currentZoom);
-      galaxy.rotation.x = 0.29 + pointerY * 0.017;
+      galaxy.rotation.x = DISC_TILT + pointerY * 0.017 - travelAmount * 0.055;
       galaxy.rotation.y = -0.1 + pointerX * 0.017;
+      galaxy.rotation.z = -travelAmount * 0.09;
       galaxyMaterial.uniforms.uTime.value = elapsed;
       cloudMaterial.uniforms.uTime.value = elapsed;
       galaxyMaterial.uniforms.uScale.value = currentZoom;
       cloudMaterial.uniforms.uScale.value = currentZoom;
+      const holeX = pointerX * width / height * 5;
+      const holeY = -pointerY * 5;
+      for (const material of pointerMaterials) {
+        material.uniforms.uPointer.value.set(holeX, holeY);
+        material.uniforms.uBlackHole.value = holeStrength;
+      }
+      hole.position.set(holeX, holeY, 8);
+      holeMaterial.uniforms.uStrength.value = holeStrength;
+      hole.visible = holeStrength > 0.002;
       if (usingFallback) drawFallback();
       else renderer?.render(scene, camera);
       const transitioning = Math.abs(targetZoom - currentZoom) + Math.abs(targetX - currentX) + Math.abs(targetY - currentY)
-        + (!activeMotion ? Math.abs(pointerX) + Math.abs(pointerY) : 0) > 0.001;
+        + Math.abs(targetTravel - travelAmount) + (!activeMotion ? Math.abs(pointerX) + Math.abs(pointerY) + holeStrength : 0) > 0.001;
       if ((activeMotion && !usingFallback) || transitioning) scheduleFrame();
     }
 
@@ -385,7 +473,10 @@ export function GalaxyCanvas({
     }
 
     function onPointer(event: PointerEvent) {
+      if (event.pointerType !== 'mouse' || !finePointer.matches) return;
       const bounds = host!.getBoundingClientRect();
+      pointerPresent = event.clientX >= bounds.left && event.clientX <= bounds.right
+        && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
       pointerTarget.x = Math.max(-1, Math.min(1, (event.clientX - bounds.left) / bounds.width * 2 - 1));
       pointerTarget.y = Math.max(-1, Math.min(1, (event.clientY - bounds.top) / bounds.height * 2 - 1));
     }
@@ -393,6 +484,8 @@ export function GalaxyCanvas({
     function onPointerLeave() {
       pointerTarget.x = 0;
       pointerTarget.y = 0;
+      pointerPresent = false;
+      scheduleFrame();
     }
 
     function onVisibility() {
@@ -420,9 +513,11 @@ export function GalaxyCanvas({
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(host);
     window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('blur', onPointerLeave);
     document.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     motionPreference.addEventListener('change', scheduleFrame);
+    finePointer.addEventListener('change', scheduleFrame);
     webglCanvas.addEventListener('webglcontextlost', onContextLost);
     webglCanvas.addEventListener('webglcontextrestored', onContextRestored);
     wakeRef.current = scheduleFrame;
@@ -434,9 +529,11 @@ export function GalaxyCanvas({
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('blur', onPointerLeave);
       document.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       motionPreference.removeEventListener('change', scheduleFrame);
+      finePointer.removeEventListener('change', scheduleFrame);
       webglCanvas.removeEventListener('webglcontextlost', onContextLost);
       webglCanvas.removeEventListener('webglcontextrestored', onContextRestored);
       galaxyGeometry.dispose();
@@ -445,6 +542,8 @@ export function GalaxyCanvas({
       galaxyMaterial.dispose();
       cloudMaterial.dispose();
       starfieldMaterial.dispose();
+      holeGeometry.dispose();
+      holeMaterial.dispose();
       renderer?.dispose();
       renderer?.forceContextLoss();
       webglCanvas.remove();

@@ -4,7 +4,7 @@ from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.mock_algorithm import MockAlgorithmAdapter
 
 
-def create_adapter(mode, *, enable_mock):
+def create_adapter(mode, *, enable_mock, settings=None):
     if mode == "mock" and enable_mock:
         return MockAlgorithmAdapter()
     if mode == "member_b_offline":
@@ -15,4 +15,16 @@ def create_adapter(mode, *, enable_mock):
         from skillsmap.integrations.model_runtime import create_model_adapter
 
         return create_model_adapter()
+    if mode == "member_b_live":
+        from skillsmap.core.config import Settings
+        from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider
+        from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
+        from skillsmap.integrations.model_runtime import ContractJSONProvider
+
+        provider = GLMGraphProvider(AIRuntime(settings or Settings.environment()))
+        wrapped = ContractJSONProvider(provider)
+        return MemberBAlgorithmAdapter(generation_provider=wrapped,
+                                       revision_provider=wrapped,
+                                       clarification_provider=wrapped,
+                                       materials_resolver=provider.materials)
     raise ApiFailure("JOB_FAILED", "算法模式未配置或当前环境禁止演示算法", 503)

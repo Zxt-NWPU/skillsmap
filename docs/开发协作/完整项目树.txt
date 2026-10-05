@@ -98,6 +98,7 @@ skillsmap/
 │   │   │   ├── versions/
 │   │   │   │   ├── 0001_initial.py
 │   │   │   │   ├── 0002_foreign_keys.py
+│   │   │   │   ├── 0003_goal_conversations.py
 │   │   │   │   └── README.md
 │   │   │   ├── env.py
 │   │   │   ├── README.md
@@ -117,6 +118,7 @@ skillsmap/
 │   │   │   │   │   └── security.py
 │   │   │   │   ├── integrations/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── ai_provider.py
 │   │   │   │   │   ├── algorithm_adapter.py
 │   │   │   │   │   ├── member_b_algorithm.py
 │   │   │   │   │   ├── mock_algorithm.py
@@ -132,7 +134,9 @@ skillsmap/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── services/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── ai_service.py
 │   │   │   │   │   ├── business.py
+│   │   │   │   │   ├── goal_conversations.py
 │   │   │   │   │   ├── graph_service.py
 │   │   │   │   │   ├── jobs.py
 │   │   │   │   │   └── README.md
@@ -143,6 +147,8 @@ skillsmap/
 │   │   │   └── README.md
 │   │   ├── tests/
 │   │   │   ├── README.md
+│   │   │   ├── test_ai_integration.py
+│   │   │   ├── test_goal_conversations.py
 │   │   │   ├── test_member_b_adapter.py
 │   │   │   └── test_model_runtime.py
 │   │   ├── alembic.ini
@@ -210,6 +216,8 @@ skillsmap/
 │   │   │   │   │   ├── ServerWorkspace.tsx
 │   │   │   │   │   └── useAccountWorkspace.ts
 │   │   │   │   ├── goals/
+│   │   │   │   │   ├── goal-conversation.css
+│   │   │   │   │   ├── GoalConversationDialog.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── graph-changes/
 │   │   │   │   │   └── README.md
@@ -231,7 +239,9 @@ skillsmap/
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
 │   │   │   │   │   ├── AgentPane.tsx
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── assistant.css
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── use-ai-chat.ts
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
 │   │   │   │   ├── api/
@@ -265,6 +275,7 @@ skillsmap/
 │   │   │   │   ├── cosmos/
 │   │   │   │   │   ├── Backdrop.tsx
 │   │   │   │   │   ├── ParticleGalaxy.tsx
+│   │   │   │   │   ├── planets.css
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── styles.css
 │   │   │   │   │   ├── theme.ts
@@ -281,6 +292,7 @@ skillsmap/
 │   │   │   │   ├── shared/
 │   │   │   │   │   ├── agent.css
 │   │   │   │   │   ├── atlas.css
+│   │   │   │   │   ├── controls.css
 │   │   │   │   │   ├── journey.css
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── refinements.css
@@ -304,7 +316,9 @@ skillsmap/
 │   │   ├── tests/
 │   │   │   ├── account-atlas.mjs
 │   │   │   ├── account-semantics.mjs
+│   │   │   ├── ai-assistant.mjs
 │   │   │   ├── experience.mjs
+│   │   │   ├── goal-conversation.mjs
 │   │   │   ├── inspect.mjs
 │   │   │   ├── journey.mjs
 │   │   │   ├── README.md
@@ -314,6 +328,7 @@ skillsmap/
 │   │   │   ├── smoke.mjs
 │   │   │   ├── theme-agent.mjs
 │   │   │   ├── theme-extension.mjs
+│   │   │   ├── theme-surfaces.mjs
 │   │   │   └── themes.mjs
 │   │   ├── index.html
 │   │   ├── package-lock.json
@@ -347,7 +362,8 @@ skillsmap/
 │   │   │   │   ├── skill-map/
 │   │   │   │   │   ├── GalaxyCanvas.tsx
 │   │   │   │   │   ├── README.md
-│   │   │   │   │   └── skill-model.ts
+│   │   │   │   │   ├── skill-model.ts
+│   │   │   │   │   └── workbench-tools.ts
 │   │   │   │   ├── tutor/
 │   │   │   │   │   └── README.md
 │   │   │   │   └── README.md
@@ -365,14 +381,17 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── styles/
 │   │   │   │   ├── app.css
+│   │   │   │   ├── design-dna.json
 │   │   │   │   ├── README.md
 │   │   │   │   └── tokens.css
 │   │   │   ├── main.tsx
 │   │   │   └── README.md
 │   │   ├── tests/
+│   │   │   ├── cosmic-experience.e2e.mjs
 │   │   │   ├── frontend.e2e.mjs
 │   │   │   ├── README.md
-│   │   │   └── skill-model.test.ts
+│   │   │   ├── skill-model.test.ts
+│   │   │   └── workbench-tools.test.ts
 │   │   ├── index.html
 │   │   ├── package-lock.json
 │   │   ├── package.json
@@ -442,9 +461,9 @@ skillsmap/
 │   │   │   ├── 交互示例与原型参考.md
 │   │   │   ├── 前端原型制作路线.md
 │   │   │   ├── 开源组件选型.md
+│   │   │   ├── 星球节点与轨道动效参考.md
 │   │   │   ├── 星空地图与图谱视觉参考.md
-│   │   │   ├── 游戏风格技能树与地图参考.md
-│   │   │   └── 页面风格与模板推荐.md
+│   │   │   └── 游戏风格技能树与地图参考.md
 │   │   ├── README.md
 │   │   ├── skillsmap-design-dna.json
 │   │   ├── 主题开发与接入规范.md
@@ -453,6 +472,7 @@ skillsmap/
 │   │   ├── 地图体验优化.md
 │   │   ├── 星系技能地图原型说明.md
 │   │   ├── 游戏主题与多主题实现.md
+│   │   ├── 目标澄清与确认流程.md
 │   │   └── 账号主工作台接入.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
@@ -476,6 +496,7 @@ skillsmap/
 │   │   │   ├── 0009-member-b-algorithm-adapter.md
 │   │   │   ├── 0010-account-atlas-workbench.md
 │   │   │   ├── 0011-model-provider-and-evidence-display.md
+│   │   │   ├── 0012-goal-conversations.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -496,10 +517,12 @@ skillsmap/
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 星系前端验证记录.md
 │   │   ├── 模型接入与展示语义验收.md
+│   │   ├── 目标澄清与确认验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
-│   │   ├── B算法实现与A接入状态.md
+│   │   ├── A与B当前实现审查与待办.md
+│   │   ├── B适配A三对话任务说明.md
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
 │   │   ├── 图生成与修订算法交接.md
@@ -527,6 +550,7 @@ skillsmap/
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
 │   │   ├── README.md
+│   │   ├── 免费多模态AI与基础搜索接入.md
 │   │   ├── 本地全栈运行.md
 │   │   └── 模型接入与本地测试.md
 │   └── README.md
@@ -540,8 +564,14 @@ skillsmap/
 │   │   ├── events/
 │   │   │   └── README.md
 │   │   ├── examples/
+│   │   │   ├── ai-chat-request.json
+│   │   │   ├── ai-chat-response.json
 │   │   │   ├── algorithm-expand-result.json
 │   │   │   ├── expand-proposal.json
+│   │   │   ├── goal-conversation-draft.json
+│   │   │   ├── goal-conversation-invalid-owner.json
+│   │   │   ├── goal-conversation-start.json
+│   │   │   ├── invalid-ai-search-mode.json
 │   │   │   ├── invalid-relation.json
 │   │   │   ├── manifest.json
 │   │   │   ├── member-b-session.json
@@ -588,6 +618,7 @@ skillsmap/
 │   ├── integration/
 │   │   ├── README.md
 │   │   ├── test_business_api.py
+│   │   ├── test_goal_conversation_api.py
 │   │   ├── test_live_model.py
 │   │   └── test_member_b_integration.py
 │   ├── performance/

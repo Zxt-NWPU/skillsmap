@@ -10,4 +10,6 @@
 
 `test_model_runtime.py` 验证显式模型工厂、独立预算、资料配置、形状纠错、解码 schema 投影与完整验证、续租 token/status。全部为合成/模拟传输，不发网络请求。
 
-`test_goal_conversations.py` 的10项用例使用唯一临时SQLite文件，显式Alembic迁移后通过真实HTTP验证私有草稿、确认、恢复、幂等、越权/CSRF、并发冲突、上限及合成模型失败/预算。根 `tests/integration/test_goal_conversation_api.py` 复用这些用例，需专用PostgreSQL URL；缺配置时跳过，不计入通过。
+`test_goal_conversations.py` 的12项用例使用唯一临时SQLite文件，显式Alembic迁移后通过真实HTTP验证私有草稿、确认、恢复、幂等、越权/CSRF、并发冲突、上限及两种合成模型配置/失败/预算。根 `tests/integration/test_goal_conversation_api.py` 复用这些用例，需专用PostgreSQL URL；缺配置时跳过，不计入通过。
+
+`test_ai_integration.py` 验证 GLM 固定路由、Tavily basic 参数、搜索预算持久化、异常脱敏、图片限制、引用与 JSON 预算；一次性 SQLite HTTP 验证 Origin/CSRF、账号上下文及答疑不写学习记录。外部传输均模拟，不使用真实密钥。

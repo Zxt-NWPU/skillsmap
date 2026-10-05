@@ -347,7 +347,7 @@ export type AuthUser = {
 export type AuthSession = {
   user: (AuthUser) | (null);
   csrf_token: string;
-  algorithm_mode: "mock" | "member_b_offline" | "member_b_model" | "not_configured";
+  algorithm_mode: "mock" | "member_b_offline" | "member_b_model" | "not_configured" | "member_b_live";
 };
 
 export type LogoutResult = {
@@ -362,7 +362,7 @@ export type GraphVersionBrief = {
 export type Health = {
   status: "ok";
   storage: string;
-  algorithm_mode: "mock" | "member_b_offline" | "member_b_model" | "not_configured";
+  algorithm_mode: "mock" | "member_b_offline" | "member_b_model" | "not_configured" | "member_b_live";
 };
 
 export type GoalDraft = {
@@ -410,4 +410,68 @@ export type GoalConversation = {
   mode: "rules" | "model";
   goal_id: (Id) | (null);
   updated_at: string;
+};
+
+export type AIStatus = {
+  enabled: boolean;
+  text_ready: boolean;
+  vision_ready: boolean;
+  search_ready: boolean;
+  text_model: "glm-4.7-flash";
+  vision_model: "glm-4.6v-flash";
+  search_depth: "basic";
+};
+
+export type AIChatHistory = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type AIChatImage = {
+  name: string;
+  data_url: string;
+};
+
+export type AIChatContext = {
+  topic: string;
+  description: string;
+};
+
+export type AIChatRequest = {
+  message: string;
+  history: (AIChatHistory)[];
+  images: (AIChatImage)[];
+  use_search: boolean;
+  search_query: (string) | (null);
+  explanation_preference: string;
+  goal_id: (Id) | (null);
+  node_id: (Id) | (null);
+  context: (AIChatContext) | (null);
+};
+
+export type AIChatSource = {
+  source_id: string;
+  url: string;
+  title: string;
+  verification_status: "unverified" | "reachable" | "unreachable";
+  checked_at: (string) | (null);
+  citation_id: string;
+};
+
+export type AIChatUsage = {
+  input_tokens: (number) | (null);
+  output_tokens: (number) | (null);
+  model_calls: number;
+  search_calls: number;
+  search_credits: (number) | (null);
+};
+
+export type AIChatResponse = {
+  answer: string;
+  model: "glm-4.7-flash";
+  vision_model: ("glm-4.6v-flash") | (null);
+  sources: (AIChatSource)[];
+  warnings: (string)[];
+  usage: AIChatUsage;
+  search_depth: ("basic") | (null);
 };
