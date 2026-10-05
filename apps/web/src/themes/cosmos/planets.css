@@ -1,0 +1,293 @@
+/* Decorative planets retain the graph's fixed positions, handles and labels. */
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node {
+  --planet-ocean: #346bb3;
+  --planet-land: #78a1de;
+  --planet-cloud: #dae9ff99;
+  --planet-spin: 42s;
+  --planet-orbit: 28s;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.foundation {
+  --planet-ocean: #216a96;
+  --planet-land: #77c4ac;
+  --planet-spin: 48s;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.goal {
+  --planet-ocean: #6951ac;
+  --planet-land: #c4a4e9;
+  --planet-spin: 56s;
+  --planet-orbit: 36s;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.application {
+  --planet-ocean: #3b629e;
+  --planet-land: #90bddb;
+  --planet-spin: 38s;
+  --planet-orbit: 24s;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.detail {
+  --planet-ocean: #6c7497;
+  --planet-land: #b3bbcc;
+  --planet-cloud: #d8deee35;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .node-orb {
+  width: 56px;
+  height: 56px;
+  background: var(--planet-ocean);
+  border-color: rgba(var(--beacon-rgb), 0.45);
+  box-shadow:
+    0 0 0 2px rgba(var(--beacon-rgb), 0.07),
+    0 0 24px rgba(var(--beacon-rgb), 0.19);
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.goal
+  .node-orb {
+  width: 84px;
+  height: 84px;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.detail
+  .node-orb {
+  width: 36px;
+  height: 36px;
+}
+/* Clip moving surface only: orbit, glyph and evidence badge stay outside. */
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-shine {
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--planet-ocean);
+  mix-blend-mode: normal;
+  isolation: isolate;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background-image:
+    radial-gradient(
+      ellipse 22% 15% at 19% 31%,
+      var(--planet-land) 70%,
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 16% 26% at 37% 54%,
+      var(--planet-land) 65%,
+      transparent 71%
+    ),
+    radial-gradient(
+      ellipse 23% 18% at 76% 70%,
+      var(--planet-land) 60%,
+      transparent 69%
+    ),
+    repeating-linear-gradient(
+      -12deg,
+      transparent 0 11%,
+      var(--planet-cloud) 13%,
+      transparent 17% 24%
+    );
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  opacity: 0.85;
+  animation: cosmos-planet-spin var(--planet-spin) linear var(--float-delay, 0s)
+    infinite;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node:is(.goal, .application)
+  .orb-shine::before {
+  background-image:
+    radial-gradient(ellipse 16% 8% at 67% 59%, #eccaffb3, transparent 85%),
+    repeating-linear-gradient(
+      -9deg,
+      var(--planet-ocean) 0 9%,
+      var(--planet-land) 12%,
+      var(--planet-ocean) 17% 23%,
+      var(--planet-cloud) 25%,
+      var(--planet-ocean) 30%
+    );
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.detail
+  .orb-shine::before {
+  background-image:
+    radial-gradient(
+      circle at 22% 32%,
+      #3a415c 0 6%,
+      #aebbd066 7% 9%,
+      transparent 10%
+    ),
+    radial-gradient(
+      circle at 64% 65%,
+      #363e59 0 9%,
+      #d0dbeb88 10% 12%,
+      transparent 13%
+    ),
+    radial-gradient(
+      circle at 74% 22%,
+      #303650 0 4%,
+      #d0dbeb55 5% 7%,
+      transparent 8%
+    );
+}
+/* Light stays fixed while the map/clouds move beneath it. */
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 27% 22%, #edf6ff7a, transparent 42%),
+    radial-gradient(
+      circle at 25% 30%,
+      transparent 22%,
+      #02061735 48%,
+      #020617d9 78%,
+      #020617f5 100%
+    );
+  box-shadow:
+    inset 2px 1px 5px #d5efff55,
+    inset -3px -2px 7px #02040dbc;
+}
+/* Inclined elliptical orbit; only the little moon follows the path. */
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-halo {
+  inset: 19% -15px auto;
+  height: 62%;
+  transform: rotate(-25deg);
+  border-color: rgba(var(--beacon-rgb), 0.3);
+  box-shadow: none;
+  opacity: 0.85;
+  animation: none;
+  z-index: -1;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node:is(.goal, .application)
+  .orb-halo {
+  border-width: 3px;
+  border-color: rgba(var(--beacon-rgb), 0.36);
+  box-shadow:
+    0 0 0 2px rgba(var(--beacon-rgb), 0.08),
+    0 0 0 5px rgba(var(--beacon-rgb), 0.11);
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.active
+  .orb-halo {
+  inset: 19% -15px auto;
+  border-color: rgba(var(--beacon-rgb), 0.75);
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .orb-halo::before {
+  width: 7px;
+  height: 7px;
+  top: 0;
+  left: 0;
+  background: radial-gradient(
+    circle at 30% 25%,
+    #edf4ff,
+    #a5b9d4 35%,
+    #2c3f68 78%
+  );
+  box-shadow: 0 0 5px rgba(var(--beacon-rgb), 0.4);
+  offset-path: ellipse(50% 50% at 50% 50%);
+  offset-rotate: 0deg;
+  animation: cosmos-moon-orbit var(--planet-orbit) linear var(--float-delay, 0s)
+    infinite;
+}
+/* Small identity glyphs no longer obscure the surface. */
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node:is(.goal, .foundation, .topic, .application, .detail)
+  .node-orb
+  > svg {
+  position: absolute;
+  left: -5px;
+  bottom: -3px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border: 1px solid rgba(var(--beacon-rgb), 0.45);
+  border-radius: 50%;
+  background: #0b1425;
+  z-index: 2;
+  filter: none;
+  box-sizing: content-box;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node.detail
+  .node-orb
+  > svg {
+  width: 12px;
+  height: 12px;
+  padding: 2px;
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme
+  .skill-node
+  .node-state {
+  z-index: 3;
+}
+@keyframes cosmos-planet-spin {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes cosmos-moon-orbit {
+  to {
+    offset-distance: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="cosmos"][data-theme-base="game"]
+    .water-theme.game-theme
+    .skill-node
+    .orb-shine::before,
+  :root[data-theme="cosmos"][data-theme-base="game"]
+    .water-theme.game-theme
+    .skill-node
+    .orb-halo::before {
+    animation: none;
+  }
+}
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme.reduced-motion
+  .skill-node
+  .orb-shine::before,
+:root[data-theme="cosmos"][data-theme-base="game"]
+  .water-theme.game-theme.reduced-motion
+  .skill-node
+  .orb-halo::before {
+  animation: none;
+}

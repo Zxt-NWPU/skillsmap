@@ -1,6 +1,7 @@
 import type { ThemeDefinition } from "../theme-types";
 import "./tokens.css";
 import "./styles.css";
+import "./planets.css";
 export default {
   id: "cosmos",
   label: "粒子星系",
