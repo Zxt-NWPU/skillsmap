@@ -13,3 +13,11 @@
 `test_goal_conversations.py` 的12项用例使用唯一临时SQLite文件，显式Alembic迁移后通过真实HTTP验证私有草稿、确认、恢复、幂等、越权/CSRF、并发冲突、上限及两种合成模型配置/失败/预算。根 `tests/integration/test_goal_conversation_api.py` 复用这些用例，需专用PostgreSQL URL；缺配置时跳过，不计入通过。
 
 `test_ai_integration.py` 验证 GLM 固定路由、Tavily basic 参数、搜索预算持久化、异常脱敏、图片限制、引用与 JSON 预算；一次性 SQLite HTTP 验证 Origin/CSRF、账号上下文及答疑不写学习记录。外部传输均模拟，不使用真实密钥。
+
+2026-10-06增加9项整轮准入/预算/取消用例（AI专项32项），包括真实ASGI视觉/搜索在途断开，不以隐藏前端旧回复代替后端停止；搜索已经发出的计数不退款。缺文本密钥、忙碌及开始前取消不会启动搜索。范围与结果见 [验收](../../../docs/测试验收/AI请求控制与先修分组验收.md)。
+
+`test_job_outcomes.py`新增7项真实本地HTTP/SQLite队列测试，外部传输模拟：公开降级/错误、限流/鉴权/超时/搜索/无效候选、越权、pending发布限制、幂等键与手动新任务、扩展失败保留图和学习记录。API本轮共73项通过；不证明真实模型或PostgreSQL已通过。
+
+JobOutcomeCases供SQLite与PostgreSQL共享断言；PG类在tests/integration/test_job_outcome_api.py，只使用已迁移schema，不自动建表。2026-10-06真实PG7项恢复用例通过，SQLite/API73项回归也通过。
+
+`test_self_reports.py`：独立SQLite合成HTTP，完整→局部→继续更正、相同幂等键重放、旧节点身份保留、未对齐原文、空白/重复/伪造评分及账号隔离；PG复用同组用例并添加并发更正。

@@ -18,6 +18,7 @@ class ContractJSONProvider:
         self.provider = provider
         self.method_version = provider.method_version
         self.successful_drafts = 0
+        self.last_failure = None
         definitions = json.loads((ROOT / "packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
         def inline(value):
             if isinstance(value, dict):
@@ -50,6 +51,27 @@ class ContractJSONProvider:
         return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
     def generate(self, request):
+        return self._observe(lambda: self._generate(request))
+
+    def _observe(self, action):
+        """Retain a safe failure even when B returns an initial fallback."""
+        self.last_failure = None
+        try:
+            return action()
+        except ApiFailure as error:
+            self.last_failure = error
+            raise
+        except Exception as error:
+            from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+            self.last_failure = (
+                ApiFailure("INVALID_GRAPH", "模型候选格式不符合要求，请修改目标或补充资料", 422)
+                if isinstance(error, ModelOutputError)
+                else ApiFailure("JOB_FAILED", "模型服务未能生成候选，请稍后重试", 503, True)
+            )
+            # Never retain/return arbitrary provider exception text or raw drafts.
+            raise
+
+    def _generate(self, request):
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
         context = {**deepcopy(request), "output_shapes": self.shapes,
                    "size_guidance": "At most 3 nodes and 3 edges. Include a goal node. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
@@ -108,7 +130,7 @@ class ContractJSONProvider:
         return problems
 
     def propose(self, request):
-        return self.provider.propose({**deepcopy(request), "output_shapes": self.shapes})
+        return self._observe(lambda: self.provider.propose({**deepcopy(request), "output_shapes": self.shapes}))
 
     def clarify(self, request):
         return self.provider.clarify(deepcopy(request))

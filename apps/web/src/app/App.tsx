@@ -7,14 +7,21 @@ import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
+import SelfReportDialog, {
+  type ReportTarget,
+} from "../features/learner/SelfReportDialog";
 import { effectiveEvents } from "../features/learner/evidence-state";
-import { prerequisiteLabel } from "../features/learner/prerequisites";
+import {
+  prerequisiteLabel,
+  prerequisiteSections,
+} from "../features/learner/prerequisites";
 import GameChrome from "./GameChrome";
 import { organicLayout } from "../features/skill-map/organic-layout";
 import useThemeView from "../shared/hooks/useThemeView";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ServerWorkspace from "../features/auth/ServerWorkspace";
 import useAccountWorkspace from "../features/auth/useAccountWorkspace";
+import JobOutcome from "../features/auth/JobOutcome";
 import AccountAccess, {
   AccountCandidate,
   algorithmLabel,
@@ -86,6 +93,7 @@ import {
   type Proposal,
   type Skill,
   type Workspace,
+  type LearnerEvent,
 } from "../features/skill-map/skill-graph";
 import {
   exportFile,
@@ -153,6 +161,7 @@ export default function App() {
   const [modal, setModal] = useState<
     "new" | "edit" | "check" | "manual" | "export" | "merge" | "settings" | null
   >(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [newStep, setNewStep] = useState(0);
   const [input, setInput] = useState<NewGoalInput>({
@@ -236,7 +245,9 @@ export default function App() {
       setRightOpen(false);
     }
     setModal(null);
+    setReportTarget(null);
   }, [goal.id, cloud]);
+  useEffect(() => setReportTarget(null), [account.session?.user?.user_id]);
   useEffect(() => {
     if (!cloud) {
       setCloudView(null);
@@ -262,9 +273,11 @@ export default function App() {
       activeEvents.filter((e) =>
         cloud
           ? Boolean(node.evidenceKey) && e.evidenceKey === node.evidenceKey
-          : e.scope === node.scope && e.title === node.title,
+          : e.goalId === goal.id &&
+            e.nodeId === node.id &&
+            e.scope === node.scope,
       ),
-    [activeEvents, cloud],
+    [activeEvents, cloud, goal.id],
   );
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
@@ -468,7 +481,7 @@ export default function App() {
               l.target === selected.id ||
               allRelationsVisible)
               ? l.relation === "prerequisite"
-                ? prerequisiteLabel(l)
+                ? prerequisiteLabel(l, goal.links)
                 : relationLabels[l.relation]
               : undefined,
           labelStyle: {
@@ -595,22 +608,56 @@ export default function App() {
   };
   const recordReport = () => {
     if (!selected.id || busy) return;
-    if (cloud) {
-      void account.report(selected.id);
-      return;
-    }
-    const event = {
-      id: uid(),
+    const scope = selected.scopeDetails ?? {
+      capability_id: null,
+      coverage: selected.scope.split("、").filter(Boolean),
+      depth: "unspecified" as const,
+      context: "本地演示",
+    };
+    setReportTarget({
       goalId: goal.id,
       nodeId: selected.id,
       title: selected.title,
-      scope: selected.scope,
-      type: "self-report" as const,
-      note: "用户自述已学会；尚未独立验证",
-      at: new Date().toISOString(),
+      scope,
+      choices: [...new Set(scope.coverage)],
+    });
+  };
+  const correctReport = (event: LearnerEvent) => {
+    if (
+      busy ||
+      event.type !== "self-report" ||
+      !activeEvents.some((e) => e.id === event.id)
+    )
+      return;
+    const scope = event.scopeDetails ?? {
+      capability_id: null,
+      coverage: event.scope.split("、").filter(Boolean),
+      depth: "unspecified" as const,
+      context: "本地演示",
     };
-    setWorkspace((w) => ({ ...w, events: [...w.events, event] }));
-    notify("已保存你的自述。新细分的知识点不会自动标为掌握。");
+    const current = workspace.goals
+      .find((g) => g.id === event.goalId)
+      ?.skills.find((n) => n.id === event.nodeId)?.scopeDetails;
+    const compatible =
+      current &&
+      current.capability_id === scope.capability_id &&
+      current.depth === scope.depth &&
+      current.context === scope.context;
+    setReportTarget({
+      goalId: event.goalId,
+      nodeId: event.nodeId || null,
+      title: event.title,
+      scope,
+      choices: [
+        ...new Set([
+          ...scope.coverage,
+          ...(compatible ? current.coverage : []),
+        ]),
+      ],
+      oldId: event.id,
+      note: event.note,
+      at: event.at,
+    });
   };
   const question = checkFor(selected);
   const submitAnswer = () => {
@@ -1331,6 +1378,11 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {(goal.skills.length > 0 || tab !== "map") && (
+                  <div className="account-task-outcome">
+                    <JobOutcome job={account.latestJob} busy={busy} />
+                  </div>
+                )}
                 {!goal.skills.length && tab === "map" && (
                   <div className="account-empty">
                     <Compass size={32} />
@@ -1348,6 +1400,7 @@ export default function App() {
                         ? "候选经你审阅接受后才会加入地图。"
                         : "地图、学习记录和视图会保存到你的账号。"}
                     </p>
+                    <JobOutcome job={account.latestJob} busy={busy} />
                     <button
                       className="primary"
                       disabled={busy}
@@ -1564,6 +1617,22 @@ export default function App() {
                 goal={goal}
                 selectedId={selected.id}
                 stateFor={stateFor}
+                onCorrect={correctReport}
+                canRecord={!busy && goal.id !== emptyGoal.id}
+                onReport={() =>
+                  setReportTarget({
+                    goalId: goal.id,
+                    nodeId: null,
+                    title: goal.title,
+                    scope: {
+                      capability_id: null,
+                      coverage: [],
+                      depth: "unspecified",
+                      context: cloud ? "学习自述" : "本地演示",
+                    },
+                    choices: [],
+                  })
+                }
                 onSelect={select}
                 onMap={() => {
                   setAsList(false);
@@ -1845,44 +1914,82 @@ export default function App() {
                           <i style={{ background: colors[r] }} />
                           {relationLabels[r]}
                         </h3>
-                        {goal.links
-                          .filter(
-                            (l) =>
-                              l.relation === r &&
-                              (l.source === selected.id ||
-                                l.target === selected.id),
-                          )
-                          .map((l) => {
-                            const other = goal.skills.find(
-                              (s) =>
-                                s.id ===
-                                (l.source === selected.id
-                                  ? l.target
-                                  : l.source),
-                            )!;
-                            return (
-                              <button
-                                key={l.id}
-                                onClick={() => select(other.id)}
-                              >
-                                <span>
-                                  {other.title}
-                                  <small>
-                                    {r === "prerequisite"
-                                      ? l.target === selected.id
-                                        ? prerequisiteLabel(l)
-                                        : "接下来可学习"
-                                      : r === "composition"
-                                        ? l.source === selected.id
-                                          ? "包含此知识点"
-                                          : "属于此主题"
-                                        : "可选应用方向"}
-                                  </small>
-                                </span>
-                                <ArrowUpRight size={14} />
-                              </button>
-                            );
-                          })}
+                        {r === "prerequisite" &&
+                          prerequisiteSections(goal.links, selected.id).filter(
+                            (g) => g.required,
+                          ).length > 1 && (
+                            <p className="prerequisite-summary">
+                              各必需组分别满足，组内按规则选择。
+                            </p>
+                          )}
+                        {(r === "prerequisite"
+                          ? [
+                              ...prerequisiteSections(goal.links, selected.id),
+                              {
+                                key: "outgoing",
+                                label: "后续学习",
+                                links: goal.links.filter(
+                                  (l) =>
+                                    l.relation === r &&
+                                    l.source === selected.id,
+                                ),
+                              },
+                            ]
+                          : [
+                              {
+                                key: r,
+                                label: "",
+                                links: goal.links.filter(
+                                  (l) =>
+                                    l.relation === r &&
+                                    (l.source === selected.id ||
+                                      l.target === selected.id),
+                                ),
+                              },
+                            ]
+                        )
+                          .filter((group) => group.links.length)
+                          .map((group) => (
+                            <div
+                              className="relation-subgroup"
+                              key={group.key}
+                              role="group"
+                              aria-label={group.label || relationLabels[r]}
+                            >
+                              {group.label && <h4>{group.label}</h4>}
+                              {group.links.map((l) => {
+                                const other = goal.skills.find(
+                                  (s) =>
+                                    s.id ===
+                                    (l.source === selected.id
+                                      ? l.target
+                                      : l.source),
+                                )!;
+                                return (
+                                  <button
+                                    key={l.id}
+                                    onClick={() => select(other.id)}
+                                  >
+                                    <span>
+                                      {other.title}
+                                      <small>
+                                        {r === "prerequisite"
+                                          ? l.target === selected.id
+                                            ? prerequisiteLabel(l, goal.links)
+                                            : "接下来可学习"
+                                          : r === "composition"
+                                            ? l.source === selected.id
+                                              ? "包含此知识点"
+                                              : "属于此主题"
+                                            : "可选应用方向"}
+                                      </small>
+                                    </span>
+                                    <ArrowUpRight size={14} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ))}
                         {!goal.links.some(
                           (l) =>
                             l.relation === r &&
@@ -1930,7 +2037,12 @@ export default function App() {
           onSend={() => {
             void assistant.send();
           }}
-          onClose={() => setChatOpen(false)}
+          canCancel={assistant.canCancel}
+          onCancel={assistant.cancel}
+          onClose={() => {
+            assistant.cancel();
+            setChatOpen(false);
+          }}
           width={agentSplit.width}
           minWidth={agentSplit.minWidth}
           maxWidth={agentSplit.maxWidth}
@@ -1964,6 +2076,43 @@ export default function App() {
       )}
       {cloud && account.preview && (
         <AccountCandidate key={account.preview.patch_id} account={account} />
+      )}
+      {reportTarget && (
+        <SelfReportDialog
+          target={reportTarget}
+          busy={busy}
+          error={cloud ? account.error : ""}
+          canRetry={cloud && account.canRetry}
+          onClose={() => setReportTarget(null)}
+          onRetry={async () => Boolean(await account.retry())}
+          onSave={async (body) => {
+            if (cloud) return account.report(body);
+            setWorkspace((w) => ({
+              ...w,
+              events: [
+                ...w.events,
+                {
+                  id: uid(),
+                  goalId: body.goal_id,
+                  nodeId: body.node_id ?? "",
+                  title: reportTarget.title,
+                  scope: body.scope.coverage.join("、"),
+                  scopeDetails: body.scope,
+                  type: "self-report",
+                  note: body.note,
+                  at: body.occurred_at,
+                  supersedesEventId: body.supersedes_event_id,
+                },
+              ],
+            }));
+            notify(
+              body.supersedes_event_id
+                ? "自述已更正，原记录保留"
+                : "已保存自述，尚未独立验证",
+            );
+            return true;
+          }}
+        />
       )}
       {cloud && modal === "new" && account.session?.user && (
         <GoalConversationDialog

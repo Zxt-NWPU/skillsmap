@@ -16,6 +16,10 @@
   backdrop-filter: blur(16px);
   font-size: 12px;
 }
+/* Leave a scrollable resting area above the floating account actions. */
+:root[data-theme] .app[data-storage="account"] .list-view.journey-view {
+  padding-bottom: 170px;
+}
 .account-bar button {
   padding: 6px 8px;
   font-size: 12px;
@@ -55,6 +59,29 @@
 }
 .account-empty .primary {
   margin: 16px auto 0;
+}
+.account-task-outcome {
+  position: absolute;
+  z-index: 18;
+  top: 72px;
+  left: 16px;
+  max-width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 180px);
+  overflow: auto;
+}
+.info-box.job-outcome {
+  display: block;
+  background: var(--theme-panel, #171d24ed);
+  color: var(--theme-heading, #e4e0d7);
+  border: 1px solid var(--theme-stroke, #8e856d55);
+  text-align: left;
+}
+.job-outcome p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.job-outcome button {
+  margin-top: 4px;
 }
 .account-operation-list {
   max-height: 260px;

@@ -1,6 +1,6 @@
 # 共享接口契约
 
-版本 v0.2.4，2026-10-06。合并目标交流与B图文AI交付：新增 GoalDraft、GoalConversation 及开始/继续/确认请求，独立目标交流接口已实现；新增 member_b_live、AIStatus/AIChatRequest/AIChatResponse，支持固定模型图文答疑及 basic 搜索。保留 v0.2 schema 家族 URI、既有实体和请求字段。草稿可缺项，身份来自服务端，建议须显式确认才成为 GoalSpec；旧 `/goals/{goal_id}/clarifications` 单次预留及检查接口仍 planned。独立复核未配置，pending 图候选不能接受。
+版本 v0.2.6，2026-10-06。Job新增degraded终态，要求骨架patch及脱敏error；succeeded只代表候选保存，failed无patch。前后端需同步升级；旧历史不追改。继承v0.2.4目标交流与B图文AI协议，新增答疑整轮准入/取消及内部空499的OpenAPI说明；不改变成功载荷或Schema字段。GoalDraft、GoalConversation及开始/继续/确认已实现；member_b_live与AIStatus/AIChatRequest/AIChatResponse支持固定模型图文答疑及basic搜索。保留v0.2 schema家族URI，草稿可缺项，身份来自服务端，建议须显式确认才成为GoalSpec。旧目标单次clarifications及检查仍planned；独立复核未配置，pending图候选不能接受。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
 - [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。
@@ -11,3 +11,5 @@
 修改字段后运行 `python scripts/dev/generate_contract_types.py`；检查 `python scripts/dev/generate_contract_types.py --check`。约束以 schema 与服务端校验为准，TS 不能校验范围、格式及跨字段条件。
 
 验证：`python -m pip install -r tests/contracts/requirements.txt`，再从根目录执行 `python -m unittest discover -s tests/contracts -v`。前端JSON导出额外包含 contract_preview，保留旧原型字段；这是评审桥接，不可作为可信生产数据导入。
+
+v0.11.3业务复用SelfReportRequest；接口描述明确非空白/不重复、同目标有效事件更正、新键更正冲突409及同键重放。无字段或迁移变更，shared版本维持0.2.6；新增更正/未对齐请求示例。

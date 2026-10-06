@@ -9,6 +9,7 @@ import type {
   SkillGraph,
   ViewState,
   GraphVersionBrief,
+  SelfReportRequest,
 } from "../../../../../packages/contracts/api/contracts";
 import {
   BusinessClient,
@@ -195,8 +196,14 @@ export default function useAccountWorkspace() {
         .read<Job>(`/jobs/${pendingJob.job_id}`)
         .then(async (job) => {
           if (ticket !== epoch.current) return;
-          if (job.status === "succeeded") {
+          if (["succeeded", "degraded"].includes(job.status)) {
             await load();
+            if (ticket !== epoch.current) return;
+            setNotice(
+              job.status === "degraded"
+                ? "仅保留目标骨架，请查看原因"
+                : "候选已准备好，仍需审阅",
+            );
             if (job.goal_id === selected.current && job.result_patch_id) {
               const p = await api.read<GraphPatch>(
                 `/patches/${job.result_patch_id}`,
@@ -256,13 +263,20 @@ export default function useAccountWorkspace() {
     // depend on ever observing a queued/running row to display their result.
     const latest = await api.read<Job>(`/jobs/${job.job_id}`);
     if (ticket !== epoch.current) return;
-    if (latest.status === "succeeded" && latest.result_patch_id) {
+    if (
+      ["succeeded", "degraded"].includes(latest.status) &&
+      latest.result_patch_id
+    ) {
       const p = await api.read<GraphPatch>(
         `/patches/${latest.result_patch_id}`,
       );
       if (ticket === epoch.current && p.goal_id === selected.current)
         setPreview(p);
-      setNotice("候选已准备好");
+      setNotice(
+        latest.status === "degraded"
+          ? "仅保留目标骨架，请查看原因"
+          : "候选已准备好，仍需审阅",
+      );
     } else if (["failed", "needs_input", "cancelled"].includes(latest.status))
       setError(latest.error?.message ?? "任务需要补充信息");
     else setNotice(`候选任务已提交（${latest.status}）`);
@@ -282,6 +296,8 @@ export default function useAccountWorkspace() {
     restore,
     workspace,
     job: pendingJob,
+    latestJob: tree?.jobs[0],
+    previewJob: tree?.jobs.find((j) => j.result_patch_id === preview?.patch_id),
     canRetry: Boolean(retryAction.current),
     retry: () => retryAction.current && run(retryAction.current, true),
     open: () => run(connect),
@@ -398,25 +414,16 @@ export default function useAccountWorkspace() {
           accept ? "地图已更新，学习记录保留" : "已否决候选，正式地图保留",
         );
       }),
-    report: (nodeId: string) => {
-      const node = tree?.graph?.nodes.find((n) => n.node_id === nodeId);
-      return (
-        tree &&
-        node &&
-        run(async () => {
-          await api.write("/learner-events", {
-            goal_id: tree.goal.goal_id,
-            node_id: nodeId,
-            scope: node.scope,
-            note: "用户自述已学会；尚未独立验证",
-            occurred_at: new Date().toISOString(),
-            supersedes_event_id: null,
-          });
-          await load();
-          setNotice("学习自述已保存到账号");
-        })
-      );
-    },
+    report: (body: SelfReportRequest) =>
+      run(async () => {
+        await api.write("/learner-events", body);
+        await load();
+        setNotice(
+          body.supersedes_event_id
+            ? "学习自述已更正，原记录保留"
+            : "学习自述已保存到账号",
+        );
+      }),
     saveView: (state: ViewState) =>
       tree &&
       run(async () => {

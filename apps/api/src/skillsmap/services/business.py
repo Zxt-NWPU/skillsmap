@@ -154,22 +154,24 @@ class BusinessService:
 
     def self_report(self, s, owner, body):
         goal = owned_goal(s, owner, body["goal_id"], True)
+        coverage = body["scope"]["coverage"]
+        if (not body["note"].strip() or any(not part.strip() for part in coverage)
+                or len(coverage) != len(set(coverage))):
+            raise ApiFailure("VALIDATION_FAILED", "请填写学习说明，范围不能重复或为空")
         if body["node_id"]:
             versions = s.scalars(
                 select(GraphVersion).where(GraphVersion.goal_id == goal.id)
+                .order_by(GraphVersion.version.desc())
             ).all()
-            node = next(
-                (
+            nodes = [
                     n
-                    for version in reversed(versions)
+                    for version in versions
                     for n in version.data["nodes"]
                     if n["node_id"] == body["node_id"]
-                ),
-                None,
-            )
-            if node is None:
+            ]
+            if not nodes:
                 raise ApiFailure("NOT_FOUND", "找不到当前或历史节点", 404)
-            if body["scope"]["capability_id"] != node["scope"]["capability_id"]:
+            if not any(body["scope"]["capability_id"] == node["scope"]["capability_id"] for node in nodes):
                 raise ApiFailure("VALIDATION_FAILED", "能力身份须先完成范围对齐")
         elif body["scope"]["capability_id"] is not None:
             raise ApiFailure("VALIDATION_FAILED", "未对齐的自述须使用未知能力身份")
@@ -184,6 +186,12 @@ class BusinessService:
                 raise ApiFailure("NOT_FOUND", "找不到可更正的自述", 404)
             if old.goal_id != goal.id:
                 raise ApiFailure("VALIDATION_FAILED", "更正须归属同一目标")
+            # The goal lock serializes corrections and idempotency replay runs before
+            # this service. A different request cannot fork an already retired event.
+            if any(event.data.get("supersedes_event_id") == old.id for event in
+                   s.scalars(select(LearnerEvent).where(LearnerEvent.goal_id == goal.id,
+                                                        LearnerEvent.owner_id == owner))):
+                raise ApiFailure("VERSION_CONFLICT", "这条自述已被更正，请刷新后选择最新记录", 409)
         data = {
             **deepcopy(body),
             "event_id": new_id(),

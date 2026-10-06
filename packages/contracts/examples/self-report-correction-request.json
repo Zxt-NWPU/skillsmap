@@ -1,0 +1,15 @@
+{
+  "goal_id": "goal-demo",
+  "node_id": "node-basic",
+  "scope": {
+    "capability_id": null,
+    "coverage": [
+      "理解输入输出"
+    ],
+    "depth": "basic",
+    "context": "模拟演示"
+  },
+  "note": "合成更正：只学过输入输出",
+  "occurred_at": "2026-10-06T00:00:00Z",
+  "supersedes_event_id": "event-demo"
+}

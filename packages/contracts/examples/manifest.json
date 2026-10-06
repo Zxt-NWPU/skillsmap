@@ -78,5 +78,30 @@
     "file": "invalid-ai-search-mode.json",
     "definition": "AIChatRequest",
     "expected_valid": false
+  },
+  {
+    "file": "job-degraded.json",
+    "definition": "Job",
+    "expected_valid": true
+  },
+  {
+    "file": "job-failed.json",
+    "definition": "Job",
+    "expected_valid": true
+  },
+  {
+    "file": "invalid-job-degraded.json",
+    "definition": "Job",
+    "expected_valid": false
+  },
+  {
+    "file": "self-report-correction-request.json",
+    "definition": "SelfReportRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "self-report-unaligned-request.json",
+    "definition": "SelfReportRequest",
+    "expected_valid": true
   }
 ]

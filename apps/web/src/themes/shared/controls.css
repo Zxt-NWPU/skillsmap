@@ -214,3 +214,16 @@
   :is(.server-empty p, .server-auth-card > p) {
   color: var(--muted);
 }
+.water-theme .relation-subgroup h4 {
+  color: var(--theme-heading);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 10px 0 8px;
+}
+.relation-subgroup + .relation-subgroup {
+  margin-top: 16px;
+}
+.journey-prerequisite-group {
+  display: block;
+  margin-top: 4px;
+}

@@ -17,7 +17,7 @@ def job_payload(job):
         status=job.status,
         result_patch_id=job.result_patch_id,
         error=job.error,
-        warnings=job.payload.get("result_warnings", []) if job.status == "succeeded" else [],
+        warnings=job.payload.get("result_warnings", []) if job.status in ("succeeded", "degraded") else [],
     )
 
 
@@ -106,9 +106,10 @@ def run_once(db, adapter=None, settings=None):
                     data=data,
                 )
             )
-            job.status = "succeeded"
+            degraded = getattr(selected, "result_is_skeleton", False)
+            job.status = "degraded" if degraded else "succeeded"
             job.result_patch_id = data["patch_id"]
-            job.error = None
+            job.error = selected.result_failure.body(id) if degraded else None
             job.lease_until = 0
             job.payload = {**job.payload, "result_warnings": candidate["warnings"],
                            "algorithm_method_version": candidate["method_version"]}

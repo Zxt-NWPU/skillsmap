@@ -2,7 +2,10 @@
 
 import json
 import re
+from threading import Event
 from copy import deepcopy
+import anyio
+from starlette.concurrency import run_in_threadpool
 
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.ai_provider import TEXT_MODEL, VISION_MODEL, validate_image
@@ -19,7 +22,7 @@ class AIService:
     def __init__(self, runtime):
         self.runtime = runtime
 
-    def reply(self, payload, context):
+    def reply(self, payload, context, *, cancelled=None):
         message = payload["message"].strip()
         images = payload["images"]
         if not message and not images:
@@ -28,6 +31,13 @@ class AIService:
         self.runtime._require(self.runtime.settings.glm_api_key, "智谱 AI")
         if payload["use_search"]:
             self.runtime._require(self.runtime.settings.tavily_api_key, "Tavily 搜索")
+        with self.runtime.operation(model_calls=2 if images else 1,
+                search_calls=int(payload["use_search"]), cancelled=cancelled) as budget:
+            result = self._reply(payload, context, message, image_urls)
+            budget.check()
+            return result
+
+    def _reply(self, payload, context, message, image_urls):
         warnings, vision_text, model_calls = [], "", 0
         token_totals = {"input_tokens": 0, "output_tokens": 0}
 
@@ -87,3 +97,32 @@ class AIService:
                     sources=numbered, warnings=warnings,
                     usage=dict(**token_totals, model_calls=model_calls, search_calls=int(payload["use_search"]), search_credits=credits),
                     search_depth="basic" if payload["use_search"] else None)
+
+
+async def reply_to_request(request, service, payload, context):
+    """Body is already consumed; watch ASGI disconnect while the worker runs."""
+    cancelled = Event()
+    result, failure = None, None
+
+    async def watch_disconnect():
+        while True:
+            event = await request.receive()
+            if event["type"] == "http.disconnect":
+                cancelled.set()
+                return
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(watch_disconnect)
+        try:
+            await anyio.sleep(0)
+            result = await run_in_threadpool(service.reply, payload, context, cancelled=cancelled)
+        except Exception as error:
+            # Re-raise outside the task group so ApiFailure isn't wrapped in an
+            # ExceptionGroup and FastAPI's existing failure handler still applies.
+            failure = error
+        finally:
+            cancelled.set()
+            group.cancel_scope.cancel()
+    if failure is not None:
+        raise failure
+    return result

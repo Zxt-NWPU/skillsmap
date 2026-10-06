@@ -41,6 +41,12 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValidationError):validate(base,'Job')
         validate({**base,'result_patch_id':'patch-demo'},'Job')
         with self.assertRaises(ValidationError):validate({**base,'status':'failed'},'Job')
+        error=fixture('version-conflict')
+        validate({**base,'status':'degraded','result_patch_id':'patch-demo','error':error},'Job')
+        for patch_id,failure in ((None,error),('patch-demo',None)):
+            with self.subTest(patch_id=patch_id),self.assertRaises(ValidationError):
+                validate({**base,'status':'degraded','result_patch_id':patch_id,'error':failure},'Job')
+        with self.assertRaises(ValidationError):validate({**base,'result_patch_id':'patch-demo','error':error},'Job')
     def test_bad_date_and_patch_cannot_modify_progress(self):
         event=fixture('self-report');event['occurred_at']='not-a-date'
         with self.assertRaises(ValidationError):validate(event,'LearnerEvent')

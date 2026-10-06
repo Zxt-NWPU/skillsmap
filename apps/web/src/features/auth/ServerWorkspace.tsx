@@ -1,4 +1,10 @@
 import { getTheme } from "../../themes/registry";
+import JobOutcome from "./JobOutcome";
+import SelfReportDialog, {
+  type ReportTarget,
+} from "../learner/SelfReportDialog";
+import { effectiveEvents } from "../learner/evidence-state";
+import { displayWorkspace, evidenceKey } from "./account-workspace";
 import { organicLayout } from "../skill-map/organic-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -85,6 +91,16 @@ function Workspace({ onClose }: { onClose: () => void }) {
     [reduced] = useState(
       () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
+  const [jobHistory, setJobHistory] = useState<Job[]>([]);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  useEffect(
+    () => setReportTarget(null),
+    [goal?.goal_id, session?.user?.user_id],
+  );
+  const effectiveEvidence = useMemo(
+    () => effectiveEvents(displayWorkspace([], events, "").events),
+    [events],
+  );
   const viewport = useRef<Viewport>({ x: 0, y: 0, zoom: 0.65 }),
     alive = useRef(true),
     selection = useRef<string | null>(null),
@@ -121,9 +137,11 @@ function Workspace({ onClose }: { onClose: () => void }) {
       setGraph(tree);
       setPatches(p);
       setVersions(h);
+      setJobHistory(jobs);
       setView(v);
       setJob(
         jobs.find((j) => j.status === "queued" || j.status === "running") ??
+          jobs[0] ??
           null,
       );
       setPreview(null);
@@ -153,7 +171,10 @@ function Workspace({ onClose }: { onClose: () => void }) {
         await action();
         api.completeOperation();
         retry.current = null;
+        return true;
       } catch (e) {
+        if (e instanceof BusinessError && e.detail && !e.detail.retryable)
+          retry.current = null;
         if (alive.current) {
           setError(e instanceof Error ? e.message : "操作失败");
           if (
@@ -169,6 +190,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
             setPreview(null);
           }
         }
+        return false;
       } finally {
         if (alive.current) setBusy(false);
       }
@@ -206,10 +228,15 @@ function Workspace({ onClose }: { onClose: () => void }) {
         .then(async (result) => {
           if (cancel || !alive.current) return;
           setJob(result);
-          if (result.status === "succeeded") {
-            setNotice("候选已准备好");
-            if (selection.current === result.goal_id)
+          if (["succeeded", "degraded"].includes(result.status)) {
+            setNotice(
+              result.status === "degraded"
+                ? "仅保留目标骨架，请查看原因"
+                : "候选已准备好，仍需审阅",
+            );
+            if (selection.current === result.goal_id) {
               await loadGoal(result.goal_id);
+            }
           }
           if (result.status === "failed")
             setError(result.error?.message ?? "生成失败，请重新提出候选");
@@ -273,9 +300,22 @@ function Workspace({ onClose }: { onClose: () => void }) {
               position,
               minutes: "",
             },
-            state: events.some((e) => e.node_id === n.node_id)
-              ? "reported"
-              : "new",
+            state: effectiveEvidence.some(
+              (e) =>
+                e.evidenceKey ===
+                  evidenceKey(graph!.goal_id, n.node_id, n.scope) &&
+                e.type === "check" &&
+                e.result,
+            )
+              ? "checked"
+              : effectiveEvidence.some(
+                    (e) =>
+                      e.evidenceKey ===
+                        evidenceKey(graph!.goal_id, n.node_id, n.scope) &&
+                      e.type === "self-report",
+                  )
+                ? "reported"
+                : "new",
             active: selected === n.node_id,
             vertical: false,
             density:
@@ -284,7 +324,15 @@ function Workspace({ onClose }: { onClose: () => void }) {
           },
         };
       });
-  }, [graph, zoom, selected, positions, events, choose, automaticPositions]);
+  }, [
+    graph,
+    zoom,
+    selected,
+    positions,
+    effectiveEvidence,
+    choose,
+    automaticPositions,
+  ]);
   const edges = useMemo<Edge[]>(() => {
     const ids = new Set(nodes.map((n) => n.id));
     return (
@@ -432,6 +480,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
                   setGraph(null);
                   setEvents([]);
                   setJob(null);
+                  setJobHistory([]);
                   setPreview(null);
                   selection.current = null;
                 })
@@ -652,6 +701,15 @@ function Workspace({ onClose }: { onClose: () => void }) {
                 正在生成候选…
               </div>
             )}
+            <JobOutcome
+              job={job ?? undefined}
+              busy={busy || jobRunning}
+              onRetry={
+                !goal?.graph_version
+                  ? () => void run(() => queue("initial"))
+                  : undefined
+              }
+            />
             {patches.length > 0 && (
               <div className="server-candidates">
                 {patches.map((p) => (
@@ -703,18 +761,13 @@ function Workspace({ onClose }: { onClose: () => void }) {
                   className="primary"
                   disabled={busy || !note.trim()}
                   onClick={() =>
-                    void run(async () => {
-                      await api.write("/learner-events", {
-                        goal_id: goal!.goal_id,
-                        node_id: active.node_id,
-                        scope: active.scope,
-                        note: note.trim(),
-                        occurred_at: new Date().toISOString(),
-                        supersedes_event_id: null,
-                      });
-                      await loadEvents();
-                      setNote("");
-                      setNotice("学习自述已保存");
+                    setReportTarget({
+                      goalId: goal!.goal_id,
+                      nodeId: active.node_id,
+                      title: active.title,
+                      scope: active.scope,
+                      choices: [...new Set(active.scope.coverage)],
+                      note: note.trim(),
                     })
                   }
                 >
@@ -750,7 +803,39 @@ function Workspace({ onClose }: { onClose: () => void }) {
                   {events
                     .filter((e) => e.node_id === active.node_id)
                     .map((e) => (
-                      <p key={e.event_id}>{e.note}</p>
+                      <div key={e.event_id}>
+                        <p>
+                          {e.scope.coverage.join("、")} · {e.note}
+                          {effectiveEvidence.some(
+                            (item) => item.id === e.event_id,
+                          )
+                            ? ""
+                            : " · 已被更正"}
+                        </p>
+                        {e.kind === "self_report" &&
+                          effectiveEvidence.some(
+                            (item) => item.id === e.event_id,
+                          ) && (
+                            <button
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                setReportTarget({
+                                  goalId: e.goal_id,
+                                  nodeId: e.node_id,
+                                  title: active.title,
+                                  scope: e.scope,
+                                  choices: [...new Set(e.scope.coverage)],
+                                  oldId: e.event_id,
+                                  note: e.note,
+                                  at: e.occurred_at,
+                                })
+                              }
+                            >
+                              更正这条自述
+                            </button>
+                          )}
+                      </div>
                     ))}
                 </div>
               </aside>
@@ -885,6 +970,20 @@ function Workspace({ onClose }: { onClose: () => void }) {
               preview && (
                 <>
                   <h2>审阅候选</h2>
+                  <JobOutcome
+                    job={jobHistory.find(
+                      (j) => j.result_patch_id === preview.patch_id,
+                    )}
+                    busy={busy || jobRunning}
+                    onRetry={
+                      preview.kind === "initial" && !goal?.graph_version
+                        ? () => {
+                            setPreview(null);
+                            void run(() => queue("initial"));
+                          }
+                        : undefined
+                    }
+                  />
                   <p>{preview.reason}</p>
                   <div className="server-patch-list">
                     {preview.operations.map((op, i) => (
@@ -947,6 +1046,32 @@ function Workspace({ onClose }: { onClose: () => void }) {
             )}
           </section>
         </div>
+      )}
+      {reportTarget && (
+        <SelfReportDialog
+          target={reportTarget}
+          busy={busy}
+          error={error}
+          canRetry={Boolean(retry.current)}
+          onClose={() => setReportTarget(null)}
+          onRetry={async () =>
+            Boolean(retry.current && (await run(retry.current, true)))
+          }
+          onSave={async (body) =>
+            Boolean(
+              await run(async () => {
+                await api.write("/learner-events", body);
+                await loadEvents();
+                setNote("");
+                setNotice(
+                  body.supersedes_event_id
+                    ? "学习自述已更正，原记录保留"
+                    : "学习自述已保存",
+                );
+              }),
+            )
+          }
+        />
       )}
     </div>
   );

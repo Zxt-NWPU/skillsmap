@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.4",
+    "version": "0.2.6",
     "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
   },
   "servers": [
@@ -677,7 +677,7 @@
     "/jobs/{job_id}": {
       "get": {
         "operationId": "get_jobs_job_id",
-        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
+        "description": "queued/running 为处理中；succeeded 表示候选已保存，不代表语义通过；degraded 表示仅保存目标骨架，携带 result_patch_id、脱敏 error 与 warnings；failed 无候选并携带 error。retryable 仅提示用户可手动重试，服务端不自动重试。历史 succeeded 任务不追改。",
         "parameters": [
           {
             "name": "job_id",
@@ -1556,7 +1556,7 @@
     "/learner-events": {
       "post": {
         "operationId": "post_learner_events",
-        "description": "已实现；写操作身份来自会话，业务写入支持事务幂等与版本检查。",
+        "description": "追加未验证学习自述，支持部分范围、未对齐原始自述及同目标更正链。旧记录保留；同一幂等键重放，不同操作更正已被替代的记录返回409。说明与范围须非空白，范围项不重复；浏览器不能提交assessment。",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -2288,7 +2288,8 @@
               }
             }
           }
-        }
+        },
+        "description": "queued/running 为处理中；succeeded 表示候选已保存，不代表语义通过；degraded 表示仅保存目标骨架，携带 result_patch_id、脱敏 error 与 warnings；failed 无候选并携带 error。retryable 仅提示用户可手动重试，服务端不自动重试。历史 succeeded 任务不追改。"
       }
     },
     "/goals/{goal_id}/graph-versions": {
@@ -2870,7 +2871,7 @@
         "operationId": "post_ai_chat",
         "x-implementation-status": "implemented",
         "x-idempotency-exempt": true,
-        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 严格 basic，每轮至多一次。",
+        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 严格 basic，每轮至多一次。 整轮单进程准入在搜索前执行；忙碌429不扣搜索计数。答疑客户端断开后不启动后续外部调用；已发出的调用不能保证撤销，不自动退款。",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -2945,7 +2946,7 @@
             }
           },
           "429": {
-            "description": "成功",
+            "description": "忙碌、请求调用预算或提供商额度受限；仅retryable=true时可手动重试",
             "content": {
               "application/json": {
                 "schema": {
@@ -2983,6 +2984,9 @@
                 }
               }
             }
+          },
+          "499": {
+            "description": "客户端断开后的内部空响应；客户端不保证收到，未完成的模型答疑不作为成功结果返回"
           }
         }
       }

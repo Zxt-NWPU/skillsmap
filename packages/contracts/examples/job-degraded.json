@@ -1,0 +1,17 @@
+{
+  "job_id": "synthetic-job",
+  "goal_id": "synthetic-goal",
+  "status": "degraded",
+  "result_patch_id": "synthetic-skeleton",
+  "error": {
+    "request_id": "synthetic-job",
+    "code": "RATE_LIMITED",
+    "message": "模型调用频率受限，请稍后重试",
+    "retryable": true,
+    "current_goal_version": null,
+    "current_graph_version": null
+  },
+  "warnings": [
+    "仅保存目标骨架，语义待复核"
+  ]
+}

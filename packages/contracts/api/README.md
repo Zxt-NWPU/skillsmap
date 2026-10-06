@@ -5,3 +5,7 @@ HTTP API 定义与算法调用协议。
 目录与命名规则以 [项目结构与命名规范](../../../docs/开发协作/项目结构与命名规范.md) 为准。
 
 当前维护 openapi.json 与生成的 contracts.ts，端点以 implemented/planned 区分。业务候选通过后端适配器调用 B 模块；AlgorithmRequest/AlgorithmResult 保留共享边界，B 返回 PatchCandidate，不操作业务数据库。v0.2.3 保留 member_b_model，增加 member_b_live 和 /ai/status、/ai/chat，服务器显式配置模型；member_b_offline 保持离线。模型待审不代表知识核验或评分已完成；答疑通过独立的无状态接口，不修改学习证据。
+
+当前v0.2.5增加AI答疑整轮忙碌/取消说明和内部空499，成功JSON字段不变；已断开的浏览器不保证收到结束状态。v0.2.4新增的独立goal-conversations流程保留，旧目标单次澄清仍planned。
+
+v0.2.6新增公开Job终态degraded（patch与error均必需），用于初始骨架降级；succeeded仍不代表语义通过，failed无候选。GET单任务与列表同义，新状态需前后端同步升级，旧历史不追改。手动重新生成沿用generation-jobs及新幂等键，未新增自动retry端点。

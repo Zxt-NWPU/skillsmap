@@ -1,0 +1,15 @@
+{
+  "goal_id": "goal-demo",
+  "node_id": null,
+  "scope": {
+    "capability_id": null,
+    "coverage": [
+      "用Python读取CSV"
+    ],
+    "depth": "unspecified",
+    "context": "学习自述"
+  },
+  "note": "合成未对齐自述",
+  "occurred_at": "2026-10-06T00:00:00Z",
+  "supersedes_event_id": null
+}

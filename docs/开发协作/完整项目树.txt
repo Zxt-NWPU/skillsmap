@@ -149,8 +149,10 @@ skillsmap/
 │   │   │   ├── README.md
 │   │   │   ├── test_ai_integration.py
 │   │   │   ├── test_goal_conversations.py
+│   │   │   ├── test_job_outcomes.py
 │   │   │   ├── test_member_b_adapter.py
-│   │   │   └── test_model_runtime.py
+│   │   │   ├── test_model_runtime.py
+│   │   │   └── test_self_reports.py
 │   │   ├── alembic.ini
 │   │   ├── README.md
 │   │   └── requirements.txt
@@ -212,6 +214,7 @@ skillsmap/
 │   │   │   │   ├── auth/
 │   │   │   │   │   ├── account-workspace.ts
 │   │   │   │   │   ├── AccountAccess.tsx
+│   │   │   │   │   ├── JobOutcome.tsx
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── ServerWorkspace.tsx
 │   │   │   │   │   └── useAccountWorkspace.ts
@@ -225,7 +228,9 @@ skillsmap/
 │   │   │   │   │   ├── evidence-state.ts
 │   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   ├── prerequisites.ts
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── self-report.css
+│   │   │   │   │   └── SelfReportDialog.tsx
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── skill-map/
@@ -320,12 +325,16 @@ skillsmap/
 │   │   │   ├── experience.mjs
 │   │   │   ├── goal-conversation.mjs
 │   │   │   ├── inspect.mjs
+│   │   │   ├── job-outcomes.mjs
 │   │   │   ├── journey.mjs
+│   │   │   ├── prerequisite-groups.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
+│   │   │   ├── self-reports.mjs
 │   │   │   ├── server-algorithm.mjs
 │   │   │   ├── server-workspace.mjs
 │   │   │   ├── smoke.mjs
+│   │   │   ├── test-api.mjs
 │   │   │   ├── theme-agent.mjs
 │   │   │   ├── theme-extension.mjs
 │   │   │   ├── theme-surfaces.mjs
@@ -470,6 +479,7 @@ skillsmap/
 │   │   ├── 主题融合与Agent分屏.md
 │   │   ├── 前端原型实现说明.md
 │   │   ├── 地图体验优化.md
+│   │   ├── 学习自述与更正流程.md
 │   │   ├── 星系技能地图原型说明.md
 │   │   ├── 游戏主题与多主题实现.md
 │   │   ├── 目标澄清与确认流程.md
@@ -497,6 +507,9 @@ skillsmap/
 │   │   │   ├── 0010-account-atlas-workbench.md
 │   │   │   ├── 0011-model-provider-and-evidence-display.md
 │   │   │   ├── 0012-goal-conversations.md
+│   │   │   ├── 0013-ai-request-control.md
+│   │   │   ├── 0014-job-outcomes.md
+│   │   │   ├── 0015-self-report-corrections.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -512,9 +525,13 @@ skillsmap/
 │   │   │   └── README.md
 │   │   └── README.md
 │   ├── 测试验收/
+│   │   ├── AI请求控制与先修分组验收.md
+│   │   ├── PostgreSQL与本地模型联调验收.md
 │   │   ├── README.md
 │   │   ├── 前端原型验收记录.md
+│   │   ├── 图任务降级与失败恢复验收.md
 │   │   ├── 契约与后端准备验收.md
+│   │   ├── 学习记录闭环验收.md
 │   │   ├── 星系前端验证记录.md
 │   │   ├── 模型接入与展示语义验收.md
 │   │   ├── 目标澄清与确认验收.md
@@ -526,6 +543,7 @@ skillsmap/
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
 │   │   ├── 图生成与修订算法交接.md
+│   │   ├── 学习记录与多Agent接入交接.md
 │   │   ├── 帮助感知能力模型研究条件.md
 │   │   ├── 成员B基本功能验收.md
 │   │   ├── 数据与评测协议.md
@@ -572,13 +590,18 @@ skillsmap/
 │   │   │   ├── goal-conversation-invalid-owner.json
 │   │   │   ├── goal-conversation-start.json
 │   │   │   ├── invalid-ai-search-mode.json
+│   │   │   ├── invalid-job-degraded.json
 │   │   │   ├── invalid-relation.json
+│   │   │   ├── job-degraded.json
+│   │   │   ├── job-failed.json
 │   │   │   ├── manifest.json
 │   │   │   ├── member-b-session.json
 │   │   │   ├── model-session.json
 │   │   │   ├── normal-graph.json
 │   │   │   ├── partial-check.json
 │   │   │   ├── README.md
+│   │   │   ├── self-report-correction-request.json
+│   │   │   ├── self-report-unaligned-request.json
 │   │   │   ├── self-report.json
 │   │   │   ├── source-missing.json
 │   │   │   └── version-conflict.json
@@ -603,6 +626,7 @@ skillsmap/
 │   │   ├── check_model.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md
+│   │   ├── serve_self_report_api.py
 │   │   └── verify_structure.py
 │   ├── release/
 │   │   └── README.md
@@ -619,8 +643,11 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── test_business_api.py
 │   │   ├── test_goal_conversation_api.py
+│   │   ├── test_job_outcome_api.py
+│   │   ├── test_live_goal_model.py
 │   │   ├── test_live_model.py
-│   │   └── test_member_b_integration.py
+│   │   ├── test_member_b_integration.py
+│   │   └── test_self_report_api.py
 │   ├── performance/
 │   │   └── README.md
 │   └── README.md

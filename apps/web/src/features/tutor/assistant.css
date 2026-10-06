@@ -96,3 +96,11 @@
   display: block;
   margin-top: 10px;
 }
+.assistant-stop {
+  justify-self: start;
+  color: var(--theme-text);
+  background: var(--theme-input);
+  border: 1px solid var(--theme-stroke);
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}

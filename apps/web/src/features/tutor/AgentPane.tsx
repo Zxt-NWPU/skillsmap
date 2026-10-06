@@ -35,6 +35,8 @@ type Props = {
   message: string;
   setMessage: (value: string) => void;
   busy: boolean;
+  canCancel: boolean;
+  onCancel: () => void;
   onSend: () => void;
   onClose: () => void;
   width: number;
@@ -282,6 +284,11 @@ export default function AgentPane(p: Props) {
           <div className="assistant-error" role="alert">
             {p.error}
           </div>
+        )}
+        {p.canCancel && (
+          <button type="button" className="assistant-stop" onClick={p.onCancel}>
+            停止请求
+          </button>
         )}
         {p.image && (
           <div className="assistant-attachment">

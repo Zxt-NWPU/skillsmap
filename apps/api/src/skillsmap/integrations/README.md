@@ -6,8 +6,12 @@
 
 - `algorithm_adapter.py`：明确选择 mock / member_b_offline / member_b_model / member_b_live；未配置或禁止演示时失败，不偷偷回退演示。
 - `mock_algorithm.py`：既有确定性演示图，仅供显式模拟模式。
-- `member_b_algorithm.py`：将授权业务快照交给 B 的目标澄清、图生成和修订纯函数，保留语义状态和方法版本。目标澄清暂仅有内部入口，HTTP 端点仍 planned。
+- `member_b_algorithm.py`：将授权业务快照交给 B 的目标澄清、图生成和修订纯函数，保留语义状态和方法版本。独立goal-conversations已接HTTP，旧目标单次澄清仍planned；live生成/扩展的execution_guard属于服务器依赖，不接受客户端配置。
 
 默认 member_b_offline 无模型、网络或数据库操作；未配置 provider 时初始生成仅为 source_missing 目标骨架，扩展明确不可用。手动补充和回退产生重新校验的候选，不自动成为已核验知识。materials_resolver / review_resolver 是服务端依赖注入接口，不能读取浏览器自报的复核字段。
 
 `model_runtime.py` 保留 A 的本地模型及 ContractJSONProvider。`ai_provider.py` 固定 GLM-4.7-Flash 文本/JSON、GLM-4.6V-Flash 识图及 Tavily basic 搜索，支持被忽略的本机配置；没有独立复核时仍 pending。详见 [免费接入说明](../../../../../docs/部署运维/免费多模态AI与基础搜索接入.md)。
+
+`AIRuntime.operation` 单进程/工作线程整轮准入，嵌套模型/搜索继承调用预算和取消标记；忙碌在搜索之前拒绝，不扣额度。不能撤销已发出调用，跨进程锁和队列任务取消尚未实现。
+
+v0.11.2的ContractJSONProvider保留安全失败，MemberBAlgorithmAdapter把初始目标骨架与有效候选分开交给业务队列；扩展保留已知错误。未知异常只公开通用脱敏说明，不改B方法或复核门槛。见ADR0014。

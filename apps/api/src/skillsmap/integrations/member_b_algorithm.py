@@ -28,13 +28,16 @@ class MemberBAlgorithmAdapter:
     """
 
     def __init__(self, *, generation_provider=None, revision_provider=None,
-                 clarification_provider=None, materials_resolver=None, review_resolver=None):
+                 clarification_provider=None, materials_resolver=None, review_resolver=None, execution_guard=None):
         self.generation, self.evolution, self.clarification = _modules()
         self.generation_provider = generation_provider
         self.revision_provider = revision_provider
         self.clarification_provider = clarification_provider
         self.materials_resolver = materials_resolver
         self.review_resolver = review_resolver
+        self.execution_guard = execution_guard
+        self.result_is_skeleton = False
+        self.result_failure = None
 
     def clarify(self, payload):
         result = self.clarification.clarify_goal(deepcopy(payload), provider=self.clarification_provider)
@@ -42,6 +45,14 @@ class MemberBAlgorithmAdapter:
         return result
 
     def propose(self, payload):
+        self.result_is_skeleton = False
+        self.result_failure = None
+        if self.execution_guard and payload["kind"] in ("initial", "expand"):
+            with self.execution_guard():
+                return self._propose(payload)
+        return self._propose(payload)
+
+    def _propose(self, payload):
         snapshot = deepcopy(payload)
         goal, graph, kind = snapshot["goal"], snapshot["graph"], snapshot["kind"]
         context = dict(
@@ -71,11 +82,23 @@ class MemberBAlgorithmAdapter:
             else:
                 raise ApiFailure("VALIDATION_FAILED", "当前阶段不支持此算法修订方式")
         except (self.generation.CandidateUnavailable, self.evolution.CandidateUnavailable) as error:
+            wrapped = self.generation_provider if kind == "initial" else self.revision_provider
+            failure = getattr(wrapped, "last_failure", None) if kind in ("initial", "expand") else None
+            if failure:
+                raise failure from None
             raise ApiFailure(
                 "SOURCE_INSUFFICIENT", "缺少可用资料或修订候选，请保留当前地图并补充资料后重试",
                 422, True,
             ) from error
         validate(candidate, "PatchCandidate")
+        if kind == "initial" and (
+            self.generation_provider is None
+            or getattr(self.generation_provider, "last_failure", None) is not None
+        ):
+            self.result_is_skeleton = True
+            self.result_failure = getattr(self.generation_provider, "last_failure", None) or ApiFailure(
+                "SOURCE_INSUFFICIENT", "尚未配置生成模型，只保留目标骨架；请配置模型并补充资料", 422,
+            )
         # Initial generation already performs its own checks. Its explicit
         # target-only fallback is incomplete/pending, not a failed full tree.
         # Local revision must also pass hard identity/boundary baseline checks.

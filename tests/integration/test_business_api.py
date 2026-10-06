@@ -108,7 +108,7 @@ class PostgresFixture(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
-    def candidate(self, g, kind="initial", node=None, target=None):
+    def candidate(self, g, kind="initial", node=None, target=None, expected_status="succeeded"):
         base = dict(
             base_goal_version=g["goal_version"], base_graph_version=g["graph_version"]
         )
@@ -130,7 +130,10 @@ class PostgresFixture(unittest.TestCase):
         job = r.json()
         run_once(self.app.state.db, settings=self.app.state.settings)
         j = self.client.get("/api/v1/jobs/" + job["job_id"]).json()
-        self.assertEqual(j["status"], "succeeded", j)
+        self.assertEqual(j["status"], expected_status, j)
+        if expected_status == "degraded":
+            self.assertIsNotNone(j["error"])
+            self.assertEqual(j["error"]["code"], "SOURCE_INSUFFICIENT")
         return self.client.get("/api/v1/patches/" + j["result_patch_id"]).json()
 
     def accept(self, g, p, key=None):

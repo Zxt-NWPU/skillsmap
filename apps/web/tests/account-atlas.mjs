@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { forwardTestApi, testApiUrl } from "./test-api.mjs";
 // Actual HTTP + PostgreSQL run. Synthetic accounts only; no real personal records.
 const browser = await chromium.launch({
   executablePath:
@@ -15,6 +16,7 @@ const context = await browser.newContext({
 const page = await context.newPage(),
   errors = [],
   results = [];
+await forwardTestApi(page);
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(20000);
 const url = process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173/";
@@ -106,14 +108,18 @@ try {
   await page.route("**/api/v1/learner-events", async (route) => {
     if (route.request().method() === "POST" && !lost) {
       lost = true;
-      await route.fetch();
+      await route.fetch({ url: testApiUrl(route.request().url()) });
       await route.abort("failed");
     } else await route.continue();
   });
   await button("我已学过").click();
+  await page
+    .getByLabel("学习说明", { exact: true })
+    .fill("合成学习说明：完成基础练习");
+  await button("确认保存自述").click();
   await page.locator(".account-feedback[role=alert]").waitFor();
   await page.unroute("**/api/v1/learner-events");
-  await button("重试").click();
+  await button("重试这次保存").click();
   await page.getByText("学习自述已保存到账号", { exact: true }).waitFor();
   const events = await read("/learner-events");
   assert.equal(events.items.length, 1);

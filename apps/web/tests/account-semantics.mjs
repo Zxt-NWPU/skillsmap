@@ -28,7 +28,7 @@ try {
       await import("/src/features/auth/account-workspace.ts");
     const { effectiveEvents } =
       await import("/src/features/learner/evidence-state.ts");
-    const { routeOrder, prerequisiteLabel } =
+    const { routeOrder, prerequisiteLabel, prerequisiteSections } =
       await import("/src/features/learner/prerequisites.ts");
     const tree = {
       goal: {
@@ -118,6 +118,33 @@ try {
       prerequisite_group: { group_id: "g", rule: "any" },
     }));
     const goal = { skills: nodes, links: edges };
+    const grouped = [
+      ...["a", "b"].map((source) => ({
+        ...edges[0],
+        id: source,
+        source,
+        prerequisite_group: { group_id: "one", rule: "any" },
+      })),
+      ...["c", "d"].map((source) => ({
+        ...edges[0],
+        id: source,
+        source,
+        prerequisite_group: { group_id: "two", rule: "any" },
+      })),
+      {
+        ...edges[0],
+        id: "extra",
+        source: "e",
+        requirement: "optional",
+        prerequisite_group: { group_id: "three", rule: "any" },
+      },
+      {
+        ...edges[0],
+        id: "unrelated",
+        target: "other",
+        prerequisite_group: { group_id: "other", rule: "any" },
+      },
+    ];
     return {
       optional: workspace.goals[0].links[0].requirement,
       group: workspace.goals[0].links[1].prerequisite_group,
@@ -150,6 +177,21 @@ try {
         prerequisiteLabel({ requirement: "optional" }),
         prerequisiteLabel(edges[0]),
       ],
+      multiGroups: prerequisiteSections(grouped, "target").map((g) => ({
+        label: g.label,
+        ids: g.links.map((e) => e.id),
+        required: g.required,
+      })),
+      multiLabels: grouped
+        .slice(0, 4)
+        .map((link) => prerequisiteLabel(link, grouped)),
+      mixedGroup: prerequisiteSections(
+        [
+          ...grouped,
+          { ...edges[0], id: "plain", source: "f", prerequisite_group: null },
+        ],
+        "target",
+      ).map((group) => group.label),
     };
   }, graph);
   assert.equal(result.optional, "optional");
@@ -171,6 +213,24 @@ try {
   assert(result.labels[0].includes("可选"));
   assert(result.labels[1].includes("任选其一"));
   console.log("PASS any/all/optional 展示排序及标签语义");
+  assert.deepEqual(result.multiGroups, [
+    { label: "任选其一 · 第1组", ids: ["a", "b"], required: true },
+    { label: "任选其一 · 第2组", ids: ["c", "d"], required: true },
+    { label: "可选补充", ids: ["extra"], required: false },
+  ]);
+  assert.deepEqual(result.multiLabels, [
+    "任选其一 · 第1组",
+    "任选其一 · 第1组",
+    "任选其一 · 第2组",
+    "任选其一 · 第2组",
+  ]);
+  assert.deepEqual(result.mixedGroup, [
+    "任选其一 · 第1组",
+    "任选其一 · 第2组",
+    "需要先理解 · 第3组",
+    "可选补充",
+  ]);
+  console.log("PASS 多先修组分别满足、可选项独立展示，其他目标不影响编号");
 } finally {
   await browser.close();
 }

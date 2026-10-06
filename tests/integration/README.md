@@ -13,3 +13,9 @@ test_member_b_integration.py：7 项 B 适配检查，覆盖 HTTP 模式、pendi
 配置专用 SKILLSMAP_TEST_DATABASE_URL 后运行 python -m unittest discover -s tests/integration -v。未设置或非 PostgreSQL URL 会跳过，不算验证通过；使用冻结迁移，测试只移除自己创建的 test_UUID schema。
 
 `test_live_model.py`：只有 `SKILLSMAP_LIVE_MODEL_TEST=1` 才调用真实已配置模型，使用合成账号目标验证 HTTP→队列→模型→PostgreSQL 待审候选、实际调用记录和禁止发布 pending。还需模型环境及专用测试 URL；默认跳过。配置见 [模型说明](../../docs/部署运维/模型接入与本地测试.md)。
+
+2026-10-06补`test_job_outcome_api.py`的7项PG队列恢复，用共享JobOutcomeCases，经真实迁移，不create_all。无provider的初始结果为degraded，既有B离线用例同步新状态；有效模型候选保存仍为succeeded，pending不允许发布。常规PG用例38项通过。
+
+新增`test_live_goal_model.py`，默认与图模型测试一样需显式SKILLSMAP_LIVE_MODEL_TEST=1，实际调用一次目标模型，8秒/0重试，验证草稿及用户确认边界。本轮Gemma触发超时恢复，不能称模型澄清成功。实际图候选测试单独通过，2次调用/1份合法草稿。见 [PG与本地模型验收](../../docs/测试验收/PostgreSQL与本地模型联调验收.md)。
+
+`test_self_report_api.py`复用自述HTTP用例并验证PG两个并发更正只成功一条；沿用PostgresFixture专用测试库及一次性schema清理，不使用用户库，不调用模型/搜索。

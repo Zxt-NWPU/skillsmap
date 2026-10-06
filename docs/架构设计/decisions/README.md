@@ -23,3 +23,9 @@
 - [开发模型接入与证据展示修复](0011-model-provider-and-evidence-display.md)。
 
 - [目标澄清草稿独立持久化](0012-goal-conversations.md)。
+
+- [GLM整轮准入与答疑阶段取消](0013-ai-request-control.md)。
+
+- [0014 候选保存、骨架降级与服务失败](0014-job-outcomes.md)（v0.11.2工作区）
+
+- [0015 学习自述确认与单链更正](0015-self-report-corrections.md)。

@@ -3,18 +3,48 @@ import type { Goal, Link } from "../skill-map/skill-graph";
 export function prerequisiteLabel(link: Link, links: Link[] = []) {
   const groups = [
     ...new Set(
-      links
-        .filter((e) => e.target === link.target && e.prerequisite_group)
-        .map((e) => e.prerequisite_group!.group_id),
+      incomingPrerequisites(links, link.target)
+        .filter((e) => e.requirement !== "optional")
+        .map(groupKey),
     ),
   ];
-  const suffix =
-    groups.length > 1
-      ? ` · 方案 ${groups.indexOf(link.prerequisite_group?.group_id ?? "") + 1}`
-      : "";
+  const index = groups.indexOf(groupKey(link));
+  const suffix = groups.length > 1 && index >= 0 ? ` · 第${index + 1}组` : "";
   if (link.requirement === "optional") return "可选补充";
   if (link.prerequisite_group?.rule === "any") return `任选其一${suffix}`;
-  return link.prerequisite_group ? `全部需要${suffix}` : "需要先理解";
+  return link.prerequisite_group ? `全部需要${suffix}` : `需要先理解${suffix}`;
+}
+
+const incomingPrerequisites = (links: Link[], target: string) =>
+  links.filter((e) => e.relation === "prerequisite" && e.target === target);
+const groupKey = (link: Link) =>
+  link.prerequisite_group
+    ? "named:" + link.prerequisite_group.group_id
+    : "ungrouped";
+
+/** Different required groups are AND; an any rule applies only within its own group. */
+export function prerequisiteSections(links: Link[], target: string) {
+  const incoming = incomingPrerequisites(links, target);
+  const groups = new Map<string, Link[]>();
+  for (const link of incoming.filter((e) => e.requirement !== "optional")) {
+    const key = groupKey(link);
+    groups.set(key, [...(groups.get(key) ?? []), link]);
+  }
+  const result = [...groups].map(([key, items]) => ({
+    key,
+    label: prerequisiteLabel(items[0], links),
+    links: items,
+    required: true,
+  }));
+  const optional = incoming.filter((e) => e.requirement === "optional");
+  if (optional.length)
+    result.push({
+      key: "optional",
+      label: "可选补充",
+      links: optional,
+      required: false,
+    });
+  return result;
 }
 
 /** Display ordering only: optional edges do not block; any groups require one predecessor. */

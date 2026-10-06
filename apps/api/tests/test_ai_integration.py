@@ -1,5 +1,6 @@
 """Synthetic GLM/Tavily transport and real local HTTP tests; no external calls."""
 import base64
+import asyncio
 import copy
 import io
 import json
@@ -7,6 +8,11 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import replace
+from threading import Event
+import sqlite3
 from datetime import datetime
 from urllib.error import HTTPError
 from unittest.mock import patch
@@ -18,7 +24,7 @@ from sqlalchemy import select, func
 from skillsmap.core.config import Settings
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
-from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, _safe_url, validate_image
+from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, AIRequestCancelled, _safe_url, validate_image
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.services.ai_service import AIService
 from skillsmap.api.application import create_app
@@ -237,6 +243,88 @@ class ProviderTests(unittest.TestCase):
         for value in (None, "javascript:alert(1)", "http://localhost/a", "http://10.0.0.1", "https://user:secret@example.com", "https://[::1]"):
             self.assertFalse(_safe_url(value))
 
+    def test_busy_round_does_not_search_or_reserve_credits(self):
+        transport = Transport()
+        runtime = self.runtime(transport)
+        with runtime.operation(), ThreadPoolExecutor(1) as pool:
+            future = pool.submit(AIService(runtime).reply, {**REQUEST, "use_search": True}, {})
+            with self.assertRaises(ApiFailure) as error:
+                future.result(3)
+        self.assertEqual(error.exception.status, 429)
+        self.assertTrue(error.exception.retryable)
+        self.assertEqual(transport.requests, [])
+        self.assertFalse(Path(self.settings.ai_budget_path).exists())
+
+    def test_search_holds_round_permit_until_final_text_returns(self):
+        started, release = Event(), Event()
+        transport = Transport(dict(results=[]), completion("回答"))
+        def blocked(request, timeout):
+            if request.full_url.endswith("/search"):
+                started.set()
+                if not release.wait(3): raise TimeoutError()
+            return transport(request, timeout)
+        runtime = self.runtime(blocked)
+        with ThreadPoolExecutor(2) as pool:
+            first = pool.submit(AIService(runtime).reply, {**REQUEST, "use_search": True}, {})
+            try:
+                self.assertTrue(started.wait(3))
+                rejected = pool.submit(runtime.chat, [dict(role="user", content="另一个请求")])
+                with self.assertRaises(ApiFailure) as error:
+                    rejected.result(3)
+                self.assertEqual(error.exception.status, 429)
+            finally:
+                release.set()
+            self.assertEqual(first.result(3)["usage"]["model_calls"], 1)
+        self.assertEqual(len(transport.requests), 2)
+
+    def test_nested_round_cannot_increase_budget_and_does_not_charge_blocked_search(self):
+        transport = Transport(completion("第一次"), completion("新一轮"))
+        runtime = self.runtime(transport)
+        with runtime.operation(model_calls=1, search_calls=0):
+            runtime.chat([])
+            with runtime.operation(model_calls=9, search_calls=9):
+                for call in (lambda: runtime.chat([]), lambda: runtime.search("资料")):
+                    with self.assertRaises(ApiFailure): call()
+        self.assertFalse(Path(self.settings.ai_budget_path).exists())
+        self.assertEqual(runtime.chat([])[0], "新一轮")
+        self.assertEqual(len(transport.requests), 2)
+
+    def test_cancelled_before_round_never_calls_or_charges(self):
+        cancelled = Event()
+        cancelled.set()
+        transport = Transport()
+        with self.assertRaises(AIRequestCancelled):
+            AIService(self.runtime(transport)).reply({**REQUEST, "use_search": True}, {}, cancelled=cancelled)
+        self.assertEqual(transport.requests, [])
+        self.assertFalse(Path(self.settings.ai_budget_path).exists())
+
+    def test_exception_releases_permit_and_new_round_has_fresh_budget(self):
+        transport = Transport(TimeoutError(), completion("恢复"))
+        runtime = self.runtime(transport)
+        with self.assertRaises(ApiFailure):
+            AIService(runtime).reply(REQUEST, {})
+        self.assertEqual(AIService(runtime).reply(REQUEST, {})["answer"], "恢复")
+
+    def test_live_graph_busy_before_materials_does_not_charge_search(self):
+        adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
+        provider = adapter.generation_provider.provider
+        transport = Transport()
+        provider.runtime = self.runtime(transport)
+        with provider.runtime.operation(), ThreadPoolExecutor(1) as pool:
+            with self.assertRaises(ApiFailure) as error:
+                pool.submit(adapter.propose, dict(kind="initial")).result(3)
+        self.assertEqual(error.exception.status, 429)
+        self.assertFalse(Path(self.settings.ai_budget_path).exists())
+        self.assertEqual(transport.requests, [])
+
+    def test_missing_text_key_fails_before_graph_search(self):
+        transport = Transport()
+        provider = GLMGraphProvider(self.runtime(transport, replace(self.settings, glm_api_key="")))
+        with self.assertRaises(ApiFailure):
+            provider.materials(dict(kind="initial"))
+        self.assertEqual(transport.requests, [])
+        self.assertFalse(Path(self.settings.ai_budget_path).exists())
+
 
 class AIHTTPTests(unittest.TestCase):
     def setUp(self):
@@ -307,6 +395,66 @@ class AIHTTPTests(unittest.TestCase):
         response = self.client.get("/api/v1/ai/status")
         validate(response.json(), "AIStatus")
         self.assertNotIn("synthetic-glm", response.text)
+
+    def test_busy_http_returns_retryable_429_before_any_search(self):
+        with self.app.state.ai.runtime.operation():
+            response = self.send({**REQUEST, "use_search": True})
+        self.assertEqual(response.status_code, 429, response.text)
+        self.assertTrue(response.json()["retryable"])
+        self.assertEqual(self.transport.requests, [])
+        self.assertFalse(Path(self.app.state.settings.ai_budget_path).exists())
+        self.assertEqual(self.send().status_code, 200)
+
+    def test_asgi_disconnect_after_vision_or_search_stops_next_stage(self):
+        for stage in ("vision", "search"):
+            with self.subTest(stage=stage):
+                started, release = Event(), Event()
+                responses = [completion("识别"), dict(results=[]), completion("不该调用")] if stage == "vision" else [dict(results=[]), completion("不该调用")]
+                transport = Transport(*responses)
+                def blocked(request, timeout):
+                    started.set()
+                    if not release.wait(5): raise TimeoutError()
+                    return transport(request, timeout)
+                class CapturingService(AIService):
+                    def reply(inner, payload, context, *, cancelled=None):
+                        inner.cancelled = cancelled
+                        return super().reply(payload, context, cancelled=cancelled)
+                service = CapturingService(AIRuntime(self.app.state.settings, opener=blocked))
+                self.app.state.ai = service
+                value = {**REQUEST, "use_search": True, "images": [dict(data_url=PNG, name="synthetic.png")] if stage == "vision" else []}
+                async def run():
+                    queue = asyncio.Queue()
+                    await queue.put(dict(type="http.request", body=json.dumps(value).encode(), more_body=False))
+                    messages = []
+                    async def send(message): messages.append(message)
+                    scope = dict(type="http", asgi=dict(version="3.0"), http_version="1.1", method="POST", scheme="http",
+                        path="/api/v1/ai/chat", raw_path=b"/api/v1/ai/chat", query_string=b"", root_path="",
+                        server=("127.0.0.1",8000),client=("synthetic",50000),
+                        headers=[(b"content-type",b"application/json"),(b"origin",b"http://127.0.0.1:5173"),
+                            (b"x-csrf-token",self.csrf.encode()),(b"cookie","; ".join(f"{k}={v}" for k,v in self.client.cookies.items()).encode())])
+                    task = asyncio.create_task(self.app(scope, queue.get, send))
+                    try:
+                        self.assertTrue(await asyncio.to_thread(started.wait, 3))
+                        await queue.put(dict(type="http.disconnect"))
+                        self.assertTrue(await asyncio.to_thread(service.cancelled.wait, 3), "Backend must consume disconnect while call is in flight")
+                    finally:
+                        release.set()
+                        await asyncio.wait_for(task, 5)
+                asyncio.run(run())
+                self.assertEqual(len(transport.requests), 1, transport.requests)
+                sent = transport.requests[0][1]
+                if stage == "vision":
+                    self.assertEqual(sent["model"], "glm-4.6v-flash")
+                    self.assertFalse(Path(self.app.state.settings.ai_budget_path).exists())
+                else:
+                    self.assertEqual(sent["search_depth"], "basic")
+                    with closing(sqlite3.connect(self.app.state.settings.ai_budget_path)) as db:
+                        self.assertEqual(db.execute("SELECT SUM(attempts) FROM search_usage").fetchone()[0], 1)
+        # Cancellation must not poison the global permit, later requests, or learning data.
+        self.app.state.ai = AIService(AIRuntime(self.app.state.settings, opener=Transport(completion("恢复"))))
+        self.assertEqual(self.send().status_code, 200)
+        with self.app.state.db.transaction() as s:
+            self.assertEqual(s.scalar(select(func.count()).select_from(LearnerEvent)), 0)
 
 
 if __name__ == "__main__":

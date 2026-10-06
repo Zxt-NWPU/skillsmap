@@ -26,5 +26,6 @@ def create_adapter(mode, *, enable_mock, settings=None):
         return MemberBAlgorithmAdapter(generation_provider=wrapped,
                                        revision_provider=wrapped,
                                        clarification_provider=wrapped,
-                                       materials_resolver=provider.materials)
+                                       materials_resolver=provider.materials,
+                                       execution_guard=lambda: provider.runtime.operation(model_calls=2, search_calls=1))
     raise ApiFailure("JOB_FAILED", "算法模式未配置或当前环境禁止演示算法", 503)

@@ -1,0 +1,73 @@
+.report-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.report-fields > label {
+  display: grid;
+  gap: 8px;
+  color: var(--theme-heading);
+}
+.report-fields textarea,
+.report-fields input[type="datetime-local"] {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--theme-stroke);
+  border-radius: 10px;
+  font: inherit;
+  color: var(--theme-text);
+  background: var(--theme-input);
+}
+.report-fields small,
+.report-scope-meta,
+.report-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.report-coverage {
+  border: 1px solid var(--theme-stroke);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.report-coverage legend {
+  color: var(--theme-heading);
+  padding: 0 6px;
+}
+.report-coverage label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  color: var(--theme-text);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.report-coverage input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: var(--theme-accent);
+}
+.self-report-dialog .report-scope-meta {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--theme-soft);
+}
+.self-report-dialog textarea {
+  resize: vertical;
+}
+.journey-evidence .report-correct {
+  margin-top: 10px;
+}
+.report-fields:disabled {
+  opacity: 0.7;
+}

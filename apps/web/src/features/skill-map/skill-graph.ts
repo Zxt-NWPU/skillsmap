@@ -1,3 +1,4 @@
+import type { Scope } from "../../../../../packages/contracts/api/contracts";
 export type Relation = "prerequisite" | "composition" | "application";
 export type Skill = {
   id: string;
@@ -8,6 +9,7 @@ export type Skill = {
   parent?: string;
   scope: string;
   evidenceKey?: string;
+  scopeDetails?: Scope;
   position: { x: number; y: number };
   minutes: string;
 };
@@ -54,6 +56,7 @@ export type LearnerEvent = {
   title: string;
   scope: string;
   evidenceKey?: string;
+  scopeDetails?: Scope;
   coverage?: string;
   type: "self-report" | "check";
   result?: boolean;

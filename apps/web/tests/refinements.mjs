@@ -69,6 +69,10 @@ try {
     .getByRole("button", { name: "查看节点 Transformer", exact: true })
     .click();
   await page.getByRole("button", { name: "我已学过", exact: true }).click();
+  await page
+    .getByLabel("学习说明", { exact: true })
+    .fill("合成自述：完成节点范围学习");
+  await page.getByRole("button", { name: "确认保存自述", exact: true }).click();
   await page.waitForTimeout(350);
   const before = await read();
   let baseline;

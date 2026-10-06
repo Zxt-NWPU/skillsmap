@@ -46,8 +46,8 @@ from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.services.goal_conversations import GoalConversationService, owned_conversation
 from skillsmap.services.graph_service import replay_idempotent
 
-from skillsmap.integrations.ai_provider import AIRuntime
-from skillsmap.services.ai_service import AIService
+from skillsmap.integrations.ai_provider import AIRuntime, AIRequestCancelled
+from skillsmap.services.ai_service import AIService, reply_to_request
 
 
 async def body(request, definition, max_bytes=262144):
@@ -216,7 +216,10 @@ def create_app(settings=None):
                     context["topic"] = node["title"]
         elif value["node_id"] is not None:
             raise ApiFailure("VALIDATION_FAILED", "账号节点必须同时指定所属目标")
-        result = await run_in_threadpool(app.state.ai.reply, value, context)
+        try:
+            result = await reply_to_request(request, app.state.ai, value, context)
+        except AIRequestCancelled:
+            return Response(status_code=499)
         validate(result, "AIChatResponse")
         return result
 

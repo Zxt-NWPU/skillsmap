@@ -152,12 +152,10 @@ export default function useAIChat(p: {
         const result = await api.assist(
           {
             message: text,
-            history: messages
-              .slice(-10)
-              .map((m) => ({
-                role: m.role,
-                content: m.text.slice(0, 3000) || "用户上传了一张图片",
-              })),
+            history: messages.slice(-10).map((m) => ({
+              role: m.role,
+              content: m.text.slice(0, 3000) || "用户上传了一张图片",
+            })),
             images: attached ? [attached] : [],
             use_search: useSearch,
             search_query: null,
@@ -202,6 +200,15 @@ export default function useAIChat(p: {
       }
     }
   };
+  const cancel = () => {
+    if (!locked.current) return;
+    epoch.current++;
+    request.current?.abort();
+    request.current = null;
+    locked.current = false;
+    setBusy(false);
+    setError("已停止请求，输入和图片已保留。");
+  };
   return {
     mode,
     status,
@@ -214,6 +221,8 @@ export default function useAIChat(p: {
     useSearch,
     setUseSearch,
     busy: busy || checking,
+    canCancel: busy,
+    cancel,
     error,
     send,
   };

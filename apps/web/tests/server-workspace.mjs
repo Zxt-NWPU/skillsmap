@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { forwardTestApi, testApiUrl } from "./test-api.mjs";
 const browser = await chromium.launch({
   executablePath:
     process.env.SKILLSMAP_BROWSER_PATH ||
@@ -10,6 +11,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } }),
   errors = [],
   results = [];
+await forwardTestApi(page);
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(20000);
 const root = "../../artifacts/reports/web-prototype";
@@ -68,14 +70,15 @@ try {
   await page.route("**/api/v1/learner-events", async (route) => {
     if (route.request().method() === "POST" && !lost) {
       lost = true;
-      await route.fetch();
+      await route.fetch({ url: testApiUrl(route.request().url()) });
       await route.abort("failed");
     } else await route.continue();
   });
   await button("记录已学习").click();
-  await page.getByRole("alert").waitFor();
+  await button("确认保存自述").click();
+  await page.locator(".self-report-dialog [role=alert]").waitFor();
   await page.unroute("**/api/v1/learner-events");
-  await button("重试").click();
+  await button("重试这次保存").click();
   await page.getByText("学习自述已保存", { exact: true }).waitFor();
   passed("学习自述持久化");
   assert.equal(await page.locator(".server-event-list p").count(), 1);
@@ -114,9 +117,22 @@ try {
     .click();
   await page
     .locator(".server-event-list")
-    .getByText("已完成基础概念练习", { exact: true })
+    .getByText(/已完成基础概念练习/)
     .waitFor();
   passed("历史回退不删除学习记录");
+  await button("更正这条自述").click();
+  await page
+    .getByLabel("学习说明", { exact: true })
+    .fill("合成高级管理更正说明");
+  await button("保存更正").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page
+    .locator(".server-event-list")
+    .getByText(/已被更正/)
+    .waitFor();
+  assert.equal(await page.locator(".server-event-list p").count(), 2);
+  assert.equal(await button("更正这条自述").count(), 1);
+  passed("高级管理共用确认/更正表单，旧自述保留且只可更正有效记录");
   await button("关闭节点详情").click();
   await page.screenshot({ path: root + "/screenshots/server-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });

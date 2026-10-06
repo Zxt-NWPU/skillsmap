@@ -6,10 +6,10 @@ import ipaddress
 import json
 import socket
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Event, local
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -23,6 +23,27 @@ GLM_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
 TAVILY_ENDPOINT = "https://api.tavily.com/search"
 MAX_IMAGE_BYTES = 2_000_000
 _MODEL_SLOT = BoundedSemaphore(1)
+_OPERATION = local()
+
+
+class AIRequestCancelled(Exception):
+    """Client left; do not begin another paid/limited external stage."""
+
+
+class CallBudget:
+    def __init__(self, model_calls, search_calls, cancelled):
+        self.remaining = {"model": model_calls, "search": search_calls}
+        self.cancelled = cancelled or Event()
+
+    def check(self):
+        if self.cancelled.is_set():
+            raise AIRequestCancelled()
+
+    def take(self, kind):
+        self.check()
+        if self.remaining[kind] <= 0:
+            raise ApiFailure("RATE_LIMITED", "本轮 AI 调用预算已用完，请缩小范围后重试", 429)
+        self.remaining[kind] -= 1
 
 
 def _safe_url(value):
@@ -70,6 +91,31 @@ class AIRuntime:
         self._opener = opener or urlopen
         self._now = now or (lambda: datetime.now(timezone(timedelta(hours=8))))
 
+    @contextmanager
+    def operation(self, *, model_calls=1, search_calls=1, cancelled=None):
+        """One process-wide permit across the whole synchronous pipeline.
+
+        Nested stages on this worker thread share the outer budget and permit.
+        A busy/cancelled operation cannot reserve search credits. Keep the permit
+        until an already issued external call returns; cancellation cannot revoke it.
+        """
+        current = getattr(_OPERATION, "budget", None)
+        if current is not None:
+            current.check()
+            yield current
+            return
+        budget = CallBudget(model_calls, search_calls, cancelled)
+        budget.check()
+        if not _MODEL_SLOT.acquire(blocking=False):
+            raise ApiFailure("RATE_LIMITED", "AI 正在处理其他请求，请稍后重试", 429, True)
+        _OPERATION.budget = budget
+        try:
+            budget.check()
+            yield budget
+        finally:
+            del _OPERATION.budget
+            _MODEL_SLOT.release()
+
     def status(self):
         return dict(
             enabled=self.settings.ai_enabled,
@@ -113,18 +159,15 @@ class AIRuntime:
 
     def chat(self, messages, *, vision=False, json_mode=False, max_tokens=3000):
         self._require(self.settings.glm_api_key, "智谱 AI")
-        if not _MODEL_SLOT.acquire(blocking=False):
-            raise ApiFailure("RATE_LIMITED", "AI 正在处理其他请求，请稍后重试", 429, True)
-        try:
+        with self.operation() as budget:
             payload = dict(model=VISION_MODEL if vision else TEXT_MODEL,
                            messages=messages, thinking={"type": "disabled"},
                            max_tokens=max_tokens, temperature=0.3, stream=False)
             if json_mode:
                 payload["response_format"] = {"type": "json_object"}
             # No built-in web_search, paid model fallback, automatic retry or hidden tool loop.
+            budget.take("model")
             result = self._post(GLM_ENDPOINT, self.settings.glm_api_key, payload, label="智谱 AI")
-        finally:
-            _MODEL_SLOT.release()
         try:
             choice = result["choices"][0]
             content = choice["message"]["content"]
@@ -165,7 +208,15 @@ class AIRuntime:
         query = query.strip()[:600]
         if not query:
             raise ApiFailure("VALIDATION_FAILED", "请输入搜索内容")
+        with self.operation() as budget:
+            budget.take("search")
+            return self._search(query, budget)
+
+    def _search(self, query, budget):
         self._reserve_search()
+        # A cancellation during the local budget transaction skips the network;
+        # its conservatively reserved credit is not refunded.
+        budget.check()
         result = self._post(TAVILY_ENDPOINT, self.settings.tavily_api_key, {
             "query": query, "search_depth": "basic", "auto_parameters": False,
             "topic": "general", "max_results": 5, "include_answer": False,
@@ -218,7 +269,7 @@ class GLMGraphProvider:
             ], json_mode=True, max_tokens=6000)
             self.last_error = None
         except ApiFailure as error:
-            self.last_error = dict(code=error.code, message=error.message, status=error.status)
+            self.last_error = dict(code=error.code, message=error.message, status=error.status, retryable=error.retryable)
             raise
         try:
             value = json.loads(content)
@@ -240,6 +291,7 @@ class GLMGraphProvider:
     def materials(self, snapshot):
         if snapshot["kind"] not in ("initial", "expand"):
             return []
+        self.runtime._require(self.runtime.settings.glm_api_key, "智谱 AI")
         spec = snapshot["goal"]["spec"]
         topic = spec["title"]
         focus = next((n for n in (snapshot.get("graph") or {}).get("nodes", []) if n["node_id"] == snapshot.get("node_id")), None)

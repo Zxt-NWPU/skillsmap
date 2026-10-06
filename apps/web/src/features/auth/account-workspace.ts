@@ -96,6 +96,7 @@ export function displayWorkspace(
         description: n.description,
         kind: n.kind,
         scope: n.scope.coverage.join("、"),
+        scopeDetails: n.scope,
         evidenceKey: evidenceKey(goal.goal_id, n.node_id, n.scope),
         position: positions[n.node_id] ?? { x: 0, y: 0 },
         minutes: "按你的节奏",
@@ -134,6 +135,7 @@ export function displayWorkspace(
           ?.skills.find((n) => n.id === e.node_id)?.title ??
         (e.scope.coverage.join("、") || "历史学习记录"),
       scope: e.scope.coverage.join("、"),
+      scopeDetails: e.scope,
       evidenceKey: evidenceKey(e.goal_id, e.node_id, e.scope),
       coverage: e.assessment?.coverage.join("、"),
       type: e.kind === "self_report" ? "self-report" : "check",

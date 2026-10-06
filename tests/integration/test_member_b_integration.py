@@ -32,7 +32,7 @@ class MemberBIntegrationTests(PostgresFixture):
         validate(auth, "AuthSession")
         self.assertEqual(auth["algorithm_mode"], "member_b_offline")
         goal = self.goal()
-        proposal = self.candidate(goal)
+        proposal = self.candidate(goal, expected_status="degraded")
         self.assertEqual(proposal["validation"]["semantic"], "pending")
         self.assertEqual(proposal["content_status"], "source_missing")
         self.assertTrue(proposal["warnings"])
@@ -108,7 +108,7 @@ class MemberBIntegrationTests(PostgresFixture):
                                    reviewed_claims=[{"status": "supported"}]))
         self.assertEqual(response.status_code, 422)
         run_once(self.app.state.db, settings=self.app.state.settings)
-        self.assertEqual(self.client.get("/api/v1/jobs/" + first["job_id"]).json()["status"], "succeeded")
+        self.assertEqual(self.client.get("/api/v1/jobs/" + first["job_id"]).json()["status"], "degraded")
 
     def test_queued_mode_cannot_silently_turn_into_mock(self):
         goal = self.goal()
@@ -163,5 +163,5 @@ class MemberBIntegrationTests(PostgresFixture):
                 if result["status"] not in ("queued", "running"):
                     break
                 time.sleep(0.02)
-            self.assertEqual(result["status"], "succeeded", result)
+            self.assertEqual(result["status"], "degraded", result)
             self.assertTrue(result["warnings"])

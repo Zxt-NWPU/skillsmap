@@ -1081,6 +1081,7 @@
             "running",
             "needs_input",
             "succeeded",
+            "degraded",
             "failed",
             "cancelled"
           ]
@@ -1166,6 +1167,25 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "degraded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result_patch_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "error": {
+                "$ref": "#/$defs/ApiError"
+              }
+            }
+          }
         }
       ]
     },
@@ -1222,7 +1242,8 @@
         "occurred_at",
         "supersedes_event_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "追加未验证的学习自述；说明与范围须非空白且范围项不重复。更正须指向本用户同目标尚未被更正的自述；旧记录保留。相同幂等键重放原结果，新键重复更正返回409。未对齐节点时capability_id须null；自述不得携带assessment。"
     },
     "AssessmentOutcome": {
       "type": "object",

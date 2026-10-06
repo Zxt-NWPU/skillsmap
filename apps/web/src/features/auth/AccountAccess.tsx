@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Modal from "../../shared/components/Modal";
+import JobOutcome from "./JobOutcome";
 import type useAccountWorkspace from "./useAccountWorkspace";
 export type AccountState = ReturnType<typeof useAccountWorkspace>;
 export function algorithmLabel(mode?: string) {
@@ -195,6 +196,15 @@ export function AccountCandidate({ account: a }: { account: AccountState }) {
       }}
     >
       <p className="modal-intro">{p.reason}</p>
+      <JobOutcome
+        job={a.previewJob}
+        busy={a.busy || Boolean(a.job)}
+        onRetry={
+          p.kind === "initial" && !current?.graph_version
+            ? () => void a.queue("initial")
+            : undefined
+        }
+      />
       <p className="tag">
         {p.content_status === "mock"
           ? "模拟候选"

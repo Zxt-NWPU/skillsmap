@@ -15,10 +15,19 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 // Mock workflow regression is independent of the developer's AI configuration.
-await page.route("**/api/v1/ai/status", (route) => route.fulfill({
-  json: {enabled:false,text_ready:false,vision_ready:false,search_ready:false,
-    text_model:"glm-4.7-flash",vision_model:"glm-4.6v-flash",search_depth:"basic"},
-}));
+await page.route("**/api/v1/ai/status", (route) =>
+  route.fulfill({
+    json: {
+      enabled: false,
+      text_ready: false,
+      vision_ready: false,
+      search_ready: false,
+      text_model: "glm-4.7-flash",
+      vision_model: "glm-4.6v-flash",
+      search_depth: "basic",
+    },
+  }),
+);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const results = [];
@@ -108,6 +117,12 @@ try {
   });
   await run("自述与局部自查分开保存，重复提交按钮关闭", async () => {
     await page.getByRole("button", { name: "我已学过", exact: true }).click();
+    await page
+      .getByLabel("学习说明", { exact: true })
+      .fill("合成自述：完成节点范围学习");
+    await page
+      .getByRole("button", { name: "确认保存自述", exact: true })
+      .click();
     await page.getByRole("button", { name: "简单自查", exact: true }).click();
     await page
       .getByRole("button", {

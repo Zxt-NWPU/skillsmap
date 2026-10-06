@@ -19,7 +19,7 @@ import type {
 } from "../skill-map/skill-graph";
 import GameIcon from "../../shared/components/GameIcon";
 import { effectiveEvents } from "./evidence-state";
-import { prerequisiteLabel, routeOrder } from "./prerequisites";
+import { prerequisiteSections, routeOrder } from "./prerequisites";
 
 type State = "new" | "reported" | "checked";
 type Props = {
@@ -32,6 +32,9 @@ type Props = {
   onContinue: (id: string) => void;
   onMap: () => void;
   onRollback: () => void;
+  onCorrect?: (event: LearnerEvent) => void;
+  onReport?: () => void;
+  canRecord?: boolean;
 };
 const stateLabels: Record<State, string> = {
   new: "待探索",
@@ -118,7 +121,7 @@ export default function JourneyViews(p: Props) {
               ? "检查证据"
               : "模拟检查",
         title: e.title,
-        note: `${e.note}${activeEventIds.has(e.id) ? "" : " · 已被更正"}`,
+        note: `${e.scope} · ${e.note}${activeEventIds.has(e.id) ? "" : " · 已被更正"}`,
       })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const titles = {
@@ -252,17 +255,29 @@ export default function JourneyViews(p: Props) {
                             {s.kind === "application"
                               ? "可选发展，不是额外必修"
                               : s.subtitle}
-                            {goal.links
-                              .filter(
-                                (link) =>
-                                  link.relation === "prerequisite" &&
-                                  link.target === s.id,
-                              )
-                              .map(
-                                (link) =>
-                                  ` · ${goal.skills.find((node) => node.id === link.source)?.title ?? link.source}：${prerequisiteLabel(link)}`,
-                              )
-                              .join("")}
+                            {prerequisiteSections(goal.links, s.id).map(
+                              (group) => (
+                                <span
+                                  className="journey-prerequisite-group"
+                                  key={group.key}
+                                >
+                                  {group.label}：
+                                  {group.links
+                                    .map(
+                                      (link) =>
+                                        goal.skills.find(
+                                          (node) => node.id === link.source,
+                                        )?.title ?? link.source,
+                                    )
+                                    .join(
+                                      group.links[0].prerequisite_group
+                                        ?.rule === "any" && group.required
+                                        ? " 或 "
+                                        : "、",
+                                    )}
+                                </span>
+                              ),
+                            )}
                           </small>
                         </span>
                         <span className={`state-tag ${p.stateFor(s)}`}>
@@ -323,6 +338,15 @@ export default function JourneyViews(p: Props) {
           <p className="journey-footnote">
             跨目标共享记录 · 自述与检查分别保留
           </p>
+          {p.onReport && (
+            <button
+              className="journey-link"
+              disabled={!p.canRecord}
+              onClick={p.onReport}
+            >
+              记录其他学习
+            </button>
+          )}
           <div className="journey-evidence-grid">
             {[...groups.entries()].map(([key, records]) => {
               const latest = records[0];
@@ -376,6 +400,15 @@ export default function JourneyViews(p: Props) {
                           <time dateTime={e.at}>
                             {new Date(e.at).toLocaleString("zh-CN")}
                           </time>
+                          {e.type === "self-report" && p.onCorrect && (
+                            <button
+                              className="journey-link report-correct"
+                              disabled={!p.canRecord}
+                              onClick={() => p.onCorrect?.(e)}
+                            >
+                              更正这条自述
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ol>

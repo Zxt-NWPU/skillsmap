@@ -25,3 +25,11 @@ v0.10.1：`account-semantics.mjs` 在 Vite 5173 导入编译模块，5 组验证
 v0.11：`goal-conversation.mjs`（verify:goal-conversation）要求显式 `SKILLSMAP_GOAL_TEST_API` 指向已迁移、可丢弃的测试API；浏览器转发真实HTTP，创建合成账号，6组验证交流/恢复/同键重试/旧窗口冲突/确认锁/四主题与手机/模拟候选闭环。不伪造业务响应；数据库类型按健康检查记录。`account-atlas.mjs` 的创建流程同步改为目标交流与确认；其真实PostgreSQL运行仍需要正常测试环境。
 
 `ai-assistant.mjs` 在 Vite 5173 使用合成 HTTP 夹具，验证图文/搜索请求、来源链接、失败草稿与附件保留、手动重试历史、节点切换隔离、图/证据不变及模拟标识，不消耗真实额度。已配置密钥的 API 运行时，原 `theme-agent.mjs` 的发送步骤可能调用真实服务；离线视觉回归应停用 AI 或拦截 `/ai/status`。
+
+v0.11.1：ai-assistant增加主动停止保留草稿/附件，6组；account-semantics增两组any/可选的边界，6组；prerequisite-groups（verify:prerequisite-groups）使用新建浏览器存储的合成关系，四主题和390px共5组，地图/路线呈现不同必需组，浏览不改图或事件。smoke/theme-agent已经拦截关闭AI状态，不会消耗实际额度。
+
+`npm run verify:job-outcomes`（Vite5173）执行5组合成HTTP浏览器验收：降级轮询、四主题预览、重试新幂等键、刷新恢复失败、不可直接重试原因与高级管理。夹具不调用真实模型/账号数据库，报告和截图写忽略的artifacts。
+
+2026-10-06：account-atlas支持SKILLSMAP_TEST_API，通过test-api.mjs转发真实HTTP至本机独立测试服务；模拟响应丢失时也使用该目标。日常Vite代理不变。本轮在PG独立schema/8001完成账号工作台12组、目标交流6组；规则/mock/真实模型边界见 [验收](../../../docs/测试验收/PostgreSQL与本地模型联调验收.md)。
+
+`self-reports.mjs`需要SKILLSMAP_TEST_API=http://127.0.0.1:8001及独立PG合成两项coverage fixture：确认/取消、局部更正/历史、未对齐原文、刷新、丢响应同键恢复、四主题和390px。server-workspace/account-atlas等已有脚本同步确认动作；forwardTestApi支持专用服务器，不创建真实用户记录。

@@ -114,13 +114,11 @@ const image = async () => {
     ctx.fillText("A = [1 2; 3 4]", 8, 44);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  return page
-    .getByLabel("上传学习图片")
-    .setInputFiles({
-      name: "test.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(data, "base64"),
-    });
+  return page.getByLabel("上传学习图片").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  });
 };
 const out = new URL(
   "../../../artifacts/reports/ai-integration-20261005/",
@@ -135,7 +133,11 @@ try {
     localStorage.getItem("skillsmap.prototype.v1"),
   );
   // Settings must reflect configured AI before the chat pane has ever been opened.
-  await page.waitForFunction(() => document.querySelector(".prototype-indicator")?.textContent?.includes("AI 答疑"));
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".prototype-indicator")
+      ?.textContent?.includes("AI 答疑"),
+  );
   await page.getByRole("button", { name: "学习者设置", exact: true }).click();
   assert.match(await page.getByRole("dialog").innerText(), /图文答疑已启用/);
   assert(!/真实答疑.*未接入/.test(await page.getByRole("dialog").innerText()));
@@ -180,6 +182,20 @@ try {
   results.push("上游失败保留文本和附件，手动重试携带当前节点对话历史");
 
   delay = 1200;
+  await image();
+  await input().fill("我要保留的慢请求草稿");
+  await send().click();
+  await page.getByRole("button", { name: "停止请求", exact: true }).click();
+  assert.equal(await input().inputValue(), "我要保留的慢请求草稿");
+  assert.equal(await page.getByAltText("待发送的学习图片").count(), 1);
+  await page
+    .getByText("已停止请求，输入和图片已保留。", { exact: true })
+    .waitFor();
+  const answers = await page.locator(".assistant-sources").count();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator(".assistant-sources").count(), answers);
+  await page.getByRole("button", { name: "移除图片", exact: true }).click();
+  results.push("主动停止保留文本/附件，旧回复不混入当前对话，输入可继续编辑");
   await input().fill("旧节点的慢请求");
   await send().click();
   await page.waitForFunction(

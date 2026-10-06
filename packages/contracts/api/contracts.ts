@@ -183,7 +183,7 @@ export type ApiError = {
 export type Job = {
   job_id: string;
   goal_id: string;
-  status: "queued" | "running" | "needs_input" | "succeeded" | "failed" | "cancelled";
+  status: "queued" | "running" | "needs_input" | "succeeded" | "degraded" | "failed" | "cancelled";
   result_patch_id: (string) | (null);
   error: (ApiError) | (null);
   warnings: (string)[];

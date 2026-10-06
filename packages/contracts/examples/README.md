@@ -7,3 +7,7 @@
 manifest.json 明确列出预期合法性及对应Schema定义。所有JSON均为合成模拟样例；invalid-relation.json故意非法，source-missing保留警告，partial-check不表示真实独立作答。
 
 v0.2.4 的 `goal-conversation-start`、`goal-conversation-draft` 展示可缺项私有目标交流，`goal-conversation-invalid-owner` 为非法客户端指定所有者的负例。未确认草稿没有正式goal_id，不生成能力证明。
+
+v0.2.6的job-degraded/job-failed是合成任务终态；invalid-job-degraded故意缺少骨架结果，验证degraded不能只提供错误。manifest与调用方同步维护。
+
+`self-report-correction-request.json`和`self-report-unaligned-request.json`是合成SelfReportRequest，展示更正引用和空节点/能力的原文自述。schema合法不等于引用目标/事件真实有效，业务层另验权限与更正链。
