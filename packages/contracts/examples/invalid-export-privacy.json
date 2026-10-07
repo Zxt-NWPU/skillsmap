@@ -1,0 +1,257 @@
+{
+  "export_format": "skillsmap.account-goal",
+  "export_version": "1.0",
+  "contract_version": "0.2.8",
+  "exported_at": "2026-10-07T00:00:00Z",
+  "snapshot_basis": "client_loaded",
+  "learning_records_included": false,
+  "goal": {
+    "goal_id": "goal-demo",
+    "goal_version": 1,
+    "graph_version": 1,
+    "status": "confirmed",
+    "confirmed_at": "2026-10-07T00:00:00Z",
+    "spec": {
+      "title": "合成导出目标",
+      "domain": "测试",
+      "purpose": "导出验收",
+      "current_level": "合成基础",
+      "explanation_preference": "举例",
+      "boundary": {
+        "included_topics": [
+          "合成基础"
+        ],
+        "excluded_topics": [],
+        "target_depth": "application",
+        "notes": "合成目标边界"
+      }
+    }
+  },
+  "graph": {
+    "goal_id": "goal-demo",
+    "goal_version": 1,
+    "graph_version": 1,
+    "nodes": [
+      {
+        "node_id": "node-basic",
+        "title": "基础",
+        "description": "合成契约样例",
+        "kind": "foundation",
+        "scope": {
+          "capability_id": null,
+          "coverage": [
+            "理解输入输出"
+          ],
+          "depth": "basic",
+          "context": "模拟演示"
+        },
+        "evidence_refs": []
+      },
+      {
+        "node_id": "node-goal",
+        "title": "目标",
+        "description": "合成契约样例",
+        "kind": "goal",
+        "scope": {
+          "capability_id": null,
+          "coverage": [
+            "理解输入输出"
+          ],
+          "depth": "basic",
+          "context": "模拟演示"
+        },
+        "evidence_refs": []
+      },
+      {
+        "node_id": "node-detail",
+        "title": "输入输出",
+        "description": "合成契约样例",
+        "kind": "detail",
+        "scope": {
+          "capability_id": null,
+          "coverage": [
+            "理解输入输出"
+          ],
+          "depth": "basic",
+          "context": "模拟演示"
+        },
+        "evidence_refs": []
+      },
+      {
+        "node_id": "node-app",
+        "title": "小作品",
+        "description": "合成契约样例",
+        "kind": "application",
+        "scope": {
+          "capability_id": null,
+          "coverage": [
+            "理解输入输出"
+          ],
+          "depth": "basic",
+          "context": "模拟演示"
+        },
+        "evidence_refs": []
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "edge-0",
+        "source_id": "node-basic",
+        "target_id": "node-goal",
+        "relation": "prerequisite",
+        "requirement": "required",
+        "prerequisite_group": null,
+        "evidence_refs": []
+      },
+      {
+        "edge_id": "edge-1",
+        "source_id": "node-goal",
+        "target_id": "node-detail",
+        "relation": "composition",
+        "requirement": "required",
+        "prerequisite_group": null,
+        "evidence_refs": []
+      },
+      {
+        "edge_id": "edge-2",
+        "source_id": "node-goal",
+        "target_id": "node-app",
+        "relation": "application",
+        "requirement": "optional",
+        "prerequisite_group": null,
+        "evidence_refs": []
+      }
+    ],
+    "sources": [],
+    "content_status": "mock",
+    "warnings": [
+      "合成样例，无真实推荐或来源核验"
+    ]
+  },
+  "view_state": {
+    "view_version": 2,
+    "layout": "map",
+    "positions": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.65
+    },
+    "focused_node_id": null
+  },
+  "learner_events": [
+    {
+      "event_id": "event-demo",
+      "goal_id": "goal-demo",
+      "node_id": "node-basic",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "kind": "self_report",
+      "note": "模拟用户自述，不表示已验证",
+      "occurred_at": "2026-10-03T10:00:00Z",
+      "recorded_at": "2026-10-03T10:00:01Z",
+      "supersedes_event_id": null,
+      "assessment": null
+    },
+    {
+      "event_id": "event-corrected",
+      "goal_id": "goal-demo",
+      "node_id": "node-basic",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "局部输入"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "kind": "self_report",
+      "note": "合成更正：仅覆盖局部范围",
+      "occurred_at": "2026-10-03T10:00:00Z",
+      "recorded_at": "2026-10-03T10:00:01Z",
+      "supersedes_event_id": "event-demo",
+      "assessment": null
+    },
+    {
+      "event_id": "event-historical",
+      "goal_id": "goal-demo",
+      "node_id": "removed-node",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "kind": "self_report",
+      "note": "合成旧节点记录，结构变更后仍需保留",
+      "occurred_at": "2026-10-03T10:00:00Z",
+      "recorded_at": "2026-10-03T10:00:01Z",
+      "supersedes_event_id": null,
+      "assessment": null
+    },
+    {
+      "event_id": "event-unaligned",
+      "goal_id": "goal-demo",
+      "node_id": null,
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "kind": "self_report",
+      "note": "合成未对齐原文",
+      "occurred_at": "2026-10-03T10:00:00Z",
+      "recorded_at": "2026-10-03T10:00:01Z",
+      "supersedes_event_id": null,
+      "assessment": null
+    },
+    {
+      "event_id": "event-check-export",
+      "goal_id": "goal-demo",
+      "node_id": "node-basic",
+      "scope": {
+        "capability_id": null,
+        "coverage": [
+          "理解输入输出"
+        ],
+        "depth": "basic",
+        "context": "模拟演示"
+      },
+      "kind": "assessment",
+      "note": "模拟用户自述，不表示已验证",
+      "occurred_at": "2026-10-03T10:00:00Z",
+      "recorded_at": "2026-10-03T10:00:01Z",
+      "supersedes_event_id": null,
+      "assessment": {
+        "check_id": "check-demo",
+        "rubric_version": "mock-v1",
+        "result": "passed",
+        "grading_mode": "mock",
+        "independence": "unknown",
+        "coverage": [
+          "输入输出的一个例子"
+        ]
+      }
+    }
+  ],
+  "graph_versions": [
+    {
+      "graph_version": 1,
+      "created_at": "2026-10-07T00:00:00Z"
+    }
+  ],
+  "warnings": [
+    "仅包含当前已加载目标；版本列表是索引，不含历史版本实体；不支持恢复导入。"
+  ]
+}

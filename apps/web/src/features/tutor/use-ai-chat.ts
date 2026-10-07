@@ -64,6 +64,7 @@ export default function useAIChat(p: {
     setMessage("");
     setMessages([]);
     setImage(null);
+    setUseSearch(false);
     setError("");
   }, [key]);
   useEffect(
@@ -140,10 +141,14 @@ export default function useAIChat(p: {
     }
     const ticket = epoch.current,
       contextKey = key,
-      attached = image;
+      attached = image,
+      searchThisTurn = mode === "live" && status.search_ready && useSearch;
     locked.current = true;
     setBusy(true);
     setError("");
+    // Search consent is consumed by this attempt, including failure/cancellation.
+    // A manual retry or the next question needs a fresh explicit opt-in.
+    setUseSearch(false);
     const controller = new AbortController();
     request.current = controller;
     try {
@@ -157,7 +162,7 @@ export default function useAIChat(p: {
               content: m.text.slice(0, 3000) || "用户上传了一张图片",
             })),
             images: attached ? [attached] : [],
-            use_search: useSearch,
+            use_search: searchThisTurn,
             search_query: null,
             explanation_preference: p.style.slice(0, 500),
             goal_id: p.cloud && p.goalId ? p.goalId : null,

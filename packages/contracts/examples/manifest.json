@@ -103,5 +103,20 @@
     "file": "self-report-unaligned-request.json",
     "definition": "SelfReportRequest",
     "expected_valid": true
+  },
+  {
+    "file": "goal-draft-update.json",
+    "definition": "GoalConversationDraftUpdate",
+    "expected_valid": true
+  },
+  {
+    "file": "account-goal-export.json",
+    "definition": "AccountGoalExport",
+    "expected_valid": true
+  },
+  {
+    "file": "invalid-export-privacy.json",
+    "definition": "AccountGoalExport",
+    "expected_valid": false
   }
 ]

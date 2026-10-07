@@ -1039,7 +1039,7 @@
 .water-theme .chat-bubble p {
   color: #3d5f41;
 }
-.water-theme .chat-bubble span {
+.water-theme .chat-bubble > span {
   color: #698065;
 }
 .water-theme .chat-heading > p {

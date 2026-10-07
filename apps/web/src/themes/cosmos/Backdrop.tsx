@@ -4,7 +4,13 @@ const ParticleGalaxy = lazy(() =>
     default: module.GalaxyCanvas,
   })),
 );
-export default function Backdrop({ reduced }: { reduced: boolean }) {
+export default function Backdrop({
+  reduced,
+  economy = false,
+}: {
+  reduced: boolean;
+  economy?: boolean;
+}) {
   return (
     <Suspense fallback={<div className="particle-galaxy" aria-hidden="true" />}>
       <ParticleGalaxy
@@ -13,6 +19,7 @@ export default function Backdrop({ reduced }: { reduced: boolean }) {
         center={{ x: 0.5, y: 0.5 }}
         paused={reduced}
         reducedMotion={reduced}
+        economy={economy}
         className="particle-galaxy"
       />
     </Suspense>

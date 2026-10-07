@@ -11,3 +11,7 @@ v0.2.4 的 `goal-conversation-start`、`goal-conversation-draft` 展示可缺项
 v0.2.6的job-degraded/job-failed是合成任务终态；invalid-job-degraded故意缺少骨架结果，验证degraded不能只提供错误。manifest与调用方同步维护。
 
 `self-report-correction-request.json`和`self-report-unaligned-request.json`是合成SelfReportRequest，展示更正引用和空节点/能力的原文自述。schema合法不等于引用目标/事件真实有效，业务层另验权限与更正链。
+
+goal-draft-update.json演示子字段合并和已有基础显式清空；GoalConversationDraftUpdate结构合法不代表当前版本/权限允许，需业务另验。
+
+account-goal-export.json为完整合成账号文件（含更正/移除节点/未对齐/局部检查）；invalid-export-privacy.json在关闭记录时仍携带事件，须拒绝。例子不含真实账号或密钥。

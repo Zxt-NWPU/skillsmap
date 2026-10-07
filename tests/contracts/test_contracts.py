@@ -71,4 +71,17 @@ class ContractTests(unittest.TestCase):
     def test_generated_types_are_current(self):
         path=ROOT/'scripts/dev/generate_contract_types.py';spec=importlib.util.spec_from_file_location('generate_contract_types',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         self.assertEqual(module.TARGET.read_text(encoding='utf-8'),module.generate())
+    def test_account_export_privacy_and_metadata(self):
+        export=fixture('account-goal-export')
+        validate(export,'AccountGoalExport')
+        validate({**export,'learning_records_included':False,'learner_events':[]},'AccountGoalExport')
+        for mutation in ('root','scope','record','privacy'):
+            value=copy.deepcopy(export)
+            if mutation=='root':value['csrf_token']='synthetic-extra'
+            if mutation=='scope':value['graph']['nodes'][0]['scope']['api_key']='synthetic-extra'
+            if mutation=='record':value['learner_events'][0]['password']='synthetic-extra'
+            if mutation=='privacy':value['learning_records_included']=False
+            with self.subTest(mutation=mutation),self.assertRaises(ValidationError):validate(value,'AccountGoalExport')
+        api=json.loads((ROOT/'packages/contracts/api/openapi.json').read_text(encoding='utf-8'))
+        self.assertEqual(api['info']['version'],SCHEMA['x-contract-version'])
 if __name__=='__main__':unittest.main()

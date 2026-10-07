@@ -81,6 +81,10 @@ export function displayWorkspace(
         prerequisite_group: e.prerequisite_group,
       })),
     );
+    const parents = new Map<string, string>();
+    for (const edge of graph?.edges ?? [])
+      if (edge.relation === "composition" && !parents.has(edge.target_id))
+        parents.set(edge.target_id, edge.source_id);
     return {
       id: goal.goal_id,
       title: goal.spec.title,
@@ -100,9 +104,7 @@ export function displayWorkspace(
         evidenceKey: evidenceKey(goal.goal_id, n.node_id, n.scope),
         position: positions[n.node_id] ?? { x: 0, y: 0 },
         minutes: "按你的节奏",
-        parent: graph?.edges.find(
-          (e) => e.relation === "composition" && e.target_id === n.node_id,
-        )?.source_id,
+        parent: parents.get(n.node_id),
       })),
       links: (graph?.edges ?? []).map((e) => ({
         id: e.edge_id,
@@ -121,6 +123,9 @@ export function displayWorkspace(
       })),
     };
   });
+  const titles = new Map(
+    goals.map((g) => [g.id, new Map(g.skills.map((n) => [n.id, n.title]))]),
+  );
   return {
     schemaVersion: 1,
     goals,
@@ -130,9 +135,7 @@ export function displayWorkspace(
       goalId: e.goal_id,
       nodeId: e.node_id ?? "",
       title:
-        goals
-          .find((g) => g.id === e.goal_id)
-          ?.skills.find((n) => n.id === e.node_id)?.title ??
+        titles.get(e.goal_id)?.get(e.node_id ?? "") ??
         (e.scope.coverage.join("、") || "历史学习记录"),
       scope: e.scope.coverage.join("、"),
       scopeDetails: e.scope,

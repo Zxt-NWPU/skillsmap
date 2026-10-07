@@ -281,6 +281,11 @@ def create_app(settings=None):
         return await mutate(request, "GoalConversationConfirm", f"POST /goal-conversations/{conversation_id}/confirm",
             lambda s, u, b: conversations.confirm(s, u, conversation_id, b))
 
+    @app.patch("/api/v1/goal-conversations/{conversation_id}/draft")
+    async def conversation_draft(conversation_id: str, request: Request):
+        return await mutate(request, "GoalConversationDraftUpdate", f"PATCH /goal-conversations/{conversation_id}/draft",
+            lambda s, u, b: conversations.save_draft(s, u, conversation_id, b))
+
     @app.get("/api/v1/goals")
     def goals(request: Request):
         with db.transaction() as s:

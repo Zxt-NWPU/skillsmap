@@ -1,0 +1,11 @@
+{
+  "base_conversation_version": 1,
+  "draft_spec": {
+    "current_level": "",
+    "boundary": {
+      "excluded_topics": [
+        "商业棚拍"
+      ]
+    }
+  }
+}

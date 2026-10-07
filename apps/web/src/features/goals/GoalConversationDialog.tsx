@@ -10,11 +10,15 @@ import {
   BusinessError,
 } from "../../shared/api/business-client";
 import Modal from "../../shared/components/Modal";
+import GoalSuggestionReview from "./GoalSuggestionReview";
+import { sameDraft } from "./goal-draft";
 import "./goal-conversation.css";
 
 function displayWarning(warning: string) {
-  if (warning.includes("共享 GoalInput")) return "请在完成标准中描述可观察的结果。";
-  if (warning.includes("GoalInput")) return "目标信息还需补充或修正，请核对草稿。";
+  if (warning.includes("共享 GoalInput"))
+    return "请在完成标准中描述可观察的结果。";
+  if (warning.includes("GoalInput"))
+    return "目标信息还需补充或修正，请核对草稿。";
   return warning;
 }
 
@@ -37,6 +41,7 @@ export default function GoalConversationDialog({
   const [review, setReview] = useState(false),
     [confirmed, setConfirmed] = useState("");
   const [notice, setNotice] = useState("");
+  const [recoveryDraft, setRecoveryDraft] = useState<GoalDraft | null>(null);
   const retry = useRef<(() => Promise<void>) | null>(null);
   const lock = useRef(false),
     mounted = useRef(true);
@@ -48,6 +53,7 @@ export default function GoalConversationDialog({
     setBusy(true);
     setError("");
     setNotice("");
+    setRecoveryDraft(null);
     try {
       await action();
       api.completeOperation();
@@ -75,6 +81,7 @@ export default function GoalConversationDialog({
   }, [api]);
   const load = (next: GoalConversation | null) => {
     setConversation(next);
+    setRecoveryDraft(null);
     setNotice("");
     setDraft(next?.draft_spec ?? {});
     setMessage("");
@@ -84,7 +91,7 @@ export default function GoalConversationDialog({
     api.completeOperation();
   };
   const send = () => {
-    if (!message.trim()) return;
+    if (!message.trim() || disabled) return;
     const previous = conversation;
     const body = {
       message: message.trim(),
@@ -109,11 +116,49 @@ export default function GoalConversationDialog({
     });
   };
   const latest = conversation?.turns.at(-1)?.clarification;
-  const reviewed = latest?.suggested_spec;
-  const dirty =
-    JSON.stringify(draft) !== JSON.stringify(conversation?.draft_spec ?? {});
+  const currentReview = conversation?.draft_review ?? latest;
+  const reviewed = currentReview?.suggested_spec;
+  const dirty = !sameDraft(draft, conversation?.draft_spec ?? {});
+  const needsAdoption = Boolean(
+    reviewed && !sameDraft(reviewed, conversation?.draft_spec ?? {}),
+  );
+  const pending = Boolean(error && retry.current);
+  const disabled = busy || pending;
+  const saveDraft = () => {
+    if (!conversation || !dirty || disabled) return;
+    const previous = conversation;
+    const body = {
+      base_conversation_version: previous.conversation_version,
+      draft_spec: structuredClone(draft),
+    };
+    void run(async () => {
+      const next = await api.write<GoalConversation>(
+        `/goal-conversations/${previous.conversation_id}/draft`,
+        body,
+        "PATCH",
+      );
+      if (!mounted.current) return;
+      setConversation(next);
+      setDraft(next.draft_spec);
+      setRecoveryDraft(null);
+      setReview(false);
+      setSessions((items) => [
+        next,
+        ...items.filter((s) => s.conversation_id !== next.conversation_id),
+      ]);
+      setNotice("草稿已保存，没有新增对话；未发送的内容保留。");
+    });
+  };
   const confirm = () => {
-    if (!conversation || !reviewed || !review || dirty) return;
+    if (
+      !conversation ||
+      !reviewed ||
+      !review ||
+      dirty ||
+      needsAdoption ||
+      disabled
+    )
+      return;
     const id = conversation.conversation_id;
     const body = {
       base_conversation_version: conversation.conversation_version,
@@ -168,7 +213,7 @@ export default function GoalConversationDialog({
       wide
       className="goal-conversation-dialog"
       onClose={() => {
-        if (!busy) onClose();
+        if (!disabled) onClose();
       }}
     >
       <div className="goal-conversation" aria-busy={busy}>
@@ -199,6 +244,7 @@ export default function GoalConversationDialog({
                       `/goal-conversations/${conversation.conversation_id}`,
                     );
                     setConversation(next);
+                    setRecoveryDraft(next.draft_spec);
                     setSessions((items) => [
                       next,
                       ...items.filter(
@@ -240,7 +286,7 @@ export default function GoalConversationDialog({
             <div className="goal-conversation-drafts">
               <button
                 className="secondary"
-                disabled={busy}
+                disabled={disabled}
                 onClick={() => load(null)}
               >
                 新的交流
@@ -248,7 +294,7 @@ export default function GoalConversationDialog({
               {sessions.map((s) => (
                 <button
                   className="secondary"
-                  disabled={busy}
+                  disabled={disabled}
                   aria-pressed={
                     s.conversation_id === conversation?.conversation_id
                   }
@@ -293,7 +339,7 @@ export default function GoalConversationDialog({
                         )}
                         {turn.clarification.warnings.map((warning, j) => (
                           <p className="goal-conversation-warning" key={j}>
-                        {displayWarning(warning)}
+                            {displayWarning(warning)}
                           </p>
                         ))}
                       </div>
@@ -312,7 +358,7 @@ export default function GoalConversationDialog({
                       aria-label="想学什么，或补充你的回答"
                       required
                       maxLength={2000}
-                      disabled={busy}
+                      disabled={disabled}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="说说你的目标、基础或这次暂时不学的内容"
@@ -320,7 +366,7 @@ export default function GoalConversationDialog({
                   </label>
                   <button
                     className="primary"
-                    disabled={busy || !message.trim()}
+                    disabled={disabled || !message.trim()}
                   >
                     {busy ? "正在保存…" : "发送并保存"}
                   </button>
@@ -331,8 +377,8 @@ export default function GoalConversationDialog({
                 aria-label="目标草稿"
               >
                 <h3>目标草稿</h3>
-                <p>可按需填写；修改后发送一轮，生成新的确认稿。</p>
-                <fieldset disabled={busy}>
+                <p>按需填写，单独保存或继续交流。</p>
+                <fieldset disabled={disabled}>
                   {field("title", "学习目标", 200)}
                   {field("domain", "目标领域", 120)}
                   {field("purpose", "目标用途", 1000)}
@@ -398,14 +444,57 @@ export default function GoalConversationDialog({
                     "例如：用例子讲解",
                   )}
                 </fieldset>
+                <button
+                  className="secondary"
+                  disabled={disabled || !conversation || !dirty}
+                  onClick={saveDraft}
+                >
+                  保存草稿
+                </button>
+                {recoveryDraft && (
+                  <GoalSuggestionReview
+                    draft={draft}
+                    proposed={recoveryDraft}
+                    disabled={disabled}
+                    title="另一窗口已保存的字段"
+                    onAdopt={(next) => {
+                      setDraft(next);
+                      setReview(false);
+                    }}
+                  />
+                )}
+                {conversation?.mode === "model" &&
+                  !conversation.draft_review &&
+                  latest?.suggested_spec &&
+                  !sameDraft(
+                    latest.suggested_spec,
+                    conversation.draft_spec,
+                  ) && (
+                    <GoalSuggestionReview
+                      key={`${conversation?.conversation_id}-${conversation?.conversation_version}`}
+                      draft={draft}
+                      proposed={latest.suggested_spec}
+                      disabled={disabled}
+                      onAdopt={(next) => {
+                        setDraft(next);
+                        setReview(false);
+                        setNotice("所选建议已放入草稿，请核对后保存。");
+                      }}
+                    />
+                  )}
               </section>
             </div>
-            {latest?.ready_to_confirm && reviewed && (
+            {currentReview?.ready_to_confirm && reviewed && (
               <section
                 className="goal-conversation-review"
                 aria-label="目标确认稿"
               >
                 <h3>确认稿：{reviewed.title}</h3>
+                {conversation?.draft_review && (
+                  <p className="goal-conversation-mode">
+                    草稿规则检查 · 未调用模型
+                  </p>
+                )}
                 <dl>
                   <dt>领域 / 用途</dt>
                   <dd>
@@ -435,11 +524,16 @@ export default function GoalConversationDialog({
                   <dt>讲解偏好</dt>
                   <dd>{reviewed.explanation_preference}</dd>
                 </dl>
-                {dirty && <p>草稿已修改，请先发送并保存，更新确认稿。</p>}
+                {dirty && (
+                  <p>草稿已修改，请先保存草稿或发送一轮，更新确认稿。</p>
+                )}
+                {needsAdoption && (
+                  <p>建议尚未保存到草稿，请逐项采纳或填写后保存。</p>
+                )}
                 <label className="toggle-label">
                   <input
                     type="checkbox"
-                    disabled={busy || dirty}
+                    disabled={disabled || dirty || needsAdoption}
                     checked={review}
                     onChange={(e) => setReview(e.target.checked)}
                   />
@@ -447,7 +541,7 @@ export default function GoalConversationDialog({
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || !review || dirty}
+                  disabled={disabled || !review || dirty || needsAdoption}
                   onClick={confirm}
                 >
                   确认目标

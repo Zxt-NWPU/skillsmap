@@ -195,7 +195,7 @@
   padding: 14px 18px;
   margin-left: clamp(10px, 8vw, 100px);
 }
-:root[data-theme] .agent-pane .chat-bubble span {
+:root[data-theme] .agent-pane .chat-bubble > span {
   color: var(--theme-accent);
   font-size: 10px;
 }

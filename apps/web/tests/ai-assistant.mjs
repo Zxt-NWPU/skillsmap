@@ -144,12 +144,20 @@ try {
   await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
   await open();
   await page.getByLabel("上传学习图片").waitFor();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
+    false,
+  );
   await image();
   await page.getByAltText("待发送的学习图片").waitFor();
   await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await input().fill("解释这张矩阵图片");
   await send().click();
   await page.getByRole("link", { name: /合成资料来源/ }).waitFor();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
+    false,
+  );
   assert.equal(requests[0].csrf, "synthetic-csrf");
   assert.equal(requests[0].body.images.length, 1);
   assert(
@@ -166,26 +174,38 @@ try {
   results.push("文本/图片/联网入口发送统一后端请求、CSRF 和实际来源链接");
 
   nextFailure = true;
+  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await image();
   await page.getByAltText("待发送的学习图片").waitFor();
   await input().fill("保留这段失败草稿");
   await send().click();
   await page.getByRole("alert").filter({ hasText: "合成上游故障" }).waitFor();
   assert.equal(await input().inputValue(), "保留这段失败草稿");
+  assert.equal(requests[1].body.use_search, true);
+  assert.equal(
+    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
+    false,
+  );
   assert.equal(await page.getByAltText("待发送的学习图片").count(), 1);
   await send().click();
   await page.waitForFunction(
     () => document.querySelectorAll(".assistant-sources").length === 2,
   );
   assert.equal(requests[2].body.history.length, 2);
+  assert.equal(requests[2].body.use_search, false);
   assert.equal(await input().inputValue(), "");
   results.push("上游失败保留文本和附件，手动重试携带当前节点对话历史");
 
   delay = 1200;
+  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await image();
   await input().fill("我要保留的慢请求草稿");
   await send().click();
   await page.getByRole("button", { name: "停止请求", exact: true }).click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
+    false,
+  );
   assert.equal(await input().inputValue(), "我要保留的慢请求草稿");
   assert.equal(await page.getByAltText("待发送的学习图片").count(), 1);
   await page
@@ -195,6 +215,7 @@ try {
   await page.waitForTimeout(1500);
   assert.equal(await page.locator(".assistant-sources").count(), answers);
   await page.getByRole("button", { name: "移除图片", exact: true }).click();
+  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   results.push("主动停止保留文本/附件，旧回复不混入当前对话，输入可继续编辑");
   await input().fill("旧节点的慢请求");
   await send().click();
@@ -207,6 +228,13 @@ try {
   await page.waitForTimeout(1500);
   assert.equal(await page.locator(".assistant-sources").count(), 0);
   assert.equal(await input().inputValue(), "");
+  assert.equal(
+    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
+    false,
+  );
+  results.push(
+    "搜索默认关闭、每次授权只用一轮，成功/失败/停止/切换后不隐式续用",
+  );
   results.push("切换节点清空上下文并丢弃旧请求回复");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("skillsmap.prototype.v1")),

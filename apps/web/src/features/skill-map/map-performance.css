@@ -1,0 +1,55 @@
+/* Keep skins, states and geometry; pause decorative work in economy/reduced/hidden views. */
+.map-still .react-flow *,
+.map-still .react-flow *::before,
+.map-still .react-flow *::after {
+  animation: none !important;
+}
+.map-still .theme-backdrop *,
+.map-still .theme-backdrop *::before,
+.map-still .theme-backdrop *::after {
+  animation: none !important;
+}
+.map-search-results {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--theme-stroke);
+  background: var(--theme-panel);
+  color: var(--theme-text);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+:root[data-theme] .water-theme .map-search-results button {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  color: var(--theme-heading);
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+.map-search-results button:focus-visible {
+  outline: 2px solid var(--theme-accent);
+}
+.map-search-results p {
+  margin: 6px;
+  font-size: 13px;
+}
+.map-economy .react-flow .skill-button,
+.map-economy .react-flow .node-orb {
+  filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+.map-economy .react-flow .orb-halo {
+  opacity: 0.25;
+}
+.map-performance-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}

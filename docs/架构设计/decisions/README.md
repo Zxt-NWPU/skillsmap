@@ -29,3 +29,15 @@
 - [0014 候选保存、骨架降级与服务失败](0014-job-outcomes.md)（v0.11.2工作区）
 
 - [0015 学习自述确认与单链更正](0015-self-report-corrections.md)。
+
+- [0016 目标建议逐项采纳与独立草稿保存](0016-user-reviewed-goal-drafts.md)。
+
+- [0017 共用候选审阅与只读差异投影](0017-shared-candidate-review.md)。
+
+- [0018 大图局部分支与显示成本控制](0018-map-rendering-budget.md)。
+
+- [0019 账号目标导出格式与字段投影](0019-account-goal-export.md)。
+
+- [0020 显式模型验收与单次搜索授权](0020-opt-in-model-smoke-and-search.md)。
+
+- [0021 共享AI回复的安全按需Markdown渲染](0021-safe-lazy-markdown-answers.md)。

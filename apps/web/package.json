@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.11.3",
+  "version": "0.11.9",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -22,16 +22,30 @@
     "verify:goal-conversation": "node tests/goal-conversation.mjs",
     "verify:prerequisite-groups": "node tests/prerequisite-groups.mjs",
     "verify:job-outcomes": "node tests/job-outcomes.mjs",
-    "verify:self-reports": "node tests/self-reports.mjs"
+    "verify:self-reports": "node tests/self-reports.mjs",
+    "verify:goal-draft-review": "node tests/goal-draft-review.mjs",
+    "verify:candidate-review": "node --experimental-strip-types tests/candidate-review-model.mjs && node tests/candidate-review.mjs",
+    "verify:map-rendering": "node --experimental-strip-types tests/map-performance-model.mjs && node tests/map-rendering.mjs",
+    "measure:map-performance": "node tests/map-performance.mjs",
+    "verify:account-export": "node --experimental-strip-types tests/account-export-model.mjs && node tests/account-export.mjs",
+    "verify:ai": "node tests/ai-assistant.mjs",
+    "verify:ai-live-text": "node tests/ai-live-text.mjs",
+    "verify:ai-markdown": "node tests/ai-markdown.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",
     "@arwes/tools": "1.0.0-alpha.23",
     "@radix-ui/react-tooltip": "1.2.8",
     "@xyflow/react": "12.12.0",
+    "katex": "0.19.0",
     "lucide-react": "1.51.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "10.1.0",
+    "rehype-highlight": "7.0.2",
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-math": "6.0.0",
     "three": "0.186.1"
   },
   "devDependencies": {

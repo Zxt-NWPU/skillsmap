@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.6",
+    "version": "0.2.8",
     "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
   },
   "servers": [
@@ -2728,7 +2728,7 @@
     "/goal-conversations/{conversation_id}/confirm": {
       "post": {
         "operationId": "confirm_goal_conversation",
-        "description": "账号隔离的目标澄清草稿；需用户显式确认，交流不直接改写正式目标、图或学习证据。",
+        "description": "显式确认与已保存草稿完全相同的spec；不一致返回422，旧版本409；规则完整性通过后才创建正式目标，不写能力证据。",
         "parameters": [
           {
             "name": "conversation_id",
@@ -2989,6 +2989,126 @@
             "description": "客户端断开后的内部空响应；客户端不保证收到，未完成的模型答疑不作为成功结果返回"
           }
         }
+      }
+    },
+    "/goal-conversations/{conversation_id}/draft": {
+      "patch": {
+        "operationId": "save_goal_conversation_draft",
+        "description": "独立保存用户已选择的草稿字段，版本锁/幂等/账号隔离；无模型/搜索调用、无新增turns、无正式目标/事件写入。返回当前草稿规则检查draft_review。",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationDraftUpdate"
+              }
+            }
+          }
+        },
+        "x-implementation-status": "implemented"
       }
     }
   }

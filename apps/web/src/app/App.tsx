@@ -1,3 +1,12 @@
+import {
+  buildAccountExport,
+  accountExportMarkdown,
+} from "../features/auth/account-export";
+import { visibleSkills } from "../features/skill-map/visible-skills";
+import { treeLayout } from "../features/skill-map/tree-layout";
+import useMapPerformance from "../shared/hooks/useMapPerformance";
+import { eventKey, indexEvents } from "../features/learner/event-index";
+import "../features/skill-map/map-performance.css";
 import AgentPane from "../features/tutor/AgentPane";
 import GoalConversationDialog from "../features/goals/GoalConversationDialog";
 
@@ -12,7 +21,7 @@ import SelfReportDialog, {
 } from "../features/learner/SelfReportDialog";
 import { effectiveEvents } from "../features/learner/evidence-state";
 import {
-  prerequisiteLabel,
+  prerequisiteLabels,
   prerequisiteSections,
 } from "../features/learner/prerequisites";
 import GameChrome from "./GameChrome";
@@ -161,6 +170,7 @@ export default function App() {
   const [modal, setModal] = useState<
     "new" | "edit" | "check" | "manual" | "export" | "merge" | "settings" | null
   >(null);
+  const [includeExportEvents, setIncludeExportEvents] = useState(true);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [newStep, setNewStep] = useState(0);
@@ -206,7 +216,12 @@ export default function App() {
   const [saved, setSaved] = useState(true);
   const previousGoalId = useRef(goal.id);
   const flow = useReactFlow<FlowSkillNode, Edge>();
-  const duration = reduced ? 0 : 450;
+  const rendering = useMapPerformance(
+    goal.skills.length,
+    goal.links.length,
+    reduced,
+  );
+  const duration = rendering.motion ? 450 : 0;
   const density = zoom < 0.55 ? "overview" : zoom < 1.05 ? "topics" : "detail";
   const detailVisible = showDetails || zoom >= 0.9;
   const allRelationsVisible = zoom >= 1.25;
@@ -268,16 +283,16 @@ export default function App() {
     () => effectiveEvents(workspace.events),
     [workspace.events],
   );
+  const learningIndex = useMemo(
+    () => indexEvents(activeEvents, cloud),
+    [activeEvents, cloud],
+  );
   const eventsFor = useCallback(
-    (node: Skill) =>
-      activeEvents.filter((e) =>
-        cloud
-          ? Boolean(node.evidenceKey) && e.evidenceKey === node.evidenceKey
-          : e.goalId === goal.id &&
-            e.nodeId === node.id &&
-            e.scope === node.scope,
-      ),
-    [activeEvents, cloud, goal.id],
+    (node: Skill) => {
+      const key = eventKey(goal.id, node, cloud);
+      return key ? (learningIndex.get(key) ?? []) : [];
+    },
+    [learningIndex, cloud, goal.id],
   );
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
@@ -290,15 +305,41 @@ export default function App() {
     },
     [eventsFor],
   );
-  const reported = goal.skills.filter((s) => stateFor(s) !== "new").length;
+  const reported = useMemo(
+    () => goal.skills.filter((s) => stateFor(s) !== "new").length,
+    [goal.skills, stateFor],
+  );
+  const linkLabels = useMemo(
+    () => prerequisiteLabels(goal.links),
+    [goal.links],
+  );
+  const searchResults = useMemo(
+    () =>
+      query
+        ? goal.skills
+            .filter((s) => s.title.toLowerCase().includes(query.toLowerCase()))
+            .slice(0, 6)
+        : [],
+    [goal.skills, query],
+  );
   const visible = useMemo(
     () =>
-      goal.skills.filter(
-        (s) =>
-          (s.kind !== "detail" || detailVisible) &&
-          (!query || s.title.toLowerCase().includes(query.toLowerCase())),
+      visibleSkills(
+        goal.skills,
+        selected,
+        detailVisible,
+        showDetails,
+        rendering.economy,
+        query,
       ),
-    [goal.skills, detailVisible, query],
+    [
+      goal.skills,
+      selected,
+      detailVisible,
+      showDetails,
+      rendering.economy,
+      query,
+    ],
   );
   const visibleIds = useMemo(
     () => new Set(visible.map((s) => s.id)),
@@ -355,38 +396,14 @@ export default function App() {
       clearTimeout(timer);
     };
   }, [theme, flow, themeView.viewport, separateView]);
+  const treePositions = useMemo(() => treeLayout(goal.skills), [goal.skills]);
   const positionFor = useCallback(
     (s: Skill) => {
       if (layout === "map")
         return !separateView
           ? s.position
           : (themeView.positions?.[s.id] ?? atlasPositions[s.id] ?? s.position);
-      const root = goal.skills.filter((n) => n.kind !== "detail");
-      const index = root.findIndex((n) => n.id === s.id);
-      const treePositions = [
-        { x: 150, y: 0 },
-        { x: 550, y: 0 },
-        { x: 150, y: 240 },
-        { x: 550, y: 240 },
-        { x: 350, y: 490 },
-        { x: 350, y: 760 },
-        { x: 50, y: 1040 },
-        { x: 350, y: 1040 },
-        { x: 650, y: 1040 },
-      ];
-      if (index >= 0)
-        return treePositions[index] ?? { x: 950, y: 1300 + index * 170 };
-      const parentIndex = root.findIndex((n) => n.id === s.parent);
-      const parent = treePositions[parentIndex] ?? { x: 950, y: 100 };
-      return {
-        x: parent.x + 650,
-        y:
-          parent.y +
-          goal.skills
-            .filter((n) => n.parent === s.parent)
-            .findIndex((n) => n.id === s.id) *
-            180,
-      };
+      return treePositions[s.id] ?? s.position;
     },
     [
       goal.skills,
@@ -394,6 +411,7 @@ export default function App() {
       theme,
       themeView.positions,
       atlasPositions,
+      treePositions,
       separateView,
     ],
   );
@@ -428,6 +446,7 @@ export default function App() {
           density,
           arrival: arrivals[s.id],
           onSelect: select,
+          motion: rendering.motion,
         },
         selected: s.id === selected.id,
         draggable: layout === "map",
@@ -443,6 +462,7 @@ export default function App() {
       density,
       arrivals,
       select,
+      rendering.motion,
     ],
   );
   const edges = useMemo<Edge[]>(
@@ -456,6 +476,7 @@ export default function App() {
           type: "luminous",
           data: {
             active: l.source === selected.id || l.target === selected.id,
+            motion: rendering.motion,
           },
           style: {
             stroke: colors[l.relation],
@@ -481,7 +502,7 @@ export default function App() {
               l.target === selected.id ||
               allRelationsVisible)
               ? l.relation === "prerequisite"
-                ? prerequisiteLabel(l, goal.links)
+                ? linkLabels.get(l.id)
                 : relationLabels[l.relation]
               : undefined,
           labelStyle: {
@@ -502,6 +523,8 @@ export default function App() {
       detailVisible,
       allRelationsVisible,
       theme,
+      rendering.motion,
+      linkLabels,
     ],
   );
   const wasChatOpen = useRef(chatOpen);
@@ -514,7 +537,7 @@ export default function App() {
       void flow.fitView({
         padding: 0.18,
         maxZoom: 0.8,
-        duration: reduced ? 0 : 180,
+        duration: rendering.motion ? 180 : 0,
       });
     }, 60);
     const release = setTimeout(() => {
@@ -525,7 +548,7 @@ export default function App() {
       clearTimeout(release);
       fittingTheme.current = false;
     };
-  }, [chatOpen, tab, asList, flow, reduced]);
+  }, [chatOpen, tab, asList, flow, rendering.motion]);
   const recordHistory = (text: string, goalId = goal.id) =>
     !cloud &&
     setWorkspace((w) => ({
@@ -572,7 +595,7 @@ export default function App() {
     try {
       setWorkspace(acceptProposal(workspace, proposal));
       setProposal(null);
-      setShowDetails(true);
+      if (!rendering.economy) setShowDetails(true);
       if (proposal.type === "expand") {
         setArrivals(
           Object.fromEntries(proposal.skills.map((s, index) => [s.id, index])),
@@ -899,7 +922,7 @@ export default function App() {
   };
   const focusSelected = () => {
     if (!selected.id) return;
-    setShowDetails(true);
+    if (!rendering.economy) setShowDetails(true);
     setQuery("");
     const p = positionFor(selected);
     void flow.setCenter(p.x + 90, p.y + 60, { zoom: 1.1, duration });
@@ -952,22 +975,16 @@ export default function App() {
       notify("请先创建账号学习目标。");
       return;
     }
-    const events = account.events.filter((e) => e.goal_id === goal.id);
+    if (account.busy || account.error || !account.session?.user)
+      throw new Error("请先刷新账号数据，再导出。");
+    const data = buildAccountExport(tree, account.events, {
+      includeEvents: includeExportEvents,
+      viewDirty,
+    });
     const text =
       format === "json"
-        ? JSON.stringify(
-            {
-              contract_version: "0.2.1",
-              goal: tree.goal,
-              graph: tree.graph,
-              view_state: tree.view,
-              learner_events: events,
-              graph_versions: tree.versions,
-            },
-            null,
-            2,
-          )
-        : `# ${goal.title}\n\n账号地图 · 内容状态：${tree.graph?.content_status ?? "尚未生成"}\n\n用途：${goal.purpose}\n\n边界：${goal.boundary}\n\n图版本：${goal.version}\n\n${goal.skills.map((n) => `- ${n.title}：${n.description}`).join("\n")}\n\n## 学习记录\n${events.map((e) => `- ${e.scope.coverage.join("、")}：${e.note}`).join("\n")}`;
+        ? JSON.stringify(data, null, 2)
+        : accountExportMarkdown(data);
     const url = URL.createObjectURL(
       new Blob([text], {
         type:
@@ -994,13 +1011,14 @@ export default function App() {
     );
   return (
     <div
-      className={`app water-theme ${skin}-theme ${atlasLayout ? "atlas-layout" : ""} ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""}`}
+      className={`app water-theme ${skin}-theme ${atlasLayout ? "atlas-layout" : ""} ${navExpanded ? "nav-expanded" : ""} ${reduced ? "reduced-motion" : ""} ${chatOpen ? "agent-open" : ""} ${rendering.economy ? "map-economy" : ""} ${rendering.motion ? "" : "map-still"}`}
       style={{ "--agent-width": `${agentSplit.width}px` } as CSSProperties}
       data-agent={chatOpen}
       data-view={tab}
       data-list={asList}
       data-details={rightOpen && !chatOpen}
       data-storage={cloud ? "account" : "guest"}
+      data-map-quality={rendering.economy ? "economy" : "full"}
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
@@ -1047,7 +1065,7 @@ export default function App() {
               goal.skills.find((s) => s.kind === "detail") ??
               goal.skills.find((s) => stateFor(s) === "new");
             if (next) {
-              setShowDetails(true);
+              if (!rendering.economy) setShowDetails(true);
               select(next.id);
               setTab("map");
             }
@@ -1287,7 +1305,11 @@ export default function App() {
               onClick={() => setShowDetails((v) => !v)}
             >
               <Layers3 size={15} />
-              {showDetails ? "收起知识点" : "显示知识点"}
+              {showDetails
+                ? "收起知识点"
+                : rendering.economy
+                  ? "显示全部知识点"
+                  : "显示知识点"}
             </button>
             <button
               className="icon-button"
@@ -1311,8 +1333,9 @@ export default function App() {
         <div className="content-layout">
           <section className="map-region" aria-label="学习工作区">
             <ThemeBackdrop
+              economy={rendering.economy}
               reduced={
-                reduced ||
+                !rendering.motion ||
                 tab !== "map" ||
                 asList ||
                 (chatOpen && window.innerWidth <= 760)
@@ -1454,11 +1477,41 @@ export default function App() {
                       <X size={13} />
                     </button>
                   )}
+                  {query && (
+                    <div
+                      className="map-search-results"
+                      aria-label="地图搜索结果"
+                    >
+                      {searchResults.length ? (
+                        searchResults.map((node) => (
+                          <button
+                            key={node.id}
+                            onClick={() => {
+                              select(node.id);
+                              if (!rendering.economy) setShowDetails(true);
+                              setQuery("");
+                              const position = positionFor(node);
+                              void flow.setCenter(
+                                position.x + 90,
+                                position.y + 60,
+                                { zoom: 1.1, duration },
+                              );
+                            }}
+                          >
+                            定位 {node.title}
+                          </button>
+                        ))
+                      ) : (
+                        <p>没有匹配的节点</p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <ReactFlow<FlowSkillNode, Edge>
                   key={`${cloud ? `account-${viewEpoch}` : "guest"}-${goal.id}-${layout}`}
                   nodes={nodes}
                   edges={edges}
+                  onlyRenderVisibleElements={rendering.virtualize}
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
                   fitView={
@@ -1557,7 +1610,11 @@ export default function App() {
                       ? "主题"
                       : "知识点"}
                   <i />
-                  {visible.length} 个节点
+                  {rendering.economy && !showDetails && !query
+                    ? "当前分支 · "
+                    : ""}
+                  {visible.length}
+                  {rendering.economy ? ` / ${goal.skills.length}` : ""} 个节点
                 </div>
                 {visible.length === 0 && (
                   <div className="map-empty">
@@ -1975,7 +2032,7 @@ export default function App() {
                                       <small>
                                         {r === "prerequisite"
                                           ? l.target === selected.id
-                                            ? prerequisiteLabel(l, goal.links)
+                                            ? linkLabels.get(l.id)
                                             : "接下来可学习"
                                           : r === "composition"
                                             ? l.source === selected.id
@@ -2417,32 +2474,81 @@ export default function App() {
         <Modal title="带走你的学习路线" onClose={() => setModal(null)}>
           <p className="modal-intro">
             {cloud
-              ? "导出当前账号目标的正式图、视图和学习事件。"
+              ? "下载当前账号目标。"
               : "导出当前目标的图和相关学习事件。仅包含此浏览器的演示数据。"}
           </p>
+          {cloud && (
+            <>
+              <label className="toggle-label">
+                <input
+                  type="checkbox"
+                  checked={includeExportEvents}
+                  onChange={(e) => setIncludeExportEvents(e.target.checked)}
+                />
+                包含学习记录（含个人说明）
+              </label>
+              <p className="modal-intro">
+                仅当前已加载目标和已保存视图；不支持恢复导入。
+              </p>
+              {viewDirty && (
+                <p className="map-performance-note">
+                  当前视图未保存，导出使用已保存视图。
+                </p>
+              )}
+              {(account.busy || account.error) && (
+                <p role="status">账号数据尚未就绪，请先刷新。</p>
+              )}
+            </>
+          )}
           <div className="export-options">
             <button
+              disabled={
+                cloud &&
+                (account.busy ||
+                  Boolean(account.error) ||
+                  !account.tree ||
+                  !account.session?.user)
+              }
               onClick={() => {
                 try {
                   exportCurrent("json");
                   notify("已发起 JSON 下载。");
-                } catch {
-                  notify("下载失败，请检查浏览器设置。");
+                } catch (e) {
+                  notify(
+                    e instanceof Error
+                      ? e.message
+                      : "下载失败，请检查浏览器设置。",
+                  );
                 }
               }}
             >
               <GitBranch size={24} />
               <strong>技能图 JSON</strong>
-              <span>图结构、版本与学习证据</span>
+              <span>
+                {cloud && !includeExportEvents
+                  ? "图结构与版本（不含学习记录）"
+                  : "图结构、版本与学习证据"}
+              </span>
               <Download size={17} />
             </button>
             <button
+              disabled={
+                cloud &&
+                (account.busy ||
+                  Boolean(account.error) ||
+                  !account.tree ||
+                  !account.session?.user)
+              }
               onClick={() => {
                 try {
                   exportCurrent("markdown");
                   notify("已发起 Markdown 下载。");
-                } catch {
-                  notify("下载失败，请检查浏览器设置。");
+                } catch (e) {
+                  notify(
+                    e instanceof Error
+                      ? e.message
+                      : "下载失败，请检查浏览器设置。",
+                  );
                 }
               }}
             >
@@ -2517,6 +2623,26 @@ export default function App() {
               <option value="conflict">图版本冲突（阻止接受）</option>
             </select>
           </label>
+          <label className="field-label">
+            地图效果
+            <select
+              aria-label="地图效果"
+              value={rendering.mode}
+              onChange={(e) =>
+                rendering.setPreference(
+                  e.target.value as "auto" | "economy" | "full",
+                )
+              }
+            >
+              <option value="auto">自动</option>
+              <option value="economy">节能</option>
+              <option value="full">完整动效</option>
+            </select>
+          </label>
+          <p className="map-performance-note">
+            {rendering.economy ? "节能显示" : "完整显示"} · {rendering.reason}
+            。只调整显示效果。
+          </p>
           <label className="toggle-label">
             <input
               type="checkbox"

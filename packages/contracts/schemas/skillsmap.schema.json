@@ -2327,7 +2327,8 @@
         "base_conversation_version",
         "spec"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "确认前spec须与该版本已保存draft_spec完全一致；先保存采纳/修改后的草稿，规则完整性通过再显式创建目标。"
     },
     "GoalConversationTurn": {
       "type": "object",
@@ -2400,6 +2401,10 @@
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "draft_review": {
+          "$ref": "#/$defs/Clarification",
+          "description": "可选：当前版本草稿的规则检查。仅PATCH draft生成；下一轮对话会移除此字段，历史turns不改写。"
         }
       },
       "required": [
@@ -2801,6 +2806,117 @@
         "usage",
         "search_depth"
       ]
+    },
+    "GoalConversationDraftUpdate": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "draft_spec": {
+          "$ref": "#/$defs/GoalDraft"
+        }
+      },
+      "required": [
+        "base_conversation_version",
+        "draft_spec"
+      ],
+      "additionalProperties": false,
+      "description": "只合并用户确认的草稿字段；不调用模型、不新增对话轮次。显式空值保留，同键重放，旧版本409。"
+    },
+    "AccountGoalExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "export_format": {
+          "const": "skillsmap.account-goal"
+        },
+        "export_version": {
+          "const": "1.0"
+        },
+        "contract_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "exported_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "snapshot_basis": {
+          "const": "client_loaded"
+        },
+        "learning_records_included": {
+          "type": "boolean"
+        },
+        "goal": {
+          "$ref": "#/$defs/GoalSpec"
+        },
+        "graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillGraph"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "view_state": {
+          "$ref": "#/$defs/ViewState"
+        },
+        "learner_events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerEvent"
+          }
+        },
+        "graph_versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphVersionBrief"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "export_format",
+        "export_version",
+        "contract_version",
+        "exported_at",
+        "snapshot_basis",
+        "learning_records_included",
+        "goal",
+        "graph",
+        "view_state",
+        "learner_events",
+        "graph_versions",
+        "warnings"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "learning_records_included": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "learner_events": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
     }
-  }
+  },
+  "x-contract-version": "0.2.8"
 }

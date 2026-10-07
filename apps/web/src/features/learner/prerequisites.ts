@@ -1,5 +1,40 @@
 import type { Goal, Link } from "../skill-map/skill-graph";
 
+/** Build canvas labels once rather than scanning all links for every edge. */
+export function prerequisiteLabels(links: Link[]) {
+  const incoming = new Map<string, Link[]>(),
+    labels = new Map<string, string>();
+  for (const link of links)
+    if (link.relation === "prerequisite") {
+      const group = incoming.get(link.target) ?? [];
+      group.push(link);
+      incoming.set(link.target, group);
+    }
+  for (const group of incoming.values()) {
+    const keys = [
+      ...new Set(
+        group.filter((e) => e.requirement !== "optional").map(groupKey),
+      ),
+    ];
+    const indices = new Map(keys.map((key, i) => [key, i]));
+    for (const link of group) {
+      const index = indices.get(groupKey(link)) ?? -1;
+      const suffix = keys.length > 1 && index >= 0 ? ` · 第${index + 1}组` : "";
+      labels.set(
+        link.id,
+        link.requirement === "optional"
+          ? "可选补充"
+          : link.prerequisite_group?.rule === "any"
+            ? `任选其一${suffix}`
+            : link.prerequisite_group
+              ? `全部需要${suffix}`
+              : `需要先理解${suffix}`,
+      );
+    }
+  }
+  return labels;
+}
+
 export function prerequisiteLabel(link: Link, links: Link[] = []) {
   const groups = [
     ...new Set(

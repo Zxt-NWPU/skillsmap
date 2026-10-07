@@ -6,7 +6,7 @@ import type { Skill } from "./skill-graph";
 import { useTheme } from "../../app/ThemeProvider";
 import GameIcon from "../../shared/components/GameIcon";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 export type SkillNodeData = {
   skill: Skill;
   state: "new" | "reported" | "checked";
@@ -14,10 +14,11 @@ export type SkillNodeData = {
   vertical: boolean;
   density: "overview" | "topics" | "detail";
   arrival?: number;
+  motion?: boolean;
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
-export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
+function SkillNode({ data }: NodeProps<FlowSkillNode>) {
   const { theme } = useTheme();
   const skin = getTheme(theme).base;
   const { skill, state, active, vertical, density, arrival, onSelect } = data;
@@ -26,10 +27,11 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
   useEffect(() => {
     if (state === previousState.current) return;
     previousState.current = state;
+    if (data.motion === false) return;
     setPulse(true);
     const timer = setTimeout(() => setPulse(false), 1400);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, data.motion]);
   return (
     <div
       className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
@@ -113,3 +115,18 @@ export default function SkillNode({ data }: NodeProps<FlowSkillNode>) {
     </div>
   );
 }
+
+export default memo(SkillNode, (previous, next) => {
+  const a = previous.data,
+    b = next.data;
+  return (
+    a.skill === b.skill &&
+    a.state === b.state &&
+    a.active === b.active &&
+    a.vertical === b.vertical &&
+    a.density === b.density &&
+    a.arrival === b.arrival &&
+    a.motion === b.motion &&
+    a.onSelect === b.onSelect
+  );
+});

@@ -16,7 +16,7 @@ export default function LuminousEdge(props: EdgeProps) {
         labelBgPadding={props.labelBgPadding}
         labelBgBorderRadius={props.labelBgBorderRadius}
       />
-      {props.data?.active && (
+      {props.data?.active && props.data?.motion !== false && (
         <g className="path-glimmer" aria-hidden="true">
           <circle
             r="6"

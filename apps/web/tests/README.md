@@ -33,3 +33,16 @@ v0.11.1：ai-assistant增加主动停止保留草稿/附件，6组；account-sem
 2026-10-06：account-atlas支持SKILLSMAP_TEST_API，通过test-api.mjs转发真实HTTP至本机独立测试服务；模拟响应丢失时也使用该目标。日常Vite代理不变。本轮在PG独立schema/8001完成账号工作台12组、目标交流6组；规则/mock/真实模型边界见 [验收](../../../docs/测试验收/PostgreSQL与本地模型联调验收.md)。
 
 `self-reports.mjs`需要SKILLSMAP_TEST_API=http://127.0.0.1:8001及独立PG合成两项coverage fixture：确认/取消、局部更正/历史、未对齐原文、刷新、丢响应同键恢复、四主题和390px。server-workspace/account-atlas等已有脚本同步确认动作；forwardTestApi支持专用服务器，不创建真实用户记录。
+
+goal-draft-review.mjs：专用8001真实PG接口写入/刷新/重试/冲突/确认，只有一次完整模型建议的UI响应是明确合成fixture；7组通过，四主题及390px。对应npm run verify:goal-draft-review，不能称为真实B模型提取效果。
+
+- candidate-review-model.mjs：合成补丁顺序/净变化、历史归属、不变性、版本/身份及安全链接，Node --experimental-strip-types运行。
+- candidate-review.mjs：拦截HTTP的主/高级审阅、四主题/手机/键盘/否决，只验证显示与调用边界，不写日常数据库。candidate-review-fixture.mjs提供共用合成样例。运行npm run verify:candidate-review。
+
+v0.11.6：verify:map-rendering运行纯策略/布局/证据8组与合成GET浏览器6组；map-performance-fixture.mjs用于100/500/1000/3000节点测量，measure:map-performance独立运行、不得与其他浏览器计时并行。报告/截图在忽略的artifacts；基线需切换旧代码另测，本脚本不会自动还原代码。默认报告名current，SKILLSMAP_PERF_LABEL指定报告名，千节点截图默认跳过，可选SKILLSMAP_PERF_SCREENSHOT=1；数字采样与截图验收分开。
+
+v0.11.7：npm run verify:account-export执行account-export-model纯数据6组与account-export浏览器6组；复用共享合成导出示例，GET分页全部拦截、其他写请求与外部请求被阻止。四主题/手机、下载、原始历史及隐私选项/失败保护；无需配置或真实后端。产物在忽略的artifacts/reports/account-export-20261007。
+
+v0.11.8：verify:ai运行ai-assistant合成7组（含搜索单次授权/失败重试/停止/上下文切换），无真实调用。verify:ai-live-text必须显式SKILLSMAP_LIVE_TEXT_TEST=1，每次最多一次真实文字请求，无搜索/图片/账号写入，fresh浏览器使用正常5173→8000代理；输出只保存非敏感结果摘要。不要纳入默认离线套件。
+
+v0.11.9：verify:ai-markdown使用全API/外部请求拦截的合成回复，8组覆盖代码复制（Windows换行）、公式、危险链接/HTML/图片、脚注唯一性、四主题、手机与数据不变。报告在忽略artifacts；verify:ai原7组回归通过。ai-live-text的显示断言适应Markdown排版，不要求DOM文字等于原始语法；本轮不运行真实脚本。

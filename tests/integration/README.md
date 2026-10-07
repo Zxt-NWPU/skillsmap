@@ -19,3 +19,5 @@ test_member_b_integration.py：7 项 B 适配检查，覆盖 HTTP 模式、pendi
 新增`test_live_goal_model.py`，默认与图模型测试一样需显式SKILLSMAP_LIVE_MODEL_TEST=1，实际调用一次目标模型，8秒/0重试，验证草稿及用户确认边界。本轮Gemma触发超时恢复，不能称模型澄清成功。实际图候选测试单独通过，2次调用/1份合法草稿。见 [PG与本地模型验收](../../docs/测试验收/PostgreSQL与本地模型联调验收.md)。
 
 `test_self_report_api.py`复用自述HTTP用例并验证PG两个并发更正只成功一条；沿用PostgresFixture专用测试库及一次性schema清理，不使用用户库，不调用模型/搜索。
+
+PostgresGoalConversationTests同步复用目标草稿4项新HTTP用例，含真实并发、同键重放与精确确认；本阶段常规48项通过，2真实模型项默认跳过，无外部调用。

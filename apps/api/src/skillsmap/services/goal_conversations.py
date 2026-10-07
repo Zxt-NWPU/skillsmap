@@ -73,6 +73,17 @@ class GoalConversationService:
             adapter.clarification_provider = GLMGraphProvider(runtime)
             mode = "model"
         result = adapter.clarify({"message": snapshot["message"], "spec": snapshot["draft"]})
+        if self.settings.algorithm_mode == "member_b_live":
+            failure = adapter.clarification_provider.last_error
+            if failure:
+                # Publish a fixed explanation, never a provider's raw exception/body.
+                reasons = {
+                    "ALGORITHM_TIMEOUT": "目标模型响应超时",
+                    "RATE_LIMITED": "目标模型忙碌或额度受限",
+                    "JOB_FAILED": "目标模型暂不可用或输出无效",
+                }
+                reason = reasons.get(failure["code"], "目标模型暂不可用")
+                result["warnings"].append(reason + "；已保留规则问题，草稿未被模型改写。")
         return {"mode": mode, "clarification": result}
 
     def save(self, s, owner, body, snapshot, output, id=None):
@@ -97,6 +108,8 @@ class GoalConversationService:
     def confirm(self, s, owner, id, body):
         row = owned_conversation(s, owner, id, True)
         editable(row, body["base_conversation_version"])
+        if body["spec"] != row.data["draft_spec"]:
+            raise ApiFailure("VALIDATION_FAILED", "确认稿与已保存草稿不同，请先保存采纳或修改后的草稿")
         # Validate the exact user-reviewed document again; a model's ready flag is insufficient.
         result = MemberBAlgorithmAdapter().clarify({"spec": body["spec"], "message": "\n".join(t["message"] for t in row.data["turns"])})
         if not result["ready_to_confirm"]:
@@ -108,3 +121,20 @@ class GoalConversationService:
         row.data = {**row.data, "status": "confirmed", "conversation_version": row.version, "goal_id": goal["goal_id"], "draft_spec": deepcopy(body["spec"]), "updated_at": row.updated_at}
         validate(row.data, "GoalConversation")
         return confirmed
+
+    def save_draft(self, s, owner, id, body):
+        row = owned_conversation(s, owner, id, True)
+        editable(row, body["base_conversation_version"])
+        draft = deepcopy(row.data["draft_spec"])
+        for key, value in body["draft_spec"].items():
+            draft[key] = {**draft.get(key, {}), **deepcopy(value)} if key == "boundary" else deepcopy(value)
+        if len(json.dumps(draft, ensure_ascii=False)) > 16000:
+            raise ApiFailure("VALIDATION_FAILED", "草稿过长，请整理后保存")
+        # Only user-chosen fields enter the draft. No provider, search or new turn.
+        review = MemberBAlgorithmAdapter().clarify({"spec": draft, "message": ""})
+        now = timestamp()
+        data = {**deepcopy(row.data), "conversation_version": row.version + 1,
+                "draft_spec": draft, "draft_review": review, "updated_at": now}
+        validate(data, "GoalConversation")
+        row.data, row.version, row.updated_at = data, data["conversation_version"], now
+        return deepcopy(data)

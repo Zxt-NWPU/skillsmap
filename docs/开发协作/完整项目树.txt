@@ -212,6 +212,7 @@ skillsmap/
 │   │   │   │   ├── assessment/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── auth/
+│   │   │   │   │   ├── account-export.ts
 │   │   │   │   │   ├── account-workspace.ts
 │   │   │   │   │   ├── AccountAccess.tsx
 │   │   │   │   │   ├── JobOutcome.tsx
@@ -220,11 +221,17 @@ skillsmap/
 │   │   │   │   │   └── useAccountWorkspace.ts
 │   │   │   │   ├── goals/
 │   │   │   │   │   ├── goal-conversation.css
+│   │   │   │   │   ├── goal-draft.ts
 │   │   │   │   │   ├── GoalConversationDialog.tsx
+│   │   │   │   │   ├── GoalSuggestionReview.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── graph-changes/
+│   │   │   │   │   ├── candidate-review.css
+│   │   │   │   │   ├── candidate-review.ts
+│   │   │   │   │   ├── CandidateReview.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── learner/
+│   │   │   │   │   ├── event-index.ts
 │   │   │   │   │   ├── evidence-state.ts
 │   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   ├── prerequisites.ts
@@ -235,16 +242,22 @@ skillsmap/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── skill-map/
 │   │   │   │   │   ├── LuminousEdge.tsx
+│   │   │   │   │   ├── map-performance.css
+│   │   │   │   │   ├── map-performance.ts
 │   │   │   │   │   ├── organic-layout.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── server-layout.ts
 │   │   │   │   │   ├── skill-graph.ts
 │   │   │   │   │   ├── SkillNode.tsx
 │   │   │   │   │   ├── ThemeBackdrop.tsx
+│   │   │   │   │   ├── tree-layout.ts
+│   │   │   │   │   ├── visible-skills.ts
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
 │   │   │   │   │   ├── AgentPane.tsx
 │   │   │   │   │   ├── assistant.css
+│   │   │   │   │   ├── markdown-answer.css
+│   │   │   │   │   ├── MarkdownAnswer.tsx
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   └── use-ai-chat.ts
 │   │   │   │   └── README.md
@@ -264,6 +277,7 @@ skillsmap/
 │   │   │   │   ├── hooks/
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── useAgentSplit.ts
+│   │   │   │   │   ├── useMapPerformance.ts
 │   │   │   │   │   └── useThemeView.ts
 │   │   │   │   ├── lib/
 │   │   │   │   │   ├── README.md
@@ -320,13 +334,25 @@ skillsmap/
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
 │   │   │   ├── account-atlas.mjs
+│   │   │   ├── account-export-model.mjs
+│   │   │   ├── account-export.mjs
 │   │   │   ├── account-semantics.mjs
 │   │   │   ├── ai-assistant.mjs
+│   │   │   ├── ai-live-text.mjs
+│   │   │   ├── ai-markdown.mjs
+│   │   │   ├── candidate-review-fixture.mjs
+│   │   │   ├── candidate-review-model.mjs
+│   │   │   ├── candidate-review.mjs
 │   │   │   ├── experience.mjs
 │   │   │   ├── goal-conversation.mjs
+│   │   │   ├── goal-draft-review.mjs
 │   │   │   ├── inspect.mjs
 │   │   │   ├── job-outcomes.mjs
 │   │   │   ├── journey.mjs
+│   │   │   ├── map-performance-fixture.mjs
+│   │   │   ├── map-performance-model.mjs
+│   │   │   ├── map-performance.mjs
+│   │   │   ├── map-rendering.mjs
 │   │   │   ├── prerequisite-groups.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
@@ -473,17 +499,21 @@ skillsmap/
 │   │   │   ├── 星球节点与轨道动效参考.md
 │   │   │   ├── 星空地图与图谱视觉参考.md
 │   │   │   └── 游戏风格技能树与地图参考.md
+│   │   ├── AI回复Markdown渲染.md
 │   │   ├── README.md
 │   │   ├── skillsmap-design-dna.json
 │   │   ├── 主题开发与接入规范.md
 │   │   ├── 主题融合与Agent分屏.md
+│   │   ├── 候选变更审阅流程.md
 │   │   ├── 前端原型实现说明.md
 │   │   ├── 地图体验优化.md
+│   │   ├── 大图显示与性能策略.md
 │   │   ├── 学习自述与更正流程.md
 │   │   ├── 星系技能地图原型说明.md
 │   │   ├── 游戏主题与多主题实现.md
 │   │   ├── 目标澄清与确认流程.md
-│   │   └── 账号主工作台接入.md
+│   │   ├── 账号主工作台接入.md
+│   │   └── 账号目标导出与隐私边界.md
 │   ├── 开发协作/
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
@@ -510,6 +540,12 @@ skillsmap/
 │   │   │   ├── 0013-ai-request-control.md
 │   │   │   ├── 0014-job-outcomes.md
 │   │   │   ├── 0015-self-report-corrections.md
+│   │   │   ├── 0016-user-reviewed-goal-drafts.md
+│   │   │   ├── 0017-shared-candidate-review.md
+│   │   │   ├── 0018-map-rendering-budget.md
+│   │   │   ├── 0019-account-goal-export.md
+│   │   │   ├── 0020-opt-in-model-smoke-and-search.md
+│   │   │   ├── 0021-safe-lazy-markdown-answers.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -525,17 +561,23 @@ skillsmap/
 │   │   │   └── README.md
 │   │   └── README.md
 │   ├── 测试验收/
+│   │   ├── AI回复Markdown渲染验收.md
 │   │   ├── AI请求控制与先修分组验收.md
 │   │   ├── PostgreSQL与本地模型联调验收.md
 │   │   ├── README.md
+│   │   ├── 云模型接入与搜索额度验收.md
+│   │   ├── 候选变更审阅验收.md
 │   │   ├── 前端原型验收记录.md
 │   │   ├── 图任务降级与失败恢复验收.md
+│   │   ├── 大图性能与显示验收.md
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习记录闭环验收.md
 │   │   ├── 星系前端验证记录.md
 │   │   ├── 模型接入与展示语义验收.md
 │   │   ├── 目标澄清与确认验收.md
+│   │   ├── 目标草稿独立保存与建议审阅验收.md
 │   │   ├── 账号与业务持久化验收.md
+│   │   ├── 账号目标导出验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
 │   │   ├── A与B当前实现审查与待办.md
@@ -576,12 +618,14 @@ skillsmap/
 │   ├── contracts/
 │   │   ├── api/
 │   │   │   ├── contracts.ts
+│   │   │   ├── export-projection.ts
 │   │   │   ├── openapi.json
 │   │   │   ├── README.md
 │   │   │   └── validation.py
 │   │   ├── events/
 │   │   │   └── README.md
 │   │   ├── examples/
+│   │   │   ├── account-goal-export.json
 │   │   │   ├── ai-chat-request.json
 │   │   │   ├── ai-chat-response.json
 │   │   │   ├── algorithm-expand-result.json
@@ -589,7 +633,9 @@ skillsmap/
 │   │   │   ├── goal-conversation-draft.json
 │   │   │   ├── goal-conversation-invalid-owner.json
 │   │   │   ├── goal-conversation-start.json
+│   │   │   ├── goal-draft-update.json
 │   │   │   ├── invalid-ai-search-mode.json
+│   │   │   ├── invalid-export-privacy.json
 │   │   │   ├── invalid-job-degraded.json
 │   │   │   ├── invalid-relation.json
 │   │   │   ├── job-degraded.json
@@ -623,6 +669,7 @@ skillsmap/
 │   │   └── README.md
 │   ├── dev/
 │   │   ├── bootstrap_structure.py
+│   │   ├── check_live_clarification.py
 │   │   ├── check_model.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md

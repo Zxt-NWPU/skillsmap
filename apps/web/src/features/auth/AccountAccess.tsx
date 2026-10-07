@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import CandidateReview from "../graph-changes/CandidateReview";
+import { reviewCandidate } from "../graph-changes/candidate-review";
 import Modal from "../../shared/components/Modal";
 import JobOutcome from "./JobOutcome";
 import type useAccountWorkspace from "./useAccountWorkspace";
@@ -166,31 +168,22 @@ export default function AccountAccess({
 export function AccountCandidate({ account: a }: { account: AccountState }) {
   const [ack, setAck] = useState(false);
   const p = a.preview;
-  if (!p) return null;
   const current = a.tree?.goal;
-  const valid =
-    p.status === "proposed" &&
-    p.validation.structural === "passed" &&
-    p.validation.semantic === "passed" &&
-    current?.goal_id === p.goal_id &&
-    current.goal_version === p.base_goal_version &&
-    current.graph_version === p.base_graph_version;
-  const statuses = { passed: "通过", failed: "未通过", pending: "待复核" };
-  const labels = {
-    add_node: "添加知识点",
-    update_node: "更新知识点",
-    add_edge: "添加关系",
-    remove_node: "移除知识点",
-    remove_edge: "移除关系",
-  };
-  const relations = {
-    prerequisite: "先修",
-    composition: "章节",
-    application: "发展与应用",
-  };
+  const review = useMemo(
+    () => (p ? reviewCandidate(p, current, a.tree?.graph, a.events) : null),
+    [p, current, a.tree?.graph, a.events],
+  );
+  useEffect(
+    () => setAck(false),
+    [p, current?.goal_id, current?.goal_version, current?.graph_version],
+  );
+  if (!p || !review) return null;
+  const valid = review.canAccept;
   return (
     <Modal
       title="审阅账号候选"
+      wide
+      className="candidate-dialog"
       onClose={() => {
         if (!a.busy) a.setPreview(null);
       }}
@@ -205,44 +198,19 @@ export function AccountCandidate({ account: a }: { account: AccountState }) {
             : undefined
         }
       />
-      <p className="tag">
-        {p.content_status === "mock"
-          ? "模拟候选"
-          : p.content_status === "source_missing"
-            ? "来源不足"
-            : "有来源候选"}{" "}
-        · 结构{statuses[p.validation.structural]} · 语义
-        {statuses[p.validation.semantic]}
-      </p>
-      <div className="account-operation-list">
-        {p.operations.map((op, i) => (
-          <div key={i}>
-            {labels[op.op]} ·{" "}
-            {"value" in op
-              ? "title" in op.value
-                ? op.value.title
-                : relations[op.value.relation]
-              : "node_id" in op
-                ? (a.tree?.graph?.nodes.find((n) => n.node_id === op.node_id)
-                    ?.title ?? "历史知识点")
-                : "现有连接"}
-          </div>
-        ))}
-      </div>
-      {[...p.warnings, ...p.validation.issues].map((w, i) => (
-        <p key={i} className="modal-intro">
-          {w}
-        </p>
-      ))}
+      <CandidateReview patch={p} review={review} />
       {!valid && (
         <p className="info-box">
-          候选待复核或基准版本已变化，目前只能预览、否决。
+          {p.status === "proposed"
+            ? "候选待复核或基准版本已变化，目前只能预览、否决。"
+            : "此候选已处理，仅供查看。"}
         </p>
       )}
       <label className="toggle-label">
         <input
           type="checkbox"
           checked={ack}
+          disabled={a.busy || !valid}
           onChange={(e) => setAck(e.target.checked)}
         />
         我已阅读候选及来源提示

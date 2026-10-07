@@ -22,6 +22,7 @@ export interface GalaxyCanvasProps {
   pan?: { x: number; y: number };
   paused?: boolean;
   reducedMotion?: boolean;
+  economy?: boolean;
   className?: string;
 }
 
@@ -224,6 +225,7 @@ export function GalaxyCanvas({
   pan = { x: 0, y: 0 },
   paused = false,
   reducedMotion = false,
+  economy = false,
   className = "",
 }: GalaxyCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -270,7 +272,7 @@ export function GalaxyCanvas({
       renderer.setPixelRatio(
         Math.min(
           window.devicePixelRatio || 1,
-          mobile || lowPower ? 1.35 : 1.75,
+          economy ? 1 : mobile || lowPower ? 1.35 : 1.75,
         ),
       );
       renderer.setSize(width, height, false);
@@ -319,16 +321,16 @@ export function GalaxyCanvas({
     scene.add(galaxy);
 
     const pixelRatio = renderer?.getPixelRatio() ?? 1;
-    const particleCount = mobile || lowPower ? 34000 : 57000;
+    const particleCount = economy ? 12000 : mobile || lowPower ? 34000 : 57000;
     const galaxyGeometry = createGalaxyGeometry(particleCount, false);
     const cloudGeometry = createGalaxyGeometry(
-      mobile || lowPower ? 4400 : 8400,
+      economy ? 1500 : mobile || lowPower ? 4400 : 8400,
       true,
     );
     const galaxyMaterial = createMaterial(false, pixelRatio);
     const cloudMaterial = createMaterial(true, pixelRatio);
     const starfieldGeometry = createStarfieldGeometry(
-      mobile ? 650 : 1300,
+      economy ? 300 : mobile ? 650 : 1300,
       width / height,
     );
     const starfieldMaterial = createMaterial(false, pixelRatio);
@@ -342,20 +344,23 @@ export function GalaxyCanvas({
     scene.add(background);
 
     const fallbackRandom = seededRandom(8712);
-    const fallbackParticles = Array.from({ length: 3400 }, () => {
-      const radius = Math.pow(fallbackRandom(), 0.71);
-      const angle =
-        (Math.floor(fallbackRandom() * 3) * Math.PI * 2) / 3 +
-        radius * 6.1 +
-        gaussian(fallbackRandom) * (0.25 + radius * 0.5);
-      return {
-        x: Math.cos(angle) * radius,
-        y: Math.sin(angle) * radius,
-        size: 0.4 + fallbackRandom() * 1.15,
-        alpha: 0.1 + fallbackRandom() * 0.6,
-        color: fallbackRandom() > 0.5 ? "140,111,255" : "81,163,255",
-      };
-    });
+    const fallbackParticles = Array.from(
+      { length: economy ? 800 : 3400 },
+      () => {
+        const radius = Math.pow(fallbackRandom(), 0.71);
+        const angle =
+          (Math.floor(fallbackRandom() * 3) * Math.PI * 2) / 3 +
+          radius * 6.1 +
+          gaussian(fallbackRandom) * (0.25 + radius * 0.5);
+        return {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          size: 0.4 + fallbackRandom() * 1.15,
+          alpha: 0.1 + fallbackRandom() * 0.6,
+          color: fallbackRandom() > 0.5 ? "140,111,255" : "81,163,255",
+        };
+      },
+    );
 
     function drawFallback() {
       if (!fallbackContext) return;
@@ -551,13 +556,14 @@ export function GalaxyCanvas({
       webglCanvas.remove();
       fallbackCanvas.remove();
     };
-  }, []);
+  }, [economy]);
 
   return (
     <div
       ref={hostRef}
       className={`galaxy-canvas ${className}`.trim()}
       aria-hidden="true"
+      data-quality={economy ? "economy" : "full"}
     />
   );
 }

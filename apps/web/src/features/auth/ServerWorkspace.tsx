@@ -1,3 +1,9 @@
+import { visibleSkills } from "../skill-map/visible-skills";
+import useMapPerformance from "../../shared/hooks/useMapPerformance";
+import { indexEvents } from "../learner/event-index";
+import "../skill-map/map-performance.css";
+import CandidateReview from "../graph-changes/CandidateReview";
+import { reviewCandidate } from "../graph-changes/candidate-review";
 import { getTheme } from "../../themes/registry";
 import JobOutcome from "./JobOutcome";
 import SelfReportDialog, {
@@ -92,6 +98,11 @@ function Workspace({ onClose }: { onClose: () => void }) {
       () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
   const [jobHistory, setJobHistory] = useState<Job[]>([]);
+  const rendering = useMapPerformance(
+    graph?.nodes.length ?? 0,
+    graph?.edges.length ?? 0,
+    reduced,
+  );
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   useEffect(
     () => setReportTarget(null),
@@ -101,6 +112,17 @@ function Workspace({ onClose }: { onClose: () => void }) {
     () => effectiveEvents(displayWorkspace([], events, "").events),
     [events],
   );
+  const learningIndex = useMemo(
+    () => indexEvents(effectiveEvidence, true),
+    [effectiveEvidence],
+  );
+  const parents = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const edge of graph?.edges ?? [])
+      if (edge.relation === "composition" && !result.has(edge.target_id))
+        result.set(edge.target_id, edge.source_id);
+    return result;
+  }, [graph]);
   const viewport = useRef<Viewport>({ x: 0, y: 0, zoom: 0.65 }),
     alive = useRef(true),
     selection = useRef<string | null>(null),
@@ -268,16 +290,36 @@ function Workspace({ onClose }: { onClose: () => void }) {
     [graph, theme],
   );
   const nodes = useMemo<FlowSkillNode[]>(() => {
-    if (!graph) return [];
-    const list = graph.nodes;
-    return list
-      .filter(
-        (n) => n.kind !== "detail" || zoom >= 0.85 || selected === n.node_id,
-      )
+    if (!graph?.nodes.length) return [];
+    const list = graph.nodes.map((n) => ({
+      id: n.node_id,
+      title: n.title,
+      kind: n.kind,
+      parent: parents.get(n.node_id),
+      subtitle: "",
+      description: n.description,
+      scope: n.scope.coverage.join("、"),
+      position: positions[n.node_id] ?? automaticPositions[n.node_id],
+      minutes: "",
+    }));
+    const selectedSkill = list.find((n) => n.id === selected) ?? list[0];
+    const shown = new Set(
+      visibleSkills(
+        list,
+        selectedSkill,
+        zoom >= 0.85,
+        false,
+        rendering.economy,
+        "",
+      ).map((n) => n.id),
+    );
+    return graph.nodes
+      .filter((n) => shown.has(n.node_id))
       .map((n) => {
-        const parent = graph.edges.find(
-          (e) => e.relation === "composition" && e.target_id === n.node_id,
-        )?.source_id;
+        const parent = parents.get(n.node_id);
+        const evidence =
+          learningIndex.get(evidenceKey(graph.goal_id, n.node_id, n.scope)) ??
+          [];
         const position = positions[n.node_id] ?? automaticPositions[n.node_id];
         return {
           id: n.node_id,
@@ -300,22 +342,12 @@ function Workspace({ onClose }: { onClose: () => void }) {
               position,
               minutes: "",
             },
-            state: effectiveEvidence.some(
-              (e) =>
-                e.evidenceKey ===
-                  evidenceKey(graph!.goal_id, n.node_id, n.scope) &&
-                e.type === "check" &&
-                e.result,
-            )
+            state: evidence.some((e) => e.type === "check" && e.result)
               ? "checked"
-              : effectiveEvidence.some(
-                    (e) =>
-                      e.evidenceKey ===
-                        evidenceKey(graph!.goal_id, n.node_id, n.scope) &&
-                      e.type === "self-report",
-                  )
+              : evidence.some((e) => e.type === "self-report")
                 ? "reported"
                 : "new",
+            motion: rendering.motion,
             active: selected === n.node_id,
             vertical: false,
             density:
@@ -329,7 +361,10 @@ function Workspace({ onClose }: { onClose: () => void }) {
     zoom,
     selected,
     positions,
-    effectiveEvidence,
+    learningIndex,
+    parents,
+    rendering.motion,
+    rendering.economy,
     choose,
     automaticPositions,
   ]);
@@ -346,6 +381,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
           label: RELATIONS[e.relation],
           data: {
             active: e.source_id === selected || e.target_id === selected,
+            motion: rendering.motion,
           },
           style: {
             stroke: themeDefinition.relations[e.relation],
@@ -360,7 +396,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
           labelBgStyle: { fill: themeDefinition.edgeLabel.background },
         })) ?? []
     );
-  }, [graph, nodes, selected, themeDefinition]);
+  }, [graph, nodes, selected, themeDefinition, rendering.motion]);
   const active = graph?.nodes.find((n) => n.node_id === selected);
   async function refresh() {
     const fresh = await api.session();
@@ -449,12 +485,19 @@ function Workspace({ onClose }: { onClose: () => void }) {
         : session?.algorithm_mode === "mock"
           ? "演示算法"
           : "算法未配置";
-  const previewVerified =
-    preview?.validation.structural === "passed" &&
-    preview?.validation.semantic === "passed";
+  const candidateReview = useMemo(
+    () => (preview ? reviewCandidate(preview, goal, graph, events) : null),
+    [preview, goal, graph, events],
+  );
+  const previewVerified = Boolean(candidateReview?.canAccept);
+  useEffect(
+    () => setAck(false),
+    [preview, goal?.goal_id, goal?.goal_version, goal?.graph_version],
+  );
   return (
     <div
-      className={`server-workspace water-theme ${skin}-theme ${reduced ? "reduced-motion" : ""}`}
+      className={`server-workspace water-theme ${skin}-theme ${reduced ? "reduced-motion" : ""} ${rendering.economy ? "map-economy" : ""} ${rendering.motion ? "" : "map-still"}`}
+      data-map-quality={rendering.economy ? "economy" : "full"}
     >
       <header className="server-header">
         <ThemeSwitcher />
@@ -603,6 +646,19 @@ function Workspace({ onClose }: { onClose: () => void }) {
               <RefreshCw size={16} />
             </button>
             {goal && <span>图 v{goal.graph_version}</span>}
+            <select
+              aria-label="地图效果"
+              value={rendering.mode}
+              onChange={(e) =>
+                rendering.setPreference(
+                  e.target.value as "auto" | "economy" | "full",
+                )
+              }
+            >
+              <option value="auto">效果：自动</option>
+              <option value="economy">效果：节能</option>
+              <option value="full">效果：完整动效</option>
+            </select>
             <button
               className="secondary"
               disabled={busy || !goal}
@@ -621,13 +677,17 @@ function Workspace({ onClose }: { onClose: () => void }) {
           </nav>
           <main className="server-map">
             <div className="water-scene" aria-hidden="true">
-              <ThemeBackdrop reduced={reduced} />
+              <ThemeBackdrop
+                reduced={!rendering.motion}
+                economy={rendering.economy}
+              />
             </div>
             {graph ? (
               <ReactFlow
                 key={goal?.goal_id}
                 nodes={nodes}
                 edges={edges}
+                onlyRenderVisibleElements={rendering.virtualize}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 colorMode={themeDefinition.colorScheme}
@@ -985,46 +1045,29 @@ function Workspace({ onClose }: { onClose: () => void }) {
                     }
                   />
                   <p>{preview.reason}</p>
-                  <div className="server-patch-list">
-                    {preview.operations.map((op, i) => (
-                      <div key={i}>
-                        {op.op === "add_node"
-                          ? "+ 节点"
-                          : op.op === "update_node"
-                            ? "更新节点"
-                            : op.op === "remove_node"
-                              ? "移除节点"
-                              : op.op === "add_edge"
-                                ? "+ 关系"
-                                : "移除关系"}{" "}
-                        ·{" "}
-                        {"value" in op
-                          ? "title" in op.value
-                            ? op.value.title
-                            : RELATIONS[op.value.relation]
-                          : "node_id" in op
-                            ? (graph?.nodes.find(
-                                (n) => n.node_id === op.node_id,
-                              )?.title ?? op.node_id)
-                            : op.edge_id}
-                      </div>
-                    ))}
-                  </div>
+                  {candidateReview && (
+                    <CandidateReview patch={preview} review={candidateReview} />
+                  )}
                   {!previewVerified && (
-                    <p role="status">候选待复核，可预览或否决</p>
+                    <p role="status">
+                      {preview.status === "proposed"
+                        ? "候选待复核或基准版本已变化，可预览或否决"
+                        : "此候选已处理，仅供查看。"}
+                    </p>
                   )}
                   <label className="server-ack">
                     <input
                       type="checkbox"
                       checked={ack}
+                      disabled={busy || !previewVerified}
                       onChange={(e) => setAck(e.target.checked)}
                     />
-                    {preview.warnings.join("；")}
+                    我已阅读候选及来源提示
                   </label>
                   <div className="server-row">
                     <button
                       className="secondary"
-                      disabled={busy}
+                      disabled={busy || preview.status !== "proposed"}
                       onClick={() => void run(() => decide(false))}
                     >
                       否决候选

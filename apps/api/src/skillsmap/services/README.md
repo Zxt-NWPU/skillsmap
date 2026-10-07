@@ -12,3 +12,7 @@
 jobs.py公开degraded终态：骨架patch与脱敏error/warnings共同保存。succeeded只是候选保存，失败无patch；任务保存不写正式图或能力证明，不自动重试，旧历史不追改。
 
 BusinessService.self_report在目标锁下防止更正分叉，保持追加事件/幂等/历史范围；非空白说明和去重复范围校验。自述始终未验证，不替代B账本或能力映射。
+
+GoalConversationService.save_draft独立合并用户字段、规则检查，不调用provider；保存加版本、不加turns，新对话移除draft_review，confirm核对精确保存稿。
+
+v0.11.8：goal_conversations为GLM已知失败附加固定安全解释，保留规则问题/草稿，不透传供应商原始消息；mode=model仅代表入口选择，真实规则回退不得记为模型理解通过。

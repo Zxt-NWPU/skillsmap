@@ -1787,7 +1787,7 @@ time {
   background: #e6f0ea;
   border-color: #dae9e0;
 }
-.chat-bubble span {
+.chat-bubble > span {
   font-size: 9px;
   color: #305743;
 }

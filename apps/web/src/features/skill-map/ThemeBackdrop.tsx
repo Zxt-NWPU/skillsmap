@@ -1,5 +1,5 @@
 import { getTheme } from "../../themes/registry";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useTheme } from "../../app/ThemeProvider";
 import WaterSurface from "./WaterSurface";
 import ParticleBackdrop from "../../themes/cosmos/Backdrop";
@@ -72,14 +72,20 @@ function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
   return <canvas ref={ref} className="theme-stars" />;
 }
 
-export default function ThemeBackdrop({ reduced }: { reduced: boolean }) {
+function ThemeBackdrop({
+  reduced,
+  economy = false,
+}: {
+  reduced: boolean;
+  economy?: boolean;
+}) {
   const { theme } = useTheme();
   const definition = getTheme(theme);
   const skin = definition.base;
   const backdrop =
     definition.backdrop ?? (skin === "water" ? "water" : "stars");
   if (backdrop === "particle-galaxy")
-    return <ParticleBackdrop reduced={reduced} />;
+    return <ParticleBackdrop reduced={reduced} economy={economy} />;
   if (backdrop === "water") return <WaterSurface reduced={reduced} />;
   return (
     <div className="theme-backdrop" aria-hidden="true" data-reduced={reduced}>
@@ -89,3 +95,4 @@ export default function ThemeBackdrop({ reduced }: { reduced: boolean }) {
     </div>
   );
 }
+export default memo(ThemeBackdrop);

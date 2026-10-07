@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   type PointerEvent,
@@ -18,6 +20,7 @@ import {
 import type { AIChatImage } from "../../../../../packages/contracts/api/contracts";
 import type { AssistantMessage } from "./use-ai-chat";
 import "./assistant.css";
+const MarkdownAnswer = lazy(() => import("./MarkdownAnswer"));
 type Props = {
   title: string;
   style: string;
@@ -230,7 +233,13 @@ export default function AgentPane(p: Props) {
                   图片 · {m.imageName}
                 </small>
               )}
-              <p>{m.text}</p>
+              {m.role === "assistant" ? (
+                <Suspense fallback={<p>{m.text}</p>}>
+                  <MarkdownAnswer text={m.text} />
+                </Suspense>
+              ) : (
+                <p>{m.text}</p>
+              )}
               {m.result && (
                 <>
                   {m.result.sources.length > 0 && (
@@ -324,7 +333,10 @@ export default function AgentPane(p: Props) {
                 }}
               />
             </label>
-            <label className="assistant-search">
+            <label
+              className="assistant-search"
+              title="只对本次发送生效；失败重试需重新勾选"
+            >
               <input
                 type="checkbox"
                 aria-label="联网查资料"
@@ -333,7 +345,7 @@ export default function AgentPane(p: Props) {
                 onChange={(e) => p.onSearch(e.target.checked)}
               />
               <Globe size={15} />
-              联网查资料
+              本次联网查资料
             </label>
             {!p.searchReady && <small>搜索服务待配置</small>}
           </div>

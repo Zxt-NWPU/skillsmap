@@ -9,3 +9,7 @@ HTTP API 定义与算法调用协议。
 当前v0.2.5增加AI答疑整轮忙碌/取消说明和内部空499，成功JSON字段不变；已断开的浏览器不保证收到结束状态。v0.2.4新增的独立goal-conversations流程保留，旧目标单次澄清仍planned。
 
 v0.2.6新增公开Job终态degraded（patch与error均必需），用于初始骨架降级；succeeded仍不代表语义通过，failed无候选。GET单任务与列表同义，新状态需前后端同步升级，旧历史不追改。手动重新生成沿用generation-jobs及新幂等键，未新增自动retry端点。
+
+v0.2.7新增PATCH /goal-conversations/{id}/draft；confirm要求spec与保存稿完全相同。同步调用方，旧GoalConversation缺draft_review仍合法，新增字段不需迁移。
+
+v0.2.8：新增AccountGoalExport类型及生成CONTRACT_VERSION（来自Schema x-contract-version）。export-projection.ts按共享Schema做递归字段选取、基本形状/必填/枚举检查，只用于当前前端文件导出；不执行format、边界、allOf/域语义的完整校验，不能作为HTTP输入验证。无新增端点，OpenAPI元数据版本同步。

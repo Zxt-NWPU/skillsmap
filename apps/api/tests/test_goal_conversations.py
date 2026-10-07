@@ -42,6 +42,61 @@ class GoalConversationCases:
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
+    def draft_update(self, draft, patch, key=None, client=None):
+        client = client or self.client
+        csrf = client.get("/api/v1/auth/session").json()["csrf_token"]
+        return client.patch("/api/v1/goal-conversations/" + draft["conversation_id"] + "/draft",
+            json=dict(base_conversation_version=draft["conversation_version"], draft_spec=patch),
+            headers={"Origin":"http://127.0.0.1:5173", "X-CSRF-Token":csrf, "Idempotency-Key":key or uuid.uuid4().hex})
+
+    def test_save_draft_without_inference_or_new_turn_and_preserve_explicit_clear(self):
+        draft = self.start(SPEC)
+        with patch.object(GoalConversationService, "clarify", side_effect=AssertionError("draft must not infer")):
+            response = self.draft_update(draft, {"current_level":"", "boundary":{"included_topics":["构图"]}}, "draft-save")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.draft_update(draft, {"current_level":"", "boundary":{"included_topics":["构图"]}}, "draft-save").json(), response.json())
+        saved = response.json()
+        self.assertEqual(saved["conversation_version"], 2)
+        self.assertEqual(saved["turns"], draft["turns"])
+        self.assertEqual(saved["draft_spec"]["current_level"], "")
+        self.assertEqual(saved["draft_spec"]["boundary"]["excluded_topics"], SPEC["boundary"]["excluded_topics"])
+        self.assertFalse(saved["draft_review"]["ready_to_confirm"])
+        self.assertEqual(self.client.get("/api/v1/goals").json(), [])
+        self.assertEqual(self.client.get("/api/v1/learner-events").json()["items"], [])
+
+    def test_saved_draft_confirmation_matches_user_fields_and_next_turn_clears_review(self):
+        draft = self.start(SPEC)
+        saved = self.draft_update(draft, {"current_level":"有拍摄基础"}).json()
+        self.assertTrue(saved["draft_review"]["ready_to_confirm"])
+        path = "/goal-conversations/" + draft["conversation_id"]
+        invalid = self.write(path + "/confirm", dict(base_conversation_version=2, spec=SPEC))
+        self.assertEqual(invalid.status_code, 422, invalid.text)
+        self.assertEqual(self.client.get("/api/v1/goals").json(), [])
+        next_turn = self.write(path + "/turns", dict(base_conversation_version=2, message="继续核对", draft_spec={})).json()
+        self.assertNotIn("draft_review", next_turn)
+        self.assertEqual(len(next_turn["turns"]), 2)
+        confirmed = self.write(path + "/confirm", dict(base_conversation_version=3, spec=saved["draft_spec"]))
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual(self.draft_update(next_turn, {"title":"已确认后修改"}).status_code, 409)
+
+    def test_draft_update_stale_owner_and_injected_fields_are_rejected(self):
+        draft = self.start(SPEC)
+        self.assertEqual(self.draft_update(draft, {"title":"摄影基础"}).status_code, 200)
+        self.assertEqual(self.draft_update(draft, {"title":"旧窗口"}).status_code, 409)
+        self.assertEqual(self.draft_update(draft, {"assessment":{"passed":True}}).status_code, 422)
+        with TestClient(self.app, client=(uuid.uuid4().hex, 50000)) as other:
+            self.login(other)
+            self.assertEqual(self.draft_update(draft, {"title":"越权"}, client=other).status_code, 404)
+
+    def test_concurrent_draft_save_only_one_version_wins(self):
+        draft = self.start(SPEC)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(lambda title: self.draft_update(draft, {"title":title}), ["合成草稿一","合成草稿二"]))
+        self.assertEqual(sorted(r.status_code for r in results), [200,409])
+        current = self.client.get("/api/v1/goal-conversations/"+draft["conversation_id"]).json()
+        self.assertEqual(current["conversation_version"],2)
+        self.assertEqual(current["turns"],draft["turns"])
+
     def test_partial_goal_does_not_invent_facts_or_write_formal_goal(self):
         draft = self.start()
         self.assertEqual(draft["draft_spec"], {})
@@ -183,6 +238,30 @@ class GoalConversationCases:
             service.clarify({"message": "想学摄影", "draft": {}})
         self.assertEqual(error.exception.status, 503)
         self.assertEqual(self.client.get("/api/v1/goal-conversations").json(), [])
+
+    def test_live_known_failure_has_safe_reason_without_raw_provider_message(self):
+        from skillsmap.core.errors import ApiFailure
+        from skillsmap.integrations.ai_provider import AIRuntime
+        service = GoalConversationService(Settings(self.url, run_worker=False,
+            algorithm_adapter="member_b_live", ai_enabled=True, glm_api_key="synthetic-glm"))
+        for code, label in (("ALGORITHM_TIMEOUT", "响应超时"), ("RATE_LIMITED", "额度受限"), ("JOB_FAILED", "输出无效")):
+            with self.subTest(code=code), patch.object(AIRuntime, "chat", side_effect=ApiFailure(code, "private-upstream-marker")), patch.object(AIRuntime, "search", side_effect=AssertionError("must not search")):
+                result = service.clarify({"message": "想学摄影", "draft": {}})
+            warnings = " ".join(result["clarification"]["warnings"])
+            self.assertIn(label, warnings)
+            self.assertNotIn("private-upstream-marker", warnings)
+            self.assertFalse(result["clarification"]["ready_to_confirm"])
+            self.assertIsNone(result["clarification"]["suggested_spec"])
+
+    def test_live_valid_model_response_has_no_failure_notice_or_search(self):
+        from skillsmap.integrations.ai_provider import AIRuntime
+        service = GoalConversationService(Settings(self.url, run_worker=False,
+            algorithm_adapter="member_b_live", ai_enabled=True, glm_api_key="synthetic-glm"))
+        with patch.object(AIRuntime, "chat", return_value=('{"questions":["你希望完成哪种摄影作品？"],"draft_spec":null,"field_evidence":{},"warnings":[]}', {})) as model, patch.object(AIRuntime, "search", side_effect=AssertionError("must not search")):
+            result = service.clarify({"message": "想学摄影", "draft": {}})
+        self.assertEqual(model.call_count, 1)
+        self.assertIn("你希望完成哪种摄影作品？", result["clarification"]["questions"])
+        self.assertFalse(any("模型暂不可用" in w for w in result["clarification"]["warnings"]))
 
 
 class GoalConversationTests(GoalConversationCases, unittest.TestCase):
