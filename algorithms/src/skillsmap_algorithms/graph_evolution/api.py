@@ -525,6 +525,9 @@ def _provider_safe_graph(graph: Mapping[str, Any] | None) -> dict[str, Any] | No
     } | {
         "nodes": safe_nodes,
         "edges": safe_edges,
+        # Preserve the required SkillGraph shape without sending private/local
+        # warning text. ContractJSONProvider validates this same projection.
+        "warnings": [],
         "sources": [
             {key: deepcopy(source[key]) for key in source_fields if key in source}
             for source in public_sources

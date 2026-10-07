@@ -32,6 +32,7 @@ from skillsmap.models.entities import (
     View,
     Job,
     GoalConversation,
+    RulePractice,
 )
 from skillsmap.repositories.database import Database, owned_goal
 from skillsmap.services.business import BusinessService
@@ -44,6 +45,7 @@ from skillsmap.services.graph_service import (
 from skillsmap.services.jobs import worker_loop, job_payload
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.services.goal_conversations import GoalConversationService, owned_conversation
+from skillsmap.services import rule_practice
 from skillsmap.services.graph_service import replay_idempotent
 
 from skillsmap.integrations.ai_provider import AIRuntime, AIRequestCancelled
@@ -236,6 +238,44 @@ def create_app(settings=None):
                 lambda: action(s, owner, value),
             )
             return JSONResponse(result, status_code=status)
+
+    @app.get("/api/v1/rule-practices/catalog")
+    def rule_catalog():
+        return rule_practice.catalog()
+
+    @app.get("/api/v1/rule-practices")
+    def rule_history(request: Request, goal_id: str | None = None):
+        with db.transaction() as s:
+            owner = user(s, request)
+            query = select(RulePractice).where(RulePractice.owner_id == owner)
+            if goal_id is not None:
+                owned_goal(s, owner, goal_id)
+                query = query.where(RulePractice.goal_id == goal_id)
+            return [rule_practice.view(row) for row in s.scalars(query.order_by(RulePractice.updated_at.desc(), RulePractice.id.desc()).limit(20))]
+
+    @app.get("/api/v1/rule-practices/{practice_id}")
+    def rule_record(practice_id: str, request: Request):
+        with db.transaction() as s:
+            return rule_practice.view(rule_practice.owned(s, user(s, request), practice_id))
+
+    @app.post("/api/v1/rule-practices")
+    async def rule_start(request: Request):
+        return await mutate(request, "RulePracticeStart", "POST /rule-practices", rule_practice.start, 201)
+
+    @app.post("/api/v1/rule-practices/{practice_id}/answers")
+    async def rule_answer(practice_id: str, request: Request):
+        return await mutate(request, "AnswerRequest", f"POST /rule-practices/{practice_id}/answers",
+                            lambda s, u, b: rule_practice.answer(s, u, practice_id, b))
+
+    @app.post("/api/v1/rule-practices/{practice_id}/decline")
+    async def rule_decline(practice_id: str, request: Request):
+        return await mutate(request, "EmptyRequest", f"POST /rule-practices/{practice_id}/decline",
+                            lambda s, u, b: rule_practice.decline(s, u, practice_id))
+
+    @app.get("/api/v1/patches/{patch_id}/rule-review")
+    def rule_patch_review(patch_id: str, request: Request):
+        with db.transaction() as s:
+            return rule_practice.patch_rules(s, user(s, request), patch_id)
 
     @app.get("/api/v1/goal-conversations")
     def conversation_list(request: Request):

@@ -76,7 +76,7 @@ class ProviderTests(unittest.TestCase):
         runtime = self.runtime(transport)
         runtime.chat([dict(role="user", content="hello")])
         runtime.chat([dict(role="user", content="hello")], vision=True)
-        self.assertEqual([x[1]["model"] for x in transport.requests], ["glm-4.7-flash", "glm-4.6v-flash"])
+        self.assertEqual([x[1]["model"] for x in transport.requests], ["glm-4.5-air", "glm-4.6v"])
         for _, body, _ in transport.requests:
             self.assertEqual(body["thinking"], {"type": "disabled"})
             self.assertNotIn("tools", body)
@@ -181,7 +181,7 @@ class ProviderTests(unittest.TestCase):
                               completion("解释 [S1] [S99] [虚构](https://invented.example/a)"))
         result = AIService(self.runtime(transport)).reply({**REQUEST, "images": [dict(name="image.png", data_url=PNG)], "use_search": True}, REQUEST["context"])
         validate(result, "AIChatResponse")
-        self.assertEqual([x[1].get("model", "search") for x in transport.requests], ["glm-4.6v-flash", "search", "glm-4.7-flash"])
+        self.assertEqual([x[1].get("model", "search") for x in transport.requests], ["glm-4.6v", "search", "glm-4.5-air"])
         self.assertIn("[S1]", result["answer"])
         self.assertNotIn("[S99]", result["answer"])
         self.assertNotIn("invented.example", result["answer"])
@@ -467,7 +467,7 @@ class AIHTTPTests(unittest.TestCase):
                 self.assertEqual(len(transport.requests), 1, transport.requests)
                 sent = transport.requests[0][1]
                 if stage == "vision":
-                    self.assertEqual(sent["model"], "glm-4.6v-flash")
+                    self.assertEqual(sent["model"], "glm-4.6v")
                     self.assertFalse(Path(self.app.state.settings.ai_budget_path).exists())
                 else:
                     self.assertEqual(sent["search_depth"], "basic")

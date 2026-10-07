@@ -12,6 +12,7 @@ import {
   type CandidateReview as Review,
 } from "./candidate-review";
 import "./candidate-review.css";
+import RuleReviewPanel from "./RuleReviewPanel";
 
 const depthLabels = {
   basic: "理解基础",
@@ -286,6 +287,7 @@ export default function CandidateReview({
           ))}
         </div>
       )}
+      <RuleReviewPanel key={patch.patch_id} patchId={patch.patch_id} />
       <div
         className="candidate-tabs"
         role="tablist"

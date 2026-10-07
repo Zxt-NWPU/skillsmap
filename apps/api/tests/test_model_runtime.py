@@ -124,6 +124,37 @@ class ModelRuntimeTests(unittest.TestCase):
         self.assertEqual(request, original)
         self.assertEqual(bad, dict(nodes=[root], edges=[]))
 
+    def test_actual_adapter_revision_projection_stays_valid_and_private(self):
+        from copy import deepcopy
+        from test_member_b_adapter import payload
+        from skillsmap.integrations.model_runtime import ContractJSONProvider
+        from skillsmap.core.contracts import validate
+
+        snapshot=payload()
+        initial=MemberBAlgorithmAdapter().propose(snapshot)
+        root=initial['operations'][0]['value']
+        snapshot['goal']['graph_version']=1
+        snapshot.update(graph=dict(goal_id=snapshot['goal']['goal_id'],goal_version=2,graph_version=1,
+                                  nodes=[root],edges=[],sources=[],content_status='source_missing',
+                                  warnings=['private graph warning must not reach provider']),
+                        kind='expand',node_id=root['node_id'],instruction='Clarify existing description')
+        original=deepcopy(snapshot)
+        good=dict(operations=[{'op':'update_node','value':{**root,'description':'Clearer same-goal description'}}],
+                  sources=[],source_versions=[],node_mappings=[],reason='Clarify same goal',warnings=[],
+                  claim_checks=[],is_test_fixture=False)
+        underlying=MagicMock(method_version='synthetic-projected-revision')
+        underlying.propose.return_value=good
+        wrapped=ContractJSONProvider(underlying)
+        candidate=MemberBAlgorithmAdapter(revision_provider=wrapped).propose(snapshot)
+        self.assertEqual(underlying.propose.call_count,1)
+        seen=underlying.propose.call_args.args[0]['current_graph']
+        validate(seen,'SkillGraph')
+        self.assertEqual(seen['warnings'],[])
+        self.assertNotIn('private graph warning',json.dumps(seen))
+        self.assertEqual(candidate['validation']['structural'],'passed')
+        self.assertEqual(candidate['validation']['semantic'],'pending')
+        self.assertEqual(snapshot,original)
+
     def test_bad_revision_is_bounded_and_classified_as_invalid_graph(self):
         from test_member_b_adapter import payload
         from skillsmap.integrations.model_runtime import ContractJSONProvider

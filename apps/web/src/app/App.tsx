@@ -36,6 +36,7 @@ import AccountAccess, {
   algorithmLabel,
 } from "../features/auth/AccountAccess";
 import { emptyGoal, emptySelection } from "../features/auth/account-workspace";
+import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
 import type {
   GoalInput,
   ViewState,
@@ -168,7 +169,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("map");
   const [detailTab, setDetailTab] = useState<"learn" | "relations">("learn");
   const [modal, setModal] = useState<
-    "new" | "edit" | "check" | "manual" | "export" | "merge" | "settings" | null
+    "new" | "edit" | "check" | "rule-check" | "manual" | "export" | "merge" | "settings" | null
   >(null);
   const [includeExportEvents, setIncludeExportEvents] = useState(true);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -709,7 +710,7 @@ export default function App() {
   };
   const startCheck = () => {
     if (cloud) {
-      notify("真实测评尚未接入，当前账号只记录学习自述。");
+      setModal("rule-check");
       return;
     }
     setAnswer(null);
@@ -2383,6 +2384,15 @@ export default function App() {
             </div>
           </form>
         </Modal>
+      )}
+      {modal === "rule-check" && cloud && (
+        <RulePracticeDialog
+          title={selected.title}
+          goalId={account.tree?.graph?.nodes.some(n => n.node_id === selected.id) ? account.tree.goal.goal_id : null}
+          nodeId={account.tree?.graph?.nodes.some(n => n.node_id === selected.id) ? selected.id : null}
+          scope={account.tree?.graph?.nodes.find(n => n.node_id === selected.id)?.scope ?? null}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === "check" && (
         <Modal

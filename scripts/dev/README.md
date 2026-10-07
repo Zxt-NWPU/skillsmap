@@ -10,4 +10,6 @@
 
 generate_contract_types.py同时从Schema x-contract-version生成CONTRACT_VERSION；版本来源统一，导出调用方不再独立硬编码。
 
+`serve_rule_practice_api.py` 在127.0.0.1:8095启动合成账号/图和临时SQLite，仅供浏览器规则练习验收；模型和搜索调用被禁止，不读取日常数据库。测试后 POST `/__test__/shutdown` 关闭并清理临时库。
+
 check_live_clarification.py：必须显式SKILLSMAP_LIVE_CLARIFICATION_TEST=1，只允许一次GLM文本请求，禁止搜索；凭据由正常Settings加载，独立临时SQLite/显式迁移/自动清理，不访问日常学习内容。只有模型输出实际通过且无规则回退才退出0；运行报告不含原始响应、cookie、CSRF或配置。本次规则回退退出1是未通过，不要自动重试消耗额度。

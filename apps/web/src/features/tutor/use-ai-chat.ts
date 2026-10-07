@@ -21,8 +21,8 @@ const unavailable: AIStatus = {
   text_ready: false,
   vision_ready: false,
   search_ready: false,
-  text_model: "glm-4.7-flash",
-  vision_model: "glm-4.6v-flash",
+  text_model: "glm-4.5-air",
+  vision_model: "glm-4.6v",
   search_depth: "basic",
 };
 

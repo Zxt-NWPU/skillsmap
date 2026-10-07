@@ -140,3 +140,13 @@ class GoalConversation(Base):
     status: Mapped[str] = mapped_column(String(32), default="draft")
     data: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class RulePractice(Base):
+    __tablename__ = "rule_practices"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    goal_id: Mapped[str | None] = mapped_column(String(160), ForeignKey("goals.id"), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="offered")
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))

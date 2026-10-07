@@ -1,4 +1,8 @@
-"""Explicit free GLM model routing and basic-only Tavily; no automatic paid fallback."""
+"""Explicit GLM routing and basic-only Tavily; no automatic model fallback.
+
+Text uses user-authorized GLM-4.5-Air (paid API, eligible resource packs may
+offset billing). Vision uses user-authorized GLM-4.6V (also paid, eligible resource packs may offset billing).
+"""
 
 import base64
 import hashlib
@@ -19,8 +23,8 @@ from urllib.request import Request, urlopen
 from skillsmap.core.config import ROOT
 from skillsmap.core.errors import ApiFailure
 
-TEXT_MODEL = "glm-4.7-flash"
-VISION_MODEL = "glm-4.6v-flash"
+TEXT_MODEL = "glm-4.5-air"
+VISION_MODEL = "glm-4.6v"
 GLM_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
 TAVILY_ENDPOINT = "https://api.tavily.com/search"
 MAX_IMAGE_BYTES = 2_000_000
@@ -272,10 +276,10 @@ class AIRuntime:
 
 
 class GLMGraphProvider:
-    """Use B's versioned JSON prompts; all text tasks remain on glm-4.7-flash."""
+    """Use B's versioned JSON prompts with the explicitly selected text model."""
 
     is_test_fixture = False
-    method_version = "glm-free-json-v1:" + TEXT_MODEL
+    method_version = "glm-json-v1:" + TEXT_MODEL
 
     def __init__(self, runtime):
         self.runtime = runtime

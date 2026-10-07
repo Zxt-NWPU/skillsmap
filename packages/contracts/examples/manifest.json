@@ -138,5 +138,30 @@
     "file": "invalid-export-privacy.json",
     "definition": "AccountGoalExport",
     "expected_valid": false
+  },
+  {
+    "file": "rule-practice-offered.json",
+    "definition": "RulePractice",
+    "expected_valid": true
+  },
+  {
+    "file": "rule-practice-answered.json",
+    "definition": "RulePractice",
+    "expected_valid": true
+  },
+  {
+    "file": "rule-practice-invalid-answered.json",
+    "definition": "RulePractice",
+    "expected_valid": false
+  },
+  {
+    "file": "rule-review-pending.json",
+    "definition": "RuleReview",
+    "expected_valid": true
+  },
+  {
+    "file": "rule-review-invalid-publication.json",
+    "definition": "RuleReview",
+    "expected_valid": false
   }
 ]

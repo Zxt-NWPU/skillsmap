@@ -4,6 +4,7 @@ from threading import Event, Thread
 from sqlalchemy import select, or_
 from skillsmap.models.entities import Job, Patch, Goal
 from skillsmap.integrations.algorithm_adapter import create_adapter
+from skillsmap.integrations.ai_provider import TEXT_MODEL
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure, new_id, timestamp
 from skillsmap.core.contracts import validate
@@ -125,7 +126,7 @@ def run_once(db, adapter=None, settings=None):
             if mode == "member_b_live" and getattr(selected, "generation_provider", None):
                 wrapped = selected.generation_provider
                 job.payload = {**job.payload, "model_execution": {
-                    "model": "glm-4.7-flash", "calls_used": wrapped.provider.calls_used,
+                    "model": TEXT_MODEL, "calls_used": wrapped.provider.calls_used,
                     "shape_valid_drafts": wrapped.successful_drafts,
                     "json_schema": False, "search_depth": "basic",
                     "last_error": wrapped.provider.last_error,

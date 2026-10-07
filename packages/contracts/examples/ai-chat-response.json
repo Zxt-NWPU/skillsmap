@@ -1,6 +1,6 @@
 {
   "answer": "合成回答：矩阵可以表示线性变换 [S1]。",
-  "model": "glm-4.7-flash",
+  "model": "glm-4.5-air",
   "vision_model": null,
   "sources": [
     {

@@ -8,8 +8,11 @@ never executed by this module.
 from __future__ import annotations
 
 from copy import deepcopy
+from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
+import re
+import unicodedata
 from typing import Any, Literal, Mapping, TypedDict
 
 
@@ -26,6 +29,9 @@ _CONFIG_PATH = Path(__file__).resolve().parents[4] / "algorithms" / "configs" / 
 with _CONFIG_PATH.open(encoding="utf-8") as _stream:
     _CONFIG = json.load(_stream)
 _CHECKS: dict[str, dict[str, Any]] = {item["check_id"]: item for item in _CONFIG["checks"]}
+with _CONFIG_PATH.with_name("assessment-objective.json").open(encoding="utf-8") as _stream:
+    _OBJECTIVE = json.load(_stream)
+_OBJECTIVE_CHECKS = {item["check_id"]: item for item in _OBJECTIVE["checks"]}
 
 
 def _public_check(template: Mapping[str, Any]) -> dict[str, Any]:
@@ -43,9 +49,14 @@ def _public_check(template: Mapping[str, Any]) -> dict[str, Any]:
 def get_public_checks(check_id: str | None = None) -> list[dict[str, Any]]:
     """Return contract-shaped checks, with no answer or private rubric fields."""
     if check_id is not None:
-        template = _CHECKS.get(check_id)
+        template = _CHECKS.get(check_id) or _OBJECTIVE_CHECKS.get(check_id)
         return [_public_check(template)] if template else []
     return [_public_check(template) for template in _CONFIG["checks"]]
+
+
+def get_practice_checks() -> list[dict[str, Any]]:
+    """Return the authored objective and code-subset practice bank, without keys."""
+    return [_public_check(template) for template in [*_OBJECTIVE["checks"], *_CONFIG["checks"]]]
 
 
 def adapt_business_assessment_input(
@@ -683,6 +694,25 @@ def _criteria_results(answer: str, rubric: Mapping[str, Any]) -> list[bool | Non
         for criterion in criteria
     ):
         return None
+    if all(criterion["grammar"] in {"exact_choice", "decimal_number"} for criterion in criteria):
+        normalized = unicodedata.normalize("NFKC", answer).strip()
+        results = []
+        for criterion in criteria:
+            if criterion["grammar"] == "exact_choice":
+                if normalized not in rubric.get("choices", []):
+                    return None
+                results.append(normalized in criterion["accepted_answers"])
+            else:
+                if len(normalized) > 100 or not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d{1,3})?", normalized):
+                    return None
+                try:
+                    number = Decimal(normalized)
+                    if not number.is_finite():
+                        return None
+                    results.append(number == Decimal(criterion["expected"]))
+                except InvalidOperation:
+                    return None
+        return results
     tokens = _lex_source(answer, css=all(criterion["grammar"].startswith("css_") for criterion in criteria))
     if not tokens:
         return None
@@ -721,7 +751,7 @@ def grade_answer(context: Mapping[str, Any]) -> AssessmentOutcome:
     answer = context.get("answer") if isinstance(context.get("answer"), Mapping) else {}
     observation = context.get("trusted_observation") if isinstance(context.get("trusted_observation"), Mapping) else {}
     check_id = check.get("check_id")
-    template = _CHECKS.get(check_id) if isinstance(check_id, str) else None
+    template = (_CHECKS.get(check_id) or _OBJECTIVE_CHECKS.get(check_id)) if isinstance(check_id, str) else None
     if template is None:
         return _inconclusive_outcome(check, answer, observation)
 

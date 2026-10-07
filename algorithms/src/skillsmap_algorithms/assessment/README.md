@@ -31,3 +31,5 @@ The business adapter copies only the formal `AnswerRequest` fields. Browser
 fields cannot supply trusted observations; help telemetry and private rubrics
 must come through separate server-side arguments. `help_used=none_reported`
 alone leaves independence unknown.
+
+`get_practice_checks()` exposes 16 authored practice templates: the original 12 code-subset checks and four objective questions in `assessment-objective.json`. The legacy default `get_public_checks()` still returns 12; explicit IDs can retrieve objective templates. Exact-choice and finite decimal comparison are deterministic; executable or unsupported text stays inconclusive. Private criteria remain server-side. Ordinary practice is persisted separately by the API, without claiming independent mastery.

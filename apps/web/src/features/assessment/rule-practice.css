@@ -1,0 +1,53 @@
+.rule-practice .rule-field {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.rule-practice select,
+.rule-practice textarea {
+  width: 100%;
+  padding: 0.7rem;
+  color: inherit;
+  background: var(--panel, #111c23);
+  border: 1px solid var(--border, #334453);
+  border-radius: 0.4rem;
+}
+.rule-practice .rule-note {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+.rule-practice .rule-error {
+  color: #ffb3a7;
+}
+.rule-practice .rule-history {
+  margin-top: 1.5rem;
+}
+.rule-practice .rule-history button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.7rem;
+  margin-top: 0.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border, #334453);
+  text-align: left;
+}
+.rule-practice .rule-history small {
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.rule-review-panel {
+  padding: 1rem;
+  margin-top: 1rem;
+  border: 1px solid var(--border, #334453);
+  border-radius: 0.4rem;
+}
+.rule-review-panel p {
+  line-height: 1.6;
+}
+.rule-review-panel ul {
+  padding-left: 1.2rem;
+}

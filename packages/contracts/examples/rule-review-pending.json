@@ -1,0 +1,19 @@
+{
+  "method_version": "candidate-local-rules-v1",
+  "candidate_fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "status": "pending",
+  "structural": "passed",
+  "semantic": "pending",
+  "authorized_for_publication": false,
+  "checks": [
+    {
+      "name": "结构与版本",
+      "status": "passed",
+      "message": "规则检查通过。"
+    }
+  ],
+  "issues": [],
+  "warnings": [
+    "仍需人工内容复核。"
+  ]
+}

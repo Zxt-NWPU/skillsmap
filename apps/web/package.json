@@ -30,7 +30,8 @@
     "verify:account-export": "node --experimental-strip-types tests/account-export-model.mjs && node tests/account-export.mjs",
     "verify:ai": "node tests/ai-assistant.mjs",
     "verify:ai-live-text": "node tests/ai-live-text.mjs",
-    "verify:ai-markdown": "node tests/ai-markdown.mjs"
+    "verify:ai-markdown": "node tests/ai-markdown.mjs",
+    "verify:rules": "node tests/rule-practice.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",

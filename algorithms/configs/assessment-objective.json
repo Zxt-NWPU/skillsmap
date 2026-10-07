@@ -1,0 +1,36 @@
+{
+  "checks": [
+    {
+      "check_id": "check-math-matrix-shape",
+      "rubric_version": "objective-rules-v1",
+      "scope": {"capability_id": "math-matrix-shape", "coverage": ["matrix-dimensions"], "depth": "basic", "context": "线性代数基础"},
+      "question": "矩阵 [[1, 2, 3], [4, 5, 6]] 的行数和列数是多少？",
+      "choices": ["2 行 3 列", "3 行 2 列", "2 行 2 列"],
+      "criteria": [{"coverage": "matrix-dimensions", "grammar": "exact_choice", "accepted_answers": ["2 行 3 列"]}]
+    },
+    {
+      "check_id": "check-math-vector-dot",
+      "rubric_version": "objective-rules-v1",
+      "scope": {"capability_id": "math-vector-dot", "coverage": ["two-dimensional-dot-product"], "depth": "basic", "context": "线性代数基础"},
+      "question": "向量 [1, 2] 与 [3, 4] 的点积是多少？请只填写数值。",
+      "choices": [],
+      "criteria": [{"coverage": "two-dimensional-dot-product", "grammar": "decimal_number", "expected": "11"}]
+    },
+    {
+      "check_id": "check-python-list-length",
+      "rubric_version": "objective-rules-v1",
+      "scope": {"capability_id": "python-list-length", "coverage": ["list-length-with-len"], "depth": "basic", "context": "Python 基础"},
+      "question": "Python 表达式 len([10, 20, 30]) 的结果是什么？",
+      "choices": ["2", "3", "30"],
+      "criteria": [{"coverage": "list-length-with-len", "grammar": "exact_choice", "accepted_answers": ["3"]}]
+    },
+    {
+      "check_id": "check-photography-shutter",
+      "rubric_version": "objective-rules-v1",
+      "scope": {"capability_id": "photography-shutter", "coverage": ["short-shutter-freezes-motion"], "depth": "basic", "context": "摄影基础"},
+      "question": "在其他条件相同的情况下，哪个快门时间更适合凝固快速运动？",
+      "choices": ["1/30 秒", "1/1000 秒", "1 秒"],
+      "criteria": [{"coverage": "short-shutter-freezes-motion", "grammar": "exact_choice", "accepted_answers": ["1/1000 秒"]}]
+    }
+  ]
+}

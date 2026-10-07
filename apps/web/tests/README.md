@@ -1,5 +1,7 @@
 # apps/web/tests
 
+本地规则练习验收：从仓库根目录配置 `PYTHONPATH=apps/api/src;algorithms/src;.`，运行 `scripts/dev/serve_rule_practice_api.py`（临时SQLite/合成账号/模型禁用，端口8095）。从apps/web执行 `SKILLSMAP_TEST_API=http://127.0.0.1:8095 npm run verify:rules`。不要改Vite的日常后端或使用用户数据库；测试后POST测试服务的`/__test__/shutdown`清理临时库。
+
 前端单元和组件测试；跨应用端到端测试放根 tests/e2e。
 
 目录与命名规则以 [项目结构与命名规范](../../../docs/开发协作/项目结构与命名规范.md) 为准。

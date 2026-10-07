@@ -9,6 +9,22 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_ai_response_model_switch_preserves_old_replies(self):
+        response=fixture('ai-chat-response')
+        for model in ('glm-4.7-flash','glm-4.5-air'):
+            response['model']=model
+            validate(response,'AIChatResponse')
+        response['model']='unapproved-model'
+        with self.assertRaises(ValidationError):validate(response,'AIChatResponse')
+
+    def test_ai_response_vision_switch_preserves_old_replies(self):
+        response=fixture('ai-chat-response')
+        for model in ('glm-4.6v-flash','glm-4.6v',None):
+            response['vision_model']=model
+            validate(response,'AIChatResponse')
+        response['vision_model']='unapproved-vision'
+        with self.assertRaises(ValidationError):validate(response,'AIChatResponse')
+
     def test_schema_and_examples(self):
         Draft202012Validator.check_schema(SCHEMA)
         for case in fixture('manifest'):

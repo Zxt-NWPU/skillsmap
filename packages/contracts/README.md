@@ -20,3 +20,9 @@ v0.2.8增加AccountGoalExport文件协议及Schema x-contract-version生成常�
 v0.2.9 adds the multi-turn goal field proposal protocol. Legacy Clarification fields and suggested_spec meaning stay unchanged; field_proposals is optional. GoalConversation.field_state records unknown, needs_clarification, suggested, explicit, or cleared. Only adopted or edited values belong in draft_spec. Evidence uses zero-based half-open Unicode code-point offsets; the business adapter must bind and check conversation versions.
 
 The algorithm response is GoalFieldProposalResult: persist `clarification` on the new turn and merge `field_state_updates` into GoalConversation.field_state. This wrapper is not a business endpoint response and does not authorize saving proposal values into draft_spec.
+
+v0.2.10 增加本地 RulePractice 和 RuleReview 协议。练习保存题目范围、帮助自述、结果和历史，不写正式掌握证据；RuleReview 不允许语义通过或发布授权。正式 `/checks` 仍 planned，新增 `/rule-practices` 与候选规则检查接口已实现。数据库增加0004，仅用于独立练习记录。
+
+v0.2.11：AIStatus.text_model 与 AIChatResponse.model 允许 glm-4.5-air 和旧 glm-4.7-flash，以兼容历史回复。当前服务端固定选择用户授权的 glm-4.5-air；此枚举不允许客户端指定模型。识图与基础搜索不变。
+
+v0.2.12：视觉状态和回复型号支持 glm-4.6v，并保留 glm-4.6v-flash 历史回复；当前服务端固定 glm-4.6v，客户端不能指定或切换型号。

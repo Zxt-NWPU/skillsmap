@@ -1,0 +1,32 @@
+{
+  "practice_id": "practice-example",
+  "template_id": "check-math-vector-dot",
+  "goal_id": null,
+  "node_id": null,
+  "goal_version": null,
+  "graph_version": null,
+  "scope_match": "unlinked",
+  "check": {
+    "check_id": "practice-example",
+    "scope": {
+      "capability_id": "math-vector-dot",
+      "coverage": [
+        "two-dimensional-dot-product"
+      ],
+      "depth": "basic",
+      "context": "线性代数基础"
+    },
+    "question": "向量 [1,2] 与 [3,4] 的点积是多少？",
+    "choices": [],
+    "rubric_version": "objective-rules-v1",
+    "status": "answered",
+    "grading_mode": "deterministic"
+  },
+  "answer": null,
+  "outcome": null,
+  "created_at": "2026-10-07T00:00:00Z",
+  "updated_at": "2026-10-07T00:00:00Z",
+  "warnings": [
+    "练习不直接更新已掌握状态。"
+  ]
+}
