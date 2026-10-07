@@ -1,6 +1,7 @@
 """Generate TypeScript shapes from the shared schema; constraints remain runtime schema rules."""
 import argparse
 import json
+import re
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'packages/contracts/schemas/skillsmap.schema.json'
@@ -16,7 +17,9 @@ def shape(s):
     if t=='array':return '('+shape(s['items'])+')[]'
     if t=='object':
         required=s.get('required',[])
-        return '{\n'+''.join('  '+name+('' if name in required else '?')+': '+shape(value)+';\n' for name,value in s['properties'].items())+'}'
+        def property_name(name):
+            return name if re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', name) else json.dumps(name, ensure_ascii=False)
+        return '{\n'+''.join('  '+property_name(name)+('' if name in required else '?')+': '+shape(value)+';\n' for name,value in s['properties'].items())+'}'
     return {'string':'string','integer':'number','number':'number','boolean':'boolean','null':'null'}[t]
 def generate():
     source=json.loads(SOURCE.read_text(encoding='utf-8'))

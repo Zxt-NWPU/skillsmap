@@ -15,6 +15,7 @@ RESOURCE_FIELDS = {
 RESOURCE_TYPES = {"video", "article", "repository", "course", "other"}
 DIFFICULTIES = {"beginner", "intermediate", "advanced", "unknown"}
 VERIFICATION = {"unverified", "reachable", "unreachable"}
+DEPTH_RANK = {"basic": 0, "application": 1, "deep": 2, "unspecified": 0}
 
 
 def _s(value: Any) -> str:
@@ -79,6 +80,147 @@ def _candidate_wrapper(candidate: Any) -> tuple[Any, Mapping[str, Any], Mapping[
     return resource, match_context, supplied_rank
 
 
+def _valid_scope(scope: Any) -> bool:
+    return (
+        isinstance(scope, Mapping)
+        and isinstance(scope.get("capability_id"), str)
+        and bool(scope["capability_id"].strip())
+        and isinstance(scope.get("coverage"), list)
+        and bool(scope["coverage"])
+        and all(isinstance(item, str) and bool(item.strip()) for item in scope["coverage"])
+        and scope.get("depth") in DEPTH_RANK
+    )
+
+
+def _legacy_verified_nodes(capability: Mapping[str, Any]) -> set[str]:
+    verified = {str(item) for item in _list(capability.get("verified_node_ids")) if _s(item)}
+    states = capability.get("states", capability.get("by_node", {}))
+    if isinstance(states, Mapping):
+        verified.update(
+            str(node_id)
+            for node_id, state in states.items()
+            if isinstance(state, Mapping) and state.get("status") == "verified" and _s(node_id)
+        )
+    elif isinstance(states, list):
+        verified.update(
+            _s(state.get("node_id"))
+            for state in states
+            if isinstance(state, Mapping) and state.get("status") == "verified" and _s(state.get("node_id"))
+        )
+    return verified
+
+
+def _ledger_verified_nodes(
+    capability: Mapping[str, Any],
+    graph: Mapping[str, Any] | None,
+) -> tuple[set[str], set[str], list[str]]:
+    """Return verified nodes plus ledger-authoritative IDs that block stale fallback.
+
+    A target row is trusted only when it names a matched, well-scoped current
+    graph target and references a live, trusted independent passing assessment
+    in this same ledger. Rows for unknown/conflicted targets still suppress
+    legacy `verified_node_ids` for that node.
+    """
+    raw_targets = capability.get("current_graph_targets")
+    targets = raw_targets if isinstance(raw_targets, list) else []
+    authoritative: set[str] = set()
+    by_node: dict[str, list[Mapping[str, Any]]] = {}
+    warnings: list[str] = []
+    for item in targets:
+        if not isinstance(item, Mapping) or not _s(item.get("node_id")):
+            continue
+        node_id = _s(item.get("node_id"))
+        authoritative.add(node_id)
+        by_node.setdefault(node_id, []).append(item)
+
+    graph_nodes: dict[str, Mapping[str, Any]] = {}
+    graph_version_matches = True
+    if isinstance(graph, Mapping):
+        graph_version = graph.get("graph_version", graph.get("version"))
+        graph_version_matches = graph_version is not None and capability.get("graph_version") == graph_version
+        if not graph_version_matches:
+            warnings.append("ledger_graph_version_mismatch")
+        raw_nodes = graph.get("nodes", [])
+        if isinstance(raw_nodes, list):
+            for item in raw_nodes:
+                if isinstance(item, Mapping) and _s(item.get("node_id")):
+                    graph_nodes.setdefault(_s(item.get("node_id")), item)
+
+    raw_ledger = capability.get("event_ledger")
+    ledger_rows: dict[str, Mapping[str, Any]] = {}
+    if isinstance(raw_ledger, list):
+        for item in raw_ledger:
+            if isinstance(item, Mapping) and _s(item.get("event_id")):
+                ledger_rows.setdefault(_s(item.get("event_id")), item)
+
+    verified: set[str] = set()
+    for node_id, rows in by_node.items():
+        if len(rows) != 1:
+            warnings.append(f"ambiguous_ledger_target:{node_id}")
+            continue
+        target = rows[0]
+        if not graph_version_matches:
+            continue
+        if target.get("evidence_status") != "verified_independent":
+            continue
+        if target.get("coverage_status") != "matched" or target.get("conflicts"):
+            warnings.append(f"unmatched_or_conflicted_ledger_target:{node_id}")
+            continue
+
+        target_scope = target.get("matched_scope")
+        if not _valid_scope(target_scope):
+            target_scope = target.get("scope")
+        if not _valid_scope(target_scope):
+            warnings.append(f"ledger_target_scope_invalid:{node_id}")
+            continue
+        capability_id = _s(target.get("capability_id")) or _s(target_scope.get("capability_id"))
+        if not capability_id or _s(target_scope.get("capability_id")) != capability_id:
+            warnings.append(f"ledger_target_identity_mismatch:{node_id}")
+            continue
+
+        graph_node = graph_nodes.get(node_id)
+        if isinstance(graph, Mapping):
+            graph_scope = graph_node.get("scope") if isinstance(graph_node, Mapping) else None
+            if not _valid_scope(graph_scope) or dict(graph_scope) != dict(target.get("scope", {})):
+                warnings.append(f"ledger_target_graph_scope_mismatch:{node_id}")
+                continue
+
+        refs = target.get("event_refs")
+        if not isinstance(refs, list) or not refs:
+            warnings.append(f"ledger_target_has_no_evidence_refs:{node_id}")
+            continue
+        corroborated = False
+        for event_id in refs:
+            evidence = ledger_rows.get(_s(event_id))
+            if not isinstance(evidence, Mapping):
+                continue
+            assessment = evidence.get("assessment") if isinstance(evidence.get("assessment"), Mapping) else {}
+            evidence_scope = evidence.get("scope")
+            if (
+                evidence.get("effective") is True
+                and evidence.get("kind") == "assessment"
+                and evidence.get("evidence_status") == "verified_independent"
+                and evidence.get("capability_id") == capability_id
+                and isinstance(evidence_scope, Mapping)
+                and evidence_scope.get("capability_id") == capability_id
+                and isinstance(evidence_scope.get("coverage"), list)
+                and bool(evidence_scope["coverage"])
+                and evidence_scope.get("depth") in DEPTH_RANK
+                and assessment.get("result") == "passed"
+                and assessment.get("grading_mode") in {"deterministic", "model_reviewed"}
+                and assessment.get("independence") == "independent"
+                and isinstance(assessment.get("coverage"), list)
+                and bool(assessment["coverage"])
+            ):
+                corroborated = True
+                break
+        if corroborated:
+            verified.add(node_id)
+        else:
+            warnings.append(f"ledger_target_lacks_trusted_independent_pass:{node_id}")
+    return verified, authoritative, warnings
+
+
 def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
     """Return ranked wrappers: ``resource`` remains schema-shaped; metadata stays beside it.
 
@@ -95,12 +237,13 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
     target_terms.extend(_s(item).casefold() for item in _list(context.get("target_scope_terms")) if _s(item))
     target_terms = list(dict.fromkeys(target_terms))
     capability = context.get("capability_state") if isinstance(context.get("capability_state"), Mapping) else {}
-    verified = {str(item) for item in _list(capability.get("verified_node_ids"))}
-    states = capability.get("states", capability.get("by_node", {}))
-    if isinstance(states, Mapping):
-        verified.update(str(node_id) for node_id, state in states.items() if isinstance(state, Mapping) and state.get("status") == "verified")
-    elif isinstance(states, list):
-        verified.update(_s(state.get("node_id")) for state in states if isinstance(state, Mapping) and state.get("status") == "verified" and _s(state.get("node_id")))
+    verified, ledger_authoritative, ledger_warnings = _ledger_verified_nodes(
+        capability,
+        context.get("graph") if isinstance(context.get("graph"), Mapping) else None,
+    )
+    # Legacy identifiers remain supported only for nodes absent from the newer
+    # ledger response. An explicit unknown/conflicted ledger row wins.
+    verified.update(_legacy_verified_nodes(capability).difference(ledger_authoritative))
 
     preferences = context.get("user_preferences") if isinstance(context.get("user_preferences"), Mapping) else {}
     preferred_types = set(str(item) for item in _list(preferences.get("preferred_types")))
@@ -108,7 +251,7 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
     declined_ids = {str(item) for item in _list(preferences.get("declined_resource_ids"))}
     wrappers: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
-    warnings: list[str] = []
+    warnings: list[str] = list(ledger_warnings)
     seen_ids: set[str] = set()
 
     candidates = context.get("available_resources", context.get("resource_candidates", []))

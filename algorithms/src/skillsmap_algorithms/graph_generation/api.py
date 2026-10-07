@@ -407,51 +407,17 @@ def _review_status(
     source_ids: set[str],
     reviewed_claims: Any,
 ) -> dict[str, Any]:
-    claims = [
-        *(('node:' + node["node_id"], node) for node in nodes
-          if node.get("kind") != "goal" or node.get("evidence_refs")),
-        *(('edge:' + edge["edge_id"], edge) for edge in edges),
-    ]
-    checks = {
-        str(item.get("claim_id")): item for item in reviewed_claims
-        if isinstance(item, Mapping) and item.get("reviewed_by")
-    } if isinstance(reviewed_claims, list) else {}
-
-    issues: list[str] = []
-    has_unsupported = False
-    all_supported = bool(claims)
-    if not claims:
-        issues.append("没有待复核的领域节点或关系主张，不能据此声明已完成来源支持的图生成。")
-    for claim_id, value in claims:
-        check = checks.get(claim_id)
-        refs = set(value.get("evidence_refs", []))
-        if not isinstance(check, Mapping):
-            all_supported = False
-            issues.append(f"{claim_id} 缺少调用方提供的独立复核记录，保持 pending。")
-            continue
-        if check.get("review_kind") == "simulated":
-            all_supported = False
-            issues.append(f"{claim_id} 的复核被标记为模拟审核，不能作为专家复核。")
-            continue
-        status = check.get("status")
-        check_sources = set(check.get("source_ids", [])) if isinstance(check.get("source_ids"), list) else set()
-        if status == "unsupported":
-            has_unsupported = True
-            all_supported = False
-            issues.append(f"{claim_id} 的资料核验未支持该主张。")
-        elif status != "supported":
-            all_supported = False
-            issues.append(f"{claim_id} 的复核未确认支持，保持 pending。")
-        elif not refs or not check_sources or not refs.issubset(source_ids) or not refs.issubset(check_sources):
-            all_supported = False
-            issues.append(f"{claim_id} 的 evidence_refs 未与实际支持它的来源对应，保持 pending。")
-        elif not str(check.get("basis", "")).strip() or not str(check.get("reviewed_by", "")).strip():
-            all_supported = False
-            issues.append(f"{claim_id} 缺少复核者或来源支持说明，保持 pending。")
-
+    # These records are resolved before a generated candidate exists in the
+    # business adapter. Names, claim ids and source ids alone do not bind a
+    # decision to the candidate bytes, versions or material bodies. Keep them
+    # as untrusted hints only; use graph_evolution.review_candidate after the
+    # candidate has been built for any independent review.
+    del nodes, edges, source_ids, reviewed_claims
     return {
-        "status": "failed" if has_unsupported else "passed" if all_supported else "pending",
-        "issues": issues,
+        "status": "pending",
+        "issues": [
+            "预生成 reviewed_claims 未绑定实际候选及来源正文，不能作为独立复核；请生成后调用 review_candidate。"
+        ],
     }
 
 

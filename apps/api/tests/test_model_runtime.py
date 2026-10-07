@@ -13,6 +13,7 @@ from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.services.jobs import renew_lease
+from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 
 ENV = {"SKILLSMAP_MODEL_ENABLED": "1", "SKILLSMAP_MODEL_NAME": "synthetic-model",
        "SKILLSMAP_MODEL_ENDPOINT": "http://127.0.0.1:11434/v1/chat/completions",
@@ -95,6 +96,60 @@ class ModelRuntimeTests(unittest.TestCase):
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
         with self.assertRaises(ModelOutputError):
             provider.generate({"materials": []})
+
+    def test_revision_repair_uses_operation_schema_and_preserves_snapshot(self):
+        from test_member_b_adapter import payload
+        from skillsmap.integrations.model_runtime import ContractJSONProvider
+
+        value = payload()
+        initial = MemberBAlgorithmAdapter().propose(value)
+        root = initial["operations"][0]["value"]
+        graph = dict(goal_id=value["goal"]["goal_id"], goal_version=2, graph_version=1,
+                     nodes=[root], edges=[], sources=[], content_status="source_missing", warnings=[])
+        request = dict(goal=value["goal"], current_graph=graph, kind="expand", node_id=root["node_id"],
+                       instruction="Add one local skill", base_graph_version=1, source_versions=[], materials=[])
+        good = dict(operations=[{"op": "update_node", "value": {**root, "description": "A clearer goal description"}}],
+                    sources=[], source_versions=[], node_mappings=[], reason="Describe the same goal", warnings=[],
+                    claim_checks=[], is_test_fixture=False)
+        bad = dict(nodes=[root], edges=[])
+        underlying = MagicMock(method_version="synthetic-revision")
+        underlying.propose.side_effect = [bad, good]
+        provider = ContractJSONProvider(underlying)
+        original = json.loads(json.dumps(request))
+        self.assertEqual(provider.propose(request), good)
+        self.assertEqual(underlying.propose.call_count, 2)
+        call = underlying.propose.call_args.args[0]
+        self.assertIn("PatchOperation", call["output_shapes"])
+        self.assertIn("correction_required", call)
+        self.assertEqual(request, original)
+        self.assertEqual(bad, dict(nodes=[root], edges=[]))
+
+    def test_bad_revision_is_bounded_and_classified_as_invalid_graph(self):
+        from test_member_b_adapter import payload
+        from skillsmap.integrations.model_runtime import ContractJSONProvider
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+
+        request = dict(goal=payload()["goal"], current_graph=None, kind="expand", base_graph_version=0,
+                       source_versions=[], materials=[])
+        underlying = MagicMock(method_version="synthetic-revision")
+        underlying.propose.return_value = {"nodes": [], "edges": []}
+        provider = ContractJSONProvider(underlying)
+        with self.assertRaises(ModelOutputError):
+            provider.propose(request)
+        self.assertEqual(underlying.propose.call_count, 2)
+        self.assertEqual(provider.last_failure.code, "INVALID_GRAPH")
+        self.assertNotIn("nodes", provider.last_failure.message)
+
+    def test_revision_transport_failure_is_not_retried_or_misreported_as_format(self):
+        from skillsmap.integrations.model_runtime import ContractJSONProvider
+
+        underlying = MagicMock(method_version="synthetic-revision")
+        underlying.propose.side_effect = ApiFailure("RATE_LIMITED", "Synthetic provider busy", 429, True)
+        provider = ContractJSONProvider(underlying)
+        with self.assertRaises(ApiFailure):
+            provider.propose({})
+        self.assertEqual(underlying.propose.call_count, 1)
+        self.assertEqual(provider.last_failure.code, "RATE_LIMITED")
 
     def test_lease_renewal_checks_claim_and_status(self):
         for claim, status, renewed in (("mine", "running", True), ("other", "running", False), ("mine", "succeeded", False)):

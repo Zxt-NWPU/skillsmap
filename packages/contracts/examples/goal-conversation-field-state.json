@@ -1,0 +1,49 @@
+{
+  "conversation_id": "conversation-field-proposal",
+  "conversation_version": 2,
+  "status": "draft",
+  "draft_spec": {
+    "title": "\u505a\u4e00\u4e2a\u7f51\u9875"
+  },
+  "turns": [
+    {
+      "message": "\u76ee\u6807\uff1a\u505a\u4e00\u4e2a\u7f51\u9875",
+      "clarification": {
+        "questions": [],
+        "suggested_spec": null,
+        "ready_to_confirm": false,
+        "warnings": [],
+        "field_proposals": [
+          {
+            "field_path": "spec.title",
+            "operation": "set",
+            "status": "explicit",
+            "value": "\u505a\u4e00\u4e2a\u7f51\u9875",
+            "evidence": [
+              {
+                "turn_index": 0,
+                "quote": "\u76ee\u6807\uff1a\u505a\u4e00\u4e2a\u7f51\u9875",
+                "start": 0,
+                "end": 8,
+                "offset_unit": "unicode_code_point"
+              }
+            ],
+            "base_conversation_version": 1,
+            "method_version": "goal-field-proposals-rules-v1.0.0"
+          }
+        ]
+      },
+      "created_at": "2026-10-07T00:00:00Z"
+    }
+  ],
+  "mode": "rules",
+  "goal_id": null,
+  "updated_at": "2026-10-07T00:00:00Z",
+  "field_state": {
+    "spec.title": {
+      "status": "explicit",
+      "source_turn_index": 0,
+      "base_conversation_version": 2
+    }
+  }
+}

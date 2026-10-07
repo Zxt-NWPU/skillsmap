@@ -1,0 +1,17 @@
+{
+  "field_path": "spec.current_level",
+  "operation": "clear",
+  "status": "explicit",
+  "value": null,
+  "evidence": [
+    {
+      "turn_index": 0,
+      "quote": "clear level",
+      "start": 0,
+      "end": 11,
+      "offset_unit": "unicode_code_point"
+    }
+  ],
+  "base_conversation_version": 1,
+  "method_version": "goal-field-proposals-rules-v1.0.0"
+}

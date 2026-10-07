@@ -7,10 +7,18 @@ Public entry points:
 - api.validate_revision(base_graph, candidate, goal)
 - api.analyze_revision(base_graph, candidate, goal)
 - api.classify_identity(old_node, new_node)
+- api.review_candidate(candidate, *, goal, base_graph, materials, reviewer,
+  trusted_reviewer, generation_identity=None, attestation_key=None)
+- api.generate_and_review_candidate(candidate_factory, *, goal, base_graph,
+  materials, reviewer, trusted_reviewer, generation_identity=None,
+  attestation_key=None)
+- api.validate_review_binding(review_result, candidate, *, goal, base_graph,
+  materials, trusted_reviewer, generation_identity=None, attestation_key)
 
 A model provider implements propose(context). The internal context may contain
 goal, graph, kind, focus_node_id/node_id, instruction, base_graph_version,
-source_versions, materials and separately supplied reviewed_claims. The model
+source_versions and materials. Legacy separately supplied reviewed_claims are
+not trusted for semantic approval. The model
 receives only the goal, boundary, current graph, request, source-version
 snapshot and caller-provided materials. It never receives learner_events or
 review decisions. Private-marked materials are rejected.
@@ -21,9 +29,69 @@ prerequisite and composition rules, target boundaries and mapping policy.
 Application edges remain optional. Candidate scoring occurs only after hard
 checks; it is a local proxy, not a learning-gain estimate.
 
-Provider self-reported claim_checks remain untrusted. Separate authorized
-review records may be passed in context; records marked review_kind=simulated
-cannot promote content. Without review, sourced claims remain pending.
+Provider self-reported claim_checks and non-empty ``reviewed_by`` strings do
+not constitute independent review. A's current ``review_resolver(snapshot)``
+runs before generation; records it returns cannot be bound to the candidate
+that does not exist yet, so both generation and revision keep those legacy
+inputs pending.
+
+For post-generation review, A calls ``generate_and_review_candidate`` with a
+factory that performs exactly one generation/revision call. Alternatively, A
+may generate once itself and pass that exact object to ``review_candidate``.
+Inputs include the goal, base graph, and the exact readable materials already
+provided to generation. B hashes the full PatchCandidate, goal/base versions,
+base graph contents, SourceRef metadata and material-body contents. The result
+is a separate internal report, not a PatchCandidate field. B signs the report
+with the server-injected ``attestation_key``; A must keep that key out of
+browser requests and verify the report with ``validate_review_binding`` before
+using it. A still owns reviewer authorization, record persistence, transaction
+and publish policy.
+
+```python
+from skillsmap_algorithms.graph_generation.api import generate_candidate
+from skillsmap_algorithms.graph_evolution.api import generate_and_review_candidate
+
+result = generate_and_review_candidate(
+    lambda: generate_candidate(request, provider=generation_provider, materials=materials),
+    goal=goal_snapshot,
+    base_graph=graph_snapshot,
+    materials=materials,
+    reviewer=server_authorized_reviewer,
+    trusted_reviewer=server_resolved_identity,
+    generation_identity={"provider_id": "generator-service", "model": "model-a"},
+    attestation_key=server_only_review_hmac_key,
+)
+# Keep result["candidate"] and result["review"] together; never regenerate here.
+```
+
+The reviewer is injected as ``review(request)`` or a callable. Its strict
+output is a JSON object:
+
+```json
+{"decisions":[{"claim_id":"...","decision":"supported","reason":"...","citations":[{"source_id":"...","start":12,"end":35}]}]}
+```
+
+Decision values are ``supported``, ``contradicted`` or ``insufficient``.
+Source citations use 0-based Python character offsets into the exact supplied
+body: ``{"source_id":"...","start":12,"end":35}``. Goal and base graph
+citations use ``{"kind":"goal_input","path":"spec.boundary.target_depth"}``
+or ``{"kind":"base_graph","path":"nodes[node-id]"}``. Title/URL-only
+citations are rejected. Node title and node scope/depth are separate claims;
+the same title-only locator cannot pass the broader scope claim. Each changed
+edge includes relation, required/optional and prerequisite-group fields; an
+all/any group is also checked as a group.
+
+The trusted identity is a separate server argument, never copied from reviewer
+output, ``reviewed_by`` or the browser. Independent-model reviews require
+server-provided generation and reviewer provider/model identities; both
+identities are included in the signed binding, and matching provider/model
+pairs are rejected even if prompts differ. Simulated and rule
+reviewers remain pending. Missing/unreadable/summary-only material, conflicts,
+timeouts and invalid reviewer JSON preserve the candidate and remain pending.
+Any content, version, base-graph or source-body change invalidates the old
+report binding. This module contains no live model/search client; no real
+reviewer or publication flow is claimed by offline tests.
+
 NodeMapping always uses no_automatic_transfer. Rollback affects the graph
 candidate only; history remains outside this module. A stale base version,
 invalid model output or transport failure raises CandidateUnavailable, leaving

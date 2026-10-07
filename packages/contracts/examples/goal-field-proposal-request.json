@@ -1,0 +1,27 @@
+{
+  "base_conversation_version": 3,
+  "conversation_version": 3,
+  "draft_spec": {
+    "title": "\u505a\u4e00\u4e2a\u7f51\u9875"
+  },
+  "turns": [
+    {
+      "message": "\u6211\u4f1a Python\u3002\u6e05\u7a7a\u57fa\u7840\u3002",
+      "clarification": {
+        "questions": [],
+        "suggested_spec": null,
+        "ready_to_confirm": false,
+        "warnings": []
+      },
+      "created_at": "2026-10-07T00:00:00Z"
+    }
+  ],
+  "current_message": "\u66f4\u6b63\uff1a\u76ee\u6807\u6539\u6210\u62a5\u540d\u8868\uff0c\u6e05\u7a7a\u57fa\u7840\uff0c\u65e0\u6392\u9664\u9879\u3002",
+  "field_state": {
+    "spec.current_level": {
+      "status": "cleared",
+      "cleared_through_turn_index": 0,
+      "base_conversation_version": 2
+    }
+  }
+}

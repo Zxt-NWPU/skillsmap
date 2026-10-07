@@ -81,7 +81,7 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(candidate["validation"]["semantic"], "pending")
         self.assertEqual(candidate["content_status"], "source_missing")
 
-    def test_server_review_can_pass_and_is_not_sent_to_provider(self):
+    def test_pre_generation_server_review_stays_pending_and_is_not_sent_to_provider(self):
         class Observer(SyntheticProvider):
             def generate(inner, request):
                 self.assertNotIn("reviewed_claims", request)
@@ -89,14 +89,15 @@ class AdapterTests(unittest.TestCase):
                 return super().generate(request)
         candidate = MemberBAlgorithmAdapter(generation_provider=Observer(),
                     materials_resolver=materials, review_resolver=reviews).propose(payload())
-        self.assertEqual(candidate["validation"]["semantic"], "passed")
-        self.assertEqual(candidate["content_status"], "sourced")
+        self.assertEqual(candidate["validation"]["structural"], "passed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["content_status"], "source_missing")
 
-    def test_unsupported_review_remains_failed(self):
+    def test_unbound_negative_review_cannot_decide_actual_candidate(self):
         candidate = MemberBAlgorithmAdapter(generation_provider=SyntheticProvider(),
                     materials_resolver=materials,
                     review_resolver=lambda _: [{**reviews(None)[0], "status": "unsupported"}]).propose(payload())
-        self.assertEqual(candidate["validation"]["semantic"], "failed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
 
     def test_provider_exception_is_explicit_fallback(self):
         def broken(_):

@@ -71,6 +71,13 @@ class ContractTests(unittest.TestCase):
     def test_generated_types_are_current(self):
         path=ROOT/'scripts/dev/generate_contract_types.py';spec=importlib.util.spec_from_file_location('generate_contract_types',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         self.assertEqual(module.TARGET.read_text(encoding='utf-8'),module.generate())
+    def test_generated_property_names_preserve_literal_paths(self):
+        path=ROOT/'scripts/dev/generate_contract_types.py';spec=importlib.util.spec_from_file_location('generate_contract_types',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        schema={'type':'object','properties':{'spec.title':{'type':'string'},'a"b':{'type':'integer'},'ordinary_name':{'type':'boolean'}},'required':['spec.title']}
+        result=module.shape(schema)
+        self.assertIn('"spec.title": string;',result)
+        self.assertIn('"a\\"b"?: number;',result)
+        self.assertIn('ordinary_name?: boolean;',result)
     def test_account_export_privacy_and_metadata(self):
         export=fixture('account-goal-export')
         validate(export,'AccountGoalExport')

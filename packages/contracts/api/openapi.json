@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.8",
+    "version": "0.2.9",
     "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
   },
   "servers": [

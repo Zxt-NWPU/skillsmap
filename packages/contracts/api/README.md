@@ -13,3 +13,7 @@ v0.2.6新增公开Job终态degraded（patch与error均必需），用于初始�
 v0.2.7新增PATCH /goal-conversations/{id}/draft；confirm要求spec与保存稿完全相同。同步调用方，旧GoalConversation缺draft_review仍合法，新增字段不需迁移。
 
 v0.2.8：新增AccountGoalExport类型及生成CONTRACT_VERSION（来自Schema x-contract-version）。export-projection.ts按共享Schema做递归字段选取、基本形状/必填/枚举检查，只用于当前前端文件导出；不执行format、边界、allOf/域语义的完整校验，不能作为HTTP输入验证。无新增端点，OpenAPI元数据版本同步。
+
+v0.2.9 adds GoalFieldProposalRequest and optional Clarification.field_proposals. This is an algorithm-facing protocol definition; no business endpoint, database write, or UI integration is added here. The API owner must reject stale base_conversation_version before saving a turn and must only merge proposals after explicit user adoption.
+
+The algorithm adapter returns GoalFieldProposalResult. Save its clarification on the turn; merge field_state_updates into the conversation-level field_state. Do not assign proposed values to draft_spec before user adoption/editing.

@@ -110,6 +110,26 @@
     "expected_valid": true
   },
   {
+    "file": "goal-field-proposal-request.json",
+    "definition": "GoalFieldProposalRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-field-proposals.json",
+    "definition": "GoalFieldProposalResult",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-conversation-field-state.json",
+    "definition": "GoalConversation",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-field-proposal-invalid-clear-value.json",
+    "definition": "GoalFieldProposal",
+    "expected_valid": false
+  },
+  {
     "file": "account-goal-export.json",
     "definition": "AccountGoalExport",
     "expected_valid": true

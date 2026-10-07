@@ -769,49 +769,16 @@ def _candidate_from_proposal(
 
 
 def _review_status(operations: list[Any], known_sources: set[Any], reviewed_claims: Any):
-    claims: list[tuple[str, Mapping[str, Any]]] = []
-    for operation in operations:
-        if not isinstance(operation, Mapping) or operation.get("op") not in ("add_node", "update_node", "add_edge"):
-            continue
-        value = operation.get("value")
-        if isinstance(value, Mapping) and value.get("node_id"):
-            claims.append(("node:" + str(value["node_id"]), value))
-        elif isinstance(value, Mapping) and value.get("edge_id"):
-            claims.append(("edge:" + str(value["edge_id"]), value))
-    checks = {
-        str(item.get("claim_id")): item for item in reviewed_claims
-        if isinstance(item, Mapping) and item.get("reviewed_by")
-    } if isinstance(reviewed_claims, list) else {}
-    issues = []
-    all_supported = bool(claims)
-    unsupported = False
-    for claim_id, value in claims:
-        check = checks.get(claim_id)
-        refs = set(value.get("evidence_refs", []))
-        if not isinstance(check, Mapping):
-            all_supported = False
-            issues.append(f"{claim_id} 缺少调用方提供的独立复核，semantic=pending。")
-            continue
-        if check.get("review_kind") == "simulated":
-            all_supported = False
-            issues.append(f"{claim_id} 的复核被标记为模拟审核，不能作为专家复核。")
-            continue
-        status = check.get("status")
-        refs_in_check = set(check.get("source_ids", [])) if isinstance(check.get("source_ids"), list) else set()
-        if status == "unsupported":
-            unsupported = True
-            all_supported = False
-            issues.append(f"{claim_id} 被所列来源反驳或不支持。")
-        elif status != "supported":
-            all_supported = False
-            issues.append(f"{claim_id} 的复核未确认支持，保留 pending。")
-        elif (
-            not refs or not refs.issubset(known_sources) or not refs.issubset(refs_in_check)
-            or not str(check.get("basis", "")).strip() or not str(check.get("reviewed_by", "")).strip()
-        ):
-            all_supported = False
-            issues.append(f"{claim_id} 的来源引用或支持说明不足，保留 pending。")
-    return {"status": "failed" if unsupported else "passed" if all_supported else "pending", "issues": issues}
+    # A currently resolves these records before candidate construction. They
+    # cannot independently review that later candidate, even when they contain
+    # a reviewer string and matching claim/source ids.
+    del operations, known_sources, reviewed_claims
+    return {
+        "status": "pending",
+        "issues": [
+            "预生成 reviewed_claims 未绑定实际候选及来源正文，不能作为独立复核；请生成后调用 review_candidate。"
+        ],
+    }
 
 
 def _validate_proposal_fields(raw: Mapping[str, Any], *, allow_kind: bool = False) -> None:
@@ -1440,6 +1407,84 @@ def _shared_contracts():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def review_candidate(
+    candidate: Mapping[str, Any],
+    *,
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    reviewer: Any,
+    trusted_reviewer: Mapping[str, Any] | None,
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Review the already-generated candidate and return a separate report."""
+    from skillsmap_algorithms.graph_evolution.review import review_candidate as _review
+
+    return _review(
+        candidate,
+        goal=goal,
+        base_graph=base_graph,
+        materials=materials,
+        reviewer=reviewer,
+        trusted_reviewer=trusted_reviewer,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
+
+
+def generate_and_review_candidate(
+    candidate_factory: Any,
+    *,
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    reviewer: Any,
+    trusted_reviewer: Mapping[str, Any] | None,
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Call one generation/revision function once, then review that candidate."""
+    from skillsmap_algorithms.graph_evolution.review import generate_and_review_candidate as _run
+
+    return _run(
+        candidate_factory,
+        goal=goal,
+        base_graph=base_graph,
+        materials=materials,
+        reviewer=reviewer,
+        trusted_reviewer=trusted_reviewer,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
+
+
+def validate_review_binding(
+    review_result: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    *,
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    trusted_reviewer: Mapping[str, Any] | None,
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None,
+) -> dict[str, Any]:
+    """Verify exact candidate/version/material hashes, server identity and HMAC."""
+    from skillsmap_algorithms.graph_evolution.review import validate_review_binding as _validate
+
+    return _validate(
+        review_result,
+        candidate,
+        goal=goal,
+        base_graph=base_graph,
+        materials=materials,
+        trusted_reviewer=trusted_reviewer,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
 
 
 RANKING_CONFIG = _load_ranking_config(_DEFAULT_RANKING_CONFIG)

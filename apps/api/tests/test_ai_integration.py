@@ -128,6 +128,29 @@ class ProviderTests(unittest.TestCase):
         self.assertNotIn("synthetic-glm", repr(self.settings))
         self.assertNotIn("synthetic-search", json.dumps(self.runtime(transport).status()))
 
+    def test_provider_business_codes_distinguish_busy_quota_and_permission(self):
+        for code, status, retryable, expected in (
+            ("1305", 429, True, "模型访问量过大"),
+            ("1302", 429, True, "请求频率"),
+            ("1113", 429, False, "余额或使用额度"),
+            ("1308", 429, False, "余额或使用额度"),
+            ("1220", 403, False, "无权访问"),
+            ("1211", 400, False, "模型名称不可用"),
+        ):
+            with self.subTest(code=code):
+                raw = json.dumps({"error": {"code": code, "message": "private-provider-body synthetic-glm"}}).encode()
+                transport = Transport(HTTPError("https://provider.invalid", status, "", {}, io.BytesIO(raw)))
+                with self.assertRaises(ApiFailure) as caught:
+                    self.runtime(transport).chat([{"role": "user", "content": "synthetic"}])
+                error = caught.exception
+                self.assertEqual(error.provider_code, code)
+                self.assertEqual(error.retryable, retryable)
+                self.assertIn(expected, error.message)
+                self.assertNotIn("private-provider-body", str(error.body("test")))
+                self.assertNotIn("synthetic-glm", str(error.body("test")))
+                self.assertNotIn("provider_code", error.body("test"))
+                self.assertEqual(len(transport.requests), 1)
+
     def test_http_errors_are_sanitized_and_never_retried(self):
         for code, status in ((401, 503), (429, 429), (500, 502), (432, 429)):
             with self.subTest(code=code):

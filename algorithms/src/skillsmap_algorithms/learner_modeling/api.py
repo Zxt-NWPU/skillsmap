@@ -656,10 +656,18 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         refs = [event["event_id"] for event in matching]
         matching_statuses = [_status_for_event(event, trusted_ids) for event in matching]
         target_status, target_conflicts = _aggregate_status(matching_statuses) if matching else ("unknown", [])
+        target_capability_id = _scope_identity(target_scope, node_id, scope_map)
+        target_signature = _scope_signature(target_scope, target_capability_id, scope_map)
         targets.append({
             "goal_id": node.get("goal_id"),
             "node_id": node_id,
             "scope": dict(target_scope),
+            "capability_id": target_capability_id,
+            "matched_scope": {
+                "capability_id": target_signature[0],
+                "coverage": list(target_signature[1]),
+                "depth": target_signature[2],
+            } if target_capability_id is not None else None,
             "evidence_status": target_status,
             "event_refs": refs,
             "conflicts": target_conflicts,
@@ -702,6 +710,8 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
                 assessment = _as_mapping(event.get("assessment"))
                 if status == "verified_independent":
                     observations.append({"correct": assessment.get("result") == "passed", "reliability": 1.0})
+                elif status == "observed_difficulty":
+                    observations.append({"correct": False, "reliability": 1.0})
                 elif status in {"assisted_success", "assisted_difficulty"}:
                     observations.append({"correct": assessment.get("result") == "passed", "reliability": config.get("assisted_weight", 0.2)})
             capability["soft_bkt"] = {

@@ -170,66 +170,229 @@ def _resource_ids_for_node(context: Mapping[str, Any], node_id: str) -> list[str
 
 
 def _prerequisite_gaps(
-    targets: list[str], graph: Mapping[str, Any], nodes: Mapping[str, Mapping[str, Any]], verified: set[str]
+    targets: list[str],
+    graph: Mapping[str, Any],
+    nodes: Mapping[str, Mapping[str, Any]],
+    verified: set[str],
+    excluded: Iterable[str] = (),
+    action_catalog: Mapping[str, Any] | None = None,
+    budgets: Mapping[str, Any] | None = None,
+    preferences: Mapping[str, Any] | None = None,
 ) -> tuple[set[str], list[dict[str, Any]], list[str]]:
-    """Return unmet prerequisites and target advancement blocks, respecting all/any groups."""
+    """Resolve required prerequisite routes recursively to their executable frontier.
+
+    ``all`` edges contribute every child; ``any`` groups select one feasible
+    route; optional edges and non-prerequisite relations do not constrain a
+    route. A frontier node is emitted only after its own required prerequisites
+    are satisfied. Invalid paths fail closed with a reason on the blocked target.
+    """
     incoming: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     warnings: list[str] = []
     for edge in _as_list(graph.get("edges")):
-        if not isinstance(edge, Mapping) or edge.get("relation") != "prerequisite":
+        if not isinstance(edge, Mapping):
             continue
-        if edge.get("requirement", "required") == "optional":
+        if edge.get("relation") != "prerequisite":
             continue
-        incoming[_text(edge.get("target_id"))].append(edge)
+        target_id = _text(edge.get("target_id"))
+        if not target_id:
+            warnings.append("prerequisite_target_missing")
+            continue
+        incoming[target_id].append(edge)
 
     missing: set[str] = set()
     blocked: list[dict[str, Any]] = []
-    for target_id in targets:
-        target_missing: list[dict[str, Any]] = []
-        grouped: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
-        ungrouped: list[Mapping[str, Any]] = []
-        invalid_group = False
-        for edge in incoming.get(target_id, []):
-            source_id = _text(edge.get("source_id"))
-            group = edge.get("prerequisite_group")
-            if isinstance(group, Mapping) and _text(group.get("group_id")):
-                grouped[str(group["group_id"])].append(edge)
-            else:
-                ungrouped.append(edge)
-            if source_id not in nodes:
-                warnings.append(f"prerequisite_source_missing:{source_id or 'unknown'}")
-                invalid_group = True
+    action_catalog = action_catalog if isinstance(action_catalog, Mapping) else {}
+    budgets = budgets if isinstance(budgets, Mapping) else {}
+    preferences = preferences if isinstance(preferences, Mapping) else {}
+    excluded_terms = tuple(excluded)
+    group_rules: dict[str, str] = {}
 
+    def combine(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
+        frontier = {key: set(value) for key, value in left["frontier"].items()}
+        for node_id, group_ids in right["frontier"].items():
+            frontier.setdefault(node_id, set()).update(group_ids)
+        return {"frontier": frontier, "failures": [*left["failures"], *right["failures"]]}
+
+    def empty_result() -> dict[str, Any]:
+        return {"frontier": {}, "failures": []}
+
+    def failure(code: str, node_id: str | None = None, **details: Any) -> dict[str, Any]:
+        item: dict[str, Any] = {"reason_code": code}
+        if node_id:
+            item["node_id"] = node_id
+        item.update(details)
+        return {"frontier": {}, "failures": [item]}
+
+    def route_budget(frontier: Mapping[str, set[str]]) -> tuple[list[dict[str, Any]], float]:
+        failures: list[dict[str, Any]] = []
+        total_minutes = 0.0
+        known_minutes = True
+        for node_id in sorted(frontier):
+            details = action_catalog.get(node_id, {})
+            details = details if isinstance(details, Mapping) else {}
+            probe = {
+                "estimated_minutes": details.get("estimated_minutes"),
+                "system_calls": details.get("system_calls", 0),
+                "estimated_new_nodes": details.get("estimated_new_nodes", 0),
+            }
+            fits, reason, minutes = _budget_fit(probe, budgets, preferences)
+            if not fits:
+                failures.append({"reason_code": reason, "node_id": node_id})
+            if minutes is None:
+                known_minutes = False
+            else:
+                total_minutes += minutes
+        return failures, total_minutes if known_minutes else float("inf")
+
+    def edge_clauses(node_id: str) -> tuple[list[Mapping[str, Any]], dict[str, tuple[str, list[Mapping[str, Any]]]], list[dict[str, Any]]]:
+        ungrouped: list[Mapping[str, Any]] = []
+        grouped: dict[str, tuple[str, list[Mapping[str, Any]]]] = {}
+        errors: list[dict[str, Any]] = []
+        for edge in incoming.get(node_id, []):
+            requirement = edge.get("requirement", "required")
+            if requirement == "optional":
+                continue
+            if requirement != "required":
+                errors.append({"reason_code": "invalid_prerequisite_requirement", "node_id": node_id})
+                continue
+            group = edge.get("prerequisite_group")
+            if group is None:
+                ungrouped.append(edge)
+                continue
+            if not isinstance(group, Mapping) or not _text(group.get("group_id")) or group.get("rule") not in {"all", "any"}:
+                errors.append({"reason_code": "invalid_prerequisite_group", "node_id": node_id})
+                continue
+            group_id = _text(group.get("group_id"))
+            rule = str(group.get("rule"))
+            group_rules[group_id] = rule
+            previous = grouped.get(group_id)
+            if previous is not None and previous[0] != rule:
+                errors.append({"reason_code": "invalid_prerequisite_group", "node_id": node_id, "group_id": group_id})
+                continue
+            grouped.setdefault(group_id, (rule, []))[1].append(edge)
+        return ungrouped, grouped, errors
+
+    def resolve_need(node_id: str, stack: tuple[str, ...], group_id: str | None = None) -> dict[str, Any]:
+        if node_id not in nodes:
+            return failure("prerequisite_source_missing", node_id, group_id=group_id)
+        if node_id in verified:
+            return empty_result()
+        if node_id in stack:
+            return failure("prerequisite_cycle", node_id, cycle=list(stack) + [node_id])
+        excluded_term = _is_excluded(nodes[node_id], excluded_terms)
+        if excluded_term:
+            return failure("goal_boundary_conflict", node_id, group_id=group_id, excluded_topic=excluded_term)
+
+        result = resolve_requirements(node_id, (*stack, node_id))
+        if result["failures"] or result["frontier"]:
+            for group_ids in result["frontier"].values():
+                if group_id:
+                    group_ids.add(group_id)
+            return result
+        return {"frontier": {node_id: {group_id} if group_id else set()}, "failures": []}
+
+    def resolve_requirements(node_id: str, stack: tuple[str, ...]) -> dict[str, Any]:
+        ungrouped, grouped, errors = edge_clauses(node_id)
+        result = {"frontier": {}, "failures": list(errors)}
         for edge in ungrouped:
             source_id = _text(edge.get("source_id"))
-            if source_id and source_id not in verified:
-                missing.add(source_id)
-                target_missing.append({"node_id": source_id, "group_rule": "all", "group_id": None})
-
-        for group_id, edges in grouped.items():
-            rules = {edge.get("prerequisite_group", {}).get("rule") for edge in edges if isinstance(edge.get("prerequisite_group"), Mapping)}
-            if len(rules) != 1 or not rules.issubset({"all", "any"}):
-                warnings.append(f"invalid_prerequisite_group:{group_id}")
-                invalid_group = True
+            if not source_id:
+                result["failures"].append({"reason_code": "prerequisite_source_missing", "node_id": node_id})
                 continue
-            rule = next(iter(rules))
+            result = combine(result, resolve_need(source_id, stack))
+
+        for group_id in sorted(grouped):
+            rule, edges = grouped[group_id]
             source_ids = list(dict.fromkeys(_text(edge.get("source_id")) for edge in edges if _text(edge.get("source_id"))))
+            empty_sources = [edge for edge in edges if not _text(edge.get("source_id"))]
+            if empty_sources:
+                result["failures"].append({"reason_code": "prerequisite_source_missing", "node_id": node_id, "group_id": group_id})
             if rule == "all":
                 for source_id in source_ids:
-                    if source_id not in verified:
-                        missing.add(source_id)
-                        target_missing.append({"node_id": source_id, "group_rule": "all", "group_id": group_id})
-            elif not any(source_id in verified for source_id in source_ids):
-                for source_id in source_ids:
-                    missing.add(source_id)
-                    target_missing.append({"node_id": source_id, "group_rule": "any", "group_id": group_id})
+                    result = combine(result, resolve_need(source_id, stack, group_id))
+                continue
 
-        if target_missing or invalid_group:
+            # A required any-group is satisfied by one verified member or by
+            # one recursively feasible alternative. Never turn all OR choices
+            # into simultaneous required learning actions.
+            if any(source_id in nodes and source_id in verified for source_id in source_ids):
+                continue
+            options = [(source_id, resolve_need(source_id, stack, group_id)) for source_id in source_ids]
+            feasible: list[tuple[tuple[float, int, str], dict[str, Any]]] = []
+            logical: list[tuple[tuple[int, float, str], dict[str, Any], list[dict[str, Any]]]] = []
+            for source_id, option in options:
+                budget_failures, route_minutes = route_budget(option["frontier"])
+                logical_key = (len(option["failures"]), route_minutes, source_id)
+                logical.append((logical_key, option, budget_failures))
+                if not option["failures"] and not budget_failures:
+                    feasible.append(((route_minutes, len(option["frontier"]), source_id), option))
+            if feasible:
+                feasible.sort(key=lambda item: item[0])
+                result = combine(result, feasible[0][1])
+            elif logical:
+                logical.sort(key=lambda item: item[0])
+                _, chosen, budget_failures = logical[0]
+                if budget_failures and not chosen["failures"]:
+                    chosen = {"frontier": chosen["frontier"], "failures": budget_failures}
+                result = combine(result, chosen)
+            else:
+                result["failures"].append({"reason_code": "prerequisite_alternative_missing", "node_id": node_id, "group_id": group_id})
+        return result
+
+    for target_id in targets:
+        if target_id in verified:
+            continue
+        if target_id not in nodes:
+            blocked.append({"target_node_id": target_id, "reason_codes": ["target_node_missing"], "missing_prerequisites": []})
+            continue
+        excluded_term = _is_excluded(nodes[target_id], excluded_terms)
+        if excluded_term:
+            blocked.append({"target_node_id": target_id, "reason_codes": ["goal_boundary_conflict"], "missing_prerequisites": [], "excluded_topic": excluded_term})
+            continue
+
+        result = resolve_requirements(target_id, (target_id,))
+        for node_id, group_ids in result["frontier"].items():
+            missing.add(node_id)
+        missing_details = [
+            {"node_id": node_id, "group_rule": group_rules.get(group_id, "all"), "group_id": group_id}
+            for node_id in sorted(result["frontier"])
+            for group_id in (sorted(result["frontier"][node_id]) or [None])
+        ]
+        # Keep blocked required nodes visible as unsatisfied prerequisites,
+        # while leaving them out of the executable frontier below.
+        missing_details.extend(
+            {
+                "node_id": failure_item["node_id"],
+                "group_rule": group_rules.get(failure_item.get("group_id"), "all"),
+                "group_id": failure_item.get("group_id"),
+            }
+            for failure_item in result["failures"]
+            if failure_item.get("reason_code") in {"goal_boundary_conflict", "prerequisite_source_missing"}
+            and _text(failure_item.get("node_id"))
+        )
+        missing_details = list({(item["node_id"], item["group_id"]): item for item in missing_details}.values())
+        missing_details.sort(key=lambda item: (item["node_id"], _text(item.get("group_id"))))
+        if result["failures"] or missing_details:
+            reasons = sorted({failure["reason_code"] for failure in result["failures"]})
+            if missing_details:
+                reasons.append("unsatisfied_prerequisite")
+            if not reasons:
+                reasons = ["unsatisfied_prerequisite"]
             blocked.append({
                 "target_node_id": target_id,
-                "reason_codes": ["unsatisfied_prerequisite"] if target_missing else ["invalid_prerequisite_graph"],
-                "missing_prerequisites": target_missing,
+                "reason_codes": list(dict.fromkeys(reasons)),
+                "missing_prerequisites": missing_details,
+                "prerequisite_failures": result["failures"],
             })
+            warnings.extend(
+                f"{item['reason_code']}:{item.get('node_id', target_id)}"
+                for item in result["failures"]
+            )
+            warnings.extend(
+                f"required_prerequisite_conflicts_with_excluded_scope:{item['node_id']}"
+                for item in result["failures"]
+                if item.get("reason_code") == "goal_boundary_conflict" and _text(item.get("node_id"))
+            )
     return missing, blocked, warnings
 
 
@@ -339,8 +502,18 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
     for node_id in verified:
         node_states[node_id] = "verified"
 
+    catalog = context.get("action_catalog") if isinstance(context.get("action_catalog"), Mapping) else {}
+    catalog = dict(catalog)
+    for study in _as_list(context.get("study_actions")):
+        if isinstance(study, Mapping):
+            study_node_id = _text(study.get("node_id", study.get("target_node_id")))
+            if study_node_id and study_node_id not in catalog:
+                catalog[study_node_id] = study
+
     warnings = list(graph_issues)
-    unmet, blocked, prereq_warnings = _prerequisite_gaps(targets, graph, nodes, verified)
+    unmet, blocked, prereq_warnings = _prerequisite_gaps(
+        targets, graph, nodes, verified, excluded, catalog, budgets, preferences
+    )
     warnings.extend(prereq_warnings)
 
     if not targets:
@@ -358,13 +531,6 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
 
     raw_actions: list[dict[str, Any]] = []
     diagnostic_rejections: list[dict[str, Any]] = []
-    catalog = context.get("action_catalog") if isinstance(context.get("action_catalog"), Mapping) else {}
-    catalog = dict(catalog)
-    for study in _as_list(context.get("study_actions")):
-        if isinstance(study, Mapping):
-            study_node_id = _text(study.get("node_id", study.get("target_node_id")))
-            if study_node_id and study_node_id not in catalog:
-                catalog[study_node_id] = study
     for node_id in sorted(unmet):
         node = nodes.get(node_id)
         if node is None:
@@ -465,12 +631,12 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
         if node_id not in nodes:
             diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_node_missing", "node_id": node_id})
             continue
-        if node_id not in unmet and node_id not in targets:
-            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_not_actionable_for_current_state", "node_id": node_id})
-            continue
         excluded_term = _is_excluded(nodes[node_id], excluded)
         if excluded_term:
             diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "goal_boundary_conflict", "node_id": node_id, "excluded_topic": excluded_term})
+            continue
+        if node_id not in unmet and node_id not in targets:
+            diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_not_actionable_for_current_state", "node_id": node_id})
             continue
         burden = candidate.get("expected_burden") if isinstance(candidate.get("expected_burden"), Mapping) else {}
         action = {
@@ -631,7 +797,12 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                     continue
         fits, fit_reason, minutes = _budget_fit(action, budgets, preferences)
         if not fits:
-            rejected.append({"action_id": action.get("action_id"), "reason_code": fit_reason, "estimated_minutes": minutes})
+            rejected.append({
+                "action_id": action.get("action_id"),
+                "target_node_id": action.get("target_node_id"),
+                "reason_code": fit_reason,
+                "estimated_minutes": minutes,
+            })
             continue
         scored = _score_action(action, budgets, preferences, weights, node_states)
         scored["budget_fit"] = fit_reason
@@ -652,8 +823,6 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
         }
         for item in eligible if item.get("kind") == "expand"
     ]
-    blocked.extend({"target_node_id": target_id, "reason_codes": ["target_node_missing"], "missing_prerequisites": []} for target_id in targets if target_id not in nodes)
-
     if not eligible:
         clarification = [item for item in raw_actions if item.get("kind") == "clarify"]
         if clarification:

@@ -32,3 +32,13 @@ skillsmap_algorithms.graph_generation.provider. It is opt-in and never calls a
 model in offline tests. Acceptance criteria have no dedicated contract field
 and remain in purpose or boundary.notes; a contract change is a main-owner
 decision.
+
+## Multi-turn field proposals
+
+`api.propose_goal_fields(request, provider=None)` accepts `base_conversation_version`, `draft_spec`, raw `turns[].message`, `current_message`, and `field_state`. It returns `GoalFieldProposalResult`: `clarification` has the legacy four fields plus optional `field_proposals`, and `field_state_updates` carries the cumulative statuses for A to merge into the conversation. The old `clarify_goal` entry point is unchanged.
+
+Explicit proposals are set/clear/add/remove operations with exact evidence and a version binding. Model inference is `suggested`, has no user evidence, and cannot supply current_level. A cleared state prevents earlier turns from restoring a value. Same-turn conflict asks a question; later-turn statements replace earlier values. Questions remain capped at three. This algorithm does not persist, confirm, certify skills, or emit learning events.
+
+Evidence uses zero-based half-open Unicode code-point offsets into the raw turn message; the current message index is `len(turns)`. Browser code that uses UTF-16 offsets must translate indices before highlighting. The API owner checks the conversation version before persistence.
+
+Persist `field_state_updates` with the turn result. Only merge proposal values into `draft_spec` after user adoption or editing. When an accepted suggestion or manual edit changes a saved field, set `source_turn_index` to the last raw turn already considered (including the current message index) so replay does not overwrite the saved value. For a clear, retain `cleared_through_turn_index` as a tombstone. A same-turn conflict emits `needs_clarification`; unknown fields stay `unknown`.

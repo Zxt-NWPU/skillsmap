@@ -4,6 +4,8 @@ import base64
 import hashlib
 import ipaddress
 import json
+import logging
+import re
 import socket
 import sqlite3
 from contextlib import closing, contextmanager
@@ -143,13 +145,41 @@ class AIRuntime:
                 raise ValueError()
             return result
         except HTTPError as error:
+            provider_code = None
+            if endpoint == GLM_ENDPOINT:
+                try:
+                    body = json.loads(error.read(65536).decode("utf-8"))
+                    code = str(body.get("error", {}).get("code", ""))
+                    provider_code = code if re.fullmatch(r"[0-9]{4}", code) else None
+                except (ValueError, UnicodeError, AttributeError, TypeError, OSError):
+                    pass
+                logging.getLogger(__name__).info(
+                    "GLM request rejected: model=%s http=%s business_code=%s",
+                    payload.get("model"), error.code, provider_code or "unknown",
+                )
+            def fail(code, message, status, retryable=False):
+                failure = ApiFailure(code, message, status, retryable)
+                # Internal diagnostics only. ErrorResponse remains unchanged;
+                # credentials and the upstream body are never exposed.
+                failure.provider_code = provider_code
+                raise failure from None
+            if provider_code == "1305":
+                fail("RATE_LIMITED", "智谱当前模型访问量过大，请稍后重试", 429, True)
+            if provider_code == "1302":
+                fail("RATE_LIMITED", "智谱账户请求频率已达上限，请稍后重试", 429, True)
+            if provider_code in ("1113", "1308", "1310", "1316", "1317", "1318", "1319", "1320", "1321"):
+                fail("RATE_LIMITED", "智谱账户余额或使用额度不足，请检查平台账户", 429)
+            if provider_code == "1220":
+                fail("JOB_FAILED", "当前账户无权访问所选智谱模型，请检查模型权限", 503)
+            if provider_code == "1211":
+                fail("JOB_FAILED", "智谱模型名称不可用，请检查服务端模型配置", 503)
             if error.code == 429:
-                raise ApiFailure("RATE_LIMITED", label + "调用频率或额度受限，请稍后重试", 429, True) from None
+                fail("RATE_LIMITED", label + "调用频率或额度受限，请稍后重试", 429, True)
             if error.code in (401, 403):
-                raise ApiFailure("JOB_FAILED", label + "鉴权失败，请检查本地 API Key", 503) from None
+                fail("JOB_FAILED", label + "鉴权失败，请检查本地 API Key", 503)
             if error.code in (432, 433):
-                raise ApiFailure("RATE_LIMITED", label + "免费额度或用量上限已达到", 429) from None
-            raise ApiFailure("JOB_FAILED", label + "暂时不可用，请重试", 502, True) from None
+                fail("RATE_LIMITED", label + "免费额度或用量上限已达到", 429)
+            fail("JOB_FAILED", label + "暂时不可用，请重试", 502, True)
         except (TimeoutError, socket.timeout):
             raise ApiFailure("ALGORITHM_TIMEOUT", label + "请求超时，请重试", 504, True) from None
         except (URLError, OSError):
@@ -270,6 +300,8 @@ class GLMGraphProvider:
             self.last_error = None
         except ApiFailure as error:
             self.last_error = dict(code=error.code, message=error.message, status=error.status, retryable=error.retryable)
+            if getattr(error, "provider_code", None):
+                self.last_error["provider_code"] = error.provider_code
             raise
         try:
             value = json.loads(content)

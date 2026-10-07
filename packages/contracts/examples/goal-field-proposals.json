@@ -1,0 +1,107 @@
+{
+  "clarification": {
+    "questions": [
+      "\u8fd9\u4e2a\u76ee\u6807\u5c5e\u4e8e\u4ec0\u4e48\u9886\u57df\u6216\u573a\u666f\uff1f",
+      "\u4f60\u5e0c\u671b\u7528\u8fd9\u4e2a\u76ee\u6807\u5b8c\u6210\u4ec0\u4e48\uff1f",
+      "\u8fd9\u6b21\u5e0c\u671b\u8986\u76d6\u54ea\u4e9b\u5185\u5bb9\uff1f"
+    ],
+    "suggested_spec": null,
+    "ready_to_confirm": false,
+    "warnings": [
+      "\u76ee\u6807\u4fe1\u606f\u5c1a\u4e0d\u5b8c\u6574\uff1b\u672a\u751f\u6210 GoalInput\uff0c\u4e5f\u672a\u8865\u5199\u672a\u77e5\u5185\u5bb9\u3002"
+    ],
+    "field_proposals": [
+      {
+        "field_path": "spec.title",
+        "operation": "set",
+        "status": "explicit",
+        "evidence": [
+          {
+            "turn_index": 1,
+            "quote": "\u76ee\u6807\u6539\u6210\u62a5\u540d\u8868",
+            "start": 3,
+            "end": 10,
+            "offset_unit": "unicode_code_point"
+          }
+        ],
+        "base_conversation_version": 3,
+        "method_version": "goal-field-proposals-rules-v1.0.0",
+        "value": "\u62a5\u540d\u8868"
+      },
+      {
+        "field_path": "spec.current_level",
+        "operation": "clear",
+        "status": "explicit",
+        "evidence": [
+          {
+            "turn_index": 1,
+            "quote": "\u6e05\u7a7a\u57fa\u7840",
+            "start": 11,
+            "end": 15,
+            "offset_unit": "unicode_code_point"
+          }
+        ],
+        "base_conversation_version": 3,
+        "method_version": "goal-field-proposals-rules-v1.0.0"
+      },
+      {
+        "field_path": "spec.boundary.excluded_topics",
+        "operation": "set",
+        "status": "explicit",
+        "evidence": [
+          {
+            "turn_index": 1,
+            "quote": "\u65e0\u6392\u9664\u9879",
+            "start": 16,
+            "end": 20,
+            "offset_unit": "unicode_code_point"
+          }
+        ],
+        "base_conversation_version": 3,
+        "method_version": "goal-field-proposals-rules-v1.0.0",
+        "value": []
+      }
+    ]
+  },
+  "field_state_updates": {
+    "spec.title": {
+      "status": "explicit",
+      "base_conversation_version": 3,
+      "source_turn_index": 1
+    },
+    "spec.domain": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    },
+    "spec.purpose": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    },
+    "spec.current_level": {
+      "status": "cleared",
+      "base_conversation_version": 3,
+      "cleared_through_turn_index": 1
+    },
+    "spec.boundary.included_topics": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    },
+    "spec.boundary.excluded_topics": {
+      "status": "explicit",
+      "base_conversation_version": 3,
+      "source_turn_index": 1
+    },
+    "spec.boundary.target_depth": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    },
+    "spec.boundary.notes": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    },
+    "spec.explanation_preference": {
+      "status": "unknown",
+      "base_conversation_version": 3
+    }
+  }
+}

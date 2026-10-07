@@ -29,6 +29,8 @@ class ContractJSONProvider:
                 return [inline(item) for item in value]
             return value
         self.shapes = {key: inline(definitions[key]) for key in ("SkillNode", "SkillEdge")}
+        self.revision_shapes = {key: inline(definitions[key]) for key in ("PatchOperation", "SourceRef", "NodeMapping")}
+        self.revision_shapes["SourceVersion"] = inline(definitions["PatchCandidate"]["properties"]["source_versions"]["items"])
 
     def generation_schema(self, materials):
         # Large contract maxima expand Ollama's decoding grammar dramatically.
@@ -130,7 +132,63 @@ class ContractJSONProvider:
         return problems
 
     def propose(self, request):
-        return self._observe(lambda: self.provider.propose({**deepcopy(request), "output_shapes": self.shapes}))
+        return self._observe(lambda: self._propose(request))
+
+    def _propose(self, request):
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+
+        context = {
+            **deepcopy(request),
+            "output_shapes": {**self.shapes, **self.revision_shapes},
+            "size_guidance": (
+                "Return a non-empty operations array, not a nodes/edges generation result. "
+                "Every operation must match PatchOperation exactly. Never use update_edge or set_mastery. "
+                "Use existing current_graph node IDs unchanged. Copy SourceRef and source_versions "
+                "exactly from the input; use [] when there are no supplied values. "
+                "warnings must be strings. claim_checks may be []. Return only operations, "
+                "sources, source_versions, node_mappings, reason, warnings, claim_checks, is_test_fixture. "
+                "Do not claim independent review or transfer learning progress."
+            ),
+        }
+        for attempt in range(2):
+            value = self.provider.propose(context)
+            problems = self.revision_shape_problems(value, request)
+            if not problems:
+                self.successful_drafts += 1
+                return value
+            if attempt == 0:
+                context["correction_required"] = problems
+                context["invalid_draft"] = value
+        raise ModelOutputError("Revision draft did not satisfy the shared operations contract after one correction")
+
+    @staticmethod
+    def revision_shape_problems(value, request):
+        """Validate against B's real revision rules without writing or inventing fields."""
+        from skillsmap_algorithms.graph_evolution.api import CandidateUnavailable, propose_revision_with_report
+        from skillsmap_algorithms.graph_generation.provider import redact_secrets
+
+        if not isinstance(value, dict):
+            return ["Return exactly one JSON object describing a revision proposal."]
+        if value.get("is_test_fixture", False) is not False:
+            return ["is_test_fixture must be false for a live model draft."]
+        proposals = value.get("candidates", [value])
+        if not isinstance(proposals, list) or not proposals or len(proposals) > 8:
+            return ["Return one to eight non-empty revision proposals."]
+        for proposal in proposals:
+            if not isinstance(proposal, dict) or proposal.get("is_test_fixture", False) is not False:
+                return ["Every revision proposal must be an object with is_test_fixture false."]
+        context = {**deepcopy(request), "graph": deepcopy(request.get("current_graph"))}
+        try:
+            candidate, _ = propose_revision_with_report(context, provider=lambda _: deepcopy(value))
+        except CandidateUnavailable as error:
+            # The message is returned only to the same model for a bounded
+            # correction; public errors remain fixed and never include drafts.
+            return [str(redact_secrets(str(error)))[:2000]]
+        except (ValueError, TypeError, KeyError):
+            return ["Revision fields must match output_shapes and the current goal/base graph."]
+        if any(candidate["validation"][key] == "failed" for key in ("structural", "semantic")):
+            return [str(redact_secrets(issue))[:500] for issue in candidate["validation"]["issues"][:8]] or ["Revision violates the current graph or goal boundary."]
+        return []
 
     def clarify(self, request):
         return self.provider.clarify(deepcopy(request))

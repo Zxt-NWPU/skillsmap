@@ -25,3 +25,14 @@ B需区分未验证自述、独立作答、看过提示/答案、评分范围、
 以上不修改B现有方法，不自动向B或其他任务发送消息。待B确认的协议放共享contracts后双方同步实现。当前学习记录交互及验收见[流程](../前端设计/学习自述与更正流程.md)和[验收](../测试验收/学习记录闭环验收.md)。
 
 A后续v0.11.4已备好完整建议逐项选择、独立草稿保存与精确确认边界（契约0.2.7）。这不是不完整字段累积；B仍需提供字段状态/用户原句协议。draft_review仅服务端当前草稿规则检查，新对话移除，无算法方法改动。
+
+
+## B 多轮目标字段提案协议（2026-10-07）
+
+共享契约 v0.2.9 增加 `GoalFieldProposalRequest`、`GoalFieldProposalResult`、可选 `Clarification.field_proposals` 和 `GoalConversation.field_state`。B 的 `propose_goal_fields` 输入版本、已有 `draft_spec`、仅含原始用户文本的轮次、当前回答及字段状态；结果包装为 `{clarification, field_state_updates}`，其中前者保持旧 Clarification 四字段及其 `suggested_spec` 含义，并可附字段提案，后者由 A 合并到会话级字段状态。A 后端尚未接入该入口或持久化字段状态。
+
+提案路径对应 `GoalDraft` 叶字段。操作为 `set/clear/add/remove`；add/remove 只用于数组，clear 不带 `value`。状态 `explicit` 要有原句证据，`suggested` 不带证据，不能写入用户事实。会话 `field_state` 包含 `unknown/needs_clarification/suggested/explicit/cleared`；cleared 连同 `cleared_through_turn_index` 阻止旧轮回填。采纳或编辑后的字段才更新 `draft_spec`。
+
+证据轮次 `turn_index` 从零开始，旧轮索引对应 `turns`，当前未保存回答索引为 `len(turns)`；位置为原文 Unicode 码点的零基半开区间 `[start,end)`，emoji 按一个码点计数。前端若以 JavaScript UTF-16 单元定位，需先换算。A 必须在保存前校验 `base_conversation_version`，拒绝过期结果。
+
+规则与模拟 provider 离线测试覆盖逐轮字段、后轮更正、清空 tombstone、排除项、能力自述、同轮冲突、重复引用、中文/emoji 偏移、旧版本和 provider 失败。该测试不代表 A 的业务存储、逐项采纳或正式目标确认已完成；正式目标仍只由 A 在用户采纳、保存并确认后创建。

@@ -224,7 +224,33 @@ class GraphGenerationTests(unittest.TestCase):
         )
         self.assertEqual(candidate["content_status"], "source_missing")
         self.assertEqual(candidate["validation"]["semantic"], "pending")
-        self.assertTrue(any("模拟审核" in issue for issue in candidate["validation"]["issues"]))
+        self.assertTrue(any("生成后调用 review_candidate" in issue for issue in candidate["validation"]["issues"]))
+
+    def test_nonempty_reviewed_by_is_not_independent_proof_before_candidate_exists(self):
+        class LiveLikeProvider(FixtureProvider):
+            is_test_fixture = False
+
+            def generate(self, value):
+                raw = super().generate(value)
+                raw["is_test_fixture"] = False
+                return raw
+
+        raw = LiveLikeProvider().generate({"goal": request()["goal"]})
+        reviewed = [
+            {"claim_id": "node:" + item["node_id"], "status": "supported",
+             "source_ids": ["fixture-source"], "basis": "text only", "reviewed_by": "some-name"}
+            for item in raw["nodes"]
+        ] + [
+            {"claim_id": "edge:" + item["edge_id"], "status": "supported",
+             "source_ids": ["fixture-source"], "basis": "text only", "reviewed_by": "some-name"}
+            for item in raw["edges"]
+        ]
+        candidate = generate_candidate(
+            request(), provider=LiveLikeProvider(), materials=materials(), reviewed_claims=reviewed,
+        )
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["content_status"], "source_missing")
+        self.assertTrue(any("未绑定实际候选" in issue for issue in candidate["validation"]["issues"]))
 
     def test_provider_sees_explicit_goal_boundary_graph_and_materials_only(self):
         class CapturingProvider(FixtureProvider):

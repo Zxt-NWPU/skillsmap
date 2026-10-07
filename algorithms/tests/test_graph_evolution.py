@@ -763,7 +763,7 @@ class GraphEvolutionTests(unittest.TestCase):
         candidate = propose_revision(ctx, provider=LiveLikeProvider())
         self.assertEqual(candidate["validation"]["semantic"], "pending")
         self.assertEqual(candidate["content_status"], "source_missing")
-        self.assertTrue(any("模拟审核" in issue for issue in candidate["validation"]["issues"]))
+        self.assertTrue(any("生成后调用 review_candidate" in issue for issue in candidate["validation"]["issues"]))
 
 
 if __name__ == "__main__":

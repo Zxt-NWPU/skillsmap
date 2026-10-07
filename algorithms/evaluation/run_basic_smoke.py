@@ -1,8 +1,9 @@
 """Exercise the member B algorithm flow with explicitly simulated business inputs.
 
 No model/network call, database write or real learner observation is performed.
-The reviewed-input branch simulates caller-owned authorization; it never promotes
-a provider marked as a mock. This is an integration check, not an effect study.
+Legacy review hints never authorize a generated candidate. Candidate-bound
+review is exercised with a simulated reviewer and remains pending. This is an
+integration check, not an effect study.
 """
 
 from copy import deepcopy
@@ -17,7 +18,7 @@ sys.path.insert(0, str(REPO / "algorithms" / "src"))
 from packages.contracts.api.validation import validate, validate_graph  # noqa: E402
 from skillsmap_algorithms.assessment.api import get_public_checks, grade_answer  # noqa: E402
 from skillsmap_algorithms.goal_understanding.api import clarify_goal  # noqa: E402
-from skillsmap_algorithms.graph_evolution.api import propose_revision, validate_revision  # noqa: E402
+from skillsmap_algorithms.graph_evolution.api import propose_revision, validate_revision, review_candidate, validate_review_binding  # noqa: E402
 from skillsmap_algorithms.graph_generation.api import generate_candidate  # noqa: E402
 from skillsmap_algorithms.learner_modeling.api import build_learner_state  # noqa: E402
 from skillsmap_algorithms.planning.api import plan_next_actions  # noqa: E402
@@ -80,7 +81,20 @@ def run_basic_smoke():
     record("unreviewed_candidate_stays_pending", unreviewed["validation"]["semantic"] == "pending")
     initial = generate_candidate(request, provider=provider, materials=materials, reviewed_claims=reviews)
     validate(initial, "PatchCandidate")
-    record("caller_reviewed_initial_candidate_passes", initial["validation"]["structural"] == initial["validation"]["semantic"] == "passed")
+    record("pre_generation_review_cannot_authorize_initial", initial["validation"]["structural"] == "passed" and initial["validation"]["semantic"] == "pending")
+    review_identity = {"reviewer_id": "smoke-simulated-review", "kind": "simulated", "method_version": "smoke-review-v1", "identity_source": "server", "independent_from_generator": False, "independence_basis": "Synthetic integration check only."}
+    signing_key = b"synthetic-smoke-key-not-a-real-secret-32"
+
+    def simulated_review(review_request):
+        return {"decisions": [{"claim_id": claim["claim_id"], "decision": "insufficient", "reason": "Synthetic materials do not establish independent support.", "citations": []} for claim in review_request["claims"]]}
+
+    initial_snapshot = deepcopy(initial)
+    initial_review = review_candidate(initial, goal=goal, base_graph=None, materials=materials, reviewer=simulated_review, trusted_reviewer=review_identity, attestation_key=signing_key)
+    initial_binding = validate_review_binding(initial_review, initial, goal=goal, base_graph=None, materials=materials, trusted_reviewer=review_identity, attestation_key=signing_key)
+    record("post_generation_review_binds_same_initial_candidate", initial == initial_snapshot and initial_binding["status"] == "pending" and not initial_binding["authorized_for_publication"])
+    tampered = deepcopy(initial)
+    tampered["operations"][0]["value"]["description"] += " changed"
+    record("changed_candidate_invalidates_review", validate_review_binding(initial_review, tampered, goal=goal, base_graph=None, materials=materials, trusted_reviewer=review_identity, attestation_key=signing_key)["status"] == "failed")
     # Materialize only this initial add-only preview, in memory. No business
     # acceptance, persistence, version transaction or private API is simulated.
     graph = {"goal_id": goal["goal_id"], "goal_version": 1, "graph_version": 1, "nodes": [deepcopy(op["value"]) for op in initial["operations"] if op["op"] == "add_node"], "edges": [deepcopy(op["value"]) for op in initial["operations"] if op["op"] == "add_edge"], "sources": deepcopy(initial["sources"]), "content_status": initial["content_status"], "warnings": initial["warnings"]}
@@ -109,7 +123,8 @@ def run_basic_smoke():
     wiki = compile_wiki({"events": [event], "candidates": [summary], "authorization_context": {"can_write_private_wiki": True, "private_wiki_owner_id": "smoke-user", "authorized_event_owner_id": "smoke-user"}})
     record("wiki_preserves_real_event_id_from_flow", len(wiki["changes"]) == 1 and wiki["changes"][0]["item"]["evidence_refs"]["learning_event_ids"] == [event["event_id"]] and not wiki["write_performed"])
 
-    # A caller-reviewed local title refinement must not alter any learner event.
+    # A local title refinement remains pending until candidate-bound review;
+    # neither review path changes learner events.
     updated = deepcopy(nodes[1])
     updated["title"] = "CSS 布局间距"
     snapshot = deepcopy((graph, state_context["authorized_events"]))
@@ -117,7 +132,9 @@ def run_basic_smoke():
     revision = propose_revision(revision_context)
     validate(revision, "PatchCandidate")
     validation = validate_revision(graph, revision, goal)
-    record("reviewed_local_revision_can_pass", validation["structural"] == validation["semantic"] == "passed")
+    record("pre_generation_review_cannot_authorize_revision", validation["structural"] == "passed" and validation["semantic"] == "pending")
+    revision_review = review_candidate(revision, goal=goal, base_graph=graph, materials=materials, reviewer=simulated_review, trusted_reviewer=review_identity, attestation_key=signing_key)
+    record("post_generation_revision_review_stays_pending", validate_review_binding(revision_review, revision, goal=goal, base_graph=graph, materials=materials, trusted_reviewer=review_identity, attestation_key=signing_key)["status"] == "pending")
     record("revision_keeps_graph_and_learning_events_unchanged", snapshot == (graph, state_context["authorized_events"]))
     conflict = deepcopy(revision)
     conflict["base_graph_version"] = 99

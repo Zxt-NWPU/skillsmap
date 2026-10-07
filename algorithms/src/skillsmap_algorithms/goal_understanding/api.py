@@ -640,6 +640,27 @@ def _valid_goal_input(spec: Mapping[str, Any]) -> bool:
     return True
 
 
+def propose_goal_fields(
+    request: Mapping[str, Any],
+    *,
+    provider: Any | None = None,
+    provider_timeout_seconds: float = 8.0,
+) -> dict[str, Any]:
+    """Return version-bound field proposals for a multi-turn goal draft.
+
+    This is a separate protocol from :func:`clarify_goal`: the legacy
+    ``Clarification`` shape and ``suggested_spec`` semantics remain unchanged.
+    The implementation lives separately to keep this adapter small.
+    """
+    from .field_proposals import propose_goal_fields as _propose_goal_fields
+
+    return _propose_goal_fields(
+        request,
+        provider=provider,
+        provider_timeout_seconds=provider_timeout_seconds,
+    )
+
+
 @lru_cache(maxsize=1)
 def _shared_contracts():
     path = Path(__file__).resolve().parents[4] / "packages" / "contracts" / "api" / "validation.py"

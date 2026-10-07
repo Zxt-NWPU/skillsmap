@@ -68,6 +68,105 @@ def all_context() -> dict:
 
 
 class PlanningApiTests(unittest.TestCase):
+    def test_three_level_prerequisite_chain_offers_only_actionable_frontier(self) -> None:
+        html = node("html", "HTML basics", "HTML structure", "foundation")
+        javascript = node("javascript", "JavaScript", "JavaScript", "foundation")
+        app = node("web-app", "Web application", "web application", "goal")
+        context = {
+            "goal": goal(),
+            "target_node_ids": ["web-app"],
+            "graph": {"nodes": [html, javascript, app], "edges": [
+                {"source_id": "html", "target_id": "javascript", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+                {"source_id": "javascript", "target_id": "web-app", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+            ]},
+            "capability_state": {"verified_node_ids": []},
+            "budgets": {},
+            "action_catalog": {"html": {"estimated_minutes": 20}, "javascript": {"estimated_minutes": 30}},
+        }
+
+        result = plan_next_actions(context)
+
+        learns = [item["target_node_id"] for item in result["actions"] if item["kind"] == "learn"]
+        self.assertEqual(["html"], learns)
+        self.assertFalse(any(item.get("target_node_id") == "javascript" for item in result["actions"]))
+
+    def test_any_prerequisite_group_selects_one_route_and_optional_is_not_required(self) -> None:
+        root_a = node("root-a", "Route A foundation", "route-a", "foundation")
+        route_a = node("route-a", "Route A", "route-a", "foundation")
+        route_b = node("route-b", "Route B", "route-b", "foundation")
+        optional = node("optional", "Optional topic", "optional", "foundation")
+        target = node("target", "Target", "target", "goal")
+        context = {
+            "goal": goal(), "target_node_ids": ["target"],
+            "graph": {"nodes": [root_a, route_a, route_b, optional, target], "edges": [
+                {"source_id": "route-a", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "route-choice", "rule": "any"}},
+                {"source_id": "route-b", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "route-choice", "rule": "any"}},
+                {"source_id": "root-a", "target_id": "route-a", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+                {"source_id": "optional", "target_id": "target", "relation": "prerequisite", "requirement": "optional", "prerequisite_group": None},
+            ]},
+            "capability_state": {"verified_node_ids": []}, "budgets": {},
+        }
+
+        result = plan_next_actions(context)
+
+        learn_targets = {item["target_node_id"] for item in result["actions"] if item["kind"] == "learn"}
+        self.assertIn(learn_targets, ({"root-a"}, {"route-b"}))
+        self.assertNotIn("optional", learn_targets)
+        self.assertNotIn("route-a", learn_targets)
+
+    def test_recursive_prerequisite_cycle_blocks_instead_of_skipping(self) -> None:
+        html = node("html", "HTML", "HTML", "foundation")
+        javascript = node("javascript", "JavaScript", "JavaScript", "foundation")
+        app = node("app", "Web application", "application", "goal")
+        context = {
+            "goal": goal(), "target_node_ids": ["app"],
+            "graph": {"nodes": [html, javascript, app], "edges": [
+                {"source_id": "javascript", "target_id": "app", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+                {"source_id": "html", "target_id": "javascript", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+                {"source_id": "javascript", "target_id": "html", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+            ]},
+            "capability_state": {"verified_node_ids": []}, "budgets": {},
+        }
+
+        result = plan_next_actions(context)
+
+        self.assertFalse(any(item["kind"] == "learn" for item in result["actions"]))
+        self.assertTrue(any("prerequisite_cycle" in item.get("reason_codes", []) for item in result["blocked_candidates"]))
+
+    def test_recursive_frontier_respects_excluded_scope_missing_nodes_and_budget(self) -> None:
+        html = node("html", "HTML foundation", "HTML", "foundation")
+        javascript = node("javascript", "JavaScript", "JavaScript", "foundation")
+        app = node("app", "Web app", "app", "goal")
+        graph = {"nodes": [html, javascript, app], "edges": [
+            {"source_id": "javascript", "target_id": "app", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+            {"source_id": "html", "target_id": "javascript", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+        ]}
+        base = {"goal": goal(), "target_node_ids": ["app"], "graph": graph,
+                "capability_state": {"verified_node_ids": []}, "budgets": {},
+                "action_catalog": {"html": {"estimated_minutes": 25}}}
+
+        excluded = copy.deepcopy(base)
+        excluded["goal"]["spec"]["boundary"]["excluded_topics"] = ["HTML foundation"]
+        excluded["diagnostic_candidates"] = [{"candidate_id": "check-html", "node_id": "html", "coverage": ["HTML"], "expected_burden": {"minutes": 2}}]
+        excluded_result = plan_next_actions(excluded)
+        self.assertFalse(any(item["kind"] == "learn" for item in excluded_result["actions"]))
+        self.assertTrue(any("goal_boundary_conflict" in item.get("reason_codes", []) for item in excluded_result["blocked_candidates"]))
+        self.assertTrue(any(item.get("reason_code") == "goal_boundary_conflict" and item.get("candidate_id") == "check-html" for item in excluded_result["blocked_candidates"]))
+        target_block = next(item for item in excluded_result["blocked_candidates"] if item.get("target_node_id") == "app")
+        self.assertIn("html", {item["node_id"] for item in target_block["missing_prerequisites"]})
+
+        missing = copy.deepcopy(base)
+        missing["graph"]["edges"][1]["source_id"] = "missing-node"
+        missing_result = plan_next_actions(missing)
+        self.assertFalse(any(item["kind"] == "learn" for item in missing_result["actions"]))
+        self.assertTrue(any("prerequisite_source_missing" in item.get("reason_codes", []) for item in missing_result["blocked_candidates"]))
+
+        over_budget = copy.deepcopy(base)
+        over_budget["budgets"] = {"learning_minutes_remaining": 10}
+        budget_result = plan_next_actions(over_budget)
+        self.assertFalse(any(item.get("target_node_id") in {"html", "javascript"} for item in budget_result["actions"]))
+        self.assertTrue(any(item.get("target_node_id") == "html" and item.get("reason_code") == "exceeds_user_learning_budget" for item in budget_result["blocked_candidates"]))
+
     def test_all_group_blocks_advance_and_consumes_assessment_diagnostic(self) -> None:
         context = all_context()
         candidate = {

@@ -335,6 +335,52 @@ class MemoryLedgerTests(unittest.TestCase):
         enabled = build_learner_state(base_context([item], soft_bkt={"enabled": True}))
         self.assertTrue(math.isclose(enabled["capabilities"][0]["soft_bkt"]["probability"], 0.2))
 
+    def test_soft_bkt_updates_once_on_trusted_independent_failure(self):
+        failed = event("independent-failure", kind="assessment", assessment={
+            "result": "failed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["bind-click-event"],
+        })
+        result = build_learner_state(base_context(
+            [failed, deepcopy(failed)], [target()], trusted_event_ids=["independent-failure"], soft_bkt={"enabled": True},
+        ))
+        probability = result["capabilities"][0]["soft_bkt"]["probability"]
+        self.assertTrue(math.isclose(probability, 0.12727272727272726, rel_tol=1e-9))
+        self.assertEqual(result["current_graph_targets"][0]["evidence_status"], "observed_difficulty")
+
+    def test_soft_bkt_excludes_untrusted_mock_inconclusive_and_superseded_failure(self):
+        untrusted = event("untrusted-failure", kind="assessment", assessment={
+            "result": "failed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["untrusted-scope"],
+        }, coverage=["untrusted-scope"])
+        mock = event("mock-failure", kind="assessment", assessment={
+            "result": "failed", "grading_mode": "mock", "independence": "independent",
+            "coverage": ["mock-scope"],
+        }, coverage=["mock-scope"])
+        inconclusive = event("inconclusive", kind="assessment", assessment={
+            "result": "inconclusive", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["inconclusive-scope"],
+        }, coverage=["inconclusive-scope"])
+        superseded = event("superseded-failure", kind="assessment", assessment={
+            "result": "failed", "grading_mode": "deterministic", "independence": "independent",
+            "coverage": ["corrected-scope"],
+        }, coverage=["corrected-scope"])
+        correction = event("correction", kind="assessment", coverage=["corrected-scope"], assessment={
+            "result": "passed", "grading_mode": "deterministic", "independence": "unknown",
+            "coverage": ["corrected-scope"],
+        }, supersedes_event_id="superseded-failure")
+        result = build_learner_state(base_context(
+            [untrusted, mock, inconclusive, superseded, correction],
+            [target("untrusted", coverage=["untrusted-scope"]), target("mock", coverage=["mock-scope"]),
+             target("inconclusive", coverage=["inconclusive-scope"]), target("corrected", coverage=["corrected-scope"])],
+            trusted_event_ids=["mock-failure", "inconclusive", "superseded-failure", "correction"],
+            soft_bkt={"enabled": True},
+        ))
+        probabilities = {tuple(item["scope"]["coverage"]): item["soft_bkt"]["probability"] for item in result["capabilities"]}
+        self.assertTrue(math.isclose(probabilities[("untrusted-scope",)], 0.2))
+        self.assertTrue(math.isclose(probabilities[("mock-scope",)], 0.2))
+        self.assertTrue(math.isclose(probabilities[("inconclusive-scope",)], 0.2))
+        self.assertTrue(math.isclose(probabilities[("corrected-scope",)], 0.2))
+
     def test_zero_reliability_is_noninformative(self):
         config = load_default_config()
         unchanged = update_probability(0.4, correct=True, reliability=0.0, config=config)
