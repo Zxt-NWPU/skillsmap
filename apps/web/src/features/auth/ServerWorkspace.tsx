@@ -98,6 +98,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
       () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
   const [jobHistory, setJobHistory] = useState<Job[]>([]);
+  const jobEpoch = useRef(0);
   const rendering = useMapPerformance(
     graph?.nodes.length ?? 0,
     graph?.edges.length ?? 0,
@@ -245,10 +246,11 @@ function Workspace({ onClose }: { onClose: () => void }) {
     if (!job || !["queued", "running"].includes(job.status)) return;
     let cancel = false;
     const timer = setTimeout(() => {
+      const epoch = jobEpoch.current;
       void api
         .read<Job>("/jobs/" + job.job_id)
         .then(async (result) => {
-          if (cancel || !alive.current) return;
+          if (cancel || !alive.current || epoch !== jobEpoch.current) return;
           setJob(result);
           if (["succeeded", "degraded"].includes(result.status)) {
             setNotice(
@@ -756,14 +758,24 @@ function Workspace({ onClose }: { onClose: () => void }) {
                 )}
               </div>
             )}
-            {jobRunning && (
-              <div className="server-job" role="status">
-                正在生成候选…
-              </div>
-            )}
             <JobOutcome
               job={job ?? undefined}
-              busy={busy || jobRunning}
+              busy={busy}
+              onCancel={
+                jobRunning
+                  ? () =>
+                      void run(async () => {
+                        jobEpoch.current++;
+                        const result = await api.write<Job>(
+                          `/jobs/${job!.job_id}/cancel`,
+                          {},
+                        );
+                        setJob(result);
+                        await loadGoal(result.goal_id);
+                        setNotice("任务已停止，地图与学习记录保留");
+                      })
+                  : undefined
+              }
               onRetry={
                 !goal?.graph_version
                   ? () => void run(() => queue("initial"))

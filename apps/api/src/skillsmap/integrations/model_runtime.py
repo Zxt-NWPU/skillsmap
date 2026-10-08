@@ -14,11 +14,12 @@ from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 class ContractJSONProvider:
     """Supply actual output shapes, rather than expecting the model to know our contracts."""
 
-    def __init__(self, provider):
+    def __init__(self, provider, *, cancelled=None):
         self.provider = provider
         self.method_version = provider.method_version
         self.successful_drafts = 0
         self.last_failure = None
+        self.cancelled = cancelled
         definitions = json.loads((ROOT / "packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
         def inline(value):
             if isinstance(value, dict):
@@ -79,6 +80,9 @@ class ContractJSONProvider:
                    "size_guidance": "At most 3 nodes and 3 edges. Include a goal node. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
                    "output_example_structure": {"nodes": [{"node_id": "example-goal", "title": "replace with the actual goal", "description": "replace with description", "kind": "goal", "scope": {"capability_id": None, "coverage": ["replace with included topic"], "depth": "basic", "context": "replace with context"}, "evidence_refs": []}], "edges": [], "sources": [], "reason": "replace with reason", "warnings": [], "claim_checks": [], "is_test_fixture": False}}
         for attempt in range(2):
+            if self.cancelled and self.cancelled.is_set():
+                from skillsmap.integrations.ai_provider import AIRequestCancelled
+                raise AIRequestCancelled()
             value = self.provider.generate(context)
             problems = self.shape_problems(value, request)
             if not problems:
@@ -151,6 +155,9 @@ class ContractJSONProvider:
             ),
         }
         for attempt in range(2):
+            if self.cancelled and self.cancelled.is_set():
+                from skillsmap.integrations.ai_provider import AIRequestCancelled
+                raise AIRequestCancelled()
             value = self.provider.propose(context)
             problems = self.revision_shape_problems(value, request)
             if not problems:
@@ -198,7 +205,7 @@ class ContractJSONProvider:
         return self.provider.propose_fields(deepcopy(request))
 
 
-def create_model_adapter():
+def create_model_adapter(*, cancelled=None):
     # Creates a new call budget for each operation, not a process-wide mutable singleton.
     MemberBAlgorithmAdapter()  # Register the monorepo algorithm package path.
     from skillsmap_algorithms.graph_generation.provider import ModelProviderError, provider_from_environment
@@ -208,7 +215,7 @@ def create_model_adapter():
         provider = provider_from_environment(env)
         if provider is None:
             raise ValueError("Model is disabled")
-        wrapped = ContractJSONProvider(provider)
+        wrapped = ContractJSONProvider(provider, cancelled=cancelled)
         path = env.get("SKILLSMAP_SOURCE_MATERIALS_FILE")
         materials = []
         if path:

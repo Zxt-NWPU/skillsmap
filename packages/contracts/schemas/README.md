@@ -15,3 +15,5 @@ v0.2.9 adds optional field_proposals to Clarification, GoalConversation.field_st
 GoalFieldProposalResult separates the per-turn Clarification from field_state_updates so the business adapter can persist each in its intended location.
 
 v0.2.13 defines GraphCandidateReviewReport and GraphCandidateReviewResult. Keep the exact PatchCandidate paired with its report; current-version/source/identity binding must be checked again before any business transaction. The report has no publication-authorizing field.
+
+v0.2.10扩展JobCancelRequest、CandidateReviewSummary、GraphPatch.review_summary及ApiError可选诊断；不提供浏览器提交可信复核接口。

@@ -204,6 +204,15 @@ try {
   candidate = {
     ...candidate,
     validation: { structural: "passed", semantic: "passed", issues: [] },
+    review_summary: {
+      patch_id: candidate.patch_id,
+      status: "passed",
+      binding_valid: true,
+      checked_at: "2026-10-07T00:00:00Z",
+      reviewer_kind: "human",
+      reviewer_configured: true,
+      checks: { passed: 1, failed: 0, pending: 0 },
+    },
   };
   await page.reload();
   await open();

@@ -150,3 +150,11 @@ class RulePractice(Base):
     status: Mapped[str] = mapped_column(String(32), default="offered")
     data: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class CandidateReviewRecord(Base):
+    __tablename__ = "candidate_reviews"
+    patch_id: Mapped[str] = mapped_column(String(160), ForeignKey("patches.id"), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    checked_at: Mapped[str] = mapped_column(String(64))

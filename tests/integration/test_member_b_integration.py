@@ -119,7 +119,7 @@ class MemberBIntegrationTests(PostgresFixture):
         patch = self.client.get("/api/v1/patches/" + job["result_patch_id"]).json()
         self.assertEqual(patch["content_status"], "source_missing")
 
-    def test_reviewed_synthetic_candidate_and_missing_expansion_preserve_learning(self):
+    def test_pre_generation_review_labels_cannot_authorize_publication(self):
         goal = self.goal()
         queued = self.queue_initial(goal)
         adapter = MemberBAlgorithmAdapter(generation_provider=SyntheticProvider(),
@@ -127,25 +127,13 @@ class MemberBIntegrationTests(PostgresFixture):
         run_once(self.app.state.db, adapter, self.app.state.settings)
         job = self.client.get("/api/v1/jobs/" + queued["job_id"]).json()
         proposal = self.client.get("/api/v1/patches/" + job["result_patch_id"]).json()
-        self.assertEqual(proposal["validation"]["semantic"], "passed")
+        self.assertEqual(proposal["validation"]["semantic"], "pending")
         saved = self.accept(goal, proposal)
-        self.assertEqual(saved.status_code, 200, saved.text)
-        graph = saved.json()
-        node = graph["nodes"][0]
-        response = self.write("/learner-events", dict(goal_id=goal["goal_id"], node_id=node["node_id"],
-                              scope=node["scope"], note="合成学习记录", occurred_at="2026-10-04T01:00:00Z",
-                              supersedes_event_id=None))
-        self.assertEqual(response.status_code, 201, response.text)
-        body = dict(base_goal_version=goal["goal_version"], base_graph_version=1,
-                    kind="expand", node_id=node["node_id"], instruction="细分目标",
-                    source_goal_id=None, target_graph_version=None)
-        queued = self.write("/goals/" + goal["goal_id"] + "/patch-proposals", body).json()
-        run_once(self.app.state.db, settings=self.app.state.settings)
-        failed = self.client.get("/api/v1/jobs/" + queued["job_id"]).json()
-        self.assertEqual(failed["error"]["code"], "SOURCE_INSUFFICIENT")
-        self.assertEqual(self.client.get("/api/v1/goals/" + goal["goal_id"] + "/graph").json(), graph)
+        self.assertEqual(saved.status_code, 409, saved.text)
+        self.assertFalse(proposal["review_summary"]["binding_valid"])
+        self.assertEqual(self.client.get("/api/v1/learner-events").json()["items"], [])
         with self.app.state.db.transaction() as session:
-            self.assertIsNotNone(session.get(LearnerEvent, response.json()["event_id"]))
+            self.assertEqual(session.scalar(select(func.count()).select_from(GraphVersion).where(GraphVersion.goal_id == goal["goal_id"])), 0)
 
     def test_embedded_worker_runs_without_mock_enabled(self):
         from skillsmap.api.application import create_app

@@ -169,7 +169,15 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("map");
   const [detailTab, setDetailTab] = useState<"learn" | "relations">("learn");
   const [modal, setModal] = useState<
-    "new" | "edit" | "check" | "rule-check" | "manual" | "export" | "merge" | "settings" | null
+    | "new"
+    | "edit"
+    | "check"
+    | "rule-check"
+    | "manual"
+    | "export"
+    | "merge"
+    | "settings"
+    | null
   >(null);
   const [includeExportEvents, setIncludeExportEvents] = useState(true);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -195,7 +203,7 @@ export default function App() {
     if (tab !== "map") setRightOpen(false);
   }, [tab]);
   const [navExpanded, setNavExpanded] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 760);
   const [style, setStyle] = useState("用直觉和类比");
   const assistant = useAIChat({
     open: chatOpen,
@@ -253,7 +261,7 @@ export default function App() {
     setSelectedId(goal.skills[4]?.id ?? goal.skills[0]?.id);
     setArrivals({});
     setProposal(null);
-    setChatOpen(false);
+    setChatOpen(window.innerWidth > 760);
     setShowDetails(false);
     setQuery("");
     if (previousGoalId.current !== goal.id) {
@@ -276,7 +284,7 @@ export default function App() {
     setViewDirty(false);
     setLayout(view?.layout ?? "map");
     setSelectedId(view?.focused_node_id ?? goal.skills[0]?.id);
-    setChatOpen(false);
+    setChatOpen(window.innerWidth > 760);
     setRightOpen(false);
     // Restoration is explicit; ordinary event/patch refreshes preserve the user's viewport.
   }, [cloud, goal.id, account.restore]);
@@ -1058,7 +1066,7 @@ export default function App() {
           onSettings={() => setModal("settings")}
           onExport={() => setModal("export")}
           onChat={() => {
-            setChatOpen((v) => !v);
+            setChatOpen(true);
             setRightOpen(true);
           }}
           onNext={() => {
@@ -1269,7 +1277,7 @@ export default function App() {
             <button
               className="primary"
               onClick={() => {
-                setChatOpen((v) => !v);
+                setChatOpen(true);
                 setRightOpen(true);
               }}
             >
@@ -1404,7 +1412,16 @@ export default function App() {
                 )}
                 {(goal.skills.length > 0 || tab !== "map") && (
                   <div className="account-task-outcome">
-                    <JobOutcome job={account.latestJob} busy={busy} />
+                    <JobOutcome
+                      job={account.currentJob ?? account.latestJob}
+                      busy={account.busy}
+                      onCancel={
+                        account.currentJob
+                          ? () =>
+                              void account.cancelJob(account.currentJob!.job_id)
+                          : undefined
+                      }
+                    />
                   </div>
                 )}
                 {!goal.skills.length && tab === "map" && (
@@ -1424,7 +1441,16 @@ export default function App() {
                         ? "候选经你审阅接受后才会加入地图。"
                         : "地图、学习记录和视图会保存到你的账号。"}
                     </p>
-                    <JobOutcome job={account.latestJob} busy={busy} />
+                    <JobOutcome
+                      job={account.currentJob ?? account.latestJob}
+                      busy={account.busy}
+                      onCancel={
+                        account.currentJob
+                          ? () =>
+                              void account.cancelJob(account.currentJob!.job_id)
+                          : undefined
+                      }
+                    />
                     <button
                       className="primary"
                       disabled={busy}
@@ -2085,6 +2111,11 @@ export default function App() {
           busy={busy || assistant.busy}
           mode={assistant.mode}
           error={assistant.error}
+          diagnostic={assistant.diagnostic}
+          elapsed={assistant.elapsed}
+          cooldown={assistant.cooldown}
+          statusFailed={assistant.statusFailed}
+          onRefreshStatus={assistant.refreshStatus}
           image={assistant.image}
           onAttach={assistant.attach}
           onClearImage={assistant.clearImage}
@@ -2097,6 +2128,16 @@ export default function App() {
           }}
           canCancel={assistant.canCancel}
           onCancel={assistant.cancel}
+          onNewGoal={() => {
+            if (cloud && !account.session?.user) {
+              setAccountOpen(true);
+              void account.open();
+              return;
+            }
+            setNewStep(0);
+            setInput({ title: "", purpose: "", level: "", boundary: "", domain: "自定义领域" });
+            setModal("new");
+          }}
           onClose={() => {
             assistant.cancel();
             setChatOpen(false);
@@ -2388,9 +2429,20 @@ export default function App() {
       {modal === "rule-check" && cloud && (
         <RulePracticeDialog
           title={selected.title}
-          goalId={account.tree?.graph?.nodes.some(n => n.node_id === selected.id) ? account.tree.goal.goal_id : null}
-          nodeId={account.tree?.graph?.nodes.some(n => n.node_id === selected.id) ? selected.id : null}
-          scope={account.tree?.graph?.nodes.find(n => n.node_id === selected.id)?.scope ?? null}
+          goalId={
+            account.tree?.graph?.nodes.some((n) => n.node_id === selected.id)
+              ? account.tree.goal.goal_id
+              : null
+          }
+          nodeId={
+            account.tree?.graph?.nodes.some((n) => n.node_id === selected.id)
+              ? selected.id
+              : null
+          }
+          scope={
+            account.tree?.graph?.nodes.find((n) => n.node_id === selected.id)
+              ?.scope ?? null
+          }
           onClose={() => setModal(null)}
         />
       )}

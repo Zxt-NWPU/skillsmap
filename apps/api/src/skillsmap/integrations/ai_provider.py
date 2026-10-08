@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 from skillsmap.core.config import ROOT
 from skillsmap.core.errors import ApiFailure
+from skillsmap.integrations.process_permit import process_permit
 
 TEXT_MODEL = "glm-4.5-air"
 VISION_MODEL = "glm-4.6v"
@@ -48,7 +49,8 @@ class CallBudget:
     def take(self, kind):
         self.check()
         if self.remaining[kind] <= 0:
-            raise ApiFailure("RATE_LIMITED", "本轮 AI 调用预算已用完，请缩小范围后重试", 429)
+            raise ApiFailure("RATE_LIMITED", "本轮 AI 调用预算已用完，请缩小范围后重试", 429,
+                             stage="admission", reason="budget")
         self.remaining[kind] -= 1
 
 
@@ -113,11 +115,16 @@ class AIRuntime:
         budget = CallBudget(model_calls, search_calls, cancelled)
         budget.check()
         if not _MODEL_SLOT.acquire(blocking=False):
-            raise ApiFailure("RATE_LIMITED", "AI 正在处理其他请求，请稍后重试", 429, True)
+            raise ApiFailure("RATE_LIMITED", "AI 正在处理其他请求，请稍后重试", 429, True,
+                             stage="admission", reason="busy")
         _OPERATION.budget = budget
         try:
-            budget.check()
-            yield budget
+            lock_path = self.settings.ai_lock_path or (
+                str(self.settings.ai_budget_path) + ".model.lock" if self.settings.ai_budget_path
+                else ROOT / "runtime/cache/ai-model.lock")
+            with process_permit(lock_path):
+                budget.check()
+                yield budget
         finally:
             del _OPERATION.budget
             _MODEL_SLOT.release()
@@ -133,9 +140,10 @@ class AIRuntime:
 
     def _require(self, key, label):
         if not self.settings.ai_enabled or not key:
-            raise ApiFailure("JOB_FAILED", label + "尚未配置，请填写本地后端密钥并重启服务", 503)
+            raise ApiFailure("JOB_FAILED", label + "尚未配置，请填写本地后端密钥并重启服务", 503,
+                             stage="admission", reason="not_configured")
 
-    def _post(self, endpoint, key, payload, *, label, timeout=None):
+    def _post(self, endpoint, key, payload, *, label, timeout=None, stage="text"):
         request = Request(endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                           headers={"Content-Type": "application/json", "Authorization": "Bearer " + key}, method="POST")
         try:
@@ -143,7 +151,8 @@ class AIRuntime:
                 raw = response.read(2_000_001)
                 status = getattr(response, "status", 200)
             if status != 200 or len(raw) > 2_000_000:
-                raise ApiFailure("JOB_FAILED", label + "返回无效响应，请重试", 502, True)
+                raise ApiFailure("JOB_FAILED", label + "返回无效响应，请重试", 502, True,
+                                 stage=stage, reason="invalid_output")
             result = json.loads(raw.decode("utf-8"))
             if not isinstance(result, dict):
                 raise ValueError()
@@ -162,9 +171,16 @@ class AIRuntime:
                     payload.get("model"), error.code, provider_code or "unknown",
                 )
             def fail(code, message, status, retryable=False):
-                failure = ApiFailure(code, message, status, retryable)
-                # Internal diagnostics only. ErrorResponse remains unchanged;
-                # credentials and the upstream body are never exposed.
+                reason = ("busy" if provider_code == "1305" else
+                          "model_permission" if provider_code == "1220" else
+                          "model_name" if provider_code == "1211" else
+                          "quota" if code == "RATE_LIMITED" else
+                          "auth" if error.code in (401, 403) else "network")
+                retry = error.headers.get("Retry-After") if error.headers else None
+                retry = int(retry) if isinstance(retry, str) and retry.isascii() and retry.isdigit() and len(retry) <= 4 else None
+                retry = min(300, max(1, retry)) if retry is not None and retryable and status == 429 else None
+                failure = ApiFailure(code, message, status, retryable, stage=stage, reason=reason, retry_after_seconds=retry)
+                # Fixed public categories only; raw provider bodies stay private.
                 failure.provider_code = provider_code
                 raise failure from None
             if provider_code == "1305":
@@ -185,11 +201,11 @@ class AIRuntime:
                 fail("RATE_LIMITED", label + "免费额度或用量上限已达到", 429)
             fail("JOB_FAILED", label + "暂时不可用，请重试", 502, True)
         except (TimeoutError, socket.timeout):
-            raise ApiFailure("ALGORITHM_TIMEOUT", label + "请求超时，请重试", 504, True) from None
+            raise ApiFailure("ALGORITHM_TIMEOUT", label + "请求超时，请重试", 504, True, stage=stage, reason="timeout") from None
         except (URLError, OSError):
-            raise ApiFailure("JOB_FAILED", label + "无法连接，请检查网络后重试", 503, True) from None
+            raise ApiFailure("JOB_FAILED", label + "无法连接，请检查网络后重试", 503, True, stage=stage, reason="network") from None
         except (ValueError, UnicodeError):
-            raise ApiFailure("JOB_FAILED", label + "返回无效 JSON，请重试", 502, True) from None
+            raise ApiFailure("JOB_FAILED", label + "返回无效 JSON，请重试", 502, True, stage=stage, reason="invalid_output") from None
 
     def chat(self, messages, *, vision=False, json_mode=False, max_tokens=3000, timeout_seconds=None):
         self._require(self.settings.glm_api_key, "智谱 AI")
@@ -201,12 +217,13 @@ class AIRuntime:
                 payload["response_format"] = {"type": "json_object"}
             # No built-in web_search, paid model fallback, automatic retry or hidden tool loop.
             budget.take("model")
-            result = self._post(GLM_ENDPOINT, self.settings.glm_api_key, payload, label="智谱 AI", timeout=timeout_seconds)
+            result = self._post(GLM_ENDPOINT, self.settings.glm_api_key, payload, label="智谱 AI", timeout=timeout_seconds, stage="vision" if vision else "text")
         try:
             choice = result["choices"][0]
             content = choice["message"]["content"]
             if choice.get("finish_reason") == "length":
-                raise ApiFailure("JOB_FAILED", "AI 输出达到长度限制，请缩小问题范围后重试", 502, True)
+                raise ApiFailure("JOB_FAILED", "AI 输出达到长度限制，请缩小问题范围后重试", 502, True,
+                                 stage="vision" if vision else "text", reason="invalid_output")
             if not isinstance(content, str) or not content.strip() or len(content) > 30000:
                 raise ValueError()
             return content.strip(), {
@@ -214,7 +231,8 @@ class AIRuntime:
                 "output_tokens": self._token_count(result, "completion_tokens"),
             }
         except (KeyError, IndexError, TypeError, ValueError):
-            raise ApiFailure("JOB_FAILED", "AI 未返回有效文本，请重试", 502, True) from None
+            raise ApiFailure("JOB_FAILED", "AI 未返回有效文本，请重试", 502, True,
+                             stage="vision" if vision else "text", reason="invalid_output") from None
 
     @staticmethod
     def _token_count(result, key):
@@ -234,7 +252,8 @@ class AIRuntime:
             daily = db.execute("SELECT COALESCE(SUM(attempts),0) FROM search_usage WHERE day=?", (day,)).fetchone()[0]
             monthly = db.execute("SELECT COALESCE(SUM(attempts),0) FROM search_usage WHERE day LIKE ?", (month + "-%",)).fetchone()[0]
             if daily >= self.settings.search_daily_limit or monthly >= self.settings.search_monthly_limit:
-                raise ApiFailure("RATE_LIMITED", "本项目的搜索测试预算已用完，请等待下一个额度周期", 429)
+                raise ApiFailure("RATE_LIMITED", "本项目的搜索测试预算已用完，请等待下一个额度周期", 429,
+                                 stage="search", reason="budget")
             db.execute("INSERT INTO search_usage(day,attempts) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1", (day,))
 
     def search(self, query):
@@ -255,9 +274,9 @@ class AIRuntime:
             "query": query, "search_depth": "basic", "auto_parameters": False,
             "topic": "general", "max_results": 5, "include_answer": False,
             "include_raw_content": False, "include_images": False, "include_usage": True,
-        }, label="Tavily 搜索", timeout=20)
+        }, label="Tavily 搜索", timeout=20, stage="search")
         if not isinstance(result.get("results"), list):
-            raise ApiFailure("JOB_FAILED", "搜索返回格式无效，请重试", 502, True)
+            raise ApiFailure("JOB_FAILED", "搜索返回格式无效，请重试", 502, True, stage="search", reason="invalid_output")
         records, seen = [], set()
         for item in result["results"][:5]:
             if not isinstance(item, dict):
@@ -295,7 +314,7 @@ class GLMGraphProvider:
         _modules()
         from skillsmap_algorithms.graph_generation.provider import redact_secrets
         if self.calls_used >= 2:
-            raise ApiFailure("RATE_LIMITED", "本次图任务的模型调用预算已用完", 429)
+            raise ApiFailure("RATE_LIMITED", "本次图任务的模型调用预算已用完", 429, stage="text", reason="budget")
         self.calls_used += 1
         try:
             content, _ = self.runtime.chat([
@@ -306,7 +325,7 @@ class GLMGraphProvider:
                   if task == "propose_fields" else {}))
             self.last_error = None
         except ApiFailure as error:
-            self.last_error = dict(code=error.code, message=error.message, status=error.status, retryable=error.retryable)
+            self.last_error = {**error.body("model"), "status": error.status}
             if getattr(error, "provider_code", None):
                 self.last_error["provider_code"] = error.provider_code
             raise
@@ -319,7 +338,9 @@ class GLMGraphProvider:
                 return _validate_goal_field_response(value)
             return value
         except ValueError:
-            raise ApiFailure("JOB_FAILED", "模型未返回有效候选 JSON，请重试", 502, True) from None
+            failure = ApiFailure("JOB_FAILED", "模型未返回有效候选 JSON，请重试", 502, True, stage="text", reason="invalid_output")
+            self.last_error = {**failure.body("model"), "status": failure.status}
+            raise failure from None
 
     def clarify(self, request):
         return self._complete("clarify", request)

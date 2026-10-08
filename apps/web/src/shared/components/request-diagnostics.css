@@ -1,0 +1,22 @@
+.request-diagnostics {
+  color: var(--theme-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.request-diagnostics p {
+  margin: 6px 0;
+}
+.request-diagnostics details {
+  margin: 8px 0;
+}
+.request-diagnostics summary {
+  cursor: pointer;
+  color: var(--theme-text);
+}
+.request-diagnostics button {
+  margin: 6px 0;
+}
+.request-diagnostics summary:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 3px;
+}

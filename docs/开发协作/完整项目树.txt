@@ -11,6 +11,7 @@ skillsmap/
 │   │   └── wiki_plain_summary.py
 │   ├── configs/
 │   │   ├── assessment-frontend.json
+│   │   ├── assessment-objective.json
 │   │   ├── core-benchmark.json
 │   │   ├── graph-generation-baseline.json
 │   │   ├── graph-revision-baseline.json
@@ -40,10 +41,13 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── goal_understanding/
 │   │   │   │   ├── api.py
+│   │   │   │   ├── field_proposals.py
 │   │   │   │   └── README.md
 │   │   │   ├── graph_evolution/
 │   │   │   │   ├── api.py
-│   │   │   │   └── README.md
+│   │   │   │   ├── README.md
+│   │   │   │   ├── review.py
+│   │   │   │   └── rule_review.py
 │   │   │   ├── graph_generation/
 │   │   │   │   ├── api.py
 │   │   │   │   ├── provider.py
@@ -76,11 +80,14 @@ skillsmap/
 │   │   ├── test_evaluation_core.py
 │   │   ├── test_evaluation_splits.py
 │   │   ├── test_fixture_audit.py
+│   │   ├── test_goal_field_proposals.py
 │   │   ├── test_goal_understanding.py
 │   │   ├── test_graph_benchmark.py
 │   │   ├── test_graph_evolution.py
 │   │   ├── test_graph_generation.py
 │   │   ├── test_graph_provider.py
+│   │   ├── test_graph_review.py
+│   │   ├── test_graph_rule_review.py
 │   │   ├── test_member_a_graph_compatibility.py
 │   │   ├── test_member_a_learner_compatibility.py
 │   │   ├── test_member_a_module_wiring.py
@@ -88,6 +95,7 @@ skillsmap/
 │   │   ├── test_memory_benchmark.py
 │   │   ├── test_memory_failure_propagation.py
 │   │   ├── test_memory_ledger.py
+│   │   ├── test_objective_practice.py
 │   │   ├── test_planning_api.py
 │   │   ├── test_resource_ranking_api.py
 │   │   └── test_wiki_compilation_api.py
@@ -99,6 +107,8 @@ skillsmap/
 │   │   │   │   ├── 0001_initial.py
 │   │   │   │   ├── 0002_foreign_keys.py
 │   │   │   │   ├── 0003_goal_conversations.py
+│   │   │   │   ├── 0004_rule_practice.py
+│   │   │   │   ├── 0005_candidate_reviews.py
 │   │   │   │   └── README.md
 │   │   │   ├── env.py
 │   │   │   ├── README.md
@@ -123,6 +133,7 @@ skillsmap/
 │   │   │   │   │   ├── member_b_algorithm.py
 │   │   │   │   │   ├── mock_algorithm.py
 │   │   │   │   │   ├── model_runtime.py
+│   │   │   │   │   ├── process_permit.py
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── models/
 │   │   │   │   │   ├── __init__.py
@@ -136,10 +147,12 @@ skillsmap/
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── ai_service.py
 │   │   │   │   │   ├── business.py
+│   │   │   │   │   ├── candidate_reviews.py
 │   │   │   │   │   ├── goal_conversations.py
 │   │   │   │   │   ├── graph_service.py
 │   │   │   │   │   ├── jobs.py
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── rule_practice.py
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── main.py
 │   │   │   │   ├── README.md
@@ -148,10 +161,17 @@ skillsmap/
 │   │   ├── tests/
 │   │   │   ├── README.md
 │   │   │   ├── test_ai_integration.py
+│   │   │   ├── test_candidate_review_workflow.py
+│   │   │   ├── test_database_backup.py
 │   │   │   ├── test_goal_conversations.py
+│   │   │   ├── test_goal_field_workflow.py
 │   │   │   ├── test_job_outcomes.py
 │   │   │   ├── test_member_b_adapter.py
+│   │   │   ├── test_merge_migration.py
 │   │   │   ├── test_model_runtime.py
+│   │   │   ├── test_request_reliability.py
+│   │   │   ├── test_rule_migration.py
+│   │   │   ├── test_rule_practice.py
 │   │   │   └── test_self_reports.py
 │   │   ├── alembic.ini
 │   │   ├── README.md
@@ -210,7 +230,10 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── features/
 │   │   │   │   ├── assessment/
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── practice-labels.ts
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── rule-practice.css
+│   │   │   │   │   └── RulePracticeDialog.tsx
 │   │   │   │   ├── auth/
 │   │   │   │   │   ├── account-export.ts
 │   │   │   │   │   ├── account-workspace.ts
@@ -220,16 +243,19 @@ skillsmap/
 │   │   │   │   │   ├── ServerWorkspace.tsx
 │   │   │   │   │   └── useAccountWorkspace.ts
 │   │   │   │   ├── goals/
+│   │   │   │   │   ├── field-proposals.ts
 │   │   │   │   │   ├── goal-conversation.css
 │   │   │   │   │   ├── goal-draft.ts
 │   │   │   │   │   ├── GoalConversationDialog.tsx
+│   │   │   │   │   ├── GoalFieldProposalReview.tsx
 │   │   │   │   │   ├── GoalSuggestionReview.tsx
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── graph-changes/
 │   │   │   │   │   ├── candidate-review.css
 │   │   │   │   │   ├── candidate-review.ts
 │   │   │   │   │   ├── CandidateReview.tsx
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── RuleReviewPanel.tsx
 │   │   │   │   ├── learner/
 │   │   │   │   │   ├── event-index.ts
 │   │   │   │   │   ├── evidence-state.ts
@@ -272,6 +298,8 @@ skillsmap/
 │   │   │   │   │   ├── HoverTooltip.tsx
 │   │   │   │   │   ├── Modal.tsx
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── request-diagnostics.css
+│   │   │   │   │   ├── RequestDiagnostics.tsx
 │   │   │   │   │   ├── SkillGlyph.tsx
 │   │   │   │   │   └── ThemeFrame.tsx
 │   │   │   │   ├── hooks/
@@ -333,6 +361,7 @@ skillsmap/
 │   │   │   ├── README.md
 │   │   │   └── vite-env.d.ts
 │   │   ├── tests/
+│   │   │   ├── a-handoff.mjs
 │   │   │   ├── account-atlas.mjs
 │   │   │   ├── account-export-model.mjs
 │   │   │   ├── account-export.mjs
@@ -356,6 +385,7 @@ skillsmap/
 │   │   │   ├── prerequisite-groups.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
+│   │   │   ├── rule-practice.mjs
 │   │   │   ├── self-reports.mjs
 │   │   │   ├── server-algorithm.mjs
 │   │   │   ├── server-workspace.mjs
@@ -447,6 +477,7 @@ skillsmap/
 ├── content/
 │   ├── prompts/
 │   │   ├── goal-clarification.md
+│   │   ├── goal-field-proposals.md
 │   │   ├── graph-generation.md
 │   │   ├── graph-revision.md
 │   │   ├── README.md
@@ -509,12 +540,14 @@ skillsmap/
 │   │   ├── 地图体验优化.md
 │   │   ├── 大图显示与性能策略.md
 │   │   ├── 学习自述与更正流程.md
+│   │   ├── 对话驱动Agent工作台.md
 │   │   ├── 星系技能地图原型说明.md
 │   │   ├── 游戏主题与多主题实现.md
 │   │   ├── 目标澄清与确认流程.md
 │   │   ├── 账号主工作台接入.md
 │   │   └── 账号目标导出与隐私边界.md
 │   ├── 开发协作/
+│   │   ├── A独立任务与B接入完成清单.md
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
 │   │   ├── 两人任务分工.md
@@ -546,6 +579,11 @@ skillsmap/
 │   │   │   ├── 0019-account-goal-export.md
 │   │   │   ├── 0020-opt-in-model-smoke-and-search.md
 │   │   │   ├── 0021-safe-lazy-markdown-answers.md
+│   │   │   ├── 0022-local-admission-cancellation-and-backup.md
+│   │   │   ├── 0022-local-rule-practice.md
+│   │   │   ├── 0023-b-field-proposals-and-candidate-review.md
+│   │   │   ├── 0024-merged-migration-convergence.md
+│   │   │   ├── 0025-conversation-led-agent-workspace.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -563,6 +601,8 @@ skillsmap/
 │   ├── 测试验收/
 │   │   ├── AI回复Markdown渲染验收.md
 │   │   ├── AI请求控制与先修分组验收.md
+│   │   ├── A可靠性与B协议接入验收.md
+│   │   ├── GLM模型切换与无搜索联测验收.md
 │   │   ├── PostgreSQL与本地模型联调验收.md
 │   │   ├── README.md
 │   │   ├── 云模型接入与搜索额度验收.md
@@ -572,6 +612,7 @@ skillsmap/
 │   │   ├── 大图性能与显示验收.md
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习记录闭环验收.md
+│   │   ├── 对话主入口与合并兼容验收.md
 │   │   ├── 星系前端验证记录.md
 │   │   ├── 模型接入与展示语义验收.md
 │   │   ├── 目标澄清与确认验收.md
@@ -580,7 +621,10 @@ skillsmap/
 │   │   ├── 账号目标导出验收.md
 │   │   └── 首版验收清单.md
 │   ├── 算法设计/
+│   │   ├── Agent接入缺口与下一阶段交接.md
 │   │   ├── A与B当前实现审查与待办.md
+│   │   ├── A与B当前问题清单.md
+│   │   ├── B算法交付专项审查与整改清单.md
 │   │   ├── B适配A三对话任务说明.md
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
@@ -609,10 +653,12 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
+│   │   ├── DeepSeek接入可行性与验收方案.md
 │   │   ├── README.md
 │   │   ├── 免费多模态AI与基础搜索接入.md
 │   │   ├── 本地全栈运行.md
-│   │   └── 模型接入与本地测试.md
+│   │   ├── 模型接入与本地测试.md
+│   │   └── 请求控制与备份演练.md
 │   └── README.md
 ├── packages/
 │   ├── contracts/
@@ -628,16 +674,26 @@ skillsmap/
 │   │   │   ├── account-goal-export.json
 │   │   │   ├── ai-chat-request.json
 │   │   │   ├── ai-chat-response.json
+│   │   │   ├── ai-diagnostic-error.json
 │   │   │   ├── algorithm-expand-result.json
+│   │   │   ├── cancelled-job.json
+│   │   │   ├── candidate-review-summary.json
 │   │   │   ├── expand-proposal.json
 │   │   │   ├── goal-conversation-draft.json
+│   │   │   ├── goal-conversation-field-state.json
 │   │   │   ├── goal-conversation-invalid-owner.json
 │   │   │   ├── goal-conversation-start.json
 │   │   │   ├── goal-draft-update.json
+│   │   │   ├── goal-field-proposal-invalid-clear-value.json
+│   │   │   ├── goal-field-proposal-request.json
+│   │   │   ├── goal-field-proposals.json
+│   │   │   ├── graph-candidate-review-invalid-publication.json
+│   │   │   ├── graph-candidate-review-result.json
 │   │   │   ├── invalid-ai-search-mode.json
 │   │   │   ├── invalid-export-privacy.json
 │   │   │   ├── invalid-job-degraded.json
 │   │   │   ├── invalid-relation.json
+│   │   │   ├── job-cancel-request.json
 │   │   │   ├── job-degraded.json
 │   │   │   ├── job-failed.json
 │   │   │   ├── manifest.json
@@ -646,6 +702,11 @@ skillsmap/
 │   │   │   ├── normal-graph.json
 │   │   │   ├── partial-check.json
 │   │   │   ├── README.md
+│   │   │   ├── rule-practice-answered.json
+│   │   │   ├── rule-practice-invalid-answered.json
+│   │   │   ├── rule-practice-offered.json
+│   │   │   ├── rule-review-invalid-publication.json
+│   │   │   ├── rule-review-pending.json
 │   │   │   ├── self-report-correction-request.json
 │   │   │   ├── self-report-unaligned-request.json
 │   │   │   ├── self-report.json
@@ -673,9 +734,12 @@ skillsmap/
 │   │   ├── check_model.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md
+│   │   ├── serve_rule_practice_api.py
 │   │   ├── serve_self_report_api.py
 │   │   └── verify_structure.py
 │   ├── release/
+│   │   ├── check_delivery.py
+│   │   ├── database_backup.py
 │   │   └── README.md
 │   └── README.md
 ├── tests/
@@ -688,6 +752,7 @@ skillsmap/
 │   │   └── README.md
 │   ├── integration/
 │   │   ├── README.md
+│   │   ├── test_a_handoff_api.py
 │   │   ├── test_business_api.py
 │   │   ├── test_goal_conversation_api.py
 │   │   ├── test_job_outcome_api.py

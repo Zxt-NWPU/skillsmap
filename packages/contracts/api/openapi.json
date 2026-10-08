@@ -3674,6 +3674,216 @@
           }
         }
       }
+    },
+    "/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_job",
+        "description": "Cancel an owned queued/running job. Late results are discarded; issued external calls cannot be revoked. Terminal completed jobs return 409.",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-implementation-status": "implemented",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/JobCancelRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}/review": {
+      "get": {
+        "operationId": "get_candidate_review_summary",
+        "description": "Owned, sanitized post-generation review summary. No signing keys, material bodies or raw reviewer output. Old/pending reports cannot publish.",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；实际行为参见共同契约说明",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CandidateReviewSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "结构化错误；不存在或越权对象统一404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF或会话策略不允许当前请求，不暴露对象归属",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "x-implementation-status": "implemented"
+      }
     }
   }
 }

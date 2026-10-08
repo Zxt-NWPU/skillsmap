@@ -173,3 +173,13 @@
     margin-bottom: 8px;
   }
 }
+.goal-field-proposal details {
+  margin: 0 8px 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.goal-field-proposal mark {
+  color: var(--theme-text);
+  background: var(--theme-accent-soft);
+  padding: 1px 3px;
+}

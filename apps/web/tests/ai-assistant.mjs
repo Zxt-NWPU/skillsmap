@@ -97,8 +97,12 @@ await page.route("**/api/v1/**", async (route) => {
     json: { code: "NOT_FOUND", message: "合成未配置接口" },
   });
 });
-const open = () =>
-  page.getByRole("button", { name: "与 AI 一起规划", exact: true }).click();
+const open = async () => {
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
+};
 const input = () => page.getByRole("textbox", { name: "向 AI 提问" });
 const send = () => page.getByRole("button", { name: "发送问题", exact: true });
 const image = async () => {
@@ -129,6 +133,8 @@ try {
     process.env.SKILLSMAP_WEB_TEST_URL || "http://127.0.0.1:5173/",
   );
   await page.locator(".react-flow__node").first().waitFor();
+  await page.locator(".agent-pane").waitFor();
+  results.push("桌面对话默认展开，地图仍可查看");
   const before = await page.evaluate(() =>
     localStorage.getItem("skillsmap.prototype.v1"),
   );
@@ -226,8 +232,8 @@ try {
   await page.locator(".react-flow__node").nth(1).click({ force: true });
   await open();
   await page.waitForTimeout(1500);
-  assert.equal(await page.locator(".assistant-sources").count(), 0);
-  assert.equal(await input().inputValue(), "");
+  assert.equal(await page.locator(".assistant-sources").count(), answers);
+  assert.equal(await input().inputValue(), "旧节点的慢请求");
   assert.equal(
     await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
     false,
@@ -235,7 +241,21 @@ try {
   results.push(
     "搜索默认关闭、每次授权只用一轮，成功/失败/停止/切换后不隐式续用",
   );
-  results.push("切换节点清空上下文并丢弃旧请求回复");
+  assert((await page.locator(".assistant-message-context").count()) > 0);
+  delay = 0;
+  await input().fill("继续解释新节点");
+  await send().click();
+  await page.waitForFunction(
+    (n) => document.querySelectorAll(".assistant-sources").length === n,
+    answers + 1,
+  );
+  assert(
+    requests
+      .at(-1)
+      .body.history.some((m) => m.content.startsWith("[讨论节点：")),
+  );
+  assert.equal(requests.at(-1).body.use_search, false);
+  results.push("切换节点保留对话/草稿并丢弃旧回复，续问携带各轮节点上下文");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("skillsmap.prototype.v1")),
     before,

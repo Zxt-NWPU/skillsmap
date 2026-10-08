@@ -173,5 +173,25 @@
     "file": "graph-candidate-review-invalid-publication.json",
     "definition": "GraphCandidateReviewResult",
     "expected_valid": false
+  },
+  {
+    "file": "job-cancel-request.json",
+    "definition": "JobCancelRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "cancelled-job.json",
+    "definition": "Job",
+    "expected_valid": true
+  },
+  {
+    "file": "ai-diagnostic-error.json",
+    "definition": "ApiError",
+    "expected_valid": true
+  },
+  {
+    "file": "candidate-review-summary.json",
+    "definition": "CandidateReviewSummary",
+    "expected_valid": true
   }
 ]

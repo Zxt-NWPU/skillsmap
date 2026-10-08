@@ -10,6 +10,27 @@ from skillsmap.models.entities import GoalConversation
 from skillsmap.services.business import BusinessService
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 
+FIELD_PATHS = ("title", "domain", "purpose", "current_level", "explanation_preference",
+               "boundary.included_topics", "boundary.excluded_topics", "boundary.target_depth", "boundary.notes")
+
+
+def leaf(draft, path):
+    return draft.get("boundary", {}).get(path.split(".")[1]) if path.startswith("boundary.") else draft.get(path)
+
+
+def user_field_state(old_draft, draft, old_states, version, last_turn):
+    states = deepcopy(old_states)
+    for path in FIELD_PATHS:
+        value = leaf(draft, path)
+        if leaf(old_draft, path) == value:
+            continue
+        cleared = value in (None, "", [], "unspecified")
+        state = dict(status="cleared" if cleared else "explicit", base_conversation_version=version)
+        if last_turn >= 0:
+            state["cleared_through_turn_index" if cleared else "source_turn_index"] = last_turn
+        states["spec." + path] = state
+    return states
+
 
 def owned_conversation(s, owner, id, lock=False):
     q = select(GoalConversation).where(GoalConversation.id == id, GoalConversation.owner_id == owner)
@@ -46,9 +67,15 @@ class GoalConversationService:
         message = "\n".join(messages)
         if len(message) > 12000 or len(json.dumps(draft, ensure_ascii=False)) > 16000:
             raise ApiFailure("VALIDATION_FAILED", "交流内容过长，请整理目标后重新开始")
-        return {"old": old, "draft": draft, "message": message, "current_message": body["message"]}
+        version = row.version if row else 0
+        states = user_field_state(old["draft_spec"] if old else {}, draft,
+                                  old.get("field_state", {}) if old else {}, version, len(messages) - 2)
+        return {"old": old, "draft": draft, "message": message, "current_message": body["message"],
+                "base_version": version, "field_state": states}
 
     def clarify(self, snapshot):
+        snapshot = {"base_version": 0, "old": None, "field_state": {},
+                    "current_message": snapshot["message"], **snapshot}
         adapter = MemberBAlgorithmAdapter()
         mode = "rules"
         if self.settings.algorithm_mode == "member_b_model":
@@ -72,7 +99,29 @@ class GoalConversationService:
             # Clarification uses one text call; it never invokes materials/search or graph repair.
             adapter.clarification_provider = GLMGraphProvider(runtime)
             mode = "model"
-        result = adapter.clarify({"message": snapshot["message"], "spec": snapshot["draft"]})
+        from skillsmap_algorithms.goal_understanding.api import propose_goal_fields
+        request = dict(base_conversation_version=snapshot["base_version"], conversation_version=snapshot["base_version"],
+                       draft_spec=snapshot["draft"], turns=(snapshot["old"] or {}).get("turns", []),
+                       current_message=snapshot["current_message"], field_state=snapshot["field_state"])
+        provider = adapter.clarification_provider
+        # A legacy provider can only suggest fields. Rules locate explicit user
+        # evidence; model completion never writes directly to the saved draft.
+        class FieldProvider:
+            def propose_fields(self, value):
+                if hasattr(provider, "propose_fields"):
+                    answer = provider.propose_fields(value)
+                else:
+                    answer = provider.clarify({**value, "field_output_protocol": {
+                        "suggestions": "object keyed by spec.<leaf>; optional advice only, no personal ability facts",
+                        "questions": "at most three strings",
+                        "instruction": "Return only suggestions and questions. Do not return a full spec or evidence."}})
+                if isinstance(answer, dict) and set(answer) <= {"questions", "draft_spec", "field_evidence", "warnings"}:
+                    # Legacy provider compatibility is limited to questions;
+                    # its old complete-spec/evidence output is not a field proposal.
+                    return {"suggestions": {}, "questions": answer.get("questions", [])}
+                return answer
+        proposed = propose_goal_fields(request, provider=FieldProvider() if provider else None, provider_timeout_seconds=8)
+        result = proposed["clarification"]
         if self.settings.algorithm_mode == "member_b_live":
             failure = adapter.clarification_provider.last_error
             if failure:
@@ -84,7 +133,7 @@ class GoalConversationService:
                 }
                 reason = reasons.get(failure["code"], "目标模型暂不可用")
                 result["warnings"].append(reason + "；已保留规则问题，草稿未被模型改写。")
-        return {"mode": mode, "clarification": result}
+        return {"mode": mode, "clarification": result, "field_state_updates": proposed["field_state_updates"]}
 
     def save(self, s, owner, body, snapshot, output, id=None):
         row = owned_conversation(s, owner, id, True) if id else None
@@ -97,6 +146,7 @@ class GoalConversationService:
             status="draft", draft_spec=snapshot["draft"],
             turns=[*(old["turns"] if old else []), {"message": snapshot["current_message"], "clarification": output["clarification"], "created_at": now}],
             mode=output["mode"], goal_id=None, updated_at=now,
+            field_state={**snapshot["field_state"], **output.get("field_state_updates", {})},
         )
         validate(data, "GoalConversation")
         if row:
@@ -135,6 +185,8 @@ class GoalConversationService:
         now = timestamp()
         data = {**deepcopy(row.data), "conversation_version": row.version + 1,
                 "draft_spec": draft, "draft_review": review, "updated_at": now}
+        data["field_state"] = user_field_state(row.data["draft_spec"], draft,
+            row.data.get("field_state", {}), row.version + 1, len(row.data["turns"]) - 1)
         validate(data, "GoalConversation")
         row.data, row.version, row.updated_at = data, data["conversation_version"], now
         return deepcopy(data)

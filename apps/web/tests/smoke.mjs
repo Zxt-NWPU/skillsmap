@@ -290,9 +290,10 @@ try {
     assert.deepEqual((await state()).events, before.events);
   });
   await run("模拟答疑支持自定义讲解偏好", async () => {
-    await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
-      .click();
+    if (!(await page.locator(".agent-pane").isVisible()))
+      await page
+        .getByRole("button", { name: "与 AI 一起规划", exact: true })
+        .click();
     await page.locator(".agent-preferences summary").click();
     await page.getByLabel("自定义讲解方式").fill("用厨房做饭的例子");
     await page

@@ -1,0 +1,11 @@
+{
+  "request_id": "synthetic-request",
+  "code": "RATE_LIMITED",
+  "message": "合成限流测试",
+  "retryable": true,
+  "current_goal_version": null,
+  "current_graph_version": null,
+  "stage": "text",
+  "reason": "quota",
+  "retry_after_seconds": 3
+}

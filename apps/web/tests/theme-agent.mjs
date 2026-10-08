@@ -11,10 +11,19 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } }),
   errors = [],
   results = [];
 // This visual/mock regression must never consume locally configured provider credits.
-await page.route("**/api/v1/ai/status", (route) => route.fulfill({
-  json: {enabled:false,text_ready:false,vision_ready:false,search_ready:false,
-    text_model:"glm-4.7-flash",vision_model:"glm-4.6v-flash",search_depth:"basic"},
-}));
+await page.route("**/api/v1/ai/status", (route) =>
+  route.fulfill({
+    json: {
+      enabled: false,
+      text_ready: false,
+      vision_ready: false,
+      search_ready: false,
+      text_model: "glm-4.7-flash",
+      vision_model: "glm-4.6v-flash",
+      search_depth: "basic",
+    },
+  }),
+);
 page.on("pageerror", (e) => errors.push(e.message));
 const out = "../../artifacts/reports/web-prototype";
 await mkdir(out + "/screenshots", { recursive: true });
@@ -75,9 +84,10 @@ try {
     assert(Math.abs(box.width - anchors[0].width) < 2);
   }
   results.push("四主题切换按钮固定同一位置、图和学习记录不变");
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   await page.locator(".agent-pane").waitFor();
   await page.waitForTimeout(400);
   let panel = await page.locator(".agent-pane").boundingBox();
@@ -104,18 +114,20 @@ try {
   const savedWidth = after.width;
   await page.reload();
   await page.locator(".react-flow__node").first().waitFor();
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   assert(
     Math.abs(
       (await page.locator(".agent-pane").boundingBox()).width - savedWidth,
     ) < 3,
   );
   await page.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   assert(
     Math.abs(
       (await page.locator(".agent-pane").boundingBox()).width - savedWidth,

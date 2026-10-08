@@ -224,7 +224,7 @@ class GoalConversationCases:
             raise TimeoutError("synthetic only")
         with patch.object(AIRuntime, "chat", failing_chat), patch.object(AIRuntime, "search", side_effect=AssertionError("Clarification must not search")):
             result = service.clarify({"message": "想学摄影", "draft": {}})
-        self.assertEqual(captured, [(8, {"json_mode": True, "max_tokens": 6000})])
+        self.assertEqual(captured, [(8, {"json_mode": True, "max_tokens": 1800, "timeout_seconds": 8})])
         self.assertEqual(result["mode"], "model")
         self.assertFalse(result["clarification"]["ready_to_confirm"])
         self.assertTrue(result["clarification"]["warnings"])
@@ -257,7 +257,7 @@ class GoalConversationCases:
         from skillsmap.integrations.ai_provider import AIRuntime
         service = GoalConversationService(Settings(self.url, run_worker=False,
             algorithm_adapter="member_b_live", ai_enabled=True, glm_api_key="synthetic-glm"))
-        with patch.object(AIRuntime, "chat", return_value=('{"questions":["你希望完成哪种摄影作品？"],"draft_spec":null,"field_evidence":{},"warnings":[]}', {})) as model, patch.object(AIRuntime, "search", side_effect=AssertionError("must not search")):
+        with patch.object(AIRuntime, "chat", return_value=('{"questions":["你希望完成哪种摄影作品？"],"suggestions":{}}', {})) as model, patch.object(AIRuntime, "search", side_effect=AssertionError("must not search")):
             result = service.clarify({"message": "想学摄影", "draft": {}})
         self.assertEqual(model.call_count, 1)
         self.assertIn("你希望完成哪种摄影作品？", result["clarification"]["questions"])

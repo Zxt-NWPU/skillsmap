@@ -1,0 +1,8 @@
+{
+  "job_id": "job-synthetic-cancel",
+  "goal_id": "goal-demo",
+  "status": "cancelled",
+  "result_patch_id": null,
+  "error": null,
+  "warnings": []
+}

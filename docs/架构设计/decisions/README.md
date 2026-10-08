@@ -41,3 +41,9 @@
 - [0020 显式模型验收与单次搜索授权](0020-opt-in-model-smoke-and-search.md)。
 
 - [0021 共享AI回复的安全按需Markdown渲染](0021-safe-lazy-markdown-answers.md)。
+
+- [0022 同机准入、任务取消与私有备份](0022-local-admission-cancellation-and-backup.md)。
+- [0023 B字段提案与候选绑定复核接入](0023-b-field-proposals-and-candidate-review.md)。
+
+- [0024 两种0004数据库状态合并](0024-merged-migration-convergence.md)。
+- [0025 对话作为Agent工作台主入口](0025-conversation-led-agent-workspace.md)。

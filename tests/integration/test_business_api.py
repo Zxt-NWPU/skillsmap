@@ -40,6 +40,8 @@ class PostgresFixture(unittest.TestCase):
             raise unittest.SkipTest(
                 "Set SKILLSMAP_TEST_DATABASE_URL to a dedicated PostgreSQL test database"
             )
+        if not (make_url(url).database or "").endswith("_tests"):
+            raise ValueError("Integration tests require a dedicated database ending in _tests")
         cls.schema = "test_" + uuid.uuid4().hex
         cls.admin = create_engine(url, isolation_level="AUTOCOMMIT")
         with cls.admin.connect() as c:
@@ -346,7 +348,7 @@ class BusinessTests(PostgresFixture):
             j.status = "running"
             j.lease_until = time.time() - 1
             j.lease_token = "crashed-worker"
-        run_once(self.app.state.db)
+        run_once(self.app.state.db, settings=self.app.state.settings)
         p = self.client.get("/api/v1/jobs/" + r.json()["job_id"]).json()
         self.assertEqual(p["status"], "succeeded")
         self.assertEqual(
@@ -434,12 +436,12 @@ class BusinessTests(PostgresFixture):
                 return MockAlgorithmAdapter().propose(payload)
 
         with ThreadPoolExecutor(1) as pool:
-            first = pool.submit(run_once, self.app.state.db, DelayedAdapter())
+            first = pool.submit(run_once, self.app.state.db, DelayedAdapter(), self.app.state.settings)
             try:
                 self.assertTrue(started.wait(10))
                 with self.app.state.db.transaction() as s:
                     s.get(Job, r.json()["job_id"]).lease_until = time.time() - 1
-                run_once(self.app.state.db)
+                run_once(self.app.state.db, settings=self.app.state.settings)
                 latest = self.client.get("/api/v1/jobs/" + r.json()["job_id"]).json()
             finally:
                 release.set()

@@ -79,7 +79,15 @@ export function reviewCandidate(
         ? "结构待检查"
         : "结构检查未通过",
     );
-  if (patch.validation.semantic !== "passed")
+  const reviewed =
+    patch.review_summary?.status === "passed" &&
+    patch.review_summary.binding_valid;
+  if (
+    patch.validation.semantic === "failed" ||
+    (patch.content_status === "mock"
+      ? patch.validation.semantic !== "passed"
+      : !reviewed)
+  )
     blockers.push(
       patch.validation.semantic === "pending"
         ? "内容与来源仍待独立复核"

@@ -297,6 +297,9 @@ export default function useAccountWorkspace() {
     workspace,
     job: pendingJob,
     latestJob: tree?.jobs[0],
+    currentJob: tree?.jobs.find((j) =>
+      ["queued", "running"].includes(j.status),
+    ),
     previewJob: tree?.jobs.find((j) => j.result_patch_id === preview?.patch_id),
     canRetry: Boolean(retryAction.current),
     retry: () => retryAction.current && run(retryAction.current, true),
@@ -338,6 +341,13 @@ export default function useAccountWorkspace() {
         await connect();
         setPreview(null);
         setNotice("账号数据已刷新");
+      }),
+    cancelJob: (id: string) =>
+      run(async () => {
+        epoch.current++;
+        await api.write<Job>(`/jobs/${id}/cancel`, {});
+        await load();
+        setNotice("任务已停止，地图与学习记录保留");
       }),
     loadGoal: (id: string) =>
       run(async () => {

@@ -16,10 +16,14 @@ import {
   ImagePlus,
   X,
   Globe,
+  Plus,
 } from "lucide-react";
 import type { AIChatImage } from "../../../../../packages/contracts/api/contracts";
 import type { AssistantMessage } from "./use-ai-chat";
 import "./assistant.css";
+import RequestDiagnostics, {
+  type RequestDiagnostic,
+} from "../../shared/components/RequestDiagnostics";
 const MarkdownAnswer = lazy(() => import("./MarkdownAnswer"));
 type Props = {
   title: string;
@@ -28,6 +32,11 @@ type Props = {
   messages: AssistantMessage[];
   mode: "live" | "mock" | "unavailable";
   error: string;
+  diagnostic?: RequestDiagnostic | null;
+  elapsed?: number;
+  cooldown?: number;
+  statusFailed?: boolean;
+  onRefreshStatus?: () => void;
   image: AIChatImage | null;
   onAttach: (file: File) => Promise<void>;
   onClearImage: () => void;
@@ -42,6 +51,7 @@ type Props = {
   onCancel: () => void;
   onSend: () => void;
   onClose: () => void;
+  onNewGoal: () => void;
   width: number;
   minWidth: number;
   maxWidth: number;
@@ -140,7 +150,7 @@ export default function AgentPane(p: Props) {
       <header className="agent-header">
         <div>
           <Sparkles size={17} />
-          <strong>SkillsMap Agent</strong>
+          <strong>SkillsMap</strong>
           <span>
             {p.mode === "live"
               ? "AI 对话"
@@ -150,6 +160,14 @@ export default function AgentPane(p: Props) {
           </span>
         </div>
         <div>
+          <button
+            aria-label="创建学习目标"
+            title="新目标"
+            disabled={p.busy}
+            onClick={p.onNewGoal}
+          >
+            <Plus size={17} />
+          </button>
           <button
             aria-label="恢复半屏宽度"
             title="恢复半屏"
@@ -163,15 +181,8 @@ export default function AgentPane(p: Props) {
         </div>
       </header>
       <div className="agent-context">
-        <span>当前讨论</span>
+        <span>上下文</span>
         <strong>{p.title}</strong>
-        <small>
-          {p.mode === "live"
-            ? "结合当前问题与学习上下文"
-            : p.mode === "mock"
-              ? "未接入真实模型"
-              : "请先配置后端 AI 服务"}
-        </small>
       </div>
       <details className="agent-preferences">
         <summary>讲解方式 · {p.style}</summary>
@@ -207,16 +218,17 @@ export default function AgentPane(p: Props) {
         {!p.messages.length ? (
           <div className="agent-welcome">
             <Sparkles size={34} />
-            <h2>一起想清楚</h2>
-            <p>从一个问题，走向下一步。</p>
-            {["这个知识点应该怎么开始学？", "我已有的基础足够吗？"].map(
-              (question) => (
-                <button key={question} onClick={() => p.setMessage(question)}>
-                  {question}
-                  <ArrowUpRight size={15} />
-                </button>
-              ),
-            )}
+            <h2>今天想学什么？</h2>
+            {[
+              "帮我理清学习目标和边界",
+              "这个知识点应该怎么开始学？",
+              "根据我的基础建议下一步",
+            ].map((question) => (
+              <button key={question} onClick={() => p.setMessage(question)}>
+                {question}
+                <ArrowUpRight size={15} />
+              </button>
+            ))}
           </div>
         ) : (
           p.messages.map((m, i) => (
@@ -231,6 +243,11 @@ export default function AgentPane(p: Props) {
               {m.imageName && (
                 <small className="assistant-image-name">
                   图片 · {m.imageName}
+                </small>
+              )}
+              {m.contextTitle && m.contextTitle !== p.title && (
+                <small className="assistant-message-context">
+                  {m.contextTitle}
                 </small>
               )}
               {m.role === "assistant" ? (
@@ -263,11 +280,16 @@ export default function AgentPane(p: Props) {
                       ))}
                     </div>
                   )}
-                  {m.result.warnings.map((warning) => (
-                    <small className="assistant-warning" key={warning}>
-                      {warning}
-                    </small>
-                  ))}
+                  {m.result.warnings.length > 0 && (
+                    <details className="assistant-notes">
+                      <summary>回复说明 · {m.result.warnings.length}</summary>
+                      {m.result.warnings.map((warning) => (
+                        <small className="assistant-warning" key={warning}>
+                          {warning}
+                        </small>
+                      ))}
+                    </details>
+                  )}
                 </>
               )}
             </article>
@@ -278,7 +300,7 @@ export default function AgentPane(p: Props) {
             <i />
             <i />
             <i />
-            正在处理…
+            等待回复{(p.elapsed ?? 0) > 0 ? ` · ${p.elapsed} 秒` : "…"}
           </div>
         )}
       </div>
@@ -293,6 +315,25 @@ export default function AgentPane(p: Props) {
           <div className="assistant-error" role="alert">
             {p.error}
           </div>
+        )}
+        <RequestDiagnostics
+          value={p.diagnostic}
+          onRefresh={p.onRefreshStatus}
+        />
+        {p.statusFailed && (
+          <div role="alert" className="assistant-error">
+            无法读取服务状态，输入已保留。
+            <button
+              type="button"
+              className="text-button"
+              onClick={p.onRefreshStatus}
+            >
+              刷新服务状态
+            </button>
+          </div>
+        )}
+        {(p.cooldown ?? 0) > 0 && (
+          <small role="status">{p.cooldown} 秒后可手动发送</small>
         )}
         {p.canCancel && (
           <button type="button" className="assistant-stop" onClick={p.onCancel}>
@@ -345,7 +386,7 @@ export default function AgentPane(p: Props) {
                 onChange={(e) => p.onSearch(e.target.checked)}
               />
               <Globe size={15} />
-              本次联网查资料
+              联网查资料
             </label>
             {!p.searchReady && <small>搜索服务待配置</small>}
           </div>
@@ -353,7 +394,7 @@ export default function AgentPane(p: Props) {
         <textarea
           ref={input}
           aria-label="向 AI 提问"
-          placeholder="告诉我，你卡在哪里了…"
+          placeholder="告诉我你的目标，或继续问一个问题…"
           value={p.message}
           onChange={(e) => p.setMessage(e.target.value)}
           onKeyDown={(e) => {
@@ -375,6 +416,7 @@ export default function AgentPane(p: Props) {
             disabled={
               p.busy ||
               p.mode === "unavailable" ||
+              (p.cooldown ?? 0) > 0 ||
               (!p.message.trim() && !p.image)
             }
           >

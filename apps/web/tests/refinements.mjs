@@ -176,9 +176,10 @@ try {
   await page.reload();
   await page.locator(".react-flow__node").first().waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "water");
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   await page.locator(".agent-pane").waitFor();
   let split;
   for (const id of ids) {

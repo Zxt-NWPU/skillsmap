@@ -104,3 +104,18 @@
   padding: 8px 12px;
   margin-bottom: 8px;
 }
+
+.assistant-message-context {
+  display: block;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.assistant-notes {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.assistant-notes summary {
+  cursor: pointer;
+}

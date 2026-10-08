@@ -15,3 +15,5 @@ v0.2.6的job-degraded/job-failed是合成任务终态；invalid-job-degraded故�
 goal-draft-update.json演示子字段合并和已有基础显式清空；GoalConversationDraftUpdate结构合法不代表当前版本/权限允许，需业务另验。
 
 account-goal-export.json为完整合成账号文件（含更正/移除节点/未对齐/局部检查）；invalid-export-privacy.json在关闭记录时仍携带事件，须拒绝。例子不含真实账号或密钥。
+
+0.2.10增加取消任务/请求、安全诊断错误和复核摘要合成样例，manifest登记并验Schema；样例不证明真实审查通过。

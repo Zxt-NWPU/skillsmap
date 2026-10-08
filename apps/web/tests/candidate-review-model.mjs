@@ -83,6 +83,7 @@ test("重复身份/更新缺失节点/遗留悬空关系/删除不存在关系�
 test("通过/待审/失败/已处理门槛保留；初始空图可预览", () => {
   const p = {
     ...patch,
+    content_status: "mock",
     validation: { structural: "passed", semantic: "passed", issues: [] },
   };
   assert.equal(reviewCandidate(p, goal, graph).canAccept, true);
@@ -108,6 +109,30 @@ test("通过/待审/失败/已处理门槛保留；初始空图可预览", () =>
   assert.equal(
     reviewCandidate(initial, { ...goal, graph_version: 0 }, null).comparable,
     true,
+  );
+});
+test("真实候选仅有通过标签不能发布，必须有当前独立复核绑定", () => {
+  const p = {
+    ...patch,
+    content_status: "sourced",
+    validation: { structural: "passed", semantic: "passed", issues: [] },
+  };
+  assert.equal(reviewCandidate(p, goal, graph).canAccept, false);
+  const reviewed = {
+    ...p,
+    review_summary: { status: "passed", binding_valid: true },
+  };
+  assert.equal(reviewCandidate(reviewed, goal, graph).canAccept, true);
+  assert.equal(
+    reviewCandidate(
+      {
+        ...reviewed,
+        review_summary: { status: "passed", binding_valid: false },
+      },
+      goal,
+      graph,
+    ).canAccept,
+    false,
   );
 });
 test("来源继承/覆盖和未匹配引用可追溯，不可打开脚本或含凭据链接", () => {

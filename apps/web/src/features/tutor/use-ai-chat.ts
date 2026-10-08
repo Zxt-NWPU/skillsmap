@@ -4,7 +4,11 @@ import type {
   AIChatResponse,
   AIStatus,
 } from "../../../../../packages/contracts/api/contracts";
-import { BusinessClient } from "../../shared/api/business-client";
+import {
+  BusinessClient,
+  BusinessError,
+} from "../../shared/api/business-client";
+import type { RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
 import { explain } from "../../shared/api/mock-service";
 import type { Skill } from "../skill-map/skill-graph";
 
@@ -14,6 +18,7 @@ export type AssistantMessage = {
   imageName?: string;
   result?: AIChatResponse;
   mock?: boolean;
+  contextTitle?: string;
 };
 
 const unavailable: AIStatus = {
@@ -37,6 +42,13 @@ export default function useAIChat(p: {
   const [api] = useState(() => new BusinessClient());
   const [status, setStatus] = useState<AIStatus>(unavailable);
   const [checking, setChecking] = useState(false);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [diagnostic, setDiagnostic] = useState<RequestDiagnostic | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
+  const started = useRef(0),
+    retryUntil = useRef(0);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [image, setImage] = useState<AIChatImage | null>(null);
@@ -46,14 +58,17 @@ export default function useAIChat(p: {
   const epoch = useRef(0),
     locked = useRef(false),
     request = useRef<AbortController | null>(null);
-  const key = `${p.cloud}:${p.owner}:${p.goalId}:${p.selected.id}`;
-  const currentKey = useRef(key);
-  currentKey.current = key;
-  const mode: "live" | "unavailable" | "mock" = status.text_ready
-    ? "live"
-    : p.cloud
-      ? "unavailable"
-      : "mock";
+  const key = `${p.cloud}:${p.owner}:${p.goalId}`;
+  const contextKey = `${key}:${p.selected.id}`;
+  const currentKey = useRef(contextKey);
+  currentKey.current = contextKey;
+  const mode: "live" | "unavailable" | "mock" = statusFailed
+    ? "unavailable"
+    : status.text_ready
+      ? "live"
+      : p.cloud
+        ? "unavailable"
+        : "mock";
 
   useEffect(() => {
     epoch.current++;
@@ -66,7 +81,24 @@ export default function useAIChat(p: {
     setImage(null);
     setUseSearch(false);
     setError("");
+    setDiagnostic(null);
+    setCooldown(0);
+    retryUntil.current = 0;
+    setElapsed(0);
   }, [key]);
+  useEffect(() => {
+    // A node selection changes the current request context, not the conversation.
+    // Cancel late work but keep the user's draft, attachment and prior messages.
+    epoch.current++;
+    request.current?.abort();
+    request.current = null;
+    locked.current = false;
+    setBusy(false);
+    setUseSearch(false);
+    setError("");
+    setDiagnostic(null);
+    setElapsed(0);
+  }, [contextKey]);
   useEffect(
     () => () => {
       epoch.current++;
@@ -80,10 +112,16 @@ export default function useAIChat(p: {
     api
       .read<AIStatus>("/ai/status")
       .then((result) => {
-        if (active) setStatus(result);
+        if (active) {
+          setStatus(result);
+          setStatusFailed(false);
+        }
       })
       .catch(() => {
-        if (active) setStatus(unavailable);
+        if (active) {
+          setStatus(unavailable);
+          setStatusFailed(true);
+        }
       })
       .finally(() => {
         if (active) setChecking(false);
@@ -91,7 +129,17 @@ export default function useAIChat(p: {
     return () => {
       active = false;
     };
-  }, [api, p.open]);
+  }, [api, p.open, refresh]);
+  useEffect(() => {
+    if (!busy && !cooldown) return;
+    const timer = setInterval(() => {
+      if (busy) setElapsed(Math.floor((Date.now() - started.current) / 1000));
+      setCooldown(
+        Math.max(0, Math.ceil((retryUntil.current - Date.now()) / 1000)),
+      );
+    }, 500);
+    return () => clearInterval(timer);
+  }, [busy, cooldown > 0]);
   useEffect(() => {
     if (!status.search_ready) setUseSearch(false);
   }, [status.search_ready]);
@@ -134,18 +182,27 @@ export default function useAIChat(p: {
   };
   const send = async () => {
     const text = message.trim();
-    if ((!text && !image) || locked.current || checking) return;
+    if (
+      (!text && !image) ||
+      locked.current ||
+      checking ||
+      Date.now() < retryUntil.current
+    )
+      return;
     if (mode === "unavailable") {
       setError("AI 尚未配置，请填写本地后端密钥并重启服务");
       return;
     }
     const ticket = epoch.current,
-      contextKey = key,
+      sentContextKey = contextKey,
       attached = image,
       searchThisTurn = mode === "live" && status.search_ready && useSearch;
     locked.current = true;
     setBusy(true);
     setError("");
+    setDiagnostic(null);
+    started.current = Date.now();
+    setElapsed(0);
     // Search consent is consumed by this attempt, including failure/cancellation.
     // A manual retry or the next question needs a fresh explicit opt-in.
     setUseSearch(false);
@@ -159,7 +216,10 @@ export default function useAIChat(p: {
             message: text,
             history: messages.slice(-10).map((m) => ({
               role: m.role,
-              content: m.text.slice(0, 3000) || "用户上传了一张图片",
+              content: (
+                (m.contextTitle ? `[讨论节点：${m.contextTitle}]\n` : "") +
+                (m.text || "用户上传了一张图片")
+              ).slice(0, 3000),
             })),
             images: attached ? [attached] : [],
             use_search: searchThisTurn,
@@ -177,25 +237,52 @@ export default function useAIChat(p: {
           },
           controller.signal,
         );
-        assistant = { role: "assistant", text: result.answer, result };
+        assistant = {
+          role: "assistant",
+          text: result.answer,
+          result,
+          contextTitle: p.selected.title,
+        };
       } else {
         assistant = {
           role: "assistant",
           text: await explain(p.selected, text, p.style),
           mock: true,
+          contextTitle: p.selected.title,
         };
       }
-      if (ticket !== epoch.current || currentKey.current !== contextKey) return;
+      if (ticket !== epoch.current || currentKey.current !== sentContextKey)
+        return;
       setMessages((old) => [
         ...old,
-        { role: "user", text, imageName: attached?.name },
+        {
+          role: "user",
+          text,
+          imageName: attached?.name,
+          contextTitle: p.selected.title,
+        },
         assistant,
       ]);
       setMessage((old) => (old.trim() === text ? "" : old));
       setImage((old) => (old === attached ? null : old));
     } catch (e) {
-      if (ticket === epoch.current && currentKey.current === contextKey)
+      if (ticket === epoch.current && currentKey.current === sentContextKey) {
         setError(e instanceof Error ? e.message : "AI 请求失败，请重试");
+        setDiagnostic(
+          e instanceof BusinessError
+            ? { detail: e.detail, transport: e.transport }
+            : { detail: null },
+        );
+        const delay =
+          e instanceof BusinessError
+            ? e.detail?.retry_after_seconds
+            : undefined;
+        if (typeof delay === "number" && Number.isFinite(delay) && delay > 0) {
+          const seconds = Math.min(300, Math.ceil(delay));
+          retryUntil.current = Date.now() + seconds * 1000;
+          setCooldown(seconds);
+        }
+      }
       // Draft and attachment remain available for an explicit retry.
     } finally {
       if (ticket === epoch.current) {
@@ -213,6 +300,7 @@ export default function useAIChat(p: {
     locked.current = false;
     setBusy(false);
     setError("已停止请求，输入和图片已保留。");
+    setDiagnostic({ detail: null, transport: "cancelled" });
   };
   return {
     mode,
@@ -229,6 +317,15 @@ export default function useAIChat(p: {
     canCancel: busy,
     cancel,
     error,
+    diagnostic,
+    elapsed,
+    cooldown,
+    statusFailed,
+    refreshStatus: () => {
+      setRefresh((v) => v + 1);
+      setError("");
+      setDiagnostic(null);
+    },
     send,
   };
 }

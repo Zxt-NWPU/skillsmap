@@ -15,8 +15,9 @@ from skillsmap.core.contracts import validate
 
 
 class BusinessService:
-    def __init__(self, settings):
+    def __init__(self, settings, review_dependencies=None):
         self.settings = settings
+        self.review_dependencies = review_dependencies
 
     def create_goal(self, s, owner, body):
         goal = Goal(
@@ -128,10 +129,13 @@ class BusinessService:
         )
         if goal.status != "confirmed":
             raise ApiFailure("VALIDATION_FAILED", "目标尚未确认")
-        if any(
-            patch.data["validation"][k] != "passed" for k in ("structural", "semantic")
-        ):
+        if patch.data["validation"]["structural"] != "passed" or patch.data["validation"]["semantic"] == "failed":
             raise ApiFailure("INVALID_GRAPH", "候选尚未通过校验")
+        if patch.data["content_status"] != "mock":
+            from skillsmap.services.candidate_reviews import ensure_publication
+            ensure_publication(s,patch,goal,self.review_dependencies)
+        elif patch.data["validation"]["semantic"] != "passed":
+            raise ApiFailure("INVALID_GRAPH", "模拟候选尚未通过校验")
         if patch.data["content_status"] == "mock" and not self.settings.enable_mock:
             raise ApiFailure("INVALID_GRAPH", "当前环境不允许模拟候选")
         if patch.data["warnings"] and not body["acknowledge_warnings"]:

@@ -20,3 +20,5 @@ AccountAccess与ServerWorkspace在v0.11.5共用../graph-changes的审阅投影�
 v0.11.6：account-workspace预索引组成父节点/事件标题映射，保持账号证据归属；ServerWorkspace复用地图节能与选中分支策略，空图安全。UI偏好不同于显式保存的账号视图。
 
 account-export.ts统一账号文件，调用共享Schema投影/生成版本。旧事件不筛成当前掌握，不导出其他目标/会话/任务；仅保存视图，非数据库备份。支持可选排除学习记录，见[设计](../../../../../docs/前端设计/账号目标导出与隐私边界.md)。
+
+v0.11.10 JobOutcome共用停止/错误诊断；主/高级取消带CSRF/幂等，epoch阻止迟到轮询回填；高级任务层保持可点击。

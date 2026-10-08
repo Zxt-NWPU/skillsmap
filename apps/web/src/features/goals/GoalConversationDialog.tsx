@@ -11,6 +11,7 @@ import {
 } from "../../shared/api/business-client";
 import Modal from "../../shared/components/Modal";
 import GoalSuggestionReview from "./GoalSuggestionReview";
+import GoalFieldProposalReview from "./GoalFieldProposalReview";
 import { sameDraft } from "./goal-draft";
 import "./goal-conversation.css";
 
@@ -378,6 +379,19 @@ export default function GoalConversationDialog({
               >
                 <h3>目标草稿</h3>
                 <p>按需填写，单独保存或继续交流。</p>
+                {conversation && (
+                  <GoalFieldProposalReview
+                    key={conversation.conversation_version}
+                    conversation={conversation}
+                    draft={draft}
+                    disabled={disabled}
+                    onAdopt={(next) => {
+                      setDraft(next);
+                      setReview(false);
+                      setNotice("所选字段已加入编辑稿，请保存草稿。");
+                    }}
+                  />
+                )}
                 <fieldset disabled={disabled}>
                   {field("title", "学习目标", 200)}
                   {field("domain", "目标领域", 120)}

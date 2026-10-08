@@ -21,3 +21,5 @@ test_member_b_integration.py：7 项 B 适配检查，覆盖 HTTP 模式、pendi
 `test_self_report_api.py`复用自述HTTP用例并验证PG两个并发更正只成功一条；沿用PostgresFixture专用测试库及一次性schema清理，不使用用户库，不调用模型/搜索。
 
 PostgresGoalConversationTests同步复用目标草稿4项新HTTP用例，含真实并发、同键重放与精确确认；本阶段常规48项通过，2真实模型项默认跳过，无外部调用。
+
+v0.11.10新增test_a_handoff_api.py，复用19项字段/取消/签名绑定并验PG快照→新SQLite，三个独立schema实际迁移0004。PostgresFixture强制库名以_tests结束；旧租约测试显式传测试Settings，错误请求用例主动清理合成排队任务。旧B预生成reviewed_claims用例改为拒绝授权。最终本机专用容器62+7项全部通过，0外部模型/搜索、schema及容器已清理。check_delivery.py --postgres仅显式本机专用库，无URL时不运行PG，也不把跳过当成功。

@@ -1,5 +1,7 @@
 # apps/web/tests
 
+2026-10-08：对话相关用例按桌面默认展开更新打开步骤；ai-assistant验证同目标跨节点消息/草稿保持、原上下文、迟到取消及当前搜索授权。ai-live-text仍是显式真实调用工具，本轮未执行。
+
 本地规则练习验收：从仓库根目录配置 `PYTHONPATH=apps/api/src;algorithms/src;.`，运行 `scripts/dev/serve_rule_practice_api.py`（临时SQLite/合成账号/模型禁用，端口8095）。从apps/web执行 `SKILLSMAP_TEST_API=http://127.0.0.1:8095 npm run verify:rules`。不要改Vite的日常后端或使用用户数据库；测试后POST测试服务的`/__test__/shutdown`清理临时库。
 
 前端单元和组件测试；跨应用端到端测试放根 tests/e2e。
@@ -48,3 +50,5 @@ v0.11.7：npm run verify:account-export执行account-export-model纯数据6组�
 v0.11.8：verify:ai运行ai-assistant合成7组（含搜索单次授权/失败重试/停止/上下文切换），无真实调用。verify:ai-live-text必须显式SKILLSMAP_LIVE_TEXT_TEST=1，每次最多一次真实文字请求，无搜索/图片/账号写入，fresh浏览器使用正常5173→8000代理；输出只保存非敏感结果摘要。不要纳入默认离线套件。
 
 v0.11.9：verify:ai-markdown使用全API/外部请求拦截的合成回复，8组覆盖代码复制（Windows换行）、公式、危险链接/HTML/图片、脚注唯一性、四主题、手机与数据不变。报告在忽略artifacts；verify:ai原7组回归通过。ai-live-text的显示断言适应Markdown排版，不要求DOM文字等于原始语法；本轮不运行真实脚本。
+
+verify:handoff：完全拦截HTTP的10组请求恢复/双入口取消/字段采纳/四主题/手机验收；不触达真实账号库、模型或搜索。

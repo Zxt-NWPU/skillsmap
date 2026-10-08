@@ -52,9 +52,10 @@ try {
   const before = await page.evaluate(() =>
     localStorage.getItem("skillsmap.prototype.v1"),
   );
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   const search = page.getByRole("checkbox", { name: "联网查资料" });
   await search.waitFor();
   assert.equal(await search.isChecked(), false);

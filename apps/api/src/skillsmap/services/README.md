@@ -18,3 +18,5 @@ BusinessService.self_report在目标锁下防止更正分叉，保持追加事�
 GoalConversationService.save_draft独立合并用户字段、规则检查，不调用provider；保存加版本、不加turns，新对话移除draft_review，confirm核对精确保存稿。
 
 v0.11.8：goal_conversations为GLM已知失败附加固定安全解释，保留规则问题/草稿，不透传供应商原始消息；mode=model仅代表入口选择，真实规则回退不得记为模型理解通过。
+
+v0.11.10：goal_conversations持久化B field_state与部分提案、不自动写稿。jobs取消/租约保护；candidate_reviews保存私有签名报告与快照、公开白名单摘要，非mock接受实时绑定校验。默认无真实reviewer。

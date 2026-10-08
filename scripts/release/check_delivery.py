@@ -1,0 +1,74 @@
+"""Reproducible offline delivery checks; never enables cloud/live tests."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--browser', action='store_true', help='Run intercepted browser fixtures against an existing Vite server')
+    parser.add_argument('--postgres', action='store_true', help='Run synthetic flows on an explicit local dedicated _tests database')
+    args = parser.parse_args()
+    node = shutil.which('node')
+    npm = shutil.which('npm.cmd') if os.name == 'nt' else shutil.which('npm')
+    if not node or not npm:
+        raise SystemExit('Node.js and npm must be on PATH')
+    env = dict(os.environ)
+    env['PYTHONPATH'] = os.pathsep.join(str(ROOT / p) for p in ('apps/api/src','apps/api/tests','algorithms/src','.'))
+    if args.postgres:
+        from sqlalchemy.engine import make_url
+        try:
+            database = make_url(env.get('SKILLSMAP_TEST_DATABASE_URL',''))
+            safe = database.drivername.startswith('postgresql') and (database.database or '').endswith('_tests') and database.host in ('127.0.0.1','localhost','::1')
+        except Exception:
+            safe = False
+        if not safe:
+            raise SystemExit('Set SKILLSMAP_TEST_DATABASE_URL to a dedicated LOCAL PostgreSQL _tests database')
+    checks = [
+        ('api', [sys.executable,'-m','unittest','discover','-s','apps/api/tests'], ROOT),
+        ('algorithms', [sys.executable,'-m','unittest','discover','-s','algorithms/tests'], ROOT),
+        ('contracts', [sys.executable,'-m','unittest','discover','-s','tests/contracts'], ROOT),
+        ('generated-contracts', [sys.executable,'scripts/dev/generate_contract_types.py','--check'], ROOT),
+        ('structure', [sys.executable,'scripts/dev/verify_structure.py'], ROOT),
+        ('web-build', [npm,'run','build'], ROOT / 'apps/web'),
+    ]
+    if args.postgres:
+        for name, pattern in [('postgres-api','*api.py'),('postgres-b','test_member_b_integration.py')]:
+            checks.append((name,[sys.executable,'-m','unittest','discover','-s','tests/integration','-p',pattern],ROOT))
+    if args.browser:
+        for name, script, strip in [
+            ('candidate-model','candidate-review-model.mjs',True),
+            ('candidate-browser','candidate-review.mjs',False),
+            ('ai-browser','ai-assistant.mjs',False),
+            ('markdown-browser','ai-markdown.mjs',False),
+            ('handoff-browser','a-handoff.mjs',False),
+        ]:
+            checks.append((name,[node,*(['--experimental-strip-types'] if strip else []),'tests/'+script],ROOT/'apps/web'))
+    out = ROOT/'artifacts/reports'/('delivery-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
+    out.mkdir(parents=True)
+    results=[]
+    for name, command, cwd in checks:
+        # Fixed command allowlist: no live-model tests, package install or deploy.
+        try:
+            result = subprocess.run(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                    text=True,encoding='utf-8',errors='replace',timeout=300)
+            code, output = result.returncode, result.stdout
+        except subprocess.TimeoutExpired:
+            code, output = 124, 'Check timed out; partial output intentionally omitted.\n'
+        (out/(name+'.log')).write_text(output,encoding='utf-8')
+        results.append(dict(name=name,exit_code=code,command=command,log=name+'.log'))
+        print(('PASS ' if code == 0 else 'FAIL ')+name,flush=True)
+    (out/'report.json').write_text(json.dumps(dict(offline=True,checks=results),ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Report: '+str(out.relative_to(ROOT)))
+    return int(any(r['exit_code'] for r in results))
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

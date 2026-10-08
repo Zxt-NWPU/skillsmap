@@ -19,3 +19,5 @@ v0.2.9 adds GoalFieldProposalRequest and optional Clarification.field_proposals.
 The algorithm adapter returns GoalFieldProposalResult. Save its clarification on the turn; merge field_state_updates into the conversation-level field_state. Do not assign proposed values to draft_spec before user adoption/editing.
 
 v0.2.13 adds the candidate-bound graph review report and `{candidate, review}` result shape. This is a shared result type, not a new HTTP endpoint or publish authorization. Adapters must resolve reviewer identity and source/goal/graph snapshots server-side and verify the binding again against current snapshots.
+
+v0.2.10新增POST jobs/:id/cancel、GET patches/:id/review及GraphPatch可选摘要；ApiError可选阶段/原因/冷却，旧响应兼容。字段提案协议0.2.9保留，TS由schema生成。

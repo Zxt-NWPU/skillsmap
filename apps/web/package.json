@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.11.9",
+  "version": "0.11.11",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -31,7 +31,8 @@
     "verify:ai": "node tests/ai-assistant.mjs",
     "verify:ai-live-text": "node tests/ai-live-text.mjs",
     "verify:ai-markdown": "node tests/ai-markdown.mjs",
-    "verify:rules": "node tests/rule-practice.mjs"
+    "verify:rules": "node tests/rule-practice.mjs",
+    "verify:handoff": "node tests/a-handoff.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",

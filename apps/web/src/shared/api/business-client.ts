@@ -8,6 +8,8 @@ export class BusinessError extends Error {
   constructor(
     public readonly detail: ApiError | null,
     message: string,
+    public readonly transport?:
+      "network" | "timeout" | "cancelled" | "invalid_output",
   ) {
     super(message);
   }
@@ -48,7 +50,20 @@ export class BusinessClient {
   }
   async assist(payload: AIChatRequest, signal?: AbortSignal) {
     // Refresh CSRF after an account switch; no model key ever reaches this client.
-    await this.session();
+    if (signal?.aborted)
+      throw new BusinessError(null, "已停止请求", "cancelled");
+    const session = await this.request<AuthSession>(
+      "/auth/session",
+      "GET",
+      undefined,
+      undefined,
+      signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : undefined,
+    );
+    this.csrf = session.csrf_token;
+    if (signal?.aborted)
+      throw new BusinessError(null, "已停止请求", "cancelled");
     return this.request<AIChatResponse>(
       "/ai/chat",
       "POST",
@@ -82,11 +97,12 @@ export class BusinessClient {
     signal?: AbortSignal,
   ): Promise<T> {
     let response: Response;
+    const effectiveSignal = signal ?? AbortSignal.timeout(15000);
     try {
       response = await fetch("/api/v1" + path, {
         method,
         credentials: "same-origin",
-        signal: signal ?? AbortSignal.timeout(15000),
+        signal: effectiveSignal,
         headers: {
           ...(body !== undefined
             ? { "Content-Type": "application/json", "X-CSRF-Token": this.csrf }
@@ -96,11 +112,31 @@ export class BusinessClient {
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
-      throw new BusinessError(null, "服务器暂时无法连接，请重试");
+      if (effectiveSignal.aborted) {
+        const timedOut = effectiveSignal.reason?.name === "TimeoutError";
+        throw new BusinessError(
+          null,
+          timedOut ? "请求超时，输入已保留" : "已停止请求",
+          timedOut ? "timeout" : "cancelled",
+        );
+      }
+      throw new BusinessError(null, "服务器暂时无法连接，请重试", "network");
     }
     const data = await response.json().catch(() => null);
+    if (effectiveSignal.aborted) {
+      const timedOut = effectiveSignal.reason?.name === "TimeoutError";
+      throw new BusinessError(
+        null,
+        timedOut ? "请求超时，输入已保留" : "已停止请求",
+        timedOut ? "timeout" : "cancelled",
+      );
+    }
     if (response.ok && data === null)
-      throw new BusinessError(null, "服务器返回了无效响应，请重试");
+      throw new BusinessError(
+        null,
+        "服务器返回了无效响应，请重试",
+        "invalid_output",
+      );
     if (!response.ok)
       throw new BusinessError(
         data?.code ? data : null,

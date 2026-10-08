@@ -13,6 +13,7 @@ class ApiFailure(Exception):
         retryable=False,
         goal_version=None,
         graph_version=None,
+        *, stage=None, reason=None, retry_after_seconds=None,
     ):
         self.code = code
         self.message = message
@@ -20,9 +21,11 @@ class ApiFailure(Exception):
         self.retryable = retryable
         self.goal_version = goal_version
         self.graph_version = graph_version
+        self.stage, self.reason = stage, reason
+        self.retry_after_seconds = retry_after_seconds
 
     def body(self, request_id):
-        return dict(
+        result = dict(
             request_id=request_id,
             code=self.code,
             message=self.message,
@@ -30,6 +33,11 @@ class ApiFailure(Exception):
             current_goal_version=self.goal_version,
             current_graph_version=self.graph_version,
         )
+        for key in ("stage", "reason", "retry_after_seconds"):
+            value = getattr(self, key)
+            if value is not None:
+                result[key] = value
+        return result
 
 
 def new_id():
@@ -44,4 +52,5 @@ async def failure_handler(request: Request, error: ApiFailure):
     return JSONResponse(
         error.body(getattr(request.state, "request_id", new_id())),
         status_code=error.status,
+        headers={"Retry-After": str(error.retry_after_seconds)} if error.retry_after_seconds else None,
     )

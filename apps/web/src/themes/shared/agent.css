@@ -15,6 +15,11 @@
   backdrop-filter: blur(20px);
   min-height: 0;
 }
+
+/* Reviews and goal dialogs must remain operable above the default-open pane. */
+:root[data-theme] :is(.modal-backdrop, .server-overlay) {
+  z-index: 120;
+}
 .agent-header {
   display: flex;
   align-items: center;

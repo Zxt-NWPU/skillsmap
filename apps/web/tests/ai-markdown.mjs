@@ -139,9 +139,10 @@ try {
   const before = await page.evaluate(() =>
     localStorage.getItem("skillsmap.prototype.v1"),
   );
-  await page
-    .getByRole("button", { name: "与 AI 一起规划", exact: true })
-    .click();
+  if (!(await page.locator(".agent-pane").isVisible()))
+    await page
+      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .click();
   await page.getByRole("checkbox", { name: "联网查资料" }).waitFor();
   await send("**这段用户输入保持原文**");
   await replies().first().locator("h1").waitFor();

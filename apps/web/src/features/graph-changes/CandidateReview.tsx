@@ -260,7 +260,14 @@ export default function CandidateReview({
               : "附带来源"}
         </span>
         <span>结构{statusLabels[patch.validation.structural]}</span>
-        <span>内容{statusLabels[patch.validation.semantic]}</span>
+        <span>
+          内容
+          {patch.content_status === "mock"
+            ? "模拟"
+            : statusLabels[
+                patch.review_summary?.status ?? patch.validation.semantic
+              ]}
+        </span>
       </div>
       {r.blockers.length > 0 && (
         <div className="candidate-blockers" role="status">
@@ -456,6 +463,40 @@ export default function CandidateReview({
         )}
         {tab === 3 && (
           <>
+            {patch.review_summary && (
+              <section className="candidate-change" aria-label="独立复核摘要">
+                <strong>
+                  独立复核：{statusLabels[patch.review_summary.status]}
+                </strong>
+                <p>
+                  {patch.review_summary.binding_valid
+                    ? "当前候选绑定有效"
+                    : "尚无有效发布授权"}
+                </p>
+                <small>
+                  {
+                    {
+                      human: "独立人工",
+                      independent_model: "独立模型",
+                      rule: "规则检查",
+                      simulated: "模拟检查",
+                      unconfigured: "未配置复核者",
+                    }[patch.review_summary.reviewer_kind]
+                  }
+                </small>
+                <p>
+                  通过 {patch.review_summary.checks.passed} · 未通过{" "}
+                  {patch.review_summary.checks.failed} · 待复核{" "}
+                  {patch.review_summary.checks.pending}
+                </p>
+                {patch.review_summary.checked_at && (
+                  <small>
+                    检查时间：
+                    {new Date(patch.review_summary.checked_at).toLocaleString()}
+                  </small>
+                )}
+              </section>
+            )}
             <p className="candidate-caption">
               链接可访问性与内容复核分别记录；有链接不代表关系已经核验。
             </p>

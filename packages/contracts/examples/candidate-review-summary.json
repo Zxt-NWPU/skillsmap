@@ -1,0 +1,13 @@
+{
+  "patch_id": "synthetic-patch",
+  "status": "pending",
+  "binding_valid": false,
+  "checked_at": null,
+  "reviewer_kind": "unconfigured",
+  "reviewer_configured": false,
+  "checks": {
+    "passed": 0,
+    "pending": 1,
+    "failed": 0
+  }
+}

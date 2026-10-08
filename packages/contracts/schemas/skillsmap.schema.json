@@ -1342,6 +1342,9 @@
         "created_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "review_summary": {
+          "$ref": "#/$defs/CandidateReviewSummary"
         }
       },
       "required": [
@@ -1532,6 +1535,35 @@
               "type": "null"
             }
           ]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "admission",
+            "text",
+            "vision",
+            "search"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "busy",
+            "quota",
+            "budget",
+            "auth",
+            "not_configured",
+            "network",
+            "timeout",
+            "invalid_output",
+            "model_permission",
+            "model_name"
+          ]
+        },
+        "retry_after_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
         }
       },
       "required": [
@@ -3613,22 +3645,53 @@
         {
           "type": "object",
           "properties": {
-            "kind": { "const": "source_body" },
-            "source_id": { "$ref": "#/$defs/Id" },
-            "start": { "type": "integer", "minimum": 0 },
-            "end": { "type": "integer", "minimum": 1 },
-            "quote_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            "kind": {
+              "const": "source_body"
+            },
+            "source_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "quote_fingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           },
-          "required": ["kind", "source_id", "start", "end", "quote_fingerprint"],
+          "required": [
+            "kind",
+            "source_id",
+            "start",
+            "end",
+            "quote_fingerprint"
+          ],
           "additionalProperties": false
         },
         {
           "type": "object",
           "properties": {
-            "kind": { "enum": ["goal_input", "base_graph"] },
-            "path": { "type": "string", "minLength": 1, "maxLength": 500 }
+            "kind": {
+              "enum": [
+                "goal_input",
+                "base_graph"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
           },
-          "required": ["kind", "path"],
+          "required": [
+            "kind",
+            "path"
+          ],
           "additionalProperties": false
         }
       ]
@@ -3636,142 +3699,367 @@
     "GraphReviewCheck": {
       "type": "object",
       "properties": {
-        "claim_id": { "type": "string", "minLength": 1, "maxLength": 500 },
-        "claim_type": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "status": { "enum": ["passed", "failed", "pending"] },
-        "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "claim_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "claim_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "pending"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
         "evidence": {
           "type": "array",
-          "items": { "$ref": "#/$defs/GraphReviewEvidence" },
+          "items": {
+            "$ref": "#/$defs/GraphReviewEvidence"
+          },
           "maxItems": 1000
         }
       },
-      "required": ["claim_id", "claim_type", "status", "reason", "evidence"],
+      "required": [
+        "claim_id",
+        "claim_type",
+        "status",
+        "reason",
+        "evidence"
+      ],
       "additionalProperties": false
     },
     "GraphReviewSourceFingerprint": {
       "type": "object",
       "properties": {
-        "source_id": { "$ref": "#/$defs/Id" },
-        "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        "source_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
       },
-      "required": ["source_id", "fingerprint"],
+      "required": [
+        "source_id",
+        "fingerprint"
+      ],
       "additionalProperties": false
     },
     "GraphReviewGenerationIdentity": {
       "type": "object",
       "properties": {
-        "provider_id": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "method_version": { "type": "string", "minLength": 1, "maxLength": 200 }
+        "provider_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "method_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
       },
       "additionalProperties": false
     },
     "GraphReviewBinding": {
       "type": "object",
       "properties": {
-        "candidate_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "goal_id": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
-        "goal_version": { "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
-        "goal_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "generation_identity": {
-          "anyOf": [{ "$ref": "#/$defs/GraphReviewGenerationIdentity" }, { "type": "null" }]
+        "candidate_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
-        "base_graph_version": { "type": "integer", "minimum": 0 },
-        "base_graph_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "source_snapshot_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "goal_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goal_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goal_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "generation_identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphReviewGenerationIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_graph_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_snapshot_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
         "source_materials": {
           "type": "array",
-          "items": { "$ref": "#/$defs/GraphReviewSourceFingerprint" },
+          "items": {
+            "$ref": "#/$defs/GraphReviewSourceFingerprint"
+          },
           "maxItems": 1000
         }
       },
       "required": [
-        "candidate_fingerprint", "goal_id", "goal_version", "goal_fingerprint",
-        "generation_identity", "base_graph_version", "base_graph_fingerprint",
-        "source_snapshot_fingerprint", "source_materials"
+        "candidate_fingerprint",
+        "goal_id",
+        "goal_version",
+        "goal_fingerprint",
+        "generation_identity",
+        "base_graph_version",
+        "base_graph_fingerprint",
+        "source_snapshot_fingerprint",
+        "source_materials"
       ],
       "additionalProperties": false
     },
     "GraphReviewReviewer": {
       "type": "object",
       "properties": {
-        "reviewer_id": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "kind": { "enum": ["human", "independent_model", "simulated", "rule"] },
-        "method_version": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "identity_source": { "const": "server" },
-        "independent_from_generator": { "type": "boolean" },
-        "independence_basis": { "type": "string", "maxLength": 500 },
-        "provider_id": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "model": { "type": "string", "minLength": 1, "maxLength": 200 }
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "enum": [
+            "human",
+            "independent_model",
+            "simulated",
+            "rule"
+          ]
+        },
+        "method_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "identity_source": {
+          "const": "server"
+        },
+        "independent_from_generator": {
+          "type": "boolean"
+        },
+        "independence_basis": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "provider_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
       },
       "required": [
-        "reviewer_id", "kind", "method_version", "identity_source",
-        "independent_from_generator", "independence_basis"
+        "reviewer_id",
+        "kind",
+        "method_version",
+        "identity_source",
+        "independent_from_generator",
+        "independence_basis"
       ],
       "additionalProperties": false
     },
     "GraphCandidateReviewReport": {
       "type": "object",
       "properties": {
-        "schema_version": { "const": "skillsmap.graph-review.v1" },
-        "status": { "enum": ["passed", "failed", "pending"] },
-        "reason": { "type": "string", "maxLength": 2000 },
-        "binding": { "$ref": "#/$defs/GraphReviewBinding" },
+        "schema_version": {
+          "const": "skillsmap.graph-review.v1"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "pending"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "binding": {
+          "$ref": "#/$defs/GraphReviewBinding"
+        },
         "checks": {
           "type": "array",
-          "items": { "$ref": "#/$defs/GraphReviewCheck" },
+          "items": {
+            "$ref": "#/$defs/GraphReviewCheck"
+          },
           "maxItems": 5000
         },
         "method": {
           "type": "object",
           "properties": {
-            "name": { "const": "candidate-bound-independent-review" },
-            "version": { "type": "string", "minLength": 1, "maxLength": 100 },
-            "reviewer_method_version": { "type": "string", "minLength": 1, "maxLength": 160 }
+            "name": {
+              "const": "candidate-bound-independent-review"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "reviewer_method_version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
           },
-          "required": ["name", "version", "reviewer_method_version"],
+          "required": [
+            "name",
+            "version",
+            "reviewer_method_version"
+          ],
           "additionalProperties": false
         },
         "reviewer": {
-          "anyOf": [{ "$ref": "#/$defs/GraphReviewReviewer" }, { "type": "null" }]
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphReviewReviewer"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "integrity": {
           "type": "object",
           "properties": {
-            "algorithm": { "enum": ["none", "HMAC-SHA256"] },
+            "algorithm": {
+              "enum": [
+                "none",
+                "HMAC-SHA256"
+              ]
+            },
             "signature": {
               "anyOf": [
-                { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-                { "type": "null" }
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
-          "required": ["algorithm", "signature"],
+          "required": [
+            "algorithm",
+            "signature"
+          ],
           "additionalProperties": false,
           "allOf": [
             {
-              "if": { "properties": { "algorithm": { "const": "none" } }, "required": ["algorithm"] },
-              "then": { "properties": { "signature": { "type": "null" } } }
+              "if": {
+                "properties": {
+                  "algorithm": {
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "algorithm"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "signature": {
+                    "type": "null"
+                  }
+                }
+              }
             },
             {
-              "if": { "properties": { "algorithm": { "const": "HMAC-SHA256" } }, "required": ["algorithm"] },
-              "then": { "properties": { "signature": { "type": "string", "pattern": "^[a-f0-9]{64}$" } } }
+              "if": {
+                "properties": {
+                  "algorithm": {
+                    "const": "HMAC-SHA256"
+                  }
+                },
+                "required": [
+                  "algorithm"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "signature": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
             }
           ]
         }
       },
-      "required": ["schema_version", "status", "reason", "binding", "checks", "method", "reviewer", "integrity"],
+      "required": [
+        "schema_version",
+        "status",
+        "reason",
+        "binding",
+        "checks",
+        "method",
+        "reviewer",
+        "integrity"
+      ],
       "additionalProperties": false,
       "description": "Candidate-bound report returned by graph evolution review. It is not a publication command; the business owner must revalidate binding against current versions and perform its own authorized transaction."
     },
     "GraphCandidateReviewResult": {
       "type": "object",
       "properties": {
-        "candidate": { "$ref": "#/$defs/PatchCandidate" },
-        "review": { "$ref": "#/$defs/GraphCandidateReviewReport" }
+        "candidate": {
+          "$ref": "#/$defs/PatchCandidate"
+        },
+        "review": {
+          "$ref": "#/$defs/GraphCandidateReviewReport"
+        }
       },
-      "required": ["candidate", "review"],
+      "required": [
+        "candidate",
+        "review"
+      ],
       "additionalProperties": false,
       "description": "The exact candidate snapshot and the report bound to it. Keep the pair together; a changed candidate, goal, graph, source snapshot, or reviewer identity invalidates the binding."
     },
@@ -3873,6 +4161,88 @@
         "checks",
         "issues",
         "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "JobCancelRequest": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "CandidateReviewSummary": {
+      "type": "object",
+      "properties": {
+        "patch_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "pending",
+            "failed"
+          ]
+        },
+        "binding_valid": {
+          "type": "boolean"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviewer_kind": {
+          "type": "string",
+          "enum": [
+            "unconfigured",
+            "human",
+            "independent_model",
+            "rule",
+            "simulated"
+          ]
+        },
+        "reviewer_configured": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "object",
+          "properties": {
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "passed",
+            "pending",
+            "failed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "patch_id",
+        "status",
+        "binding_valid",
+        "checked_at",
+        "reviewer_kind",
+        "reviewer_configured",
+        "checks"
       ],
       "additionalProperties": false
     }

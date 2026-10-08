@@ -210,6 +210,7 @@ export type GraphPatch = {
   warnings: (string)[];
   orphaned_node_ids: (string)[];
   created_at: string;
+  review_summary?: CandidateReviewSummary;
 };
 
 export type PatchRequest = {
@@ -240,6 +241,9 @@ export type ApiError = {
   retryable: boolean;
   current_goal_version: (number) | (null);
   current_graph_version: (number) | (null);
+  stage?: "admission" | "text" | "vision" | "search";
+  reason?: "busy" | "quota" | "budget" | "auth" | "not_configured" | "network" | "timeout" | "invalid_output" | "model_permission" | "model_name";
+  retry_after_seconds?: number;
 };
 
 export type Job = {
@@ -677,4 +681,21 @@ export type RuleReview = {
   checks: (RuleReviewItem)[];
   issues: (string)[];
   warnings: (string)[];
+};
+
+export type JobCancelRequest = {
+};
+
+export type CandidateReviewSummary = {
+  patch_id: Id;
+  status: "passed" | "pending" | "failed";
+  binding_valid: boolean;
+  checked_at: (string) | (null);
+  reviewer_kind: "unconfigured" | "human" | "independent_model" | "rule" | "simulated";
+  reviewer_configured: boolean;
+  checks: {
+  passed: number;
+  pending: number;
+  failed: number;
+};
 };

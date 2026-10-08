@@ -14,3 +14,5 @@ The model is a candidate proposer. Prompt text does not provide independent
 source review, user confirmation, or expert labels. The provider reports the
 SHA-256 prompt fingerprints in its runtime metadata and the offline benchmark
 report.
+
+goal-field-proposals.md约束部分字段、原句码点与版本；建议不是用户能力证明，单轮文本/无搜索，不允许伪造依据。

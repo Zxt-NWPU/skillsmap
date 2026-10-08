@@ -41,6 +41,7 @@ class Settings:
     search_daily_limit: int = 30
     search_monthly_limit: int = 900
     ai_budget_path: str | None = None
+    ai_lock_path: str | None = None
 
     def __post_init__(self):
         if self.algorithm_mode not in ("mock", "member_b_offline", "member_b_model", "member_b_live", "not_configured"):
@@ -99,4 +100,5 @@ class Settings:
             search_daily_limit=int(env.get("SKILLSMAP_SEARCH_DAILY_LIMIT", "30")),
             search_monthly_limit=int(env.get("SKILLSMAP_SEARCH_MONTHLY_LIMIT", "900")),
             ai_budget_path=env.get("SKILLSMAP_AI_BUDGET_PATH") or None,
+            ai_lock_path=env.get("SKILLSMAP_AI_LOCK_PATH") or None,
         )

@@ -42,11 +42,12 @@ from skillsmap.services.graph_service import (
     current_graph,
     default_view,
 )
-from skillsmap.services.jobs import worker_loop, job_payload
+from skillsmap.services.jobs import worker_loop, job_payload, cancel_job
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.services.goal_conversations import GoalConversationService, owned_conversation
 from skillsmap.services import rule_practice
 from skillsmap.services.graph_service import replay_idempotent
+from skillsmap.services.candidate_reviews import patch_payload, public_summary
 
 from skillsmap.integrations.ai_provider import AIRuntime, AIRequestCancelled
 from skillsmap.services.ai_service import AIService, reply_to_request
@@ -82,10 +83,10 @@ async def body(request, definition, max_bytes=262144):
     return value
 
 
-def create_app(settings=None):
+def create_app(settings=None, *, review_dependencies=None):
     settings = settings or Settings.environment()
     db = Database(settings.database_url)
-    service = BusinessService(settings)
+    service = BusinessService(settings, review_dependencies)
     conversations = GoalConversationService(settings)
     if settings.algorithm_mode != "not_configured":
         create_adapter(settings.algorithm_mode, enable_mock=settings.enable_mock, settings=settings)
@@ -98,7 +99,7 @@ def create_app(settings=None):
         stop = Event()
         thread = None
         if settings.run_worker and settings.algorithm_mode != "not_configured":
-            thread = Thread(target=worker_loop, args=(db, stop, settings), daemon=True)
+            thread = Thread(target=worker_loop, args=(db, stop, settings, review_dependencies), daemon=True)
             thread.start()
         yield
         stop.set()
@@ -382,9 +383,9 @@ def create_app(settings=None):
     def proposals(goal_id: str, request: Request):
         with db.transaction() as s:
             owner = user(s, request)
-            owned_goal(s, owner, goal_id)
+            goal = owned_goal(s, owner, goal_id)
             return [
-                p.data
+                patch_payload(s,p,goal,review_dependencies)
                 for p in s.scalars(
                     select(Patch).where(
                         Patch.owner_id == owner,
@@ -403,6 +404,11 @@ def create_app(settings=None):
             if not row:
                 raise ApiFailure("NOT_FOUND", "找不到任务", 404)
             return job_payload(row)
+
+    @app.post("/api/v1/jobs/{job_id}/cancel")
+    async def cancel(job_id: str, request: Request):
+        return await mutate(request, "JobCancelRequest", f"POST /jobs/{job_id}/cancel",
+                            lambda s, u, b: cancel_job(s, u, job_id))
 
     @app.get("/api/v1/goals/{goal_id}/jobs")
     def jobs(goal_id: str, request: Request):
@@ -450,7 +456,16 @@ def create_app(settings=None):
             )
             if not row:
                 raise ApiFailure("NOT_FOUND", "找不到候选", 404)
-            return row.data
+            return patch_payload(s,row,owned_goal(s,user(s,request),row.goal_id),review_dependencies)
+
+    @app.get("/api/v1/patches/{patch_id}/review")
+    def review_summary(patch_id: str, request: Request):
+        with db.transaction() as s:
+            owner = user(s, request)
+            patch = s.scalar(select(Patch).where(Patch.id == patch_id, Patch.owner_id == owner))
+            if patch is None:
+                raise ApiFailure("NOT_FOUND", "找不到候选", 404)
+            return public_summary(s,patch,owned_goal(s,owner,patch.goal_id),review_dependencies)
 
     @app.post("/api/v1/patches/{patch_id}/{decision}")
     async def decide(patch_id: str, decision: str, request: Request):

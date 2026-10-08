@@ -1,5 +1,7 @@
 # apps/api/tests
 
+test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表均有、未知结构拒绝、唯一0005和原记录保持；不升级日常库。test_candidate_review_workflow.py补GLM生成身份与实际runtime型号一致性回归。
+
 后端业务、授权与持久化测试。
 
 目录与命名规则以 [项目结构与命名规范](../../../docs/开发协作/项目结构与命名规范.md) 为准。
@@ -25,3 +27,5 @@ JobOutcomeCases供SQLite与PostgreSQL共享断言；PG类在tests/integration/te
 目标交流新增4项独立草稿用例：不推理/不增轮次/明确清空/同键重放、精确确认/新对话移除规则检查、版本/权限/伪字段、并发只增一个版本。SQLite与PG复用，效果实验不在此验收。
 
 v0.11.8目标交流增加GLM超时/限流/服务失败的固定安全解释及有效JSON不误报；合成测试不消耗真实服务。AI32项、模型配置8项、目标交流18项，共58项通过。真实浏览器答疑与隔离目标澄清另见云模型接入验收，后者规则回退不算模型理解通过。
+
+v0.11.10新增request_reliability、database_backup、goal_field_workflow、candidate_review_workflow：临时库/合成transport/真实子进程锁，严禁误认为真实模型或专家审查。
