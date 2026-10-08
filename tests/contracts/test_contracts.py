@@ -33,6 +33,13 @@ class ContractTests(unittest.TestCase):
                 if case['expected_valid']:validate(value,case['definition'])
                 else:
                     with self.assertRaises(ValidationError):validate(value,case['definition'])
+    def test_rule_review_cannot_pass_or_authorize_publication(self):
+        review=fixture('rule-review-pending')
+        validate(review,'RuleReview')
+        for mutation in ({**review,'status':'passed'},
+                         {**review,'authorized_for_publication':True}):
+            with self.subTest(mutation=mutation),self.assertRaises(ValidationError):
+                validate(mutation,'RuleReview')
     def test_graph_invariants(self):
         original=fixture('normal-graph');validate_graph(original)
         for mutation in ('duplicate','dangling','self','missing_source','prerequisite_cycle','composition_cycle'):

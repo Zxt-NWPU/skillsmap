@@ -163,5 +163,15 @@
     "file": "rule-review-invalid-publication.json",
     "definition": "RuleReview",
     "expected_valid": false
+  },
+  {
+    "file": "graph-candidate-review-result.json",
+    "definition": "GraphCandidateReviewResult",
+    "expected_valid": true
+  },
+  {
+    "file": "graph-candidate-review-invalid-publication.json",
+    "definition": "GraphCandidateReviewResult",
+    "expected_valid": false
   }
 ]

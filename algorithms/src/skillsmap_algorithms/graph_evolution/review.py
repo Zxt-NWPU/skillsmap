@@ -12,11 +12,13 @@ from copy import deepcopy
 import hashlib
 import hmac
 import json
+import re
 from typing import Any, Callable, Mapping, Protocol
 
 
 METHOD_VERSION = "graph-independent-review-v1.0.0"
 REPORT_SCHEMA_VERSION = "skillsmap.graph-review.v1"
+REVIEW_PACKAGE_SCHEMA_VERSION = "skillsmap.graph-review-package.v1"
 _SOURCE_FIELDS = (
     "source_id", "url", "title", "verification_status", "checked_at"
 )
@@ -65,6 +67,171 @@ def generate_and_review_candidate(
         attestation_key=attestation_key,
     )
     return {"candidate": candidate_snapshot, "review": report}
+
+
+def export_review_package(
+    candidate: Mapping[str, Any],
+    *,
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Create a signed, read-only package for an authorized human to review.
+
+    The package is a presentation of the existing candidate-bound claims, not
+    a new review authority. It contains the exact supplied material bodies so
+    a reviewer can cite content, and an unsigned decision template with no
+    default approval. A caller must keep the candidate and this package paired.
+    """
+    from skillsmap_algorithms.graph_evolution.api import validate_revision
+
+    candidate_copy = deepcopy(dict(candidate)) if isinstance(candidate, Mapping) else {}
+    goal_copy = deepcopy(dict(goal)) if isinstance(goal, Mapping) else {}
+    base_copy = deepcopy(dict(base_graph)) if isinstance(base_graph, Mapping) else None
+    source_snapshot, source_problem = _snapshot_materials(materials)
+    binding = _make_binding(
+        candidate_copy, goal_copy, base_copy, source_snapshot, generation_identity
+    )
+    structural = validate_revision(base_copy, candidate_copy, goal_copy)
+    claims, claim_problem = _collect_claims(candidate_copy, goal_copy, base_copy)
+    source_problem = source_problem or _candidate_source_problem(
+        candidate_copy, base_copy, source_snapshot, claims
+    )
+    issues: list[str] = []
+    if structural.get("structural") != "passed":
+        issues.append("候选未通过结构、契约或版本校验。")
+    if structural.get("semantic") == "failed":
+        issues.append("候选违反目标或图语义硬约束。")
+    if source_problem:
+        issues.append(source_problem)
+    if claim_problem:
+        issues.append(claim_problem)
+    if not binding.get("candidate_fingerprint") or not binding.get("source_snapshot_fingerprint"):
+        issues.append("候选或来源快照无法规范化。")
+    if not _key_bytes(attestation_key):
+        issues.append("缺少服务器复核签名密钥，不能签发可提交的待审包。")
+
+    package = {
+        "schema_version": REVIEW_PACKAGE_SCHEMA_VERSION,
+        "status": "blocked" if issues else "ready",
+        "reason": "; ".join(dict.fromkeys(issues)) if issues else "待授权人工逐项核对。",
+        "binding": binding,
+        "candidate": candidate_copy,
+        "goal": _safe_goal(goal_copy),
+        "base_graph": _safe_graph(base_copy),
+        "claims": deepcopy(claims),
+        "materials": [
+            {"source_ref": deepcopy(item["source_ref"]), "text": item["text"]}
+            for item in source_snapshot
+        ],
+        "decision_template": [
+            {"claim_id": claim["claim_id"], "decision": None, "reason": "", "citations": []}
+            for claim in claims
+        ],
+        "instructions": {
+            "allowed_decisions": ["supported", "contradicted", "insufficient"],
+            "citation_rule": "supported/contradicted 必须引用候选声明关联的实际正文区间；标题、URL、可访问状态不能代替正文证据。",
+            "source_offsets": "0-based Python Unicode character offsets into the exact materials[].text body.",
+            "identity_rule": "reviewer identity and signing key are supplied by the server when decisions are submitted; do not add reviewer identity or status fields.",
+            "claim_rule": "Every listed claim is reviewed separately. Omitted claims remain pending.",
+        },
+        "integrity": {"algorithm": "none", "signature": None},
+    }
+    try:
+        return _seal(package, attestation_key)
+    except (TypeError, ValueError):
+        # A malformed in-memory value must not make an unsigned, partially
+        # serializable package look usable. Return only a safe blocked shell.
+        fallback = {
+            "schema_version": REVIEW_PACKAGE_SCHEMA_VERSION,
+            "status": "blocked",
+            "reason": "待审包包含无法规范化的候选或来源数据。",
+            "binding": None,
+            "claims": [],
+            "materials": [],
+            "decision_template": [],
+            "integrity": {"algorithm": "none", "signature": None},
+        }
+        return _seal(fallback, attestation_key)
+
+
+def submit_review_decisions(
+    review_package: Mapping[str, Any],
+    decisions: Any,
+    *,
+    candidate: Mapping[str, Any],
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    server_trusted_reviewer: Mapping[str, Any] | None,
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Submit human decisions against the server's current exact snapshots.
+
+    The caller must supply current server-owned candidate/goal/graph/materials
+    and server-resolved reviewer identity. The browser only supplies decisions;
+    it cannot supply a publication status, identity, or signing key.
+    """
+    if not isinstance(review_package, Mapping):
+        raise ValueError("review_package must be an object")
+    if not _verify_signature(review_package, attestation_key):
+        raise ValueError("待审包缺少有效服务器签名或内容已被篡改。")
+    if (
+        review_package.get("schema_version") != REVIEW_PACKAGE_SCHEMA_VERSION
+        or review_package.get("status") != "ready"
+    ):
+        raise ValueError("待审包版本无效或当前不可提交。")
+
+    candidate_copy = deepcopy(dict(candidate)) if isinstance(candidate, Mapping) else {}
+    goal_copy = deepcopy(dict(goal)) if isinstance(goal, Mapping) else {}
+    base_copy = deepcopy(dict(base_graph)) if isinstance(base_graph, Mapping) else None
+    source_snapshot, source_problem = _snapshot_materials(materials)
+    expected_binding = _make_binding(
+        candidate_copy, goal_copy, base_copy, source_snapshot, generation_identity
+    )
+    claims, claim_problem = _collect_claims(candidate_copy, goal_copy, base_copy)
+    expected_materials = [
+        {"source_ref": deepcopy(item["source_ref"]), "text": item["text"]}
+        for item in source_snapshot
+    ]
+    if source_problem or claim_problem:
+        raise ValueError(source_problem or claim_problem)
+    if (
+        review_package.get("binding") != expected_binding
+        or review_package.get("candidate") != candidate_copy
+        or review_package.get("goal") != _safe_goal(goal_copy)
+        or review_package.get("base_graph") != _safe_graph(base_copy)
+        or review_package.get("claims") != claims
+        or review_package.get("materials") != expected_materials
+    ):
+        raise ValueError("待审包与服务器当前候选、目标、图或来源正文不一致，必须重新导出。")
+
+    class _HumanDecisionSubmission:
+        method_version = "human-decision-submission-v1"
+
+        def review(self, request):
+            if (
+                request.get("candidate_fingerprint") != expected_binding.get("candidate_fingerprint")
+                or request.get("claims") != claims
+                or request.get("materials") != expected_materials
+            ):
+                raise ValueError("复核请求与签名待审包内容不一致。")
+            return deepcopy(decisions)
+
+    report = review_candidate(
+        candidate_copy,
+        goal=goal_copy,
+        base_graph=base_copy,
+        materials=materials,
+        reviewer=_HumanDecisionSubmission(),
+        trusted_reviewer=server_trusted_reviewer,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
+    return {"candidate": candidate_copy, "review": report}
 
 
 def review_candidate(
@@ -261,7 +428,9 @@ def validate_review_binding(
         unsigned = {key_name: deepcopy(value) for key_name, value in review_result.items() if key_name != "integrity"}
         expected_signature = hmac.new(key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256).hexdigest()
         supplied_signature = integrity.get("signature")
-        if not isinstance(supplied_signature, str) or not hmac.compare_digest(expected_signature, supplied_signature):
+        if (not isinstance(supplied_signature, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", supplied_signature)
+                or not hmac.compare_digest(expected_signature, supplied_signature)):
             issues.append("复核结果签名无效；浏览器自报状态不能授权候选。")
     if review_result.get("status") not in {"passed", "failed", "pending"}:
         issues.append("复核状态无效。")
@@ -307,6 +476,22 @@ def _seal(report: dict[str, Any], key_value: bytes | str | None) -> dict[str, An
     signature = hmac.new(key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256).hexdigest()
     report["integrity"] = {"algorithm": "HMAC-SHA256", "signature": signature}
     return report
+
+
+def _verify_signature(payload: Mapping[str, Any], key_value: bytes | str | None) -> bool:
+    key = _key_bytes(key_value)
+    integrity = payload.get("integrity")
+    if key is None or not isinstance(integrity, Mapping) or integrity.get("algorithm") != "HMAC-SHA256":
+        return False
+    supplied = integrity.get("signature")
+    if not isinstance(supplied, str) or not re.fullmatch(r"[a-f0-9]{64}", supplied):
+        return False
+    try:
+        unsigned = {name: deepcopy(value) for name, value in payload.items() if name != "integrity"}
+        expected = hmac.new(key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256).hexdigest()
+    except (TypeError, ValueError):
+        return False
+    return hmac.compare_digest(expected, supplied)
 
 
 def _make_binding(candidate, goal, base_graph, source_snapshot, generation_identity=None):
@@ -548,8 +733,17 @@ def _parse_decisions(raw, claims, source_snapshot):
                 if source_id not in claim.get("source_refs", []):
                     raise ValueError("citation source is not referenced by this candidate claim")
                 text = material_map[source_id]["text"][start:end]
-                if not text.strip() or text.strip() == material_map[source_id]["source_ref"]["title"].strip():
-                    raise ValueError("source title alone is not evidence for a graph claim")
+                source_metadata = material_map[source_id]["source_ref"]
+                metadata_only = {
+                    value.strip()
+                    for value in (
+                        source_metadata.get("title"), source_metadata.get("url"),
+                        source_metadata.get("verification_status"), source_metadata.get("checked_at"),
+                    )
+                    if isinstance(value, str) and value.strip()
+                }
+                if not text.strip() or text.strip() in metadata_only:
+                    raise ValueError("source title, URL or access metadata alone is not evidence for a graph claim")
                 clean_citations.append({
                     "kind": "source_body", "source_id": source_id, "start": start, "end": end,
                     "quote_fingerprint": _fingerprint(text),

@@ -1,4 +1,4 @@
-版本 v0.2.9，2026-10-07。本次新增多轮目标字段提案协议：Clarification.field_proposals、GoalConversation.field_state 和 GoalFieldProposalRequest 均为可选或算法输入扩展；旧 Clarification 四字段及 suggested_spec 含义保持不变。A 的业务接入、字段采纳和持久化仍待实现。Job 的 degraded 终态要求骨架 patch 及脱敏 error；succeeded 只代表候选保存，failed 无 patch。GoalDraft 与 GoalConversation 草稿/确认边界保留；旧历史不追改，正式 GoalSpec 仍须用户确认。
+版本 v0.2.13，2026-10-08。本轮新增候选绑定图审核报告及 `{candidate, review}` 成对结果类型；现有多轮目标字段提案类型继续复用，不重复定义。B 的适配器只提供薄桥接，A 的会话字段状态持久化、采纳界面、审核权限/存储和发布事务仍待接入。图审核报告和规则检查都不等于发布事务；正式目标仍须用户确认。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
 - [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。
@@ -26,3 +26,5 @@ v0.2.10 增加本地 RulePractice 和 RuleReview 协议。练习保存题目范�
 v0.2.11：AIStatus.text_model 与 AIChatResponse.model 允许 glm-4.5-air 和旧 glm-4.7-flash，以兼容历史回复。当前服务端固定选择用户授权的 glm-4.5-air；此枚举不允许客户端指定模型。识图与基础搜索不变。
 
 v0.2.12：视觉状态和回复型号支持 glm-4.6v，并保留 glm-4.6v-flash 历史回复；当前服务端固定 glm-4.6v，客户端不能指定或切换型号。
+
+v0.2.13：新增 `GraphCandidateReviewReport` 与 `GraphCandidateReviewResult`，用于候选绑定的审核报告及原候选配对。字段提案复用既有 `GoalFieldProposalRequest/Result`。审核结果绑定候选、目标/图版本、来源快照和审核身份；调用方必须按当前数据复核绑定，报告自身不创建或发布候选。

@@ -1,0 +1,194 @@
+{
+  "candidate": {
+    "goal_id": "goal-review-1",
+    "base_goal_version": 4,
+    "base_graph_version": 0,
+    "kind": "initial",
+    "operations": [
+      {
+        "op": "add_node",
+        "value": {
+          "node_id": "n-goal",
+          "title": "Build a member registration page",
+          "description": "How this part works",
+          "kind": "goal",
+          "scope": {
+            "capability_id": null,
+            "coverage": [
+              "Build a member registration page"
+            ],
+            "depth": "application",
+            "context": "web form"
+          },
+          "evidence_refs": []
+        }
+      },
+      {
+        "op": "add_node",
+        "value": {
+          "node_id": "n-form",
+          "title": "HTML forms",
+          "description": "How this part works",
+          "kind": "topic",
+          "scope": {
+            "capability_id": null,
+            "coverage": [
+              "HTML form fields",
+              "required input values"
+            ],
+            "depth": "basic",
+            "context": "web form"
+          },
+          "evidence_refs": [
+            "source-guide"
+          ]
+        }
+      },
+      {
+        "op": "add_edge",
+        "value": {
+          "edge_id": "e-goal-form",
+          "source_id": "n-goal",
+          "target_id": "n-form",
+          "relation": "composition",
+          "requirement": "required",
+          "prerequisite_group": null,
+          "evidence_refs": [
+            "source-guide"
+          ]
+        }
+      }
+    ],
+    "sources": [
+      {
+        "source_id": "source-guide",
+        "url": "https://example.test/form-guide",
+        "title": "Form guide",
+        "verification_status": "unverified",
+        "checked_at": null
+      }
+    ],
+    "source_versions": [],
+    "node_mappings": [],
+    "reason": "Candidate from explicit test material",
+    "validation": {
+      "structural": "passed",
+      "semantic": "pending",
+      "issues": []
+    },
+    "content_status": "sourced",
+    "warnings": [],
+    "orphaned_node_ids": [],
+    "method_version": "test-generation-v1"
+  },
+  "review": {
+    "schema_version": "skillsmap.graph-review.v1",
+    "status": "pending",
+    "reason": "当前 reviewer 属于模拟或规则检查；结果只能保持 pending。",
+    "binding": {
+      "candidate_fingerprint": "19f16928cdaa7263643e38eb754ea83aa25557bea09b845f3b722172105ea763",
+      "goal_id": "goal-review-1",
+      "goal_version": 4,
+      "goal_fingerprint": "707c73057e23c557f8783bc168c7a9c1f34fcbf676467c0b795b768584fdaf04",
+      "generation_identity": null,
+      "base_graph_version": 0,
+      "base_graph_fingerprint": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "source_snapshot_fingerprint": "2fe85465774acf42bfdbb66106e16397f41af73c05e31f46b45047c80bc8b6c1",
+      "source_materials": [
+        {
+          "source_id": "source-guide",
+          "fingerprint": "8375fbe880b40a575c20d3ea92b2dbe60aa1822059e29eb283f057b6dac0457e"
+        }
+      ]
+    },
+    "checks": [
+      {
+        "claim_id": "goal:boundary",
+        "claim_type": "goal_boundary",
+        "status": "pending",
+        "reason": "模拟复核不能确认为独立通过。 Test protocol decision; no real expert review was performed.",
+        "evidence": [
+          {
+            "kind": "goal_input",
+            "path": "spec.title"
+          }
+        ]
+      },
+      {
+        "claim_id": "node:n-goal:goal_alignment",
+        "claim_type": "goal_node_alignment",
+        "status": "pending",
+        "reason": "模拟复核不能确认为独立通过。 Test protocol decision; no real expert review was performed.",
+        "evidence": [
+          {
+            "kind": "goal_input",
+            "path": "spec.title"
+          }
+        ]
+      },
+      {
+        "claim_id": "node:n-form:title",
+        "claim_type": "node_title",
+        "status": "pending",
+        "reason": "模拟复核不能确认为独立通过。 Test protocol decision; no real expert review was performed.",
+        "evidence": [
+          {
+            "kind": "source_body",
+            "source_id": "source-guide",
+            "start": 0,
+            "end": 16,
+            "quote_fingerprint": "eaeef4c87f607fdab7bdab5930308b8eb772b1732a3f5f1f193cc531155d8941"
+          }
+        ]
+      },
+      {
+        "claim_id": "node:n-form:scope",
+        "claim_type": "node_scope_and_depth",
+        "status": "pending",
+        "reason": "模拟复核不能确认为独立通过。 Test protocol decision; no real expert review was performed.",
+        "evidence": [
+          {
+            "kind": "source_body",
+            "source_id": "source-guide",
+            "start": 0,
+            "end": 77,
+            "quote_fingerprint": "75d00297cea2cc22cb74ea655cdba855f3c4d0f1c175996b2231afda963a6350"
+          }
+        ]
+      },
+      {
+        "claim_id": "edge:e-goal-form",
+        "claim_type": "graph_relation",
+        "status": "pending",
+        "reason": "模拟复核不能确认为独立通过。 Test protocol decision; no real expert review was performed.",
+        "evidence": [
+          {
+            "kind": "source_body",
+            "source_id": "source-guide",
+            "start": 78,
+            "end": 119,
+            "quote_fingerprint": "9bd2f9000cc41e3fba51361676c90ece42c702a4707f022fc5341e2e5d822579"
+          }
+        ]
+      }
+    ],
+    "method": {
+      "name": "candidate-bound-independent-review",
+      "version": "graph-independent-review-v1.0.0",
+      "reviewer_method_version": "review-fixture-v1"
+    },
+    "reviewer": {
+      "reviewer_id": "reviewer-test-1",
+      "kind": "simulated",
+      "method_version": "review-fixture-v1",
+      "identity_source": "server",
+      "independent_from_generator": true,
+      "independence_basis": "test protocol identity only"
+    },
+    "integrity": {
+      "algorithm": "HMAC-SHA256",
+      "signature": "70a58991cc62e011f500427639c4755ff0e744a8cec92fcd50c7c6dd5c5b0813"
+    },
+    "authorized_for_publication": true
+  }
+}

@@ -1464,6 +1464,60 @@ def generate_and_review_candidate(
     )
 
 
+def export_review_package(
+    candidate: Mapping[str, Any],
+    *,
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Export one exact candidate and its reviewable claims/material bodies."""
+    from skillsmap_algorithms.graph_evolution.review import export_review_package as _export
+
+    return _export(
+        candidate,
+        goal=goal,
+        base_graph=base_graph,
+        materials=materials,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
+
+
+def submit_review_decisions(
+    review_package: Mapping[str, Any],
+    decisions: Any,
+    *,
+    candidate: Mapping[str, Any],
+    goal: Mapping[str, Any],
+    base_graph: Mapping[str, Any] | None,
+    materials: list[Mapping[str, Any]],
+    server_trusted_reviewer: Mapping[str, Any] | None,
+    generation_identity: Mapping[str, Any] | None = None,
+    attestation_key: bytes | str | None = None,
+) -> dict[str, Any]:
+    """Validate browser-supplied decisions against server-owned snapshots.
+
+    ``server_trusted_reviewer`` and ``attestation_key`` are server-only
+    dependencies; callers must resolve them outside the request body.
+    """
+    from skillsmap_algorithms.graph_evolution.review import submit_review_decisions as _submit
+
+    return _submit(
+        review_package,
+        decisions,
+        candidate=candidate,
+        goal=goal,
+        base_graph=base_graph,
+        materials=materials,
+        server_trusted_reviewer=server_trusted_reviewer,
+        generation_identity=generation_identity,
+        attestation_key=attestation_key,
+    )
+
+
 def validate_review_binding(
     review_result: Mapping[str, Any],
     candidate: Mapping[str, Any],

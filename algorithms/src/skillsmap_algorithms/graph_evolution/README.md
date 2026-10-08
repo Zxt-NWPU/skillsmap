@@ -108,3 +108,11 @@ goal_version no newer than the current goal. Explicit context values, even an
 empty list, take precedence and must be repeated exactly by the proposal.
 Provider output and candidate envelopes cannot invoke the compatibility path;
 history metadata never changes semantic review status.
+
+## Human review handoff
+
+`api.export_review_package(candidate, goal=..., base_graph=..., materials=..., attestation_key=...)` exports the existing per-claim worklist and exact readable bodies. A missing key, invalid graph, or unavailable evidence blocks submission. The server retains the original candidate and resolves material ownership; this package is not a publishing permission.
+
+`api.submit_review_decisions(package, {"decisions": [...]}, candidate=..., goal=..., base_graph=..., materials=..., server_trusted_reviewer=..., attestation_key=...)` validates the signed package against the current server snapshots, then returns the unchanged candidate paired with its report. Identity and key must never come from browser fields. Source offsets are Unicode code points; URL/title/access metadata do not substitute for body evidence. Omitted decisions remain pending, contradictory decisions fail, and rule/simulated reviewers cannot authorize publication. Malformed signatures are rejected without leaking exception details.
+
+A must persist the pair and revalidate it inside an authorized publication transaction. Do not modify the candidate's validation/warnings before checking an existing signature. A fresh binding alone does not mean the review passed.

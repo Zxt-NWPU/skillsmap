@@ -193,6 +193,10 @@ class ContractJSONProvider:
     def clarify(self, request):
         return self.provider.clarify(deepcopy(request))
 
+    def propose_fields(self, request):
+        """Forward the narrow goal protocol without graph-candidate repair."""
+        return self.provider.propose_fields(deepcopy(request))
+
 
 def create_model_adapter():
     # Creates a new call budget for each operation, not a process-wide mutable singleton.

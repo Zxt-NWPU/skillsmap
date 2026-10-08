@@ -1,8 +1,14 @@
 import copy
+import io
+import json
 import time
 import unittest
 
 from skillsmap_algorithms.goal_understanding.api import clarify_goal, propose_goal_fields
+from skillsmap_algorithms.graph_generation.provider import (
+    ModelProviderConfig,
+    OpenAICompatibleJSONProvider,
+)
 from packages.contracts.api.validation import validate
 
 
@@ -26,6 +32,28 @@ def by_path(result):
 
 def clarification(result):
     return result.get("clarification", result)
+
+
+class FakeResponse(io.BytesIO):
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
+
+
+def fake_chat_response(content):
+    envelope = {"choices": [{"message": {
+        "content": json.dumps(content, ensure_ascii=False),
+    }}]}
+    return FakeResponse(json.dumps(envelope, ensure_ascii=False).encode("utf-8"))
+
+
+def fake_chat_text(content):
+    envelope = {"choices": [{"message": {"content": content}}]}
+    return FakeResponse(json.dumps(envelope, ensure_ascii=False).encode("utf-8"))
 
 
 class GoalFieldProposalTests(unittest.TestCase):
@@ -56,6 +84,30 @@ class GoalFieldProposalTests(unittest.TestCase):
         self.assertIsNone(clarification(result)["suggested_spec"])
         self.assertFalse(clarification(result)["ready_to_confirm"])
         validate(result, "GoalFieldProposalResult")
+
+    def test_three_turn_goal_keeps_partial_fields_and_uses_later_correction(self):
+        result = propose_goal_fields(request(
+            turns=[
+                {"message": "\u76ee\u6807\uff1a\u5b66\u4e60\u6728\u5de5\u3002\u9886\u57df\uff1a\u6728\u5de5\u5236\u4f5c\u3002"},
+                {"message": "\u7528\u9014\uff1a\u81ea\u5df1\u505a\u4e00\u4e2a\u5c0f\u4e66\u67b6\u3002\u8303\u56f4\uff1a\u6d4b\u91cf\u3001\u6728\u6750\u9009\u62e9\u3002\u6df1\u5ea6\uff1a\u57fa\u7840\u3002"},
+            ],
+            current="\u66f4\u6b63\uff1a\u76ee\u6807\u6539\u6210\u5236\u4f5c\u53ef\u627f\u91cd\u7684\u5c0f\u4e66\u67b6\u3002\u8303\u56f4\u6539\u4e3a\u6d4b\u91cf\u3001\u5207\u5272\u3001\u6253\u78e8\u3002",
+            base=3,
+        ))
+        proposals = by_path(result)
+        self.assertEqual(proposals["spec.title"]["value"], "\u5236\u4f5c\u53ef\u627f\u91cd\u7684\u5c0f\u4e66\u67b6")
+        self.assertEqual(proposals["spec.domain"]["value"], "\u6728\u5de5\u5236\u4f5c")
+        self.assertEqual(proposals["spec.purpose"]["value"], "\u81ea\u5df1\u505a\u4e00\u4e2a\u5c0f\u4e66\u67b6")
+        self.assertEqual(proposals["spec.boundary.included_topics"]["value"], ["\u6d4b\u91cf", "\u5207\u5272", "\u6253\u78e8"])
+        self.assertEqual(proposals["spec.boundary.target_depth"]["value"], "basic")
+        self.assertIsNone(clarification(result)["suggested_spec"])
+        self.assertFalse(clarification(result)["ready_to_confirm"])
+
+    def test_scope_clause_with_inline_exclusion_keeps_roles_separate(self):
+        result = propose_goal_fields(request(current="\u8303\u56f4\uff1a\u524d\u7aef\u4f46\u4e0d\u5305\u62ec\u533b\u7597\u8bca\u65ad\u3002"))
+        proposals = by_path(result)
+        self.assertEqual(proposals["spec.boundary.included_topics"]["value"], ["\u524d\u7aef"])
+        self.assertEqual(proposals["spec.boundary.excluded_topics"]["value"], ["\u533b\u7597\u8bca\u65ad"])
 
     def test_later_turn_correction_overrides_older_turn_and_draft(self):
         result = propose_goal_fields(request(
@@ -121,6 +173,35 @@ class GoalFieldProposalTests(unittest.TestCase):
             }},
         ))
         self.assertNotIn("spec.current_level", by_path(replayed))
+
+    def test_negated_clear_does_not_clear_existing_field(self):
+        for message in (
+            "\u4e0d\u8981\u6e05\u7a7a\u57fa\u7840\u3002",
+            "\u4e0d\u6e05\u7a7a\u57fa\u7840\u3002",
+            "\u6ca1\u6709\u6e05\u7a7a\u57fa\u7840\u3002",
+            "\u4e0d\u60f3\u6e05\u7a7a\u57fa\u7840\u3002",
+        ):
+            with self.subTest(message=message):
+                result = propose_goal_fields(request(
+                    draft={"current_level": "\u4f1a HTML"},
+                    turns=[{"message": "\u57fa\u7840\uff1a\u4f1a HTML\u3002"}],
+                    current=message,
+                    field_state={"spec.current_level": {
+                        "status": "explicit", "source_turn_index": 0,
+                    }},
+                ))
+                self.assertEqual(result["field_state_updates"]["spec.current_level"]["status"], "explicit")
+                self.assertNotIn("spec.current_level", by_path(result))
+
+    def test_nested_scope_clear_does_not_clear_the_whole_scope_field(self):
+        result = propose_goal_fields(request(
+            draft={"boundary": {"included_topics": ["\u524d\u7aef", "\u533b\u7597\u8bca\u65ad"]}},
+            turns=[{"message": "\u8303\u56f4\uff1a\u524d\u7aef\u3002"}],
+            current="\u6e05\u7a7a\u8303\u56f4\u91cc\u7684\u533b\u7597\u8bca\u65ad\u3002",
+            field_state={"spec.boundary.included_topics": {"status": "explicit", "source_turn_index": 0}},
+        ))
+        self.assertNotEqual(result["field_state_updates"]["spec.boundary.included_topics"]["status"], "cleared")
+        self.assertNotIn("spec.boundary.included_topics", by_path(result))
 
     def test_current_message_can_set_value_after_a_clear_tombstone(self):
         result = propose_goal_fields(request(
@@ -229,6 +310,76 @@ class GoalFieldProposalTests(unittest.TestCase):
 
         result = propose_goal_fields(request(), provider=Provider())
         self.assertNotIn("spec.current_level", by_path(result))
+
+    def test_model_suggestion_cannot_replace_an_explicit_field(self):
+        class Provider:
+            def propose_fields(self, _request):
+                return {"suggestions": {
+                    "spec.domain": "\u52a9\u624b\u731c\u7684\u9886\u57df",
+                    "spec.current_level": "\u4f1a Python",
+                }}
+
+        result = propose_goal_fields(request(
+            draft={"domain": "\u7528\u6237\u786e\u8ba4\u7684\u9886\u57df"},
+            field_state={"spec.domain": {"status": "explicit", "source_turn_index": 0}},
+        ), provider=Provider())
+        self.assertNotIn("spec.domain", by_path(result))
+        self.assertNotIn("spec.current_level", by_path(result))
+
+    def test_unknown_model_field_preserves_rule_proposal(self):
+        class Provider:
+            def propose_fields(self, _request):
+                return {"suggestions": {"spec.domain": "\u7f51\u9875", "spec.unknown": "bad"}}
+
+        result = propose_goal_fields(request(current="\u76ee\u6807\uff1a\u62a5\u540d\u9875"), provider=Provider())
+        self.assertEqual(by_path(result)["spec.title"]["value"], "\u62a5\u540d\u9875")
+        self.assertNotIn("spec.domain", by_path(result))
+        self.assertTrue(any("ValueError" in warning for warning in clarification(result)["warnings"]))
+
+    def test_invalid_model_json_preserves_rule_proposal(self):
+        provider = OpenAICompatibleJSONProvider(ModelProviderConfig(
+            endpoint="https://model.example/v1/chat/completions",
+            model="test-model",
+            api_key="test-only-secret",
+            timeout_seconds=1,
+            max_retries=0,
+            call_budget=1,
+        ), opener=lambda _request, timeout: fake_chat_text("{invalid"))
+        result = propose_goal_fields(request(current="\u76ee\u6807\uff1a\u62a5\u540d\u9875"), provider=provider)
+        self.assertEqual(by_path(result)["spec.title"]["value"], "\u62a5\u540d\u9875")
+        self.assertEqual(provider.calls_used, 1)
+        self.assertTrue(
+            any("ModelOutputError" in warning for warning in clarification(result)["warnings"]),
+            clarification(result)["warnings"],
+        )
+
+    def test_fake_model_transport_is_one_call_and_has_no_search_path(self):
+        requests = []
+        endpoint = "https://model.example/v1/chat/completions"
+
+        def opener(model_request, timeout):
+            requests.append(model_request)
+            return fake_chat_response({
+                "suggestions": {"spec.domain": "\u6821\u56ed\u793e\u56e2\u7ba1\u7406"},
+                "questions": [],
+            })
+
+        provider = OpenAICompatibleJSONProvider(ModelProviderConfig(
+            endpoint=endpoint,
+            model="test-model",
+            api_key="test-only-secret",
+            timeout_seconds=1,
+            max_retries=0,
+            call_budget=1,
+        ), opener=opener)
+        result = propose_goal_fields(request(current="\u76ee\u6807\uff1a\u505a\u793e\u56e2\u62a5\u540d\u9875"), provider=provider)
+
+        self.assertEqual(len(requests), 1, clarification(result)["warnings"])
+        self.assertEqual(provider.calls_used, 1)
+        self.assertEqual(requests[0].full_url, endpoint)
+        self.assertNotIn("search", requests[0].full_url.casefold())
+        self.assertEqual(by_path(result)["spec.domain"]["status"], "suggested")
+        self.assertEqual(by_path(result)["spec.title"]["status"], "explicit")
 
     def test_provider_timeout_preserves_rule_proposals_and_draft(self):
         draft = {"title": "\u65e7\u6807\u9898"}

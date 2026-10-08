@@ -13,7 +13,7 @@ import threading
 from typing import Any, Mapping
 
 
-METHOD_VERSION = "goal-field-proposals-rules-v1.0.0"
+METHOD_VERSION = "goal-field-proposals-rules-v1.0.1"
 MAX_QUESTIONS = 3
 OFFSET_UNIT = "unicode_code_point"
 
@@ -82,6 +82,25 @@ _NO_EXCLUSIONS_DENIAL_SUFFIX = re.compile(
     re.IGNORECASE,
 )
 _CLEAR_WORD = r"\u6e05\u7a7a|\u6e05\u9664|\u5220\u9664|\u79fb\u9664|\u5fd8\u6389"
+_CLEAR_NEGATION_PREFIX = re.compile(
+    r"(?:\u5e76\u4e0d\u60f3|\u4e0d\u60f3|\u4e0d\u6253\u7b97|\u4e0d\u5e0c\u671b|"
+    r"\u5e76\u4e0d\u662f|\u4e0d\u662f|\u5e76\u4e0d|\u5e76\u975e|"
+    r"\u4e0d\u9700\u8981|\u65e0\u9700|\u4e0d\u5fc5|\u4e0d\u7528|\u4e0d\u8981|\u522b|"
+    r"\u8fd8\u6ca1\u6709|\u6ca1\u6709|\u8fd8\u6ca1|\u5c1a\u672a|\u6682\u65f6\u4e0d|\u6682\u4e0d|\u5148\u4e0d|"
+    r"\u4e0d|\u6ca1|\u672a|\b(?:not|never|don't|doesn't|didn't|won't|wouldn't)\s*)$",
+    re.IGNORECASE,
+)
+_NESTED_SCOPE_SUFFIX = re.compile(
+    r"\s*(?:\u4e2d\u7684|\u91cc\u7684|\u5185\u7684|\u4e2d|\u91cc|\u5185|\u91cc\u9762|\u91cc\u8fb9)\s*\S"
+)
+_SCOPE_EXCLUSION_IN_VALUE = re.compile(
+    r"(?:[,\uff0c]\s*)?(?:(?:\u4f46\u662f|\u4e0d\u8fc7|\u7136\u800c|\u4f46)\s*)?"
+    r"(?:\u4e0d\u5305\u62ec|\u4e0d\u5305\u542b|\u4e0d\u9700\u8981\u7eb3\u5165|\u4e0d\u6d89\u53ca|"
+    r"\u4e0d\u7eb3\u5165|\u4e0d\u5b66\u4e60|\u65e0\u9700|\u4e0d\u9700\u8981|\u8df3\u8fc7|"
+    r"\u6392\u9664(?!\u9879|\u5185\u5bb9)|exclude(?:d|s|ing)?|skip|omit|without|"
+    r"do\s+not\s+include|don't\s+include|not\s+include)",
+    re.IGNORECASE,
+)
 _CLEAR_ALIASES = {
     "spec.title": r"\u76ee\u6807\u540d\u79f0|\u76ee\u6807|\u6807\u9898",
     "spec.domain": r"\u9886\u57df|\u573a\u666f",
@@ -99,6 +118,12 @@ _CAPABILITY_SELF_REPORT = re.compile(
     r"\u4f1a|\u80fd|\u4e86\u89e3|\u719f\u6089|\u7528\u8fc7|\u505a\u8fc7|\u5b66\u8fc7|\u96f6\u57fa\u7840|"
     r"\u521d\u5b66|\u5c1a\u672a|\u8fd8\u6ca1|\u6ca1\u5b66\u8fc7|\u672a\u5b66\u8fc7|\u6ca1\u6709)"
     r"\s*[^\uff0c,\u3002\uff1b;\uff01\uff1f!?\n]+"
+)
+_NEGATED_FIELD_ACTION = re.compile(
+    r"(?:\u4e0d\u60f3|\u4e0d\u9700\u8981|\u4e0d\u8981|\u6ca1\u6709|\u8fd8\u6ca1\u6709|"
+    r"\u8fd8\u6ca1|\u5c1a\u672a|\u4e0d|\u6ca1|\u672a|\b(?:not|never|don't|doesn't|didn't)\s*)"
+    r"(?:\u6e05\u7a7a|\u6e05\u9664|\u5220\u9664|\u79fb\u9664|\u5fd8\u6389)",
+    re.IGNORECASE,
 )
 _DEPTH_VALUES = {
     "basic": "basic", "application": "application", "deep": "deep", "unspecified": "unspecified",
@@ -299,23 +324,30 @@ def _parse_turn(message: str, turn_index: int) -> dict[str, list[_Candidate]]:
             re.IGNORECASE,
         )
         for match in pattern.finditer(message):
-            raw = _trim_capture(match.group("value"))
+            captured = match.group("value")
+            if path == "spec.boundary.included_topics":
+                captured = _included_scope_prefix(captured)
+            raw = _trim_capture(captured)
             if not raw:
                 continue
-            end = match.start("value") + len(raw)
             if path.endswith("included_topics"):
                 items = _split_items(raw)
                 if items:
+                    end = match.start("value") + len(captured.rstrip())
                     add(path, items, match.start(), end)
             elif path.endswith("target_depth"):
                 depth = _normalize_depth(raw)
+                end = match.start("value") + len(raw)
                 add(path, depth, match.start(), end, invalid=depth is None)
             else:
+                end = match.start("value") + len(raw)
                 add(path, raw, match.start(), end)
 
     if not result.get("spec.current_level"):
         for match in _CAPABILITY_SELF_REPORT.finditer(message):
             raw = match.group(0).strip()
+            if _NEGATED_FIELD_ACTION.search(raw):
+                continue
             start = match.start() + len(match.group(0)) - len(match.group(0).lstrip())
             add("spec.current_level", raw, start, start + len(raw))
 
@@ -381,7 +413,23 @@ def _parse_clears(message: str, add: Any) -> None:
         for pattern in patterns:
             for match in pattern.finditer(message):
                 start, end = match.start("phrase"), match.end("phrase")
+                if _clear_is_negated(message, start) or _clear_targets_nested_scope(message, end):
+                    continue
                 add(path, None, start, end, operation="clear")
+
+
+def _clear_is_negated(message: str, start: int) -> bool:
+    left = max((match.end() for match in _SENTENCE_BOUNDARY.finditer(message, 0, start)), default=0)
+    return bool(_CLEAR_NEGATION_PREFIX.search(message[left:start].rstrip()))
+
+
+def _clear_targets_nested_scope(message: str, end: int) -> bool:
+    return bool(_NESTED_SCOPE_SUFFIX.match(message[end:]))
+
+
+def _included_scope_prefix(value: str) -> str:
+    match = _SCOPE_EXCLUSION_IN_VALUE.search(value)
+    return value[:match.start()] if match else value
 
 
 def _no_exclusion_is_positive(text: str, start: int, end: int) -> bool:
@@ -585,6 +633,7 @@ def _apply_provider_suggestions(result: dict[str, Any], request: Mapping[str, An
             "draft_spec": redact_secrets(deepcopy(dict(draft))),
             "turns": [{"message": redact_secrets(message)} for message in messages[:-1]],
             "current_message": redact_secrets(messages[-1]),
+            "field_state": redact_secrets(deepcopy(dict(request.get("field_state", {})))),
         }
         answer: list[Any] = []
         finished = threading.Event()

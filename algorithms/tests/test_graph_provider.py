@@ -1,6 +1,7 @@
 import io
 import json
 import unittest
+from urllib.error import HTTPError
 
 from skillsmap_algorithms.graph_generation.provider import (
     ModelCallBudgetExceeded,
@@ -47,6 +48,20 @@ def config(**overrides):
 
 
 class GraphProviderProtocolTests(unittest.TestCase):
+    def test_field_timeout_and_throttling_do_not_inherit_graph_retries(self):
+        for failure in (TimeoutError("private endpoint"), HTTPError("private-url", 429, "busy", {}, io.BytesIO(b"private"))):
+            seen = []
+            def opener(request, timeout):
+                seen.append(timeout)
+                raise failure
+            provider = OpenAICompatibleJSONProvider(
+                config(timeout_seconds=30, max_retries=2, call_budget=3), opener=opener
+            )
+            with self.subTest(failure=type(failure).__name__), self.assertRaises(ModelProviderError):
+                provider.propose_fields({"current_message": "学习摄影"})
+            self.assertEqual(seen, [8.0])
+            self.assertEqual(provider.calls_used, 1)
+
     def test_optional_task_schema_preserves_json_mode_for_other_tasks(self):
         bodies = []
         schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False}
@@ -141,11 +156,55 @@ class GraphProviderProtocolTests(unittest.TestCase):
         provider.generate({"goal": {}})
         provider.propose({"goal": {}, "current_graph": None})
         self.assertEqual(len(tasks), 3)
-        self.assertEqual(set(provider.prompt_versions), {"clarify", "generate", "propose"})
+        self.assertEqual(set(provider.prompt_versions), {"clarify", "fields", "generate", "propose"})
         self.assertTrue(all(len(version) == 16 for version in provider.prompt_versions.values()))
         self.assertEqual(provider.calls_used, 3)
         with self.assertRaises(ModelCallBudgetExceeded):
             provider.clarify({"message": "one more call"})
+
+    def test_goal_field_proposals_use_dedicated_prompt_and_one_transport_call(self):
+        bodies = []
+
+        def opener(request, timeout):
+            bodies.append(json.loads(request.data.decode("utf-8")))
+            return chat_response({
+                "suggestions": {"spec.domain": "校园社团管理"},
+                "questions": ["这个目标希望覆盖哪些社团活动？"],
+            })
+
+        provider = OpenAICompatibleJSONProvider(config(), opener=opener)
+        result = provider.propose_fields({
+            "base_conversation_version": 2,
+            "draft_spec": {"title": "活动报名"},
+            "turns": [{"message": "我想做社团活动报名"}],
+            "current_message": "要让成员提交信息",
+            "field_state": {"spec.title": {"status": "explicit"}},
+        })
+
+        self.assertEqual(result, {
+            "suggestions": {"spec.domain": "校园社团管理"},
+            "questions": ["这个目标希望覆盖哪些社团活动？"],
+        })
+        self.assertEqual(len(bodies), 1)
+        self.assertEqual(provider.calls_used, 1)
+        self.assertEqual(bodies[0]["model"], "test-model")
+        self.assertIn("多轮目标字段提案", bodies[0]["messages"][0]["content"])
+        self.assertNotIn("search", bodies[0]["messages"][0]["content"].casefold())
+        self.assertNotIn("search", bodies[0]["messages"][1]["content"].casefold())
+
+    def test_goal_field_provider_rejects_unknown_fields_and_user_ability_claims(self):
+        cases = (
+            {"suggestions": {"spec.unknown": "unexpected"}},
+            {"suggestions": {"spec.current_level": "会 Python"}},
+            {"suggestions": {"spec.boundary.excluded_topics": []}},
+        )
+        for output in cases:
+            with self.subTest(output=output):
+                provider = OpenAICompatibleJSONProvider(
+                    config(), opener=lambda _request, timeout, value=output: chat_response(value)
+                )
+                with self.assertRaises(ModelOutputError):
+                    provider.propose_fields({"current_message": "我在补充目标"})
 
     def test_invalid_json_is_rejected_without_retry(self):
         response = FakeResponse(json.dumps({

@@ -5,6 +5,8 @@ member B JSON provider:
 
 - goal-clarification.md: evidence-anchored goal draft, ability-polarity and
   included/excluded scope checks, and short clarification.
+- goal-field-proposals.md: partial multi-turn advisory fields and questions;
+  no invented learner ability, user confirmation, or source evidence.
 - graph-generation.md: structured three-relation graph candidate generation.
 - graph-revision.md: structured local patch proposals and source boundaries.
 

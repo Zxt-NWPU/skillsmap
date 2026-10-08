@@ -1,5 +1,6 @@
 """Map authorized business snapshots to member B's proposal-only modules."""
 
+from collections.abc import Mapping
 from copy import deepcopy
 import sys
 
@@ -28,13 +29,15 @@ class MemberBAlgorithmAdapter:
     """
 
     def __init__(self, *, generation_provider=None, revision_provider=None,
-                 clarification_provider=None, materials_resolver=None, review_resolver=None, execution_guard=None):
+                 clarification_provider=None, materials_resolver=None, review_resolver=None,
+                 candidate_review_context_resolver=None, execution_guard=None):
         self.generation, self.evolution, self.clarification = _modules()
         self.generation_provider = generation_provider
         self.revision_provider = revision_provider
         self.clarification_provider = clarification_provider
         self.materials_resolver = materials_resolver
         self.review_resolver = review_resolver
+        self.candidate_review_context_resolver = candidate_review_context_resolver
         self.execution_guard = execution_guard
         self.result_is_skeleton = False
         self.result_failure = None
@@ -43,6 +46,128 @@ class MemberBAlgorithmAdapter:
         result = self.clarification.clarify_goal(deepcopy(payload), provider=self.clarification_provider)
         validate(result, "Clarification")
         return result
+
+    def propose_goal_fields(self, payload):
+        """Adapt the version-bound multi-turn algorithm without saving a draft.
+
+        The caller supplies only raw user turns/current text, the accepted draft,
+        and persisted field provenance. No goal creation or user confirmation is
+        performed here.
+        """
+        validate(payload, "GoalFieldProposalRequest")
+        snapshot = deepcopy(payload)
+        base_version = snapshot["base_conversation_version"]
+        conversation_version = snapshot.get("conversation_version", base_version)
+        if conversation_version != base_version:
+            raise ApiFailure(
+                "VERSION_CONFLICT", "会话已更新；请基于最新版本重新生成字段提案。", 409, True
+            )
+
+        try:
+            result = self.clarification.propose_goal_fields(
+                snapshot, provider=self.clarification_provider
+            )
+        except (TypeError, ValueError) as error:
+            if "stale base_conversation_version" in str(error):
+                raise ApiFailure(
+                    "VERSION_CONFLICT", "会话已更新；请基于最新版本重新生成字段提案。", 409, True
+                ) from None
+            raise ApiFailure("VALIDATION_FAILED", "字段提案输入未通过校验。") from None
+
+        validate(result, "GoalFieldProposalResult")
+        self._validate_field_proposal_binding(snapshot, result)
+        return result
+
+    @staticmethod
+    def _validate_field_proposal_binding(request, result):
+        messages = [turn["message"] for turn in request["turns"]]
+        messages.append(request["current_message"])
+        base_version = request["base_conversation_version"]
+        for proposal in result["clarification"].get("field_proposals", []):
+            if proposal["base_conversation_version"] != base_version:
+                raise ApiFailure("VALIDATION_FAILED", "字段提案绑定了错误的会话版本。")
+            if proposal["status"] != "explicit":
+                continue
+            evidence = proposal.get("evidence", [])
+            if not evidence:
+                raise ApiFailure("VALIDATION_FAILED", "明确字段提案缺少原句依据。")
+            for source in evidence:
+                index, start, end = source["turn_index"], source["start"], source["end"]
+                if index >= len(messages) or source["quote"] != messages[index][start:end]:
+                    raise ApiFailure("VALIDATION_FAILED", "字段提案原句位置与用户输入不一致。")
+
+    def review_candidate(self, payload):
+        """Review one already-generated candidate using server-resolved context.
+
+        Candidate, reviewer identity, source bodies and signing material stay a
+        single bound pair; browser-supplied review metadata is never consumed.
+        """
+        if not isinstance(payload, Mapping) or set(payload) != {"candidate"}:
+            raise ApiFailure("VALIDATION_FAILED", "复核请求只能包含原候选快照。")
+        candidate = deepcopy(payload["candidate"])
+        validate(candidate, "PatchCandidate")
+        context = self._candidate_review_context(candidate)
+        report = self.evolution.review_candidate(
+            candidate,
+            goal=context["goal"],
+            base_graph=context["base_graph"],
+            materials=context["materials"],
+            reviewer=context.get("reviewer"),
+            trusted_reviewer=context.get("trusted_reviewer"),
+            generation_identity=context.get("generation_identity"),
+            attestation_key=context.get("attestation_key"),
+        )
+        result = {"candidate": candidate, "review": report}
+        validate(result, "GraphCandidateReviewResult")
+        return result
+
+    def candidate_review_binding_is_current(self, result):
+        """Return true only when the report is bound to current snapshots.
+
+        This check is not a publication operation or publication authorization;
+        the business owner must perform its own authorized transaction.
+        """
+        validate(result, "GraphCandidateReviewResult")
+        candidate = deepcopy(result["candidate"])
+        context = self._candidate_review_context(candidate)
+        current_goal_version = context["goal"].get("goal_version", context["goal"].get("base_goal_version"))
+        current_graph_version = (context["base_graph"] or {}).get("graph_version", 0)
+        if (
+            candidate.get("goal_id") != context["goal"].get("goal_id")
+            or candidate.get("base_goal_version") != current_goal_version
+            or candidate.get("base_graph_version") != current_graph_version
+        ):
+            return False
+        binding = self.evolution.validate_review_binding(
+            result["review"], candidate,
+            goal=context["goal"],
+            base_graph=context["base_graph"],
+            materials=context["materials"],
+            trusted_reviewer=context.get("trusted_reviewer"),
+            generation_identity=context.get("generation_identity"),
+            attestation_key=context.get("attestation_key"),
+        )
+        # A current but pending/failed review may still be correctly bound.
+        # This reports only binding freshness, never review success or release.
+        return not binding.get("issues")
+
+    def _candidate_review_context(self, candidate):
+        if self.candidate_review_context_resolver is None:
+            raise ApiFailure("SOURCE_INSUFFICIENT", "缺少服务端复核上下文；候选保持未复核。", 503, True)
+        context = self.candidate_review_context_resolver({"candidate": deepcopy(candidate)})
+        allowed = {
+            "goal", "base_graph", "materials", "reviewer", "trusted_reviewer",
+            "generation_identity", "attestation_key",
+        }
+        if not isinstance(context, Mapping) or set(context) - allowed:
+            raise ApiFailure("VALIDATION_FAILED", "服务端复核上下文无效。")
+        if not isinstance(context.get("goal"), Mapping) or not isinstance(context.get("materials"), list):
+            raise ApiFailure("SOURCE_INSUFFICIENT", "服务端目标或来源快照不可用；候选保持未复核。", 422, True)
+        if context.get("base_graph") is not None and not isinstance(context.get("base_graph"), Mapping):
+            raise ApiFailure("SOURCE_INSUFFICIENT", "服务端图快照无效；候选保持未复核。", 422, True)
+        normalized = dict(context)
+        normalized.setdefault("base_graph", None)
+        return normalized
 
     def propose(self, payload):
         self.result_is_skeleton = False

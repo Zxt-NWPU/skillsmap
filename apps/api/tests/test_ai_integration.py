@@ -24,8 +24,9 @@ from sqlalchemy import select, func
 from skillsmap.core.config import Settings
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
-from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, AIRequestCancelled, _safe_url, validate_image
+from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, GLM_ENDPOINT, AIRequestCancelled, _safe_url, validate_image
 from skillsmap.integrations.algorithm_adapter import create_adapter
+from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 from skillsmap.services.ai_service import AIService
 from skillsmap.api.application import create_app
 from skillsmap.models.entities import Base, Goal, LearnerEvent
@@ -225,6 +226,91 @@ class ProviderTests(unittest.TestCase):
             provider.generate({})
         self.assertEqual(provider.calls_used, 2)
         self.assertIsNone(adapter.review_resolver)
+
+    @staticmethod
+    def field_proposal_request():
+        return dict(base_conversation_version=5, conversation_version=5, draft_spec={}, turns=[],
+                    current_message="🙂我想做一个练习项目", field_state={})
+
+    def test_goal_field_proposal_bridge_makes_one_text_call_and_never_searches(self):
+        output = {"suggestions": {"spec.domain": "网页应用开发"}, "questions": ["你希望覆盖哪些内容？"]}
+        transport = Transport(completion(json.dumps(output, ensure_ascii=False)))
+        provider = GLMGraphProvider(self.runtime(transport))
+        adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
+        result = adapter.propose_goal_fields(self.field_proposal_request())
+
+        validate(result, "GoalFieldProposalResult")
+        proposal = next(item for item in result["clarification"]["field_proposals"]
+                        if item["field_path"] == "spec.domain")
+        self.assertEqual(proposal["status"], "suggested")
+        self.assertEqual(proposal["evidence"], [])
+        self.assertEqual(len(transport.requests), 1)
+        url, body, timeout = transport.requests[0]
+        self.assertEqual(url, GLM_ENDPOINT)
+        self.assertEqual(body["model"], "glm-4.5-air")
+        self.assertEqual(body["response_format"], {"type": "json_object"})
+        self.assertNotIn("tools", body)
+        self.assertIn("suggestions", body["messages"][0]["content"])
+        self.assertIn("不要建议 `spec.current_level`", body["messages"][0]["content"])
+        self.assertLessEqual(timeout, 8)
+        self.assertIn("🙂我想做一个练习项目", body["messages"][1]["content"])
+        self.assertEqual(provider.calls_used, 1)
+
+    def test_field_bridge_rejects_unsafe_suggestions_without_partial_application(self):
+        from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
+        for output in (
+            {"suggestions": {"spec.domain": "网页开发", "spec.current_level": "会Python"}},
+            {"suggestions": {"spec.domain": "网页开发", "spec.boundary.excluded_topics": []}},
+            {"suggestions": {"spec.domain": "网页开发"}, "approved": True},
+        ):
+            with self.subTest(output=output):
+                transport = Transport(completion(json.dumps(output, ensure_ascii=False)))
+                provider = GLMGraphProvider(self.runtime(transport))
+                adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
+                result = adapter.propose_goal_fields(self.field_proposal_request())
+                proposals = result["clarification"].get("field_proposals", [])
+                self.assertFalse(any(p["field_path"] == "spec.domain" for p in proposals))
+                self.assertTrue(result["clarification"]["warnings"])
+                self.assertEqual(len(transport.requests), 1)
+
+    def test_field_bridge_supplies_saved_clear_state_without_restoring_it(self):
+        from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
+        transport = Transport(completion(json.dumps({"suggestions": {"spec.domain": "网页开发"}})))
+        adapter = MemberBAlgorithmAdapter(clarification_provider=GLMGraphProvider(self.runtime(transport)))
+        request = self.field_proposal_request()
+        request["field_state"] = {"spec.domain": {"status": "cleared", "cleared_through_turn_index": 0}}
+        result = adapter.propose_goal_fields(request)
+        sent = json.loads(transport.requests[0][1]["messages"][1]["content"])
+        self.assertEqual(sent["field_state"], request["field_state"])
+        self.assertFalse(any(p["field_path"] == "spec.domain"
+                             for p in result["clarification"].get("field_proposals", [])))
+
+    def test_live_adapter_factory_routes_field_proposals_through_its_wrapper(self):
+        transport = Transport(completion(json.dumps({"suggestions": {"spec.domain": "网页开发"}})))
+        with patch("skillsmap.integrations.ai_provider.urlopen", transport):
+            adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
+            result = adapter.propose_goal_fields(self.field_proposal_request())
+        self.assertEqual(len(transport.requests), 1)
+        domain = next(p for p in result["clarification"].get("field_proposals", [])
+                      if p["field_path"] == "spec.domain")
+        self.assertEqual(domain["status"], "suggested")
+        self.assertEqual(domain["evidence"], [])
+
+    def test_goal_field_timeout_preserves_rule_output_and_invalid_json_falls_back(self):
+        for transport in (Transport(TimeoutError("private upstream")),
+                          Transport(completion("not-json"))):
+            with self.subTest(transport=transport):
+                provider = GLMGraphProvider(self.runtime(transport))
+                adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
+                request = self.field_proposal_request()
+                request["current_message"] = "🙂目标：报名表"
+                result = adapter.propose_goal_fields(request)
+                validate(result, "GoalFieldProposalResult")
+                proposals = result["clarification"].get("field_proposals", [])
+                title = next(item for item in proposals if item["field_path"] == "spec.title")
+                self.assertEqual((title["status"], title["value"]), ("explicit", "报名表"))
+                self.assertEqual(len(transport.requests), 1)
+                self.assertTrue(any("provider" in warning for warning in result["clarification"]["warnings"]))
 
     def test_no_search_for_manual_and_rollback(self):
         provider = GLMGraphProvider(self.runtime(Transport()))

@@ -28,10 +28,15 @@ means the proposal is ready for user review; this module never confirms the
 goal.
 
 For the shared HTTP model adapter, see
-skillsmap_algorithms.graph_generation.provider. It is opt-in and never calls a
-model in offline tests. Acceptance criteria have no dedicated contract field
-and remain in purpose or boundary.notes; a contract change is a main-owner
-decision.
+skillsmap_algorithms.graph_generation.provider. The adapter keeps the legacy
+`clarify(request)` method and adds `propose_fields(request)` with its own
+`goal-field-proposals.md` prompt. Field suggestions use the same opt-in
+transport, JSON parsing, redaction, timeout and call budget as graph requests.
+They are allow-listed and remain `suggested`; the adapter rejects unknown
+paths, current-level claims and empty inferred exclusion lists. Offline tests
+use an injected transport and never call a model. Acceptance criteria have no
+dedicated contract field and remain in purpose or boundary.notes; a contract
+change is a main-owner decision.
 
 ## Multi-turn field proposals
 
@@ -42,3 +47,5 @@ Explicit proposals are set/clear/add/remove operations with exact evidence and a
 Evidence uses zero-based half-open Unicode code-point offsets into the raw turn message; the current message index is `len(turns)`. Browser code that uses UTF-16 offsets must translate indices before highlighting. The API owner checks the conversation version before persistence.
 
 Persist `field_state_updates` with the turn result. Only merge proposal values into `draft_spec` after user adoption or editing. When an accepted suggestion or manual edit changes a saved field, set `source_turn_index` to the last raw turn already considered (including the current message index) so replay does not overwrite the saved value. For a clear, retain `cleared_through_turn_index` as a tombstone. A same-turn conflict emits `needs_clarification`; unknown fields stay `unknown`.
+
+Field providers share `content/prompts/goal-field-proposals.md`. The provider receives redacted raw user turns, the accepted draft and saved field_state; suggestions remain advisory. The fields task performs one network attempt with timeout capped at eight seconds and bounded output, independent of graph retry settings. The algorithm wait remains bounded; an already-issued network call is not assumed revoked. API business persistence/adoption is still owned by A.
