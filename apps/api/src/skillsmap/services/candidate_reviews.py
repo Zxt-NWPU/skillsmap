@@ -13,6 +13,18 @@ class ReviewDependencies:
     reviewer: object
     trusted_identity: dict
     attestation_key: bytes
+    authorized_user_ids: frozenset[str] = frozenset()
+
+
+def configured_human_review(settings):
+    """One explicitly appointed account; no browser-selected expert identity."""
+    id=settings.human_reviewer_user_id
+    key=settings.review_attestation_key.encode()
+    if not id or len(key)<32:return None
+    return ReviewDependencies(None,dict(reviewer_id="account:"+id,kind="human",
+        method_version="human-decision-submission-v1",identity_source="server",
+        independent_from_generator=True,independence_basis="Operator-appointed human reviewing model proposals"),
+        key,frozenset({id}))
 
 
 def modules():
@@ -63,7 +75,10 @@ def public_summary(session, patch, goal, dependencies=None):
     report=record.data["report"] if record else {}
     checks=report.get("checks",[])
     kind = dependencies.trusted_identity.get("kind", "unconfigured") if dependencies else "unconfigured"
-    return dict(patch_id=patch.id,status=checked["status"],binding_valid=bool(checked.get("authorized_for_publication")),
+    valid=bool(record and dependencies and report.get("integrity",{}).get("algorithm")=="HMAC-SHA256" and not checked.get("issues",["unconfigured"]))
+    return dict(patch_id=patch.id,status=checked["status"],binding_valid=valid,
+        authorized_for_publication=bool(checked.get("authorized_for_publication")),
+        can_review=bool(dependencies and kind=="human" and patch.owner_id in dependencies.authorized_user_ids),
         checked_at=record.checked_at if record else None,
         reviewer_kind=kind if kind in ("human","independent_model","simulated","rule") else "unconfigured",
         reviewer_configured=bool(dependencies),
@@ -84,3 +99,58 @@ def store_review(session, owner, patch_id, data):
     record=CandidateReviewRecord(patch_id=patch_id,owner_id=owner,data=data,checked_at=timestamp())
     session.add(record)
     return record
+
+
+def human_context(s,owner,patch_id,dependencies):
+    from skillsmap.models.entities import Patch
+    from skillsmap.repositories.database import owned_goal
+    from skillsmap.services.graph_service import check_base
+    initial=s.scalar(select(Patch).where(Patch.id==patch_id,Patch.owner_id==owner))
+    if initial is None:raise ApiFailure("NOT_FOUND","找不到候选",404)
+    goal=owned_goal(s,owner,initial.goal_id,True)
+    patch=s.scalar(select(Patch).where(Patch.id==patch_id).with_for_update().execution_options(populate_existing=True))
+    if not dependencies or dependencies.trusted_identity.get("kind")!="human" or owner not in dependencies.authorized_user_ids:
+        raise ApiFailure("FORBIDDEN","当前账号未被服务端授权人工复核",403)
+    if patch.status!="proposed":raise ApiFailure("VERSION_CONFLICT","候选已经处理",409)
+    check_base(goal,patch.data["base_goal_version"],patch.data["base_graph_version"])
+    record=s.get(CandidateReviewRecord,patch.id)
+    if not record:raise ApiFailure("NOT_FOUND","没有与此候选配对的复核材料",404)
+    return patch,goal,record
+
+
+def human_package(s,owner,patch_id,dependencies):
+    import hashlib,json
+    patch,goal,record=human_context(s,owner,patch_id,dependencies)
+    modules()
+    from skillsmap_algorithms.graph_evolution.review import export_review_package
+    package=export_review_package(candidate_from_patch(patch,record),goal=goal_payload(goal),
+        base_graph=current_graph(s,goal),materials=record.data["materials"],
+        generation_identity=record.data["generation_identity"],attestation_key=dependencies.attestation_key)
+    id=hashlib.sha256(json.dumps(package,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    record.data={**record.data,"human_package":package,"human_package_id":id}
+    return dict(package_id=id,status=package["status"],reason=package["reason"],
+        claims=package.get("claims",[]),materials=package.get("materials",[]),
+        goal=package.get("goal",{}),base_graph=package.get("base_graph"))
+
+
+def submit_human_review(s,owner,patch_id,body,dependencies):
+    patch,goal,record=human_context(s,owner,patch_id,dependencies)
+    if record.data.get("human_package_id")!=body["package_id"]:
+        raise ApiFailure("VERSION_CONFLICT","待审包已变化，请重新获取",409)
+    history=record.data.get("human_submissions",[])
+    if len(history)>=120:raise ApiFailure("VALIDATION_FAILED","此候选复核历史已达上限，请创建新候选",422)
+    modules()
+    from skillsmap_algorithms.graph_evolution.review import submit_review_decisions
+    try:
+        pair=submit_review_decisions(record.data["human_package"],{"decisions":body["decisions"]},
+            candidate=candidate_from_patch(patch,record),goal=goal_payload(goal),base_graph=current_graph(s,goal),
+            materials=record.data["materials"],server_trusted_reviewer=dependencies.trusted_identity,
+            generation_identity=record.data["generation_identity"],attestation_key=dependencies.attestation_key)
+    except (ValueError,TypeError,KeyError):
+        raise ApiFailure("VALIDATION_FAILED","复核决定、引用区间或签名待审包无效",422) from None
+    now=timestamp()
+    record.data={**record.data,"report":pair["review"],"human_submissions":[*history,
+        dict(submitted_at=now,package_id=body["package_id"],decisions=deepcopy(body["decisions"]),
+             previous_report=deepcopy(record.data["report"]),report=deepcopy(pair["review"]))]}
+    record.checked_at=now
+    return public_summary(s,patch,goal,dependencies)

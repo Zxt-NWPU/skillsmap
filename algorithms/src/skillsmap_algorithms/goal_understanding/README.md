@@ -49,3 +49,5 @@ Evidence uses zero-based half-open Unicode code-point offsets into the raw turn 
 Persist `field_state_updates` with the turn result. Only merge proposal values into `draft_spec` after user adoption or editing. When an accepted suggestion or manual edit changes a saved field, set `source_turn_index` to the last raw turn already considered (including the current message index) so replay does not overwrite the saved value. For a clear, retain `cleared_through_turn_index` as a tombstone. A same-turn conflict emits `needs_clarification`; unknown fields stay `unknown`.
 
 Field providers share `content/prompts/goal-field-proposals.md`. The provider receives redacted raw user turns, the accepted draft and saved field_state; suggestions remain advisory. The fields task performs one network attempt with timeout capped at eight seconds and bounded output, independent of graph retry settings. The algorithm wait remains bounded; an already-issued network call is not assumed revoked. API business persistence/adoption is still owned by A.
+
+2026-10-09：完成条件声明识别允许“完成一个CSV整理脚本”“能够独立解释一个案例”等普通结果表达，无需特殊验收前缀，保留原文；泛泛意愿仍需补充。这是规则声明识别，不证明可行性、模型理解或实际学习结果。

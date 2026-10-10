@@ -59,6 +59,8 @@ await page.route("**/api/v1/**", async (route) => {
       search_depth: "basic",
     });
   if (path === "/goals") return json([current]);
+  if (path.endsWith("/learning-workspace"))
+    return json({ code: "NOT_FOUND", message: "旧夹具未配置学习建议" }, 404);
   if (path === `/goals/${goal.goal_id}`) return json(current);
   if (path === "/learner-events")
     return json({ items: events, next_cursor: null });

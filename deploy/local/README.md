@@ -2,6 +2,10 @@
 
 本地服务启动和环境模板。
 
+v0.12.3原生搜索：SEARCH_PROVIDER默认auto，DeepSeek模式复用已允许的DeepSeek key使用native，无需Tavily key；GLM仍Tavily basic。仅需重启后端并刷新，真实账户权限尚未请求验证，搜索按额外model token计费，见[ADR0030](../../docs/架构设计/decisions/0030-deepseek-native-search.md)。下方缺Tavily为此前模式记录。
+
+2026-10-09个人真实体验：`start-self-test.ps1`启动8000独立持久self-test库、DeepSeek live与worker；前端仍5173。原offline体验库和日常库保留，不自动导入。Tavily key缺失时搜索不就绪，补齐并重启后开启；正常共享额度和模型锁保留。见[使用指南](../../docs/部署运维/个人真实测试使用指南.md)，不能把不同模式的相同端口混同。
+
 正常启动遵循用户配置，并显式迁移数据库；只联调答疑时可暂停后台图任务，避免自动搜索：
 
 ```powershell
@@ -24,3 +28,9 @@ powershell -NoProfile -File deploy/local/start-api.ps1 -NoWorker
 两款当前GLM型号都是付费API。赠送资源包的适用范围、余额、有效期以及实际扣费以平台为准，项目不会读取或保证平台剩余额度。保持本地 `deploy/local/.env` 的API密钥，禁止提交；其他开发者应在自己的机器配置密钥或通过私下安全方式共享，仓库仅包含空值 `.env.example`。
 
 本次部署包含0004（规则练习表）；启动脚本会执行`upgrade head`。新增迁移已在临时SQLite验证，原用户/目标/事件记录保留；本轮没有升级日常库或验收PostgreSQL新迁移。验收结果见[云模型切换与无搜索联测](../../docs/测试验收/GLM模型切换与无搜索联测验收.md)。
+
+## 独立空白账号体验（v0.12.1）
+
+`powershell -NoProfile -File deploy/local/start-experience.ps1`启动固定新SQLite体验库与mock worker，不读取私有配置、不调用模型/搜索、不迁移原日常库。入口`http://127.0.0.1:5173/?start=account`。创建与只读验空脚本不预置目标或学习记录；凭据仅保存在忽略的runtime。见[完整操作及真实缺口](../../docs/部署运维/空白账号体验与剩余任务.md)。
+
+Agent与云图有界推理配置：AGENT_MAX_ROUNDS/GRAPH_MAX_ATTEMPTS默认4（2–6），AI_REASONING_EFFORT默认high，AI_REASONING_TIMEOUT_SECONDS默认90（10–180）。变量均加SKILLSMAP_前缀；只影响显式获准发起的规划/图任务，不自动调用。上限增大可能增加费用和等待时间，见ADR0029。

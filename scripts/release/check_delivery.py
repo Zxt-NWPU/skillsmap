@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--browser', action='store_true', help='Run intercepted browser fixtures against an existing Vite server')
     parser.add_argument('--postgres', action='store_true', help='Run synthetic flows on an explicit local dedicated _tests database')
+    parser.add_argument('--experience', action='store_true', help='Run real HTTP + UI only against the isolated offline experience profile')
     args = parser.parse_args()
     node = shutil.which('node')
     npm = shutil.which('npm.cmd') if os.name == 'nt' else shutil.which('npm')
@@ -48,9 +49,18 @@ def main():
             ('candidate-browser','candidate-review.mjs',False),
             ('ai-browser','ai-assistant.mjs',False),
             ('markdown-browser','ai-markdown.mjs',False),
+            ('job-outcome-browser','job-outcomes.mjs',False),
+            ('theme-surfaces-browser','theme-surfaces.mjs',False),
             ('handoff-browser','a-handoff.mjs',False),
+            ('agent-browser','agent-workspace.mjs',False),
+            ('agent-autonomous-browser','agent-autonomous.mjs',False),
+            ('agent-learning-browser','agent-learning.mjs',False),
+            ('export-model','account-export-model.mjs',True),
+            ('export-browser','account-export.mjs',False),
         ]:
             checks.append((name,[node,*(['--experimental-strip-types'] if strip else []),'tests/'+script],ROOT/'apps/web'))
+    if args.experience:
+        checks.append(('blank-account-experience',[node,'tests/blank-account-experience.mjs'],ROOT/'apps/web'))
     out = ROOT/'artifacts/reports'/('delivery-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
     out.mkdir(parents=True)
     results=[]
@@ -65,7 +75,7 @@ def main():
         (out/(name+'.log')).write_text(output,encoding='utf-8')
         results.append(dict(name=name,exit_code=code,command=command,log=name+'.log'))
         print(('PASS ' if code == 0 else 'FAIL ')+name,flush=True)
-    (out/'report.json').write_text(json.dumps(dict(offline=True,checks=results),ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'report.json').write_text(json.dumps(dict(offline=True,isolated_experience=args.experience,checks=results),ensure_ascii=False,indent=2),encoding='utf-8')
     print('Report: '+str(out.relative_to(ROOT)))
     return int(any(r['exit_code'] for r in results))
 

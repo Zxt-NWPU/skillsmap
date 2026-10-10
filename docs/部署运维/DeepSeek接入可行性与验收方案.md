@@ -1,53 +1,58 @@
-# DeepSeek接入可行性与验收方案
+# DeepSeek接入与调用授权
 
-2026-10-08。本轮只核查官方接口、现有适配与接入缺口；未切换当前GLM、未读取或修改用户配置、未申请密钥、未调用DeepSeek或Tavily。本文是接入方案，不代表已经接通。
+2026-10-09最新v0.12.3/契约0.2.16：原生搜索现已接入。SEARCH_PROVIDER默认auto，DeepSeek走独立Messages搜索、GLM保留Tavily；无需新Tavily key，普通推理接口保留。搜索本身占1模型+1搜索，最多一次tool使用，无自动回退；0真实调用，合成结果见[原生搜索验收](../测试验收/DeepSeek原生搜索接入验收.md)。下方“原生搜索尚未实现”为此前阶段历史，最新使用步骤见[个人指南](个人真实测试使用指南.md)。
 
-## 可行性判断
+2026-10-09午间最新状态：用户明确确认后完成3次DeepSeek请求/0搜索，文字Markdown、8项字段提案和持久Agent答疑HTTP200；Tavily未配置，联网未验收。真实结果、授权上限及原生搜索接口区别见[午间记录](../测试验收/默认联网与DeepSeek午间验收.md)。下方v0.12.0离线实施记录为历史，不代表目前尚未发出模型调用。
 
-DeepSeek可作为SkillsMap的模型后端候选，承担答疑、目标理解、字段建议、图候选与修订提案，以及调用我们提供的工具。是否稳定完成这些任务必须以SkillsMap的真实案例验证；换模型不能替代会话状态、执行器、资料依据、用户审查和发布事务。
 
-官方当前模型表列出deepseek-flash（DeepSeek-V4.1-Flash）和deepseek-v4-pro，两者支持JSON输出及工具调用；Flash支持图像输入，Pro当前不支持图像输入。接口兼容OpenAI格式，官方base URL为https://api.deepseek.com。依据：[官方首次调用](https://api-docs.deepseek.com/en/)、[模型与计费](https://api-docs.deepseek.com/quick_start/pricing/)、[视觉接口](https://api-docs.deepseek.com/guides/vision/)。型号和能力以接入当天官方列表为准。
+2026-10-09 · Web v0.12.0工作区 / 契约0.2.14 / 迁移0006。GLM与DeepSeek路由、付费调用开关及合成测试已实现；本轮0真实模型、0搜索。没有打开、显示或改写用户密钥配置，不能称为DeepSeek真实接通。
 
-建议第一轮先测试Flash的文字答疑和短字段提案，再用同一冻结任务比较Pro的复杂规划/修订。不预先宣称Pro质量更好；这是测试分工建议。官方API按token计费，赠送余额或其他活动按平台规则使用，不能写成永久免费。[计费依据](https://api-docs.deepseek.com/quick_start/pricing/)
+## 一个模型是否足够
 
-## 能做什么，不能自动完成什么
+按2026-10-08已核查的[官方模型表](https://api-docs.deepseek.com/quick_start/pricing/)，DeepSeek-V4.1-Flash的API标识是`deepseek-flash`，支持文字、图像、JSON与工具调用；`deepseek-v4-pro`当前不支持图像。一个Flash可以先承担本项目讲解、图片理解、目标建议、行动选择、图候选与增量修订。不需要先购买多个模型；可靠性须实际案例验证，不能由型号推断。
 
-| 任务 | 接入方式及验收 |
-|---|---|
-| 文字讲解/Markdown | 适配答疑provider，保持引用、用量、取消与错误边界；至少验收正常、超时、非法输出和原文渲染 |
-| 目标多轮理解 | 复用B字段协议，建议与用户原句分离；短请求显式选择适合的推理模式，验证部分输入、否定、更正、清空及追问 |
-| 建树/细分/修订 | 模型返回受控结构化候选，服务端校验范围/关系/版本；模型不能直接写业务图或自报语义通过 |
-| Agent工具调用 | 模型提出工具名与参数，服务端执行白名单并返回真实ID/结果，持续会话和待审暂停由应用实现 |
-| 查资料 | 不能把模型文字或客户端“联网”按钮当本项目搜索已经接入；现有检索沿用受控Tavily/缓存，默认0搜索。其他官方托管搜索能力须另核接口与费用 |
-| 识图 | 官方当前Flash支持图像，可另做图片格式/范围/额度联调；第一轮可保留已授权GLM视觉链路，不随文字试验自动切换 |
-| 独立审核 | 第二个模型可以提供辅助意见；同模型换提示词不自动满足现有独立身份政策。正文、身份绑定、审核质量和人工复议仍需验证 |
-| 任意技能测评 | 模型能生成候选题目/评分意见，但不等于题目有效、评分可靠或有独立作答观测；不能自动写掌握证据 |
+搜索、持久化、权限、执行器和独立复核由应用提供。模型自身不会因接入API就自动访问B站/GitHub或执行数据库写入。当前Agent以JSON行动提案驱动服务端白名单，没有使用原生tool_calls循环或实现自主多角色系统。人工审核可先承担独立复核，不必再付费调用另一模型；任命审核账号不等于已证明专家质量。Flash按token计费，赠送余额遵循平台规则，不能称永久免费。资料：[视觉输入](https://api-docs.deepseek.com/guides/vision/)、[工具调用](https://api-docs.deepseek.com/guides/tool_calls/)。
 
-官方工具接口返回函数名和JSON参数，应用仍需校验并执行。JSON格式有效也不证明业务内容正确；官方API文档要求应用校验参数。依据：[工具调用](https://api-docs.deepseek.com/guides/tool_calls/)、[Chat Completions参数与返回](https://api-docs.deepseek.com/api/create-chat-completion/)。
+## 本机配置
 
-## 现有代码可以复用的部分
+由用户在被忽略的`deploy/local/.env`填写，禁止把实际key放进文档、命令输出或Git。推荐主应用使用`member_b_live`，无需另填通用MODEL配置：
 
-B的[OpenAICompatibleJSONProvider](../../algorithms/src/skillsmap_algorithms/graph_generation/provider.py)已有endpoint/model/key配置与JSON任务，A的[member_b_model工厂](../../apps/api/src/skillsmap/integrations/model_runtime.py)可注入到字段、图生成与修订。可为独立算法试验配置官方完整请求端点https://api.deepseek.com/chat/completions；密钥只由用户在本机被忽略的配置中填写，不能写进正文或提交。
+```dotenv
+SKILLSMAP_AI_PROVIDER=deepseek
+SKILLSMAP_AI_ENABLED=true
+SKILLSMAP_DEEPSEEK_API_KEY=用户在本机自行填写
+SKILLSMAP_DEEPSEEK_ALLOW_CALLS=false
+SKILLSMAP_ALGORITHM_ADAPTER=member_b_live
+SKILLSMAP_GRAPH_SEARCH_ENABLED=false
+SKILLSMAP_RUN_WORKER=false
+```
 
-但主答疑的[AIRuntime](../../apps/api/src/skillsmap/integrations/ai_provider.py)及[AIService](../../apps/api/src/skillsmap/services/ai_service.py)当前固定GLM endpoint、key和模型；共享AIStatus/AIChatResponse也有既有型号约束。因此改通用算法配置不会把主对话一起切成DeepSeek，必须增加明确的provider路由并同步共享schema、示例、生成类型、前端状态与来源/用量记录。
+当前`false`是用户要求的调用保护：key存在也不会调用DeepSeek，且在搜索前拒绝。后续只有用户明确授权测试，才由用户或获授权操作把ALLOW_CALLS改为true并重启服务。开发助手不能把配置为true、打开页面或要求继续开发当作真实调用许可；每次真实测试仍需遵守用户授权的次数/范围。
 
-通用provider当前不显式传DeepSeek的thinking控制参数。当前官方默认推理模式与B字段8秒、单次调用/1800 token约束有延迟及输出预算兼容风险，应先适配参数并做合成测试，不能靠增大超时或自动重试掩盖。官方支持两种推理模式；thinking下部分参数行为不同，tool_choice required/指定函数不支持，需按任务选择。[Chat Completions文档](https://api-docs.deepseek.com/api/create-chat-completion/)
+端点固定`https://api.deepseek.com/chat/completions`，文字和视觉均固定`deepseek-flash`；请求显式关闭thinking，保持短任务预算。GLM可明确切回，错误不自动切换Pro、GLM或其他付费型号。[官方请求参数](https://api-docs.deepseek.com/api/create-chat-completion/)。通用`member_b_model`也有DeepSeek门禁，但并非主应用推荐路径，不能用它绕过授权。
 
-现有JSON Schema开关也不能盲目启用：核对所用Chat或Responses的具体结构和支持子集，不能直接复制另一个provider的请求。参考[Responses结构化输出](https://api-docs.deepseek.com/api/create-response/)及[工具strict模式](https://api-docs.deepseek.com/guides/tool_calls/)。
+## 成本与执行边界
 
-## 建议实施顺序
+- 一轮Agent最多图片理解1次、结构化计划1次；只执行一个行动。图候选子任务最多2次模型请求，整条链最多4次。结构错误仅有一次有界修订，HTTP错误无自动重试。
+- 当前前端（2026-10-09用户新要求）：服务就绪时搜索默认开启，可关闭并保留页面会话选择，每次显式发送最多1次Tavily basic，没有自动重试。Agent建树子任务强制0搜索；普通图入口也默认0，只有管理员显式开启GRAPH_SEARCH_ENABLED才搜索。不能每个节点自动联网。
+- 会话恢复、读取历史、状态刷新、路线/账本/排序、规则练习、人工审核、采纳草稿、发布/否决与导出均不调用模型或搜索。
+- AgentRun计数只计父轮，图任务保留自己的执行计数；不是两个计数各自允许无限循环。计数表示实际发出的网络阶段，失败也可能产生费用；未知token数保持null，不猜金额。
+- 旧live图任务记录创建时模型身份。换provider后旧任务在调用前失败，需用户审查后重发；NoWorker防止日常启动偷偷消费积压任务。
+- 停止阻止后续阶段及迟到结果保存，已经发出的请求不能保证撤销或退款。失败后重试是明确的新操作，不自动重放。
 
-1. 明确测试官方API还是Ollama本地模型。本方案默认官方API；不能把本地小型蒸馏模型当成同一云端型号或承诺同等能力。
-2. 增加可选DeepSeek文本provider，GLM保持可明确选回；只读状态返回当前实际provider/model和可用能力，不输出key或endpoint。模型身份进入候选/审核绑定。
-3. 补合成传输测试：成功、未配置、401/429/5xx、超时、输出截断/非法JSON、tool_calls、取消、预算、迟到结果；四主题和Markdown不改变。
-4. 用户自行填写本地key。开发助手不打开或显示配置，只通过应用的安全状态与脱敏结果验收。
-5. 首次真实试验限制最多3次模型请求：一轮答疑、一轮字段、一轮小图候选；无图片、无搜索、无自动重试。失败到上限就停，保留状态，不暗换型号或自动扩预算。额度是计划，不是本轮已授权/已运行结果。
-6. 完成统一行动协议与受控执行器后，再验收持续Agent工作流；模型只提出动作，用户审查与来源门槛保持。
+## 上线前的小额真实验收
 
-第一轮不需要先搭一整套多Agent。先用一个主编排器调用已有算法，将“文字承诺”变成可核对的真实动作结果，再按失败与收益决定是否拆角色。
+当前合成验收覆盖未授权拒绝、文字/识图身份、429不重试、旧队列换模型拒绝、阶段停止、非法结构、隔离、幂等与Markdown。真实理解、图语义和成本仍未验收。
 
-## 当前可用状态
+用户授权后第一批可限制最多3次请求：一次文字答疑、一次目标字段提案、一次小图生成；0图片、0搜索、禁止自动结构修订超出总上限。单轮失败就记录并停止，不临时扩大预算。此处是计划，不是调用授权，也不是本轮已执行结果。需要不同步骤的预算时先按实际调用上界缩小任务。
 
-本机本轮已重新启动前端开发预览127.0.0.1:5173。业务API8000及Ollama11434探测未运行；未启动API，以免直接对尚未验收的新0005日常库执行升级。可以查看界面，不能因此宣称当前账号/云答疑链路已经可用。
+运行前迁移至0006并备份。实际本机迁移/服务状态和报告以[本轮验收](../测试验收/Agent持久化与DeepSeek离线接入验收.md)为准；生产保护仍保留，没有共享部署验收结论。
 
-上一轮离线构建/合成HTTP检查通过，不代表本轮DeepSeek真实接通。新PG/日常迁移、旧0004快照兼容和真实复核发布另行验收。详细问题见[B专项审查](../算法设计/B算法交付专项审查与整改清单.md)。
+
+## 原生联网搜索的后续选择
+
+当前代码使用DeepSeek普通Chat Completions和独立Tavily适配，不会因allow=true获得原生搜索能力。官方[Claude Code接入说明](https://api-docs.deepseek.com/zh-cn/quick_start/agent_integrations/claude_code/)显示Anthropic兼容接口已有原生Web Search，并有额外模型token费用；[Responses兼容说明](https://api-docs.deepseek.com/zh-cn/guides/responses_api/)明确web_search工具被忽略，不能只把同一个参数塞入当前接口。后续可以评估采用DeepSeek原生搜索以减少独立搜索服务依赖，仍须实现资料/引用归一化、网络阶段/费用预算、取消与来源复核。尚未接入/真实验收，不自动换协议或调用测试。
+
+## v0.12.2推理与修正配置
+
+规划/图任务启用[官方思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)，high为默认，忽略reasoning_content且不传temperature。AGENT_MAX_ROUNDS/GRAPH_MAX_ATTEMPTS默认4，AI_REASONING_TIMEOUT_SECONDS默认90秒，均用SKILLSMAP_前缀；见.env.example。普通答疑旧接口、图片观察与字段短请求保持原路由；JSON工具观察与内容修正有预算，不是原生tool_calls或无限循环。配置开关不会发出请求，本轮真实复测还须负责人许可。

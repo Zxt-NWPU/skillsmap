@@ -13,7 +13,7 @@ import threading
 from typing import Any, Mapping
 
 
-METHOD_VERSION = "goal-field-proposals-rules-v1.0.1"
+METHOD_VERSION = "goal-field-proposals-rules-v1.0.2"
 MAX_QUESTIONS = 3
 OFFSET_UNIT = "unicode_code_point"
 
@@ -347,6 +347,13 @@ def _parse_turn(message: str, turn_index: int) -> dict[str, list[_Candidate]]:
         for match in _CAPABILITY_SELF_REPORT.finditer(message):
             raw = match.group(0).strip()
             if _NEGATED_FIELD_ACTION.search(raw):
+                continue
+            # Available study time and desired outcomes are not present ability.
+            # Keep the original offsets; never rewrite future goals as mastery.
+            boundaries = list(_SENTENCE_BOUNDARY.finditer(message[:match.start()]))
+            clause_start = boundaries[-1].end() if boundaries else 0
+            prefix = message[clause_start:match.start()]
+            if re.search(r'希望|想要|想|打算|计划|目标|每周|每天|每月|以后|将来|如果|假如|假设|比如|例如|朋友|同学|他说|她说', prefix):
                 continue
             start = match.start() + len(match.group(0)) - len(match.group(0).lstrip())
             add("spec.current_level", raw, start, start + len(raw))

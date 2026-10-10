@@ -10,6 +10,7 @@ import type {
 } from "../../../../../packages/contracts/api/contracts";
 import type { Goal, Skill, Workspace } from "../skill-map/skill-graph";
 import { organicLayout } from "../skill-map/organic-layout";
+import { reviewCandidate } from "../graph-changes/candidate-review";
 
 export type AccountTree = {
   goal: GoalSpec;
@@ -19,6 +20,23 @@ export type AccountTree = {
   versions: GraphVersionBrief[];
   jobs: Job[];
 };
+
+// Only an Agent-owned, structurally valid current candidate is shown as a
+// working draft. The formal graph/versions/exports remain untouched.
+export function workingGraph(tree: AccountTree): SkillGraph | null {
+  const jobs = tree.jobs.filter((j) => j.automatic && j.status === "succeeded" && j.result_patch_id);
+  const patch = [...tree.patches].sort((a,b) => b.created_at.localeCompare(a.created_at)).find((p) => p.status === "proposed" &&
+    p.validation.structural === "passed" && p.validation.semantic !== "failed" &&
+    p.base_goal_version === tree.goal.goal_version && p.base_graph_version === tree.goal.graph_version &&
+    jobs.some((j) => j.result_patch_id === p.patch_id));
+  if (!patch) return tree.graph;
+  const projected = reviewCandidate(patch, tree.goal, tree.graph);
+  if (!projected.comparable) return tree.graph;
+  return {goal_id: tree.goal.goal_id, goal_version: tree.goal.goal_version,
+    graph_version: tree.goal.graph_version + 1, nodes: [...projected.afterNodes.values()],
+    edges: [...projected.afterEdges.values()], sources: projected.sources,
+    content_status: patch.content_status, warnings: patch.warnings};
+}
 // A title is never an evidence identity. Keep scope, goal and stable node ID together
 // until an independently validated mapping explicitly permits evidence transfer.
 export function evidenceKey(
@@ -70,7 +88,9 @@ export function displayWorkspace(
   events: EventPage["items"],
   activeId: string,
 ): Workspace {
-  const goals = trees.map(({ goal, graph, versions }): Goal => {
+  const goals = trees.map((tree): Goal => {
+    const {goal, versions} = tree;
+    const graph = workingGraph(tree);
     const positions = organicLayout(
       (graph?.nodes ?? []).map((n) => ({ id: n.node_id, kind: n.kind })),
       (graph?.edges ?? []).map((e) => ({

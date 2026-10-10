@@ -104,8 +104,8 @@ try {
   results.push("四主题桌面导航、目标区、地图、搜索和详情几何一致，旧数据不变");
   for (const [label, cls] of [
     ["学习路线", "route"],
-    ["个人能力", "memory"],
-    ["学习历史", "history"],
+    ["个人记忆", "memory"],
+    ["对话管理", "history"],
   ]) {
     let baseline;
     for (const id of ids) {
@@ -228,7 +228,7 @@ try {
     await page.screenshot({
       path: out + "/screenshots/atlas-" + id + "-mobile.png",
     });
-    for (const label of ["学习路线", "个人能力", "学习历史"]) {
+    for (const label of ["学习路线", "个人记忆", "对话管理"]) {
       await page.getByRole("button", { name: label, exact: true }).click();
       assert(
         await page

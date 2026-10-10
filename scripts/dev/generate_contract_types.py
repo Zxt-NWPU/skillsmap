@@ -16,6 +16,7 @@ def shape(s):
     if isinstance(t,list):return ' | '.join(shape({'type':x}) for x in t)
     if t=='array':return '('+shape(s['items'])+')[]'
     if t=='object':
+        if 'properties' not in s:return 'Record<string, unknown>'
         required=s.get('required',[])
         def property_name(name):
             return name if re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', name) else json.dumps(name, ensure_ascii=False)

@@ -74,8 +74,10 @@ export function organicLayout(
         jitter(n.id) * 0.22;
       radius = 230 + Math.min(depth - 1, 5) * 110;
     } else {
-      angle = 112 + index * 43 + jitter(n.id) * 0.3;
-      radius = 450 + Math.floor(index / 5) * 230;
+      const ring = Math.floor(index / 8);
+      const count = Math.min(8, peers.length - ring * 8);
+      angle = -145 + (index % 8) * (270 / Math.max(count, 1)) + jitter(n.id) * 0.3;
+      radius = 420 + ring * 260;
     }
     const a = (angle * Math.PI) / 180;
     positions[n.id] = {

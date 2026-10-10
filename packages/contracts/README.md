@@ -1,6 +1,6 @@
-版本 v0.2.13，2026-10-08。工作区快进合入 B 1901b79，并保留 A 尚未提交的 JobCancelRequest、错误诊断、CandidateReviewSummary 和 GraphPatch.review_summary。新增候选绑定图审核报告及 `{candidate, review}` 成对结果；规则练习、旧模型回复兼容和多轮字段协议均保留。TypeScript 从合并后的 Schema 生成，本段不表示这些工作区扩展已发布到远端。
+当前版本v0.2.21，2026-10-10。新增ExecutionTrace第三方实际返回推理与UserMemory记忆/检索/删除、会话目录管理；0007持久化个人记忆，旧记录保留。历史：v0.2.20。新增原句能力线索proposal/record及LearningWorkspace.agent_abilities，默认unverified，禁止mastered/verified；ExecutionTrace计数上限10兼容子图+复查安排预算。无新迁移。历史：v0.2.19。AgentActionProposal增加ready_to_start、pause_creation、record_learning及rollback_request_quote，支持Agent决定开始/暂停、学习陈述与自然回退；Schema/OpenAPI/生成TS/示例同步，无新迁移。v0.2.16新增native搜索深度、可选search_provider和search执行阶段；原生搜索同时占模型/搜索预算，Agent图文最大8请求，旧basic回复兼容。此前v0.2.14新增有界Agent会话/运行/单行动、只读LearningWorkspace、人工审核包/决定提交，以及DeepSeek型号兼容；CandidateReviewSummary区分绑定与发布授权，账号导出1.0/1.1仍保留。此前0.2.13随142579f推送，本轮新增未提交/推送。
 
-A 工作区已接字段状态、原句审阅与显式采纳保存，并有私有报告保存和发布前验签基础设施；真实人工身份/权限、正文采集、决定提交页面和业务流程仍待完成。图审核报告与规则检查不等于发布事务。Job 的 degraded 要求骨架 patch 及脱敏 error，succeeded 只代表候选保存；正式目标仍须用户确认。后续v0.11.11用兼容0005解决迁移碰撞并通过临时SQLite/API回归，日常库/新PG未升级。Agent统一动作协议仍待设计，当前答疑不具备工具执行能力。
+模型输出AgentPlan不等于工具已经执行；服务端绑定账号/版本并返回实际草稿、job、patch。LearningWorkspace的账本/计划和行动data为B拥有的有界投影，TS中为Record<string, unknown>；调用方不能把不透明字段当作发布或掌握授权。API仍要验证身份、版本、当前材料及签名，前端展示不替代校验。人工包返回可审阅材料和主张，不暴露私有签名key/报告；默认未配置真实审核账号。
 
 - [JSON Schema](schemas/skillsmap.schema.json)：实体与请求载荷唯一字段来源，Draft 2020-12。
 - [OpenAPI](api/openapi.json)：业务端点与错误。账号空间已通过 HTTP 连接后端；账号轮换会话操作不采用业务幂等表，其他写入要求幂等键。
@@ -30,3 +30,17 @@ v0.2.11：AIStatus.text_model 与 AIChatResponse.model 允许 glm-4.5-air 和旧
 v0.2.12：视觉状态和回复型号支持 glm-4.6v，并保留 glm-4.6v-flash 历史回复；当前服务端固定 glm-4.6v，客户端不能指定或切换型号。
 
 v0.2.13：新增 `GraphCandidateReviewReport` 与 `GraphCandidateReviewResult`，用于候选绑定的审核报告及原候选配对。字段提案复用既有 `GoalFieldProposalRequest/Result`。审核结果绑定候选、目标/图版本、来源快照和审核身份；调用方必须按当前数据复核绑定，报告自身不创建或发布候选。
+
+v0.2.14：新增Agent/学习上下文/人工审核合成示例，生成器对不透明object输出Record<string, unknown>；权限和跨字段检查仍以服务端为准。
+
+v0.12.1调用方补Agent动作record-learning/dismiss；分别复用SelfReportRequest/EmptyRequest与AgentConversation，无新Schema/迁移，契约仍0.2.14。修正Agent/学习上下文/人工审核路径相对servers的唯一/api/v1前缀，避免URL重复；路径回归已加入。
+
+0.2.15：Job/AgentRun/AgentMessage可选ExecutionTrace（安全阶段和检查码，不含原始推理），AgentActionProposal可选同目标target_node_id。旧记录兼容，无数据库迁移。示例execution-trace.json与生成types同步。
+
+0.2.17增加可选autonomous于Agent会话创建/消息/返回，缺省false兼容历史；current_level_quote保存当前用户连续原句依据；Job公开automatic与automatic_publication（pending/published/stale）。不增加浏览器发布授权字段，不变更数据库迁移。
+
+v0.2.18：AgentActionProposal新增可选ready_to_start、pause_creation、record_learning、rollback_request_quote。live自主流程由Agent负责语义，服务端校验完整结构/用户原句/权限/版本；字段缺省不自动授予新动作。旧手动/离线兼容、0006不变，模型ready不是地图发布/掌握授权。
+
+v0.2.19新增AgentLearningPlanProposal/AgentLearningPlan、AgentPracticeProposal/AgentPracticeRecord；LearningWorkspace可恢复Agent计划、练习、工作patch及stale状态（正式版本0允许）。AgentActionProposal可选learning_plan/practice/target_working_patch_id/supersedes_event_id/correction_request_quote，kind增加practice。工作历史ID不冒用正式版本；AI反馈independence只允许unknown/assisted，不能自授可信掌握。旧样例兼容，0006不变。
+
+当前以v0.2.21为准：AgentMemoryProposal/AgentMemory/MemoryDeleteRequest及ConversationSummary/ConversationManageRequest；可选ExecutionStep.reasoning_text（65536字符）/reasoning_truncated，AIChatResponse.execution；SkillGraph工作图版本0必须带working_patch_id，正式版本仍为正数。迁移0007是业务存储变化，schema/生成TS/OpenAPI/示例同步。

@@ -1,0 +1,9 @@
+{
+  "base_conversation_version": 1,
+  "message": "我想学摄影",
+  "node_id": null,
+  "images": [],
+  "use_search": false,
+  "explanation_preference": "举例",
+  "autonomous": true
+}

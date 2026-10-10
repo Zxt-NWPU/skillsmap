@@ -132,5 +132,51 @@ class CandidateReviewWorkflowTests(unittest.TestCase):
         self.assertEqual(self.read('/goals/'+self.goal['goal_id']+'/graph'),graph)
         self.assertEqual(self.read('/learner-events')['items'],[event.json()])
 
+    def authorize_human(self):
+        owner=self.client.get('/api/v1/auth/session').json()['user']['user_id']
+        # Explicit synthetic server appointment, never a request-supplied role.
+        object.__setattr__(self.dependencies,'authorized_user_ids',frozenset({owner}))
+
+    def test_human_permissions_package_decisions_and_separate_publication(self):
+        value=self.generate(dependencies=False)
+        path='/patches/'+value['patch_id']
+        self.assertEqual(self.write(path+'/human-review-package',{}).status_code,403)
+        self.authorize_human()
+        packet=self.write(path+'/human-review-package',{})
+        self.assertEqual(packet.status_code,200,packet.text);packet=packet.json();validate(packet,'HumanReviewPackage')
+        self.assertEqual(packet['status'],'ready');self.assertNotIn('signature',str(packet))
+        decisions=cases.make_decisions(packet)['decisions']
+        body=dict(package_id=packet['package_id'],decisions=decisions)
+        self.assertEqual(self.write(path+'/human-review-decisions',{**body,'reviewer_id':'browser'}).status_code,422)
+        posted=self.write(path+'/human-review-decisions',body,key='human-one')
+        self.assertEqual(posted.status_code,200,posted.text);summary=posted.json();validate(summary,'CandidateReviewSummary')
+        self.assertTrue(summary['binding_valid']);self.assertTrue(summary['authorized_for_publication'])
+        self.assertEqual(self.write(path+'/human-review-decisions',body,key='human-one').json(),summary)
+        self.assertEqual(self.read('/goals/'+self.goal['goal_id'])['graph_version'],0)
+        with self.app.state.db.transaction() as s:
+            record=s.get(CandidateReviewRecord,value['patch_id'])
+            self.assertEqual(len(record.data['human_submissions']),1)
+        self.assertEqual(self.accept(value).status_code,200)
+
+    def test_bound_pending_review_never_grants_publication_and_retains_audit(self):
+        value=self.generate(dependencies=False);self.authorize_human();path='/patches/'+value['patch_id']
+        packet=self.write(path+'/human-review-package',{}).json()
+        posted=self.write(path+'/human-review-decisions',dict(package_id=packet['package_id'],decisions=[]))
+        self.assertEqual(posted.status_code,200,posted.text)
+        self.assertTrue(posted.json()['binding_valid']);self.assertFalse(posted.json()['authorized_for_publication'])
+        self.assertEqual(posted.json()['status'],'pending');self.assertEqual(self.accept(value).status_code,409)
+
+    def test_stale_package_and_invalid_citation_do_not_publish(self):
+        value=self.generate(dependencies=False);self.authorize_human();path='/patches/'+value['patch_id']
+        packet=self.write(path+'/human-review-package',{}).json()
+        self.assertEqual(self.write(path+'/human-review-decisions',dict(package_id='stale',decisions=[])).status_code,409)
+        decisions=cases.make_decisions(packet)['decisions']
+        for decision in decisions:
+            for citation in decision['citations']:
+                if 'source_id' in citation:citation['end']=999999
+        result=self.write(path+'/human-review-decisions',dict(package_id=packet['package_id'],decisions=decisions))
+        self.assertEqual(result.status_code,200,result.text);self.assertFalse(result.json()['authorized_for_publication'])
+        self.assertEqual(self.accept(value).status_code,409)
+
 
 if __name__=='__main__':unittest.main()

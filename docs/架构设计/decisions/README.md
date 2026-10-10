@@ -1,5 +1,7 @@
 # docs/架构设计/decisions
 
+- [0030 DeepSeek原生搜索](0030-deepseek-native-search.md)：Messages协议、结构化来源、付费双计数、取消与兼容边界。
+
 编号 ADR：0001-topic-name.md。
 
 目录与命名规则以 [项目结构与命名规范](../../开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
@@ -47,3 +49,25 @@
 
 - [0024 两种0004数据库状态合并](0024-merged-migration-convergence.md)。
 - [0025 对话作为Agent工作台主入口](0025-conversation-led-agent-workspace.md)。
+
+- [0026 持久Agent与有界行动/模型路由](0026-bounded-agent-and-provider-routing.md)。
+- [0027 人工决定/发布授权与旧快照兼容](0027-human-review-and-compatible-snapshots.md)。
+
+- [0028 独立空白账号体验与提议完成](0028-isolated-empty-account-experience.md)。
+
+- [0029 工具反馈、行动复查与完整候选修正](0029-agent-tool-feedback-and-full-graph-repair.md)。
+
+- [0030 DeepSeek原生搜索与来源URL契约](0030-deepseek-native-search.md)。
+- [0031 自然对话与后台自动整理](0031-natural-dialogue-autonomy.md)。
+
+- [0032 Agent对话呈现与只读本轮变更](0032-agent-conversation-presentation.md)。
+
+- [0033 Agent语义与服务端审查](0033-agent-semantic-decisions.md)。
+
+- [0034 Agent工作地图与持久学习安排](0034-agent-working-map-and-learning-artifacts.md)。
+
+- [0035 渐进目标地图、后台对话与真实复查](0035-progressive-agent-and-background-dialogue.md)。
+
+- [0036 第三方逐轮推理、工作图和个人记忆](0036-provider-reasoning-and-personal-memory.md)。
+
+- [0037 自动视图与原生搜索多批兼容](0037-automatic-view-and-native-search-batches.md)。

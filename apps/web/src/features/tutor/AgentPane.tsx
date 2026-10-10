@@ -2,7 +2,9 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
   type PointerEvent,
   type KeyboardEvent,
 } from "react";
@@ -15,10 +17,22 @@ import {
   Columns2,
   ImagePlus,
   X,
-  Globe,
+  Square,
   Plus,
+  RefreshCw,
+  MessageSquarePlus,
+  MoreHorizontal,
+  ArrowDown,
 } from "lucide-react";
-import type { AIChatImage } from "../../../../../packages/contracts/api/contracts";
+import type {
+  AIChatImage,
+  AgentAction,
+  ExecutionTrace,
+  GraphPatch,
+} from "../../../../../packages/contracts/api/contracts";
+import AgentActionCard from "./AgentActionCard";
+import ExecutionProgress from "./ExecutionProgress";
+import ReplyActions from "./ReplyActions";
 import type { AssistantMessage } from "./use-ai-chat";
 import "./assistant.css";
 import RequestDiagnostics, {
@@ -30,10 +44,13 @@ type Props = {
   style: string;
   setStyle: (value: string) => void;
   messages: AssistantMessage[];
+  patches?: GraphPatch[];
   mode: "live" | "mock" | "unavailable";
+  model?: string;
   error: string;
   diagnostic?: RequestDiagnostic | null;
   elapsed?: number;
+  execution?: ExecutionTrace;
   cooldown?: number;
   statusFailed?: boolean;
   onRefreshStatus?: () => void;
@@ -42,16 +59,32 @@ type Props = {
   onClearImage: () => void;
   visionReady: boolean;
   searchReady: boolean;
+  searchProvider?: "deepseek" | "tavily";
   useSearch: boolean;
   onSearch: (value: boolean) => void;
   message: string;
   setMessage: (value: string) => void;
   busy: boolean;
+  processing?: boolean;
   canCancel: boolean;
   onCancel: () => void;
   onSend: () => void;
   onClose: () => void;
   onNewGoal: () => void;
+  onReviewAction?: (action: AgentAction) => void;
+  onRefreshConversation?: () => void;
+  onNewConversation?: () => void;
+  onManageConversations?: () => void;
+  conversations?: {
+    conversation_id: string;
+    title: string;
+    updated_at: string;
+  }[];
+  conversationId?: string;
+  onSelectConversation?: (id: string) => void;
+  onStopAction?: (jobId: string) => void;
+  onDismissAction?: (action: AgentAction) => void;
+  onVisitNode?: (id: string) => void;
   width: number;
   minWidth: number;
   maxWidth: number;
@@ -69,12 +102,55 @@ export default function AgentPane(p: Props) {
     input = useRef<HTMLTextAreaElement>(null),
     scroll = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
+  const pinned = useRef(true);
+  const lastCount = useRef(0);
+  const [showLatest, setShowLatest] = useState(false);
+  const toLatest = () => {
+    pinned.current = true;
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+    setShowLatest(false);
+  };
+  const menu = useRef<HTMLDetailsElement>(null);
+  const menuAction = (action: () => void) => {
+    if (menu.current) menu.current.open = false;
+    action();
+  };
   useEffect(() => {
     input.current?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [p.messages.length, p.busy]);
+    const closeMenu = (event: globalThis.PointerEvent) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node))
+        menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeMenu);
+    return () => document.removeEventListener("pointerdown", closeMenu);
+  }, []);
+  useLayoutEffect(() => {
+    pinned.current = true;
+    lastCount.current = 0;
+    toLatest();
+  }, [p.conversationId]);
+  useLayoutEffect(() => {
+    const ownMessage =
+      p.messages.length > lastCount.current &&
+      p.messages.at(-1)?.role === "user";
+    lastCount.current = p.messages.length;
+    if (pinned.current || ownMessage) toLatest();
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) toLatest();
+    });
+    scroll.current
+      ?.querySelectorAll(".chat-bubble, .agent-thinking, .agent-activity")
+      .forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [p.messages, p.processing, p.execution]);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(160, Math.max(66, el.scrollHeight))}px`;
+  }, [p.message, p.width]);
   const resize = (width: number) =>
     p.onWidth(Math.max(p.minWidth, Math.min(p.maxWidth, width)));
   const start = (event: PointerEvent<HTMLDivElement>) => {
@@ -102,12 +178,17 @@ export default function AgentPane(p: Props) {
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
+          if (menu.current?.open) {
+            menu.current.open = false;
+            menu.current.querySelector<HTMLElement>("summary")?.focus();
+            return;
+          }
           p.onClose();
         }
         if (event.key !== "Tab" || window.innerWidth > 760) return;
         const focusable = [
           ...(pane.current?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input, textarea, select, [tabindex="0"]',
+            'button:not(:disabled), input, textarea, select, summary, [tabindex="0"]',
           ) ?? []),
         ].filter((el) => el.getClientRects().length);
         const first = focusable[0],
@@ -151,69 +232,131 @@ export default function AgentPane(p: Props) {
         <div>
           <Sparkles size={17} />
           <strong>SkillsMap</strong>
-          <span>
-            {p.mode === "live"
-              ? "AI 对话"
-              : p.mode === "mock"
-                ? "模拟对话"
-                : "AI 待配置"}
-          </span>
+          {p.mode !== "live" && <span>{p.mode === "mock" ? "演示" : "暂不可用"}</span>}
         </div>
         <div>
+          {p.onNewConversation && (
+            <button
+              title="新会话"
+              aria-label="新会话"
+              disabled={p.busy}
+              onClick={p.onNewConversation}
+            >
+              <MessageSquarePlus size={17} />
+            </button>
+          )}
+          <details className="agent-header-menu" ref={menu}>
+            <summary aria-label="对话选项" title="对话选项">
+              <MoreHorizontal size={18} />
+            </summary>
+            <div className="agent-menu-content">
+              <button
+                aria-label="创建学习目标"
+                disabled={p.busy}
+                onClick={() => menuAction(p.onNewGoal)}
+              >
+                <Plus size={16} />
+                新学习目标
+              </button>
+              {p.onRefreshConversation && (
+                <button
+                  aria-label="恢复对话"
+                  disabled={p.busy}
+                  onClick={() => menuAction(p.onRefreshConversation!)}
+                >
+                  <RefreshCw size={16} />
+                  刷新对话
+                </button>
+              )}
+              <button
+                className="agent-reset-width"
+                aria-label="恢复半屏宽度"
+                onClick={() => menuAction(p.onReset)}
+              >
+                <Columns2 size={16} />
+                恢复半屏
+              </button>
+              {p.onManageConversations && <button onClick={() => menuAction(p.onManageConversations!)}><MessageSquarePlus size={16}/>管理对话</button>}
+              {!p.onManageConversations && Boolean(p.conversations?.length) && (
+                <label className="agent-menu-history">
+                  历史会话
+                  <select
+                    className="agent-history-select"
+                    aria-label="历史会话"
+                    value={p.conversationId ?? ""}
+                    disabled={p.busy}
+                    onChange={(e) =>
+                      menuAction(() => p.onSelectConversation?.(e.target.value))
+                    }
+                  >
+                    <option value="">新会话</option>
+                    {p.conversations?.map((c) => (
+                      <option key={c.conversation_id} value={c.conversation_id}>
+                        {c.title} ·{" "}
+                        {new Date(c.updated_at).toLocaleDateString("zh-CN", {
+                          month: "numeric",
+                          day: "numeric",
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <details className="agent-preferences">
+                <summary>讲解偏好</summary>
+                <div>
+                  <label>
+                    讲解方式
+                    <select
+                      value={p.style}
+                      onChange={(e) => p.setStyle(e.target.value)}
+                    >
+                      {!explanationStyles.includes(p.style) && (
+                        <option>{p.style}</option>
+                      )}
+                      {explanationStyles.map((style) => (
+                        <option key={style}>{style}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <input
+                    aria-label="自定义讲解方式"
+                    placeholder="也可以直接在聊天里告诉我"
+                    onChange={(e) => {
+                      if (e.target.value) p.setStyle(e.target.value);
+                    }}
+                  />
+                </div>
+              </details>
+            </div>
+          </details>
           <button
-            aria-label="创建学习目标"
-            title="新目标"
-            disabled={p.busy}
-            onClick={p.onNewGoal}
+            aria-label="关闭 AI 对话"
+            title="收起对话"
+            onClick={p.onClose}
           >
-            <Plus size={17} />
-          </button>
-          <button
-            aria-label="恢复半屏宽度"
-            title="恢复半屏"
-            onClick={p.onReset}
-          >
-            <Columns2 size={17} />
-          </button>
-          <button aria-label="关闭 AI 对话" onClick={p.onClose}>
             <PanelRightClose size={18} />
           </button>
         </div>
       </header>
-      <div className="agent-context">
-        <span>上下文</span>
-        <strong>{p.title}</strong>
-      </div>
-      <details className="agent-preferences">
-        <summary>讲解方式 · {p.style}</summary>
-        <div>
-          <label>
-            你想怎样听讲？
-            <select
-              value={p.style}
-              onChange={(e) => p.setStyle(e.target.value)}
-            >
-              {!explanationStyles.includes(p.style) && (
-                <option>{p.style}</option>
-              )}
-              {explanationStyles.map((style) => (
-                <option key={style}>{style}</option>
-              ))}
-            </select>
-          </label>
-          <input
-            aria-label="自定义讲解方式"
-            placeholder="写下自己的讲解偏好"
-            onChange={(e) => {
-              if (e.target.value) p.setStyle(e.target.value);
-            }}
-          />
-        </div>
-      </details>
+      {p.title &&
+        p.title !== "选择一个知识点" &&
+        p.title !== "开始你的学习旅程" && (
+          <div className="agent-context">
+            <strong>{p.title}</strong>
+          </div>
+        )}
       <div
         className="chat-messages agent-messages"
         ref={scroll}
         aria-live="polite"
+        onScroll={() => {
+          const el = scroll.current;
+          if (!el) return;
+          pinned.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+          setShowLatest(!pinned.current);
+        }}
       >
         {!p.messages.length ? (
           <div className="agent-welcome">
@@ -232,14 +375,14 @@ export default function AgentPane(p: Props) {
           </div>
         ) : (
           p.messages.map((m, i) => (
-            <article className={`chat-bubble ${m.role}`} key={i}>
-              <span>
-                {m.role === "assistant"
-                  ? m.mock
-                    ? "SkillsMap · 模拟"
-                    : "SkillsMap"
-                  : "你"}
-              </span>
+            <article
+              className={`chat-bubble ${m.role}`}
+              aria-label={m.role === "user" ? "用户消息" : "助手回复"}
+              key={i}
+            >
+              {m.mock && (
+                <small className="assistant-image-name">演示回复</small>
+              )}
               {m.imageName && (
                 <small className="assistant-image-name">
                   图片 · {m.imageName}
@@ -260,11 +403,11 @@ export default function AgentPane(p: Props) {
               {m.result && (
                 <>
                   {m.result.sources.length > 0 && (
-                    <div
+                    <details
                       className="assistant-sources"
                       aria-label="本次搜索资料来源"
                     >
-                      <strong>资料来源 · 搜索摘要</strong>
+                      <summary>参考资料 · {m.result.sources.length}</summary>
                       {m.result.sources.map((source) => (
                         <a
                           key={source.citation_id}
@@ -278,31 +421,51 @@ export default function AgentPane(p: Props) {
                           <ArrowUpRight size={14} />
                         </a>
                       ))}
-                    </div>
+                    </details>
                   )}
-                  {m.result.warnings.length > 0 && (
+                  {m.result.warnings.includes(
+                    "回答包含未提供的链接或引用，已隐藏；请以下方实际搜索来源为准。",
+                  ) && (
                     <details className="assistant-notes">
-                      <summary>回复说明 · {m.result.warnings.length}</summary>
-                      {m.result.warnings.map((warning) => (
-                        <small className="assistant-warning" key={warning}>
-                          {warning}
-                        </small>
-                      ))}
+                      <summary>引用说明</summary>
+                      <small>未核实的链接或引用已省略。</small>
                     </details>
                   )}
                 </>
               )}
+              <ExecutionProgress value={m.execution} compact />
+              {m.actions?.map((a) => (
+                <AgentActionCard
+                  key={a.action_id}
+                  action={a}
+                  patch={p.patches?.find(
+                    (patch) => patch.patch_id === a.patch_id,
+                  )}
+                  busy={p.busy}
+                  onReview={(action) => p.onReviewAction?.(action)}
+                  onRefresh={() => p.onRefreshConversation?.()}
+                  onStop={() => a.job_id && p.onStopAction?.(a.job_id)}
+                  onDismiss={p.onDismissAction}
+                  onVisitNode={p.onVisitNode}
+                />
+              ))}
+              {m.role === "assistant" && <ReplyActions text={m.text} />}
             </article>
           ))
         )}
-        {p.busy && (
+        {(p.processing ?? p.busy) && !p.execution?.steps.length && (
           <div className="agent-thinking" role="status">
             <i />
             <i />
             <i />
-            等待回复{(p.elapsed ?? 0) > 0 ? ` · ${p.elapsed} 秒` : "…"}
+            正在处理{(p.elapsed ?? 0) > 0 ? ` · ${p.elapsed} 秒` : "…"}
           </div>
         )}
+        <ExecutionProgress
+          value={p.execution}
+          active={p.processing ?? p.busy}
+          compact
+        />
       </div>
       <form
         className="chat-input agent-composer"
@@ -311,14 +474,26 @@ export default function AgentPane(p: Props) {
           p.onSend();
         }}
       >
+        {showLatest && (
+          <button
+            type="button"
+            className="agent-jump-latest"
+            onClick={toLatest}
+            aria-label="回到最新消息"
+          >
+            <ArrowDown size={14} />
+            最新消息
+          </button>
+        )}
         {p.error && (
           <div className="assistant-error" role="alert">
             {p.error}
           </div>
         )}
         <RequestDiagnostics
+          compact
           value={p.diagnostic}
-          onRefresh={p.onRefreshStatus}
+          onRefresh={p.statusFailed ? undefined : p.onRefreshStatus}
         />
         {p.statusFailed && (
           <div role="alert" className="assistant-error">
@@ -335,11 +510,6 @@ export default function AgentPane(p: Props) {
         {(p.cooldown ?? 0) > 0 && (
           <small role="status">{p.cooldown} 秒后可手动发送</small>
         )}
-        {p.canCancel && (
-          <button type="button" className="assistant-stop" onClick={p.onCancel}>
-            停止请求
-          </button>
-        )}
         {p.image && (
           <div className="assistant-attachment">
             <img src={p.image.data_url} alt="待发送的学习图片" />
@@ -352,43 +522,6 @@ export default function AgentPane(p: Props) {
             >
               <X size={15} />
             </button>
-          </div>
-        )}
-        {p.mode === "live" && (
-          <div className="assistant-tools">
-            <label
-              className="assistant-upload"
-              aria-disabled={!p.visionReady || p.busy}
-            >
-              <ImagePlus size={15} />
-              添加图片
-              <input
-                type="file"
-                aria-label="上传学习图片"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={!p.visionReady || p.busy}
-                onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  if (file) void p.onAttach(file);
-                }}
-              />
-            </label>
-            <label
-              className="assistant-search"
-              title="只对本次发送生效；失败重试需重新勾选"
-            >
-              <input
-                type="checkbox"
-                aria-label="联网查资料"
-                checked={p.useSearch}
-                disabled={!p.searchReady || p.busy}
-                onChange={(e) => p.onSearch(e.target.checked)}
-              />
-              <Globe size={15} />
-              联网查资料
-            </label>
-            {!p.searchReady && <small>搜索服务待配置</small>}
           </div>
         )}
         <textarea
@@ -409,18 +542,33 @@ export default function AgentPane(p: Props) {
           }}
         />
         <footer>
-          <span>Enter 发送 · Shift + Enter 换行</span>
+          {p.mode === "live" && <details className="agent-attachment-menu">
+            <summary aria-label="添加附件" title="添加附件"><Plus size={19} /></summary>
+            <label className="assistant-upload" aria-disabled={!p.visionReady || p.busy}>
+              <ImagePlus size={15} />添加图片
+              <input type="file" aria-label="上传学习图片" accept="image/png,image/jpeg,image/webp"
+                disabled={!p.visionReady || p.busy} onChange={(e) => {
+                  const file = e.currentTarget.files?.[0]; e.currentTarget.value = "";
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                  if (file) void p.onAttach(file);
+                }} />
+            </label>
+          </details>}
+          <span className="composer-shortcut">Enter 发送 · Shift + Enter 换行</span>
           <button
             className="primary"
-            aria-label="发送问题"
+            type={p.canCancel ? "button" : "submit"}
+            aria-label={p.canCancel ? "停止" : "发送问题"}
+            title={p.canCancel ? "停止" : "发送"}
+            onClick={p.canCancel ? (event) => {event.preventDefault();p.onCancel();} : undefined}
             disabled={
-              p.busy ||
+              !p.canCancel && (p.busy ||
               p.mode === "unavailable" ||
               (p.cooldown ?? 0) > 0 ||
-              (!p.message.trim() && !p.image)
+              (!p.message.trim() && !p.image))
             }
           >
-            <Send size={16} />
+            {p.canCancel ? <Square size={13} fill="currentColor" /> : <Send size={16} />}
           </button>
         </footer>
       </form>

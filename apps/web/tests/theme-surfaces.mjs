@@ -41,6 +41,13 @@ const select = async (id) => {
 };
 const close = () =>
   page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+const closeAgent = async () => {
+  const button = page.getByRole("button", {
+    name: "关闭 AI 对话",
+    exact: true,
+  });
+  if (await button.isVisible()) await button.click();
+};
 const read = () =>
   page.evaluate(() => localStorage.getItem("skillsmap.prototype.v1"));
 // Check actual nested foreground/background paint colors, compositing alpha.
@@ -111,11 +118,12 @@ try {
     const before = await read();
     await select(id);
     assert.equal(await read(), before);
-    for (const name of ["学习路线", "个人能力", "学习历史"]) {
+    for (const name of ["学习路线", "个人记忆", "对话管理"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await readable(page.locator(".journey-heading p"), name + "说明");
     }
     await page.getByRole("button", { name: "技能地图", exact: true }).click();
+    await closeAgent();
     await page
       .getByRole("button", { name: "查看节点 Transformer", exact: true })
       .click();
@@ -209,6 +217,7 @@ try {
         " 三页面、知识关系卡片及悬停/焦点、嵌套候选、自查、导出、设置、账号与原生选择框检查通过",
     );
   }
+  await closeAgent();
   await page
     .getByRole("button", { name: "查看节点 Transformer", exact: true })
     .click();

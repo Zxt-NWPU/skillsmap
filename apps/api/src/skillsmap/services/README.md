@@ -20,3 +20,13 @@ GoalConversationService.save_draft独立合并用户字段、规则检查，不�
 v0.11.8：goal_conversations为GLM已知失败附加固定安全解释，保留规则问题/草稿，不透传供应商原始消息；mode=model仅代表入口选择，真实规则回退不得记为模型理解通过。
 
 v0.11.10：goal_conversations持久化B field_state与部分提案、不自动写稿。jobs取消/租约保护；candidate_reviews保存私有签名报告与快照、公开白名单摘要，非mock接受实时绑定校验。默认无真实reviewer。
+
+v0.12.4：`agent_goal_flow.py` 在Agent业务层整理多轮草稿，保留用户原句和建议状态，B算法仍只返回提案；`agent_conversations.py` 自主模式自动确认/绑定/排队及保存未核验自述。`jobs.py` 自动发布仍要求有效独立复核；pending投影不写正式图或事件。历史manual请求兼容。
+
+live自主Agent目标使用agent_draft/organize_agent_draft，不调用B字段关键词/完成条件解析；GoalConversation内部确认只接受绑定运行、已保存完整目标。旧人工和offline仍保留规则。搜索由Agent工具按需发起；原始记录给Agent解释，正式发布与可信证据保护保留。
+
+Web0.12.7：agent_workspace.py管理同基线工作图投影/差分/历史恢复、Agent计划及开放领域练习记录。复用原会话/Job/Patch，0006不变；业务queue的working_patch_id仅为内部参数，外部载荷不能赋值。jobs在有效自动live图后最多1次无搜索计划推理，计入实际calls_issued；计划失败保留图。learning_workspace主自主模式只读Agent产物，旧手动正式图兼容B规则。自然更正追加事件，可信证据不自动升级。
+
+2026-10-10 v0.12.8 / 契约0.2.20：渐进目标起点、原话能力线索、实际规划/教学复查、收起继续执行和来源/布局修正；详见docs/测试验收/渐进Agent与后台对话验收.md与ADR0035。本轮仅合成验证，0真实模型/搜索，迁移0006不变。
+
+Web0.12.9：`personal_memory.py`保存Agent摘要/标签/原句、按拥有者和相关性有界检索，软删除与版本冲突保护。`agent_conversations.py`自动写记忆和只读工具上下文，并管理会话名称/归档；不向Agent传入已删除记忆列表，不将摘要授予可信能力。工作图可0版本但需内部working_patch_id，正式发布权限保持。

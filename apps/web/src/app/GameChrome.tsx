@@ -53,8 +53,8 @@ export default function GameChrome(p: Props) {
             [
               { id: "map", icon: Map, label: "技能地图" },
               { id: "route", icon: Route, label: "学习路线" },
-              { id: "memory", icon: Fingerprint, label: "个人能力" },
-              { id: "history", icon: History, label: "学习历史" },
+              { id: "memory", icon: Fingerprint, label: "个人记忆" },
+              { id: "history", icon: History, label: "对话管理" },
             ] as const
           ).map((n) => (
             <button
@@ -70,6 +70,13 @@ export default function GameChrome(p: Props) {
           ))}
         </nav>
         <div className="game-header-actions">
+          <button
+            className="game-agent-toggle"
+            aria-label="与 AI 一起规划"
+            onClick={p.onChat}
+          >
+            <BookOpen size={19} />
+          </button>
           <button aria-label="账号空间" onClick={p.onAccount}>
             <Fingerprint size={19} />
           </button>

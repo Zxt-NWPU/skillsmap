@@ -152,9 +152,40 @@ class RulePractice(Base):
     updated_at: Mapped[str] = mapped_column(String(64))
 
 
+class AgentConversation(Base):
+    __tablename__ = "agent_conversations"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    goal_id: Mapped[str | None] = mapped_column(String(160), ForeignKey("goals.id"), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(String(160), ForeignKey("agent_conversations.id"), index=True)
+    request_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
 class CandidateReviewRecord(Base):
     __tablename__ = "candidate_reviews"
     patch_id: Mapped[str] = mapped_column(String(160), ForeignKey("patches.id"), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
     data: Mapped[dict] = mapped_column(JSON)
     checked_at: Mapped[str] = mapped_column(String(64))
+
+
+class UserMemory(Base):
+    __tablename__ = "user_memories"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), index=True, default="active")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64), index=True)

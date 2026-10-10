@@ -65,8 +65,9 @@ class ProviderTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
-        self.settings = Settings("sqlite://", run_worker=False, ai_enabled=True,
+        self.settings = Settings("sqlite://", run_worker=False, ai_enabled=True, graph_max_attempts=4, agent_max_rounds=4,
                                  glm_api_key="synthetic-glm", tavily_api_key="synthetic-search",
+                                 graph_search_enabled=True,
                                  ai_budget_path=str(Path(self.directory.name) / "budget.sqlite"))
 
     def runtime(self, transport, settings=None, now=None):
@@ -179,26 +180,47 @@ class ProviderTests(unittest.TestCase):
     def test_image_search_text_pipeline_citations_and_usage(self):
         transport = Transport(completion("图片里的矩阵"),
                               dict(results=[dict(url="https://example.com/learn", title="参考", content="摘要")], usage=dict(credits=1)),
-                              completion("解释 [S1] [S99] [虚构](https://invented.example/a)"))
+                              completion("解释 [S1] [S99] [虚构](https://invented.example/a)"), completion("解释 [S1] [S99] [虚构](https://invented.example/a)"))
         result = AIService(self.runtime(transport)).reply({**REQUEST, "images": [dict(name="image.png", data_url=PNG)], "use_search": True}, REQUEST["context"])
         validate(result, "AIChatResponse")
-        self.assertEqual([x[1].get("model", "search") for x in transport.requests], ["glm-4.6v", "search", "glm-4.5-air"])
+        self.assertEqual([x[1].get("model", "search") for x in transport.requests], ["glm-4.6v", "search", "glm-4.5-air", "glm-4.5-air"])
         self.assertIn("[S1]", result["answer"])
         self.assertNotIn("[S99]", result["answer"])
         self.assertNotIn("invented.example", result["answer"])
-        self.assertEqual(result["usage"], dict(input_tokens=20, output_tokens=40, model_calls=2, search_calls=1, search_credits=1))
+        self.assertEqual(result["usage"], dict(input_tokens=30, output_tokens=60, model_calls=3, search_calls=1, search_credits=1))
         self.assertEqual(result["sources"][0]["citation_id"], "S1")
 
     def test_text_only_no_search_or_vision_cost(self):
-        transport = Transport(completion("你好"))
+        transport = Transport(completion("你好"), completion("你好"))
         result = AIService(self.runtime(transport)).reply(REQUEST, {})
-        self.assertEqual(len(transport.requests), 1)
+        self.assertEqual(len(transport.requests), 2)
         self.assertIsNone(result["vision_model"])
         self.assertIsNone(result["search_depth"])
         self.assertEqual(result["usage"]["search_credits"], 0)
 
+    def test_review_corrects_answer_and_both_calls_use_high_reasoning(self):
+        transport = Transport(completion("len([1,2])是3"), completion("len([1,2])是2"))
+        settings=replace(self.settings,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True)
+        result = AIService(self.runtime(transport,settings)).reply(REQUEST, {})
+        self.assertEqual(result['answer'], 'len([1,2])是2')
+        self.assertEqual(result['usage']['model_calls'], 2)
+        for _, body, _ in transport.requests:
+            self.assertEqual(body['thinking'], {'type':'enabled'})
+        self.assertIn('复查', transport.requests[1][1]['messages'][-1]['content'])
+
+    def test_stop_after_draft_prevents_review_call(self):
+        cancelled = Event()
+        transport = Transport(completion('草稿'), completion('不应调用'))
+        def cancel_after_draft(request, timeout):
+            response = transport(request, timeout)
+            cancelled.set()
+            return response
+        with self.assertRaises(AIRequestCancelled):
+            AIService(self.runtime(cancel_after_draft)).reply(REQUEST, {}, cancelled=cancelled)
+        self.assertEqual(len(transport.requests), 1)
+
     def test_unknown_usage_not_invented(self):
-        transport = Transport(dict(choices=[dict(message=dict(content="reply"))]))
+        transport = Transport(*[dict(choices=[dict(message=dict(content="reply"))]) for _ in range(2)])
         result = AIService(self.runtime(transport)).reply(REQUEST, {})
         self.assertIsNone(result["usage"]["input_tokens"])
         self.assertIsNone(result["usage"]["output_tokens"])
@@ -217,14 +239,15 @@ class ProviderTests(unittest.TestCase):
         with patch("skillsmap.integrations.ai_provider.urlopen", Transport(completion(json.dumps(GOOD)))):
             adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
         provider = adapter.generation_provider.provider
-        provider.runtime = self.runtime(Transport(completion(json.dumps(GOOD)), completion(json.dumps(GOOD))))
+        provider.runtime = self.runtime(Transport(*[completion(json.dumps(GOOD))]*4))
         adapter.generation_provider.generate(dict(materials=[]))
         self.assertEqual(adapter.generation_provider.successful_drafts, 1)
         self.assertIn("output_shapes", json.loads(provider.runtime._opener.requests[0][1]["messages"][1]["content"]))
         provider.generate({})
+        provider.generate({})
         with self.assertRaises(ApiFailure):
             provider.generate({})
-        self.assertEqual(provider.calls_used, 2)
+        self.assertEqual(provider.calls_used, 4)
         self.assertIsNone(adapter.review_resolver)
 
     @staticmethod
@@ -318,7 +341,7 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(provider.materials(dict(kind=kind)), [])
 
     def test_live_graph_mode_reaches_b_candidate_but_cannot_self_review(self):
-        transport = Transport(dict(results=[]), completion(json.dumps(GOOD)))
+        transport = Transport(dict(results=[]), completion(json.dumps(GOOD)),completion(json.dumps(GOOD)))
         adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
         adapter.generation_provider.provider.runtime = self.runtime(transport)
         adapter.materials_resolver = adapter.generation_provider.provider.materials
@@ -366,7 +389,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_search_holds_round_permit_until_final_text_returns(self):
         started, release = Event(), Event()
-        transport = Transport(dict(results=[]), completion("回答"))
+        transport = Transport(dict(results=[]), completion("回答"), completion("回答"))
         def blocked(request, timeout):
             if request.full_url.endswith("/search"):
                 started.set()
@@ -383,8 +406,8 @@ class ProviderTests(unittest.TestCase):
                 self.assertEqual(error.exception.status, 429)
             finally:
                 release.set()
-            self.assertEqual(first.result(3)["usage"]["model_calls"], 1)
-        self.assertEqual(len(transport.requests), 2)
+            self.assertEqual(first.result(3)["usage"]["model_calls"], 2)
+        self.assertEqual(len(transport.requests), 3)
 
     def test_nested_round_cannot_increase_budget_and_does_not_charge_blocked_search(self):
         transport = Transport(completion("第一次"), completion("新一轮"))
@@ -408,7 +431,7 @@ class ProviderTests(unittest.TestCase):
         self.assertFalse(Path(self.settings.ai_budget_path).exists())
 
     def test_exception_releases_permit_and_new_round_has_fresh_budget(self):
-        transport = Transport(TimeoutError(), completion("恢复"))
+        transport = Transport(TimeoutError(), completion("恢复"), completion("恢复"))
         runtime = self.runtime(transport)
         with self.assertRaises(ApiFailure):
             AIService(runtime).reply(REQUEST, {})
@@ -444,7 +467,7 @@ class AIHTTPTests(unittest.TestCase):
                             ai_budget_path=str(Path(self.directory.name) / "budget.sqlite"))
         self.app = create_app(settings)
         Base.metadata.create_all(self.app.state.db.engine)  # Disposable test database only.
-        self.transport = Transport(completion("合成测试回复"))
+        self.transport = Transport(completion("合成测试回复"), completion("合成测试回复"))
         self.app.state.ai = AIService(AIRuntime(settings, opener=self.transport))
         self.client = TestClient(self.app)
         self.client.__enter__()
@@ -560,7 +583,7 @@ class AIHTTPTests(unittest.TestCase):
                     with closing(sqlite3.connect(self.app.state.settings.ai_budget_path)) as db:
                         self.assertEqual(db.execute("SELECT SUM(attempts) FROM search_usage").fetchone()[0], 1)
         # Cancellation must not poison the global permit, later requests, or learning data.
-        self.app.state.ai = AIService(AIRuntime(self.app.state.settings, opener=Transport(completion("恢复"))))
+        self.app.state.ai = AIService(AIRuntime(self.app.state.settings, opener=Transport(completion("恢复"), completion("恢复"))))
         self.assertEqual(self.send().status_code, 200)
         with self.app.state.db.transaction() as s:
             self.assertEqual(s.scalar(select(func.count()).select_from(LearnerEvent)), 0)

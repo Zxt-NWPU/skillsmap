@@ -1,4 +1,18 @@
 /* All skins, including nested dialogs and the advanced account workspace. */
+:root[data-theme] :is(.water-theme, .server-workspace) .info-box {
+  background: var(--theme-input);
+  color: var(--theme-text);
+  border-color: var(--theme-stroke);
+}
+:root[data-theme] :is(.water-theme, .server-workspace) .info-box > strong {
+  color: var(--theme-heading);
+}
+:root[data-theme]
+  :is(.water-theme, .server-workspace)
+  .job-outcome
+  :is(p, small, .request-diagnostics) {
+  color: var(--theme-text);
+}
 :root[data-theme]
   :is(.water-theme, .server-workspace)
   :is(input, textarea, select) {

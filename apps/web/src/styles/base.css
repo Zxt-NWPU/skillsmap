@@ -716,6 +716,8 @@ strong {
   opacity: 0;
   top: 29px !important;
 }
+.react-flow__handle-top { top: 0 !important; left: 50% !important; }
+.react-flow__handle-bottom { top: auto !important; bottom: 0 !important; left: 50% !important; }
 .react-flow__handle-left {
   left: 48px !important;
 }

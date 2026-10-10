@@ -48,6 +48,20 @@ export class BusinessClient {
   read<T>(path: string) {
     return this.request<T>(path, "GET");
   }
+  agentMessage<T>(
+    conversationId: string,
+    payload: unknown,
+    key: string,
+    signal: AbortSignal,
+  ) {
+    return this.request<T>(
+      `/agent-conversations/${conversationId}/messages`,
+      "POST",
+      payload,
+      key,
+      AbortSignal.any([signal, AbortSignal.timeout(150000)]),
+    );
+  }
   async assist(payload: AIChatRequest, signal?: AbortSignal) {
     // Refresh CSRF after an account switch; no model key ever reaches this client.
     if (signal?.aborted)

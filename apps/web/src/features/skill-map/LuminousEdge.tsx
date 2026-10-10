@@ -1,6 +1,6 @@
 import { BaseEdge, getBezierPath, type EdgeProps } from "@xyflow/react";
 export default function LuminousEdge(props: EdgeProps) {
-  const [path, labelX, labelY] = getBezierPath(props);
+  const [path, labelX, labelY] = getBezierPath({...props, curvature: 0.12});
   return (
     <>
       <BaseEdge

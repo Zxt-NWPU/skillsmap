@@ -143,13 +143,13 @@ try {
     assert.equal(await page.locator(".skill-node.reported.active").count(), 1);
     await button("学习路线").click();
     await page.locator(".journey-route").waitFor();
-    await button("个人能力").click();
+    await button("个人记忆").click();
     await page.locator(".journey-memory").waitFor();
     await page
       .locator(".journey-memory")
       .getByRole("heading", { name: "基础概念", exact: true })
       .waitFor();
-    await button("学习历史").click();
+    await button("对话管理").click();
     await page.locator(".journey-history").waitFor();
     await button("技能地图").click();
     assert.equal(await local(), guest);
@@ -157,20 +157,21 @@ try {
       path: `${out}/screenshots/account-atlas-${theme}.png`,
     });
   }
-  passed("四主题的地图、路线、个人能力和历史共用账号数据");
+  passed("四主题的地图、路线、个人记忆和历史共用账号数据");
+  assert.equal(await page.getByRole("button", { name: /^保存视图/ }).count(), 0);
   await button("查看节点 基础概念").click();
-  await page.getByRole("button", { name: /^保存视图/ }).click();
-  await page.getByText("视图已保存到账号", { exact: true }).waitFor();
+  await page.waitForFunction(async ({id,node}) => (await (await fetch(`/api/v1/goals/${id}/view-state`)).json()).focused_node_id === node,
+    {id,node:events.items[0].node_id});
   const view = await read(`/goals/${id}/view-state`);
-  assert.equal(view.view_version, 1);
+  assert(view.view_version >= 1);
   assert.equal(view.focused_node_id, events.items[0].node_id);
-  await page.getByRole("button", { name: /^保存视图/ }).click();
-  await page.waitForFunction(
-    async (id) =>
-      (await (await fetch(`/api/v1/goals/${id}/view-state`)).json())
-        .view_version === 2,
-    id,
-  );
+  const canvas = await page.locator('.react-flow').boundingBox();
+  await page.mouse.move(canvas.x + 15, canvas.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 40, canvas.y + 160, {steps:5});
+  await page.mouse.up();
+  await page.waitForFunction(async ({id, version}) => (await (await fetch(`/api/v1/goals/${id}/view-state`)).json()).view_version > version,
+    {id, version:view.view_version});
   assert.equal((await read(`/goals/${id}`)).graph_version, 1);
   await page.reload();
   await page.locator(".skill-node.reported.active").waitFor();
@@ -179,7 +180,7 @@ try {
     "account",
   );
   assert.equal(await local(), guest);
-  passed("重复保存视图递增独立版本，刷新自动恢复账号及选中节点");
+  passed("选择与拖动自动保存独立视图版本，刷新恢复账号及选中节点，无保存按钮");
   await button("查看节点 基础概念").click();
   await page
     .getByRole("button", { name: /AI 细分|细分知识点|继续细分/ })
@@ -195,7 +196,7 @@ try {
   await page.getByRole("button", { name: /让 AI 细分这个节点/ }).click();
   await accept();
   assert.equal((await read(`/goals/${id}`)).graph_version, 2);
-  await button("学习历史").click();
+  await button("对话管理").click();
   await button("预览回退上一版").click();
   await accept();
   assert.equal((await read(`/goals/${id}`)).graph_version, 3);

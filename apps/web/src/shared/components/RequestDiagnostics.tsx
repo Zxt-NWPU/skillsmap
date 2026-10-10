@@ -2,6 +2,12 @@ import { useState } from "react";
 import type { ApiError } from "../../../../../packages/contracts/api/contracts";
 import "./request-diagnostics.css";
 
+/** Backend metadata stays available for support; product surfaces use plain copy. */
+export function publicRequestMessage(message: string) {
+  return /DeepSeek|GLM|智谱|共享契约|载荷|正式数据保留|节点或版本|provider|API Key|计费|请审查后/i.test(message)
+    ? "这一步暂未完成，已有内容已保留，可以继续对话。"
+    : message;
+}
 export type RequestDiagnostic = { detail: ApiError | null; transport?: string };
 const advice: Record<string, string> = {
   busy: "其他请求结束后再手动发送。",
@@ -14,7 +20,7 @@ const advice: Record<string, string> = {
   network: "检查连接后再手动发送。",
   timeout: "输入已保留，可以缩小问题后重试。",
   invalid_output: "服务返回无效内容，可以缩小问题后重试。",
-  cancelled: "输入已保留。已发出的外部调用可能仍计费。",
+  cancelled: "已停止。",
 };
 const stages: Record<string, string> = {
   admission: "调用准入",
@@ -40,9 +46,11 @@ const codes = new Set([
 export default function RequestDiagnostics({
   value,
   onRefresh,
+  compact = false,
 }: {
   value?: RequestDiagnostic | null;
   onRefresh?: () => void;
+  compact?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   if (!value) return null;
@@ -67,6 +75,39 @@ export default function RequestDiagnostics({
     reason: Object.hasOwn(advice, reason) ? reason : "unknown",
     retryable: detail?.retryable === false ? false : true,
   };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(metadata, null, 2));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const userAdvice: Record<string, string> = {busy:"正在处理其他任务，请稍后再试。",quota:"服务用量已达上限，请稍后再试。",budget:"本轮处理暂时结束，已有内容已保留。",timeout:"等待时间较长，可以稍后再试。",invalid_output: detail?.stage === "search" ? "这次检索没有返回可用资料。" : "生成内容未通过检查，已有内容已保留。"};
+  if (compact)
+    return (
+      <details className="request-diagnostics request-help">
+        <summary>问题详情</summary>
+        <p>
+          {[
+            "auth",
+            "model_permission",
+            "model_name",
+            "not_configured",
+          ].includes(reason)
+            ? "服务暂时不可用，请联系维护者。"
+            : userAdvice[reason] || advice[reason] || "可以稍后再试。"}
+        </p>
+        {onRefresh && (
+          <button type="button" className="text-button" onClick={onRefresh}>
+            刷新服务状态
+          </button>
+        )}
+        <button type="button" className="text-button" onClick={copy}>
+          {copied ? "已复制" : "复制诊断信息"}
+        </button>
+      </details>
+    );
   return (
     <div className="request-diagnostics">
       {advice[reason] && <p>{advice[reason]}</p>}
@@ -81,20 +122,7 @@ export default function RequestDiagnostics({
           {stages[detail?.stage ?? ""] ?? "请求"} · {metadata.code}
         </p>
         {reference && <p>请求编号：{reference}</p>}
-        <button
-          type="button"
-          className="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                JSON.stringify(metadata, null, 2),
-              );
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
+        <button type="button" className="secondary" onClick={copy}>
           {copied ? "已复制" : "复制诊断信息"}
         </button>
       </details>

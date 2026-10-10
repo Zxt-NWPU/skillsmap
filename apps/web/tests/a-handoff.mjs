@@ -175,6 +175,12 @@ await page.route("**/*", async (route) => {
   if (path === "/goals/" + goal.goal_id) return json(route, goal);
   if (path === "/learner-events")
     return json(route, { items: events, next_cursor: null });
+  if (path.endsWith("/learning-workspace") || path === "/rule-practices")
+    return json(
+      route,
+      { code: "NOT_FOUND", message: "此夹具未配置学习规划或练习" },
+      404,
+    );
   if (path.endsWith("/graph")) return json(route, graph);
   if (path.endsWith("/patch-proposals")) return json(route, []);
   if (path.endsWith("/jobs")) return json(route, [job]);
@@ -207,7 +213,7 @@ try {
   await page.locator(".react-flow__node").first().waitFor();
   if (!(await page.locator(".agent-pane").isVisible()))
     await button("与 AI 一起规划").click();
-  await page.getByRole("checkbox", { name: "联网查资料" }).waitFor();
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(),0);
   await input().fill("私人输入不得出现在诊断复制");
   await button("发送问题").click();
   await page.getByText("合成频率限制", { exact: true }).waitFor();
@@ -231,15 +237,14 @@ try {
   reply = "ok";
   delay = 3500;
   await button("发送问题").click();
-  await page.getByText(/等待回复 · [1-9]/).waitFor();
-  await button("停止请求").click();
+  await page.getByText(/正在处理 · [1-9]/).waitFor();
+  await button("停止").click();
   assert.equal(await input().inputValue(), "私人输入不得出现在诊断复制");
-  await page
-    .getByText("输入已保留。已发出的外部调用可能仍计费。", { exact: true })
-    .waitFor();
-  pass("等待时间与主动停止；保留输入并说明调用计费边界");
+  assert.equal(await page.getByText(/已发出的外部调用可能仍计费/).count(),0);
+  pass("等待时间与主动停止；保留输入，隐藏工程计费说明");
   statusFailure = true;
-  await button("刷新服务状态").click();
+  await button("关闭 AI 对话").click();
+  await button("与 AI 一起规划").click();
   await page
     .getByText("无法读取服务状态，输入已保留。", { exact: false })
     .waitFor();
@@ -258,9 +263,10 @@ try {
   );
   await page.reload();
   await page.locator('.app[data-storage="account"]').waitFor();
-  await button("停止图任务").click();
+  await button("停止").click();
+  await button("关闭 AI 对话").click();
   await page
-    .getByText("任务已停止，地图与学习记录保留。", { exact: true })
+    .getByText("已停止。", { exact: true })
     .waitFor();
   const cancel = writes.filter((w) => w.path.endsWith("/cancel"));
   assert.equal(cancel.length, 1);
@@ -271,15 +277,19 @@ try {
   await button("账号空间").click();
   await button("高级账号管理").click();
   await page.locator(".server-workspace").waitFor();
-  await button("停止图任务").click();
+  await button("停止").click();
   await page
-    .getByText("任务已停止，地图与学习记录保留。", { exact: true })
+    .getByText("已停止。", { exact: true })
     .waitFor();
   assert.equal(writes.filter((w) => w.path.endsWith("/cancel")).length, 2);
   pass("高级管理复用任务停止，正式图与历史夹具保持");
   await page.reload();
   await page.locator('.app[data-storage="account"]').waitFor();
-  await page.locator(".agent-pane").getByRole("button", { name: "创建学习目标", exact: true }).click();
+  await page.getByLabel("对话选项", {exact:true}).click();
+  await page
+    .locator(".agent-pane")
+    .getByRole("button", { name: "创建学习目标", exact: true })
+    .click();
   await page.getByLabel("想学什么，或补充你的回答", { exact: true }).fill(raw);
   await button("发送并保存").click();
   const panel = page.getByRole("region", { name: "字段提案审阅" });
@@ -330,7 +340,11 @@ try {
     await page.waitForFunction(
       () => !document.documentElement.dataset.themeSwitching,
     );
-    await page.locator(".agent-pane").getByRole("button", { name: "创建学习目标", exact: true }).click();
+    await page.getByLabel("对话选项", {exact:true}).click();
+    await page
+      .locator(".agent-pane")
+      .getByRole("button", { name: "创建学习目标", exact: true })
+      .click();
     await button(raw).click();
     await panel.waitFor();
     await panel.locator("summary").click();
@@ -346,7 +360,11 @@ try {
   }
   pass("四主题字段提案恢复、原句高亮与文字配色一致");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator(".agent-pane").getByRole("button", { name: "创建学习目标", exact: true }).click();
+  await page.getByLabel("对话选项", {exact:true}).click();
+  await page
+    .locator(".agent-pane")
+    .getByRole("button", { name: "创建学习目标", exact: true })
+    .click();
   await button(raw).click();
   await panel.waitFor();
   const size = await panel.boundingBox();

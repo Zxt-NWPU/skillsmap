@@ -81,6 +81,7 @@ export function reviewCandidate(
     );
   const reviewed =
     patch.review_summary?.status === "passed" &&
+    patch.review_summary.authorized_for_publication !== false &&
     patch.review_summary.binding_valid;
   if (
     patch.validation.semantic === "failed" ||

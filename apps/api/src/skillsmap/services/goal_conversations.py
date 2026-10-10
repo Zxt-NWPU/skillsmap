@@ -95,7 +95,7 @@ class GoalConversationService:
         elif self.settings.algorithm_mode == "member_b_live":
             from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider
             runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 8)))
-            runtime._require(runtime.settings.glm_api_key, "目标澄清模型")
+            runtime.require_model()
             # Clarification uses one text call; it never invokes materials/search or graph repair.
             adapter.clarification_provider = GLMGraphProvider(runtime)
             mode = "model"
@@ -155,20 +155,42 @@ class GoalConversationService:
             s.add(GoalConversation(id=data["conversation_id"], owner_id=owner, version=1, status="draft", data=data, updated_at=now))
         return deepcopy(data)
 
-    def confirm(self, s, owner, id, body):
+    def confirm(self, s, owner, id, body, *, agent_run_id=None):
+        from skillsmap.models.entities import AgentConversation,AgentRun
+        # Agent completion locks its thread before the goal draft. Confirmation
+        # must use the same order to avoid a PostgreSQL lock inversion.
+        linked=list(s.scalars(select(AgentConversation).where(AgentConversation.owner_id==owner,
+            AgentConversation.data["goal_conversation_id"].as_string()==id).order_by(AgentConversation.id).with_for_update()))
+        for thread in linked:
+            active=s.scalar(select(AgentRun).where(AgentRun.conversation_id==thread.id,AgentRun.status=="running"))
+            if active and not (agent_run_id and active.id==agent_run_id and active.owner_id==owner
+                               and thread.data.get('autonomous') is True):
+                raise ApiFailure("VERSION_CONFLICT","对话正在处理，请先停止再确认目标",409)
         row = owned_conversation(s, owner, id, True)
         editable(row, body["base_conversation_version"])
         if body["spec"] != row.data["draft_spec"]:
             raise ApiFailure("VALIDATION_FAILED", "确认稿与已保存草稿不同，请先保存采纳或修改后的草稿")
         # Validate the exact user-reviewed document again; a model's ready flag is insufficient.
-        result = MemberBAlgorithmAdapter().clarify({"spec": body["spec"], "message": "\n".join(t["message"] for t in row.data["turns"])})
-        if not result["ready_to_confirm"]:
-            raise ApiFailure("VALIDATION_FAILED", "请补齐确认稿：" + "；".join(result["questions"]))
+        if agent_run_id and row.data.get('mode') == 'model':
+            from skillsmap.services.agent_goal_flow import complete_agent_input
+            agent_run=s.get(AgentRun,agent_run_id)
+            authorized = bool(agent_run and agent_run.owner_id==owner and agent_run.status=='running'
+                and any(thread.data.get('autonomous') is True and agent_run.conversation_id==thread.id for thread in linked))
+            ready = bool(row.data['turns'] and row.data['turns'][-1]['clarification']['ready_to_confirm'])
+            if not authorized or not ready or not complete_agent_input(body['spec']):
+                raise ApiFailure('VALIDATION_FAILED', '当前对话尚未准备好创建学习目标')
+        else:
+            result = MemberBAlgorithmAdapter().clarify({"spec": body["spec"], "message": "\n".join(t["message"] for t in row.data["turns"])})
+            if not result["ready_to_confirm"]:
+                raise ApiFailure("VALIDATION_FAILED", "请补齐确认稿：" + "；".join(result["questions"]))
         service = BusinessService(self.settings)
         goal = service.create_goal(s, owner, body["spec"])
         confirmed = service.revise_goal(s, owner, goal["goal_id"], {"base_goal_version": 1, "spec": body["spec"], "confirm": True})
         row.status, row.version, row.updated_at = "confirmed", row.version + 1, timestamp()
         row.data = {**row.data, "status": "confirmed", "conversation_version": row.version, "goal_id": goal["goal_id"], "draft_spec": deepcopy(body["spec"]), "updated_at": row.updated_at}
+        for thread in linked:
+            thread.goal_id=goal["goal_id"];thread.version+=1;thread.updated_at=row.updated_at
+            thread.data={**thread.data,"goal_id":goal["goal_id"],"title":body["spec"]["title"]}
         validate(row.data, "GoalConversation")
         return confirmed
 

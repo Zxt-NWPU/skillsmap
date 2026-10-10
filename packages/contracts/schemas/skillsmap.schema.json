@@ -997,7 +997,7 @@
         },
         "graph_version": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         },
         "nodes": {
           "type": "array",
@@ -1037,6 +1037,11 @@
             "maxLength": 500
           },
           "maxItems": 1000
+        },
+        "working_patch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         }
       },
       "required": [
@@ -1049,7 +1054,26 @@
         "content_status",
         "warnings"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "graph_version": {
+                "const": 0
+              }
+            },
+            "required": [
+              "graph_version"
+            ]
+          },
+          "then": {
+            "required": [
+              "working_patch_id"
+            ]
+          }
+        }
+      ]
     },
     "ValidationReport": {
       "type": "object",
@@ -1631,6 +1655,19 @@
             "maxLength": 500
           },
           "maxItems": 1000
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionTrace"
+        },
+        "automatic": {
+          "type": "boolean"
+        },
+        "automatic_publication": {
+          "enum": [
+            "pending",
+            "published",
+            "stale"
+          ]
         }
       },
       "required": [
@@ -2991,17 +3028,44 @@
         "text_model": {
           "enum": [
             "glm-4.7-flash",
-            "glm-4.5-air"
+            "glm-4.5-air",
+            "deepseek-flash"
           ]
         },
         "vision_model": {
           "enum": [
             "glm-4.6v-flash",
-            "glm-4.6v"
+            "glm-4.6v",
+            "deepseek-flash"
           ]
         },
         "search_depth": {
-          "const": "basic"
+          "enum": [
+            "basic",
+            "native"
+          ]
+        },
+        "provider": {
+          "enum": [
+            "glm",
+            "deepseek"
+          ]
+        },
+        "calls_allowed": {
+          "type": "boolean"
+        },
+        "agent_mode": {
+          "enum": [
+            "live",
+            "offline",
+            "unavailable"
+          ]
+        },
+        "search_provider": {
+          "enum": [
+            "tavily",
+            "deepseek"
+          ]
         }
       },
       "required": [
@@ -3243,7 +3307,7 @@
         "model_calls": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 2
+          "maximum": 8
         },
         "search_calls": {
           "type": "integer",
@@ -3282,7 +3346,8 @@
         "model": {
           "enum": [
             "glm-4.7-flash",
-            "glm-4.5-air"
+            "glm-4.5-air",
+            "deepseek-flash"
           ]
         },
         "vision_model": {
@@ -3290,7 +3355,8 @@
             {
               "enum": [
                 "glm-4.6v-flash",
-                "glm-4.6v"
+                "glm-4.6v",
+                "deepseek-flash"
               ]
             },
             {
@@ -3320,12 +3386,31 @@
         "search_depth": {
           "anyOf": [
             {
-              "const": "basic"
+              "enum": [
+                "basic",
+                "native"
+              ]
             },
             {
               "type": "null"
             }
           ]
+        },
+        "search_provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "tavily",
+                "deepseek"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionTrace"
         }
       },
       "required": [
@@ -3364,7 +3449,10 @@
           "const": "skillsmap.account-goal"
         },
         "export_version": {
-          "const": "1.0"
+          "enum": [
+            "1.0",
+            "1.1"
+          ]
         },
         "contract_version": {
           "type": "string",
@@ -3413,6 +3501,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "rule_practices": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/RulePractice"
+          }
         }
       },
       "required": [
@@ -3441,6 +3536,36 @@
           "then": {
             "properties": {
               "learner_events": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "rule_practices"
+            ]
+          },
+          "then": {
+            "properties": {
+              "export_version": {
+                "const": "1.1"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "learning_records_included": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "rule_practices": {
                 "maxItems": 0
               }
             }
@@ -4233,6 +4358,12 @@
             "failed"
           ],
           "additionalProperties": false
+        },
+        "authorized_for_publication": {
+          "type": "boolean"
+        },
+        "can_review": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4245,7 +4376,1561 @@
         "checks"
       ],
       "additionalProperties": false
+    },
+    "AgentActionProposal": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "answer",
+            "goal_draft",
+            "generate_map",
+            "expand_node",
+            "rollback_map",
+            "next_steps",
+            "resources",
+            "learning_report",
+            "practice"
+          ]
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "target_graph_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "draft_suggestions": {
+          "$ref": "#/$defs/GoalDraft"
+        },
+        "target_node_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current_level_quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "本轮用户消息中的连续原话；不能从assistant/网页推断用户能力。"
+        },
+        "ready_to_start": {
+          "type": "boolean",
+          "description": "Agent理解学习信息后判断可自动创建目标；服务端只校验完整结构与用户原句，缺省false。"
+        },
+        "pause_creation": {
+          "type": "boolean",
+          "description": "Agent理解用户暂停或只想交流时不自动创建目标。"
+        },
+        "record_learning": {
+          "type": "boolean",
+          "description": "Agent确认当前用户陈述实际完成学习且未拒绝记录；仅保存未核验原文自述，不写掌握证据。"
+        },
+        "rollback_request_quote": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Agent理解当前用户回退意图的原句；服务器核对当前原句与实际同目标历史版本，旧手动流程不变。"
+        },
+        "learning_plan": {
+          "$ref": "#/$defs/AgentLearningPlanProposal"
+        },
+        "practice": {
+          "$ref": "#/$defs/AgentPracticeProposal"
+        },
+        "target_working_patch_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "supersedes_event_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "correction_request_quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "ability_observations": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/AgentAbilityObservationProposal"
+          }
+        },
+        "memories": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/AgentMemoryProposal"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "instruction",
+        "target_graph_version"
+      ],
+      "additionalProperties": false
+    },
+    "AgentPlan": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "action": {
+          "$ref": "#/$defs/AgentActionProposal"
+        }
+      },
+      "required": [
+        "answer",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "AgentAction": {
+      "type": "object",
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "kind": {
+          "enum": [
+            "answer",
+            "goal_draft",
+            "generate_map",
+            "expand_node",
+            "rollback_map",
+            "next_steps",
+            "resources",
+            "learning_report",
+            "practice"
+          ]
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "awaiting_review",
+            "queued",
+            "failed",
+            "cancelled",
+            "rejected"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "goal_conversation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "patch_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "action_id",
+        "kind",
+        "status",
+        "title",
+        "goal_conversation_id",
+        "job_id",
+        "patch_id",
+        "node_id",
+        "instruction",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "AgentMessage": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "context_title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentAction"
+          },
+          "maxItems": 8
+        },
+        "result": {
+          "$ref": "#/$defs/AIChatResponse"
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionTrace"
+        }
+      },
+      "required": [
+        "message_id",
+        "role",
+        "content",
+        "node_id",
+        "context_title",
+        "created_at",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "AgentRun": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "enum": [
+            "running",
+            "completed",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updated_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "mode": {
+          "enum": [
+            "live",
+            "offline"
+          ]
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "search_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "execution": {
+          "$ref": "#/$defs/ExecutionTrace"
+        }
+      },
+      "required": [
+        "run_id",
+        "conversation_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "error",
+        "job_id",
+        "mode",
+        "model_calls",
+        "search_calls"
+      ],
+      "additionalProperties": false
+    },
+    "AgentConversation": {
+      "type": "object",
+      "properties": {
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentMessage"
+          },
+          "maxItems": 120
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentRun"
+          },
+          "maxItems": 60
+        },
+        "updated_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "goal_conversation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "autonomous": {
+          "type": "boolean",
+          "description": "对话委托模式；主界面为true，缺省保留历史人工流程。"
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "goal_id",
+        "conversation_version",
+        "title",
+        "messages",
+        "runs",
+        "updated_at",
+        "goal_conversation_id"
+      ],
+      "additionalProperties": false
+    },
+    "AgentConversationStart": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "autonomous": {
+          "type": "boolean",
+          "description": "对话委托模式；主界面为true，缺省保留历史人工流程。"
+        }
+      },
+      "required": [
+        "goal_id"
+      ],
+      "additionalProperties": false
+    },
+    "AgentMessageRequest": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AIChatImage"
+          },
+          "maxItems": 1
+        },
+        "use_search": {
+          "type": "boolean"
+        },
+        "explanation_preference": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "autonomous": {
+          "type": "boolean",
+          "description": "对话委托模式；主界面为true，缺省保留历史人工流程。"
+        }
+      },
+      "required": [
+        "base_conversation_version",
+        "message",
+        "node_id",
+        "images",
+        "use_search",
+        "explanation_preference"
+      ],
+      "additionalProperties": false
+    },
+    "LearningWorkspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal_id": {
+          "type": "string"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "history_cutoff": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ledger": {
+          "type": "object"
+        },
+        "plan": {
+          "type": "object"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "node_titles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "unmapped_events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerEvent"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "agent_plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentLearningPlan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_practices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentPracticeRecord"
+          },
+          "maxItems": 40
+        },
+        "agent_plan_stale": {
+          "type": "boolean"
+        },
+        "working_patch_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "agent_abilities": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "$ref": "#/$defs/AgentAbilityObservation"
+          }
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "history_cutoff",
+        "event_count",
+        "ledger",
+        "plan",
+        "resources",
+        "node_titles",
+        "unmapped_events",
+        "warnings"
+      ]
+    },
+    "ReviewCitation": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "source_id",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "goal_input",
+                "base_graph"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "HumanReviewDecision": {
+      "type": "object",
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "decision": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "citations": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/ReviewCitation"
+          }
+        }
+      },
+      "required": [
+        "claim_id",
+        "decision",
+        "reason",
+        "citations"
+      ],
+      "additionalProperties": false
+    },
+    "HumanReviewSubmission": {
+      "type": "object",
+      "properties": {
+        "package_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "decisions": {
+          "type": "array",
+          "maxItems": 250,
+          "items": {
+            "$ref": "#/$defs/HumanReviewDecision"
+          }
+        }
+      },
+      "required": [
+        "package_id",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "HumanReviewPackage": {
+      "type": "object",
+      "properties": {
+        "package_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "blocked"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_ref": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 1000000
+              }
+            },
+            "required": [
+              "source_ref",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "goal": {
+          "type": "object"
+        },
+        "base_graph": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "package_id",
+        "status",
+        "reason",
+        "claims",
+        "materials",
+        "goal",
+        "base_graph"
+      ],
+      "additionalProperties": false
+    },
+    "ExecutionStep": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "enum": [
+            "planning",
+            "inspection",
+            "review",
+            "generation",
+            "search"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "status": {
+          "enum": [
+            "running",
+            "passed",
+            "failed"
+          ]
+        },
+        "codes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "schema",
+              "goal_title",
+              "coverage",
+              "excluded_topic",
+              "cycle",
+              "application",
+              "reference",
+              "scope",
+              "source",
+              "provider",
+              "no_goal",
+              "no_graph",
+              "no_node",
+              "version",
+              "authorization",
+              "learning_scope"
+            ]
+          },
+          "maxItems": 8
+        },
+        "reasoning_text": {
+          "type": "string",
+          "maxLength": 65536
+        },
+        "reasoning_truncated": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "stage",
+        "attempt",
+        "status",
+        "codes"
+      ],
+      "additionalProperties": false
+    },
+    "ExecutionTrace": {
+      "type": "object",
+      "properties": {
+        "max_model_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExecutionStep"
+          },
+          "maxItems": 24
+        }
+      },
+      "required": [
+        "max_model_calls",
+        "model_calls",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "AgentLearningPlanProposal": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "activity": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "source_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "maxItems": 10
+              }
+            },
+            "required": [
+              "node_id",
+              "title",
+              "activity",
+              "reason",
+              "source_ids"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 12,
+          "minItems": 1
+        },
+        "capability_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "summary",
+        "steps",
+        "capability_notes"
+      ],
+      "additionalProperties": false
+    },
+    "AgentLearningPlan": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "activity": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "source_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "maxItems": 10
+              }
+            },
+            "required": [
+              "node_id",
+              "title",
+              "activity",
+              "reason",
+              "source_ids"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 12
+        },
+        "capability_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "maxItems": 12
+        },
+        "plan_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "working_patch_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 40
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AIChatSource"
+          },
+          "maxItems": 5
+        },
+        "basis": {
+          "const": "agent"
+        },
+        "evidence_status": {
+          "const": "unverified"
+        }
+      },
+      "required": [
+        "summary",
+        "steps",
+        "capability_notes",
+        "plan_id",
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "working_patch_id",
+        "event_refs",
+        "created_at",
+        "sources",
+        "basis",
+        "evidence_status"
+      ],
+      "additionalProperties": false
+    },
+    "AgentPracticeProposal": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "enum": [
+            "question",
+            "feedback"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 10,
+          "minItems": 1
+        },
+        "question_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "outcome": {
+          "enum": [
+            "looks_correct",
+            "needs_work",
+            "inconclusive"
+          ]
+        },
+        "answer_quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "help_used": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stage"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "question"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "question",
+              "coverage"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "feedback"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "question_id",
+              "feedback",
+              "outcome",
+              "answer_quote"
+            ]
+          }
+        }
+      ]
+    },
+    "AgentPracticeRecord": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "question_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "stage": {
+          "enum": [
+            "question",
+            "feedback"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 10
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "feedback": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 6000
+        },
+        "outcome": {
+          "enum": [
+            "looks_correct",
+            "needs_work",
+            "inconclusive",
+            null
+          ]
+        },
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        },
+        "independence": {
+          "enum": [
+            "unknown",
+            "assisted"
+          ]
+        },
+        "grading_mode": {
+          "const": "ai_feedback"
+        }
+      },
+      "required": [
+        "record_id",
+        "question_id",
+        "stage",
+        "question",
+        "coverage",
+        "created_at",
+        "goal_id",
+        "feedback",
+        "outcome",
+        "answer",
+        "independence",
+        "grading_mode"
+      ],
+      "additionalProperties": false
+    },
+    "AgentAbilityObservationProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quote",
+        "coverage",
+        "status"
+      ],
+      "properties": {
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "status": {
+          "enum": [
+            "self_reported",
+            "needs_help",
+            "exploring"
+          ]
+        }
+      }
+    },
+    "AgentAbilityObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_id",
+        "goal_id",
+        "quote",
+        "coverage",
+        "status",
+        "created_at",
+        "evidence_status"
+      ],
+      "properties": {
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "status": {
+          "enum": [
+            "self_reported",
+            "needs_help",
+            "exploring"
+          ]
+        },
+        "observation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "goal_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_status": {
+          "const": "unverified"
+        }
+      }
+    },
+    "AgentMemoryProposal": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "uniqueItems": true
+        },
+        "kind": {
+          "enum": [
+            "ability",
+            "preference",
+            "progress",
+            "goal",
+            "note"
+          ]
+        },
+        "quotes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "target_memory_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "base_memory_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "required": [
+        "content",
+        "tags",
+        "kind",
+        "quotes"
+      ],
+      "additionalProperties": false
+    },
+    "AgentMemory": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "uniqueItems": true
+        },
+        "kind": {
+          "enum": [
+            "ability",
+            "preference",
+            "progress",
+            "goal",
+            "note"
+          ]
+        },
+        "quotes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "memory_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "memory_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "active",
+            "deleted"
+          ]
+        },
+        "evidence_status": {
+          "const": "unverified"
+        },
+        "conversation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "origin": {
+          "enum": [
+            "agent",
+            "legacy"
+          ]
+        }
+      },
+      "required": [
+        "content",
+        "tags",
+        "kind",
+        "quotes",
+        "memory_id",
+        "memory_version",
+        "status",
+        "evidence_status",
+        "conversation_id",
+        "goal_id",
+        "created_at",
+        "updated_at",
+        "origin"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "base_memory_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "base_memory_version"
+      ],
+      "additionalProperties": false
+    },
+    "ConversationManageRequest": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_conversation_version"
+      ],
+      "additionalProperties": false
+    },
+    "ConversationSummary": {
+      "type": "object",
+      "properties": {
+        "conversation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "message_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "preview": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "running": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "goal_id",
+        "conversation_version",
+        "title",
+        "updated_at",
+        "archived",
+        "message_count",
+        "preview",
+        "running"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.13"
+  "x-contract-version": "0.2.21"
 }

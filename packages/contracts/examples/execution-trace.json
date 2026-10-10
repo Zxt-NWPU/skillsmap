@@ -1,0 +1,22 @@
+{
+  "model_calls": 2,
+  "max_model_calls": 4,
+  "steps": [
+    {
+      "stage": "generation",
+      "attempt": 1,
+      "status": "failed",
+      "codes": [
+        "coverage"
+      ],
+      "reasoning_text": "This is synthetic provider-returned reasoning for rendering tests.",
+      "reasoning_truncated": false
+    },
+    {
+      "stage": "generation",
+      "attempt": 2,
+      "status": "passed",
+      "codes": []
+    }
+  ]
+}

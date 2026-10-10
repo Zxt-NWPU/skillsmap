@@ -713,3 +713,46 @@
   transition: none !important;
   transform: none !important;
 }
+.journey-ledger {
+  margin: 16px 0;
+  padding: 18px;
+  border: 1px solid var(--theme-soft);
+  border-radius: 12px;
+  background: var(--theme-panel);
+  color: var(--theme-text);
+}
+.journey-ledger > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--theme-soft);
+}
+.journey-ledger span,
+.journey-ledger p {
+  color: var(--theme-muted);
+  font-size: 12px;
+}
+.journey-stages[hidden] {
+  display: none;
+}
+.journey-agent-plan {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+.journey-agent-plan .journey-stage {
+  padding: 20px;
+}
+.journey-agent-plan .journey-stage p {
+  color: var(--theme-text);
+  line-height: 1.7;
+}
+.journey-agent-plan .journey-stage > small {
+  display: block;
+  color: var(--theme-muted);
+  line-height: 1.6;
+}
+.journey-agent-plan .journey-link {
+  margin-top: 12px;
+}

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch as mock_patch
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -46,10 +47,75 @@ class Transport:
 
 
 class JobOutcomeCases:
+    def test_stop_inflight_graph_keeps_issued_count_and_discards_late_candidate(self):
+        from threading import Event,Thread
+        entered,release=Event(),Event()
+        queued=self.queue();transport=Transport(dict(results=[]),complete(GOOD))
+        def blocked(request,timeout):
+            if 'chat/completions' in request.full_url:
+                entered.set();release.wait(5)
+            return transport(request,timeout)
+        adapter=create_adapter('member_b_live',enable_mock=False,settings=self.settings)
+        adapter.generation_provider.provider.runtime=AIRuntime(self.settings,opener=blocked)
+        worker=Thread(target=run_once,args=(self.app.state.db,),kwargs={'adapter':adapter,'settings':self.settings})
+        worker.start()
+        try:
+            self.assertTrue(entered.wait(5))
+            self.assertEqual(self.read('/jobs/'+queued['job_id'])['execution']['model_calls'],1)
+            response=self.write('/jobs/'+queued['job_id']+'/cancel',{})
+            self.assertEqual(response.status_code,200,response.text)
+        finally:
+            release.set();worker.join(6)
+        self.assertFalse(worker.is_alive())
+        result=self.read('/jobs/'+queued['job_id'])
+        self.assertEqual(result['status'],'cancelled');self.assertIsNone(result['result_patch_id'])
+        self.assertEqual(result['execution']['model_calls'],1)
+        self.assertEqual(len(transport.calls),2)
+
+    def test_full_goal_check_repairs_then_retains_pending_candidate_and_execution(self):
+        from copy import deepcopy
+        bad=deepcopy(GOOD);bad["nodes"][0]["title"]="错误目标"
+        queued=self.queue()
+        result,transport=self.execute(queued,dict(results=[]),complete(bad),complete(GOOD),complete(GOOD))
+        self.assertEqual(result["status"],"succeeded")
+        self.assertEqual(result["execution"]["model_calls"],3)
+        self.assertEqual(next(step for step in result["execution"]["steps"] if step["stage"]=="generation")["codes"],["goal_title"])
+        self.assertEqual(result["execution"]["steps"][-1]["status"],"passed")
+        patch=self.read('/patches/'+result["result_patch_id"])
+        self.assertEqual(patch["validation"]["semantic"],"pending")
+        self.assertEqual(self.read('/goals/'+self.goal["goal_id"])["graph_version"],0)
+
+    def test_failed_job_retains_four_attempts_and_safe_checks_without_patch(self):
+        from copy import deepcopy
+        bad=deepcopy(GOOD);bad["nodes"][0]["title"]="错误目标"
+        bad["nodes"][0]["description"]="private-synthetic-draft"
+        result,transport=self.execute(self.queue(),dict(results=[]),*[complete(bad)]*4)
+        self.assertEqual(result["status"],"failed");self.assertIsNone(result["result_patch_id"])
+        self.assertEqual(result["error"]["code"],"INVALID_GRAPH")
+        self.assertEqual(result["execution"]["model_calls"],4)
+        self.assertEqual(len([step for step in result["execution"]["steps"] if step["stage"]=="generation"]),4)
+        self.assertNotIn("private-synthetic",json.dumps(result))
+        self.assertEqual(len(transport.calls),5)  # one explicit search, four models
+        self.assertEqual(self.read('/goals/'+self.goal["goal_id"])["graph_version"],0)
+
+    def test_provider_switch_does_not_execute_previously_queued_job(self):
+        from dataclasses import replace
+        queued = self.queue()
+        other = replace(self.settings, ai_provider='deepseek', deepseek_api_key='synthetic', deepseek_allow_calls=True)
+        adapter = create_adapter('member_b_live', enable_mock=False, settings=other)
+        with mock_patch.object(adapter, 'propose', side_effect=AssertionError('No provider call allowed')) as inference:
+            self.assertTrue(run_once(self.app.state.db, adapter=adapter, settings=other))
+        inference.assert_not_called()
+        result = self.read('/jobs/' + queued['job_id'])
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['error']['stage'], 'admission')
+        self.assertIsNone(result['result_patch_id'])
+
     def initialize(self, database_url, directory, *, create_tables=False):
-        self.settings = Settings(database_url, run_worker=False,
+        self.settings = Settings(database_url, run_worker=False, graph_max_attempts=4, agent_max_rounds=4,
             algorithm_adapter='member_b_live', ai_enabled=True, glm_api_key='synthetic-secret',
-            tavily_api_key='synthetic-search', ai_budget_path=str(Path(directory)/'budget.sqlite'))
+            tavily_api_key='synthetic-search', graph_search_enabled=True,
+            ai_budget_path=str(Path(directory)/'budget.sqlite'))
         self.app = create_app(self.settings)
         self.addCleanup(self.app.state.db.engine.dispose)
         if create_tables:
@@ -122,7 +188,7 @@ class JobOutcomeCases:
             self.assertNotIn(secret, public)
         retried = self.queue()
         self.assertNotEqual(retried['job_id'], queued['job_id'])
-        fresh, _ = self.execute(retried, dict(results=[]), complete(GOOD))
+        fresh, _ = self.execute(retried, dict(results=[]), complete(GOOD),complete(GOOD))
         self.assertEqual(fresh['status'], 'succeeded')
         self.assertEqual(self.read('/jobs/' + queued['job_id']), result)
         # Owner checks apply to both degraded jobs and their saved previews.
@@ -149,17 +215,17 @@ class JobOutcomeCases:
         self.assertEqual(len(transport.calls), 1)
 
     def test_bad_shape_after_repair_is_failed_not_a_saved_skeleton(self):
-        result, transport = self.execute(self.queue(), dict(results=[]), complete({'nodes':[], 'edges':[]}), complete({'nodes':[], 'edges':[]}))
+        result, transport = self.execute(self.queue(), dict(results=[]), *[complete({'nodes':[], 'edges':[]})]*4)
         self.assertEqual(result['status'], 'failed')
         self.assertIsNone(result['result_patch_id'])
         self.assertEqual(result['error']['code'], 'INVALID_GRAPH')
         self.assertFalse(result['error']['retryable'])
-        self.assertEqual(len(transport.calls), 3)
+        self.assertEqual(len(transport.calls), 5)
         with self.app.state.db.transaction() as s:
             self.assertEqual(s.scalar(select(func.count()).select_from(Patch).where(Patch.goal_id == self.goal['goal_id'])), 0)
 
     def test_valid_model_candidate_is_successful_but_still_pending(self):
-        result, _ = self.execute(self.queue(), dict(results=[]), complete(GOOD))
+        result, _ = self.execute(self.queue(), dict(results=[]), complete(GOOD),complete(GOOD))
         self.assertEqual(result['status'], 'succeeded')
         self.assertIsNone(result['error'])
         self.assertEqual(self.read('/patches/' + result['result_patch_id'])['validation']['semantic'], 'pending')

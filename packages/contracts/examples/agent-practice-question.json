@@ -1,0 +1,16 @@
+{
+  "record_id": "synthetic-question-record",
+  "question_id": "synthetic-question",
+  "goal_id": "goal-demo",
+  "stage": "question",
+  "question": "如何合并两份名单并保留重复项？",
+  "coverage": [
+    "列表合并"
+  ],
+  "created_at": "2026-10-09T00:00:00Z",
+  "feedback": null,
+  "outcome": null,
+  "answer": null,
+  "independence": "unknown",
+  "grading_mode": "ai_feedback"
+}

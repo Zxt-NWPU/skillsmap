@@ -1,5 +1,9 @@
 # apps/web/tests
 
+`SKILLSMAP_TEST_SEARCH_PROVIDER=deepseek`运行`ai-assistant.mjs`可验证native状态/成本提示/来源/停止与关闭，所有API为拦截合成回复，不调用真实搜索。普通运行保留GLM/basic兼容回归；真实个人服务只读就绪证据见[原生搜索验收](../../../docs/测试验收/DeepSeek原生搜索接入验收.md)。
+
+2026-10-09直接验收：`live-zero-account.mjs`专门记录本轮获批的独立DeepSeek新账号，真实浏览器→5175→8002，无响应夹具；固定输出deepseek-zero-20261009，不能作为自动付费回归。--resume恢复原QA/计数，--finish-readonly只读取已保存消息和测试主题/恢复/隔离，不重发问答或图生成；先启动同轮审计服务。手工新一轮流程见[测试成员手册](../../../docs/测试验收/测试成员从零完整操作手册.md)。`agent-workspace.mjs`增加四主题手机空账号重新打开/输入及背景地图非零尺寸检查；`job-outcomes.mjs`增加四主题内嵌/弹窗明暗和文字对比度，均为合成HTTP/0模型。`theme-surfaces.mjs`先关闭默认Agent再打开详情，避免用过时面板假设定位知识关系；Markdown渲染回归显式关闭默认联网，默认选择另由AI/Agent回归覆盖。
+
 2026-10-08：对话相关用例按桌面默认展开更新打开步骤；ai-assistant验证同目标跨节点消息/草稿保持、原上下文、迟到取消及当前搜索授权。ai-live-text仍是显式真实调用工具，本轮未执行。
 
 本地规则练习验收：从仓库根目录配置 `PYTHONPATH=apps/api/src;algorithms/src;.`，运行 `scripts/dev/serve_rule_practice_api.py`（临时SQLite/合成账号/模型禁用，端口8095）。从apps/web执行 `SKILLSMAP_TEST_API=http://127.0.0.1:8095 npm run verify:rules`。不要改Vite的日常后端或使用用户数据库；测试后POST测试服务的`/__test__/shutdown`清理临时库。
@@ -52,3 +56,22 @@ v0.11.8：verify:ai运行ai-assistant合成7组（含搜索单次授权/失败�
 v0.11.9：verify:ai-markdown使用全API/外部请求拦截的合成回复，8组覆盖代码复制（Windows换行）、公式、危险链接/HTML/图片、脚注唯一性、四主题、手机与数据不变。报告在忽略artifacts；verify:ai原7组回归通过。ai-live-text的显示断言适应Markdown排版，不要求DOM文字等于原始语法；本轮不运行真实脚本。
 
 verify:handoff：完全拦截HTTP的10组请求恢复/双入口取消/字段采纳/四主题/手机验收；不触达真实账号库、模型或搜索。
+
+v0.12.2 verify:agent增加真实渲染的执行记录/检查类别/轮次、四主题24处对比度（包括小字opacity）和截图；全HTTP拦截，0业务模型/搜索。
+
+`live-agent-reasoning.mjs`/`live-agent-followup.mjs`为2026-10-09明确获批的DeepSeek完整浏览器实测脚本：独立8002/5175、新QA/目标及累计审计恢复，实际20模型/0搜索；覆盖字段、候选、工具、答疑/图片、自述、更正、主题/隔离、停止及未发布导出。固定报告路径/恢复计数仅对应该次案例，不纳入默认交付、不直接重复执行；后续测试成员用手册和新授权。失败路径与最后通过结果分开留证，见[实测报告](../../../docs/测试验收/DeepSeek推理修正与全入口实测报告.md)。
+
+`agent-autonomous.mjs`（`npm run verify:agent-autonomous`）拦截全部API/外部请求，验证普通聊天不显示字段卡或审查表单、自动绑定不清消息、AI草稿/四主题、刷新不重复推理；纳入固定离线交付，不接真实服务。
+
+v0.12.5：agent-autonomous.mjs增加菜单、折叠资料/开发说明、只读本轮变更、四主题字号/对比度及手机9组；截图移至artifacts/reports/agent-chat-polish-20261009/browser，保留上轮旧报告。会话/图文/主题/停止夹具按新菜单和折叠操作调整，实际服务脚本不自动执行。
+
+agent-autonomous.mjs增加整段复制、长输入和历史阅读滚动；全部HTTP拦截。live-agent-natural.mjs是需本轮人工授权的收费演示：原5173/8000、普通账号，--user-authorized必需；--continue恢复自己的原演示账号，--exercise-existing只读已建地图再试教学/自述。凭据只写runtime，不打印或放公开报告；不纳入默认离线交付。
+
+agent-learning.mjs完全拦截API/外部请求，检查Agent路线四主题、草稿节点上下文、开放领域练习历史、刷新不重复推理、本轮局部撤销变化及手机导航；纳入固定离线交付，绝不运行真实DeepSeek。
+
+2026-10-10 v0.12.8 / 契约0.2.20：渐进目标起点、原话能力线索、实际规划/教学复查、收起继续执行和来源/布局修正；详见docs/测试验收/渐进Agent与后台对话验收.md与ADR0035。本轮仅合成验证，0真实模型/搜索，迁移0006不变。
+
+Web0.12.9：ai-assistant增加返回推理逐轮展开/HTML文本安全与发送停止不重复提交；agent-learning覆盖四主题记忆、删除及会话重命名/归档/恢复。agent-workspace使用会话目录打开原线程，不再用主入口历史下拉；所有该组API拦截均无真实模型/搜索。
+`live-agent-memory.mjs`是明确授权后使用的收费主软件QA脚本，不纳入固定交付。阶段保留同一QA账号、实际回复/执行轨迹/截图，凭据仅写runtime；各阶段的实际题目必须匹配，不能把固定答案套给新模型题目。`view`/`verify-map`/`verify-rollback`不发模型；`search-check`会重新联网。新报告名用于新账号，不重复运行付费阶段制造通过。
+
+`agent-workspace.mjs`新增自动视图在途串行、后续选择、空闲无写入、版本冲突有限恢复和刷新不增版本。`account-atlas.mjs`由手动保存改为自动选择/拖动恢复；`account-export.mjs`故意让自动视图同步失败，验证导出仍明确使用已保存视图。均保持模型/网络夹具或专用测试API身份。

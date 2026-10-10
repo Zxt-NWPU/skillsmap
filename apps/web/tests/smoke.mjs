@@ -182,7 +182,7 @@ try {
   });
   await run("回退只恢复结构，保留学习事件", async () => {
     const before = await state();
-    await page.getByRole("button", { name: "学习历史", exact: true }).click();
+    await page.getByRole("button", { name: "对话管理", exact: true }).click();
     await page
       .getByRole("button", { name: "预览回退上一版", exact: true })
       .click();
@@ -209,6 +209,7 @@ try {
     await page
       .getByRole("button", { name: "模拟状态设置", exact: true })
       .click();
+    if (!(await page.locator(".developer-options").getAttribute("open"))) await page.locator(".developer-options summary").click();
     await page.getByLabel("模拟服务场景").selectOption("conflict");
     await closeModal();
     await page
@@ -230,6 +231,7 @@ try {
     await page
       .getByRole("button", { name: "模拟状态设置", exact: true })
       .click();
+    if (!(await page.locator(".developer-options").getAttribute("open"))) await page.locator(".developer-options summary").click();
     await page.getByLabel("模拟服务场景").selectOption("timeout");
     await closeModal();
     const before = await state();
@@ -244,6 +246,7 @@ try {
     await page
       .getByRole("button", { name: "模拟状态设置", exact: true })
       .click();
+    if (!(await page.locator(".developer-options").getAttribute("open"))) await page.locator(".developer-options summary").click();
     await page.getByLabel("模拟服务场景").selectOption("normal");
     await closeModal();
   });
@@ -251,6 +254,7 @@ try {
     await page
       .getByRole("button", { name: "模拟状态设置", exact: true })
       .click();
+    if (!(await page.locator(".developer-options").getAttribute("open"))) await page.locator(".developer-options summary").click();
     await page.getByLabel("模拟服务场景").selectOption("no-source");
     await closeModal();
     await page
@@ -267,6 +271,7 @@ try {
     await page
       .getByRole("button", { name: "模拟状态设置", exact: true })
       .click();
+    if (!(await page.locator(".developer-options").getAttribute("open"))) await page.locator(".developer-options summary").click();
     await page.getByLabel("模拟服务场景").selectOption("normal");
     await closeModal();
   });
@@ -294,6 +299,7 @@ try {
       await page
         .getByRole("button", { name: "与 AI 一起规划", exact: true })
         .click();
+    await page.getByLabel("对话选项", {exact:true}).click();
     await page.locator(".agent-preferences summary").click();
     await page.getByLabel("自定义讲解方式").fill("用厨房做饭的例子");
     await page

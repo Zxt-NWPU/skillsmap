@@ -3,13 +3,19 @@ import { projectContract } from "../../../../../packages/contracts/api/export-pr
 import type {
   AccountGoalExport,
   LearnerEvent,
+  RulePractice,
 } from "../../../../../packages/contracts/api/contracts";
 import type { AccountTree } from "./account-workspace";
 
 export function buildAccountExport(
   tree: AccountTree,
   events: LearnerEvent[],
-  options: { includeEvents: boolean; viewDirty?: boolean; exportedAt?: string },
+  options: {
+    includeEvents: boolean;
+    viewDirty?: boolean;
+    exportedAt?: string;
+    practices?: RulePractice[];
+  },
 ): AccountGoalExport {
   const { goal, graph } = tree;
   if (
@@ -35,10 +41,18 @@ export function buildAccountExport(
   const exportedAt = options.exportedAt ?? new Date().toISOString();
   if (!Number.isFinite(Date.parse(exportedAt)))
     throw new Error("导出时间无效。");
+  const practices =
+    options.includeEvents && options.practices
+      ? options.practices.filter((r) => r.goal_id === goal.goal_id)
+      : undefined;
+  if (practices)
+    warnings.push(
+      "规则练习仅包含当前已加载的最近20条；保留原范围/图版本与独立性，不认定节点掌握。",
+    );
   // Never spread the session, AccountTree, local storage or raw transport extras.
   return projectContract("AccountGoalExport", {
     export_format: "skillsmap.account-goal",
-    export_version: "1.0",
+    export_version: practices ? "1.1" : "1.0",
     contract_version: CONTRACT_VERSION,
     exported_at: exportedAt,
     snapshot_basis: "client_loaded",
@@ -49,6 +63,7 @@ export function buildAccountExport(
     learner_events: records,
     graph_versions: tree.versions,
     warnings,
+    ...(practices ? { rule_practices: practices } : {}),
   }) as AccountGoalExport;
 }
 const literal = (value: string) =>
@@ -82,6 +97,13 @@ export function accountExportMarkdown(data: AccountGoalExport) {
     lines.push(
       `- ${literal(event.event_id)} · ${event.kind === "self_report" ? "自述未验证" : `检查：${event.assessment?.result} / ${event.assessment?.grading_mode} / ${event.assessment?.independence}`} · ${literal(event.scope.coverage.join("、"))} · ${literal(event.occurred_at)}${event.supersedes_event_id ? ` · 更正 ${literal(event.supersedes_event_id)}` : ""}：${literal(event.note)}`,
     );
+  if (data.rule_practices) {
+    lines.push("", "## 规则练习");
+    for (const r of data.rule_practices)
+      lines.push(
+        `- ${literal(r.practice_id)} · ${literal(r.check.scope.coverage.join("、"))} · ${r.outcome?.result ?? "未完成"} / ${r.outcome?.independence ?? "unknown"} · ${literal(r.answer?.answer ?? "尚未作答")}`,
+      );
+  }
   lines.push(
     "",
     "## 导出说明",

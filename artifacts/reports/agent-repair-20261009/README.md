@@ -1,0 +1,2 @@
+# Agent修正离线验收证据
+仅固定合成Transport与独立离线HTTP；不含密钥或真实模型调用。初次交付报告保持原样，followup记录针对性复测，final.json保留原失败与复测来源。

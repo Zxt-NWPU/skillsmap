@@ -133,11 +133,13 @@ try {
       (await page.locator(".agent-pane").boundingBox()).width - savedWidth,
     ) < 3,
   );
+  await page.getByLabel("对话选项", {exact:true}).click();
   await page.getByRole("button", { name: "恢复半屏宽度", exact: true }).click();
   assert(
     Math.abs((await page.locator(".agent-pane").boundingBox()).width - 800) < 3,
   );
   results.push("拖动及键盘调宽、刷新和关闭重开保留宽度、恢复半屏正常");
+  await page.getByLabel("对话选项", {exact:true}).click();
   await page.locator(".agent-preferences summary").click();
   await page.getByLabel("自定义讲解方式").fill("用游戏关卡解释");
   await page

@@ -207,7 +207,7 @@ try {
     },
   ];
   await page.getByRole("button", { name: "刷新账号", exact: true }).click();
-  await page.getByRole("button", { name: "个人能力", exact: true }).click();
+  await page.getByRole("button", { name: "个人记忆", exact: true }).click();
   await page.getByText("合成新范围声明", { exact: true }).first().waitFor();
   assert.equal(
     await page.getByText("合成旧范围声明", { exact: true }).count(),
@@ -217,7 +217,7 @@ try {
   assert.equal(await page.locator(".skill-node.reported").count(), 0);
   await page.getByText(/账号工作台 · 模型生成 · 待复核/).waitFor();
   passed("模型模式明确展示，更正后的窄范围不再点亮旧范围节点或能力卡");
-  await page.getByRole("button", { name: "学习历史", exact: true }).click();
+  await page.getByRole("button", { name: "对话管理", exact: true }).click();
   await page.getByText(/合成旧范围声明 · 已被更正/).waitFor();
   passed("被更正的原始声明保留在审计历史并标明失效");
   await page.getByRole("button", { name: "返回地图", exact: true }).click();
@@ -231,7 +231,7 @@ try {
     .getByRole("button", { name: "登录 / 注册", exact: true })
     .waitFor();
   assert.equal(await page.locator(".react-flow__node").count(), 0);
-  await page.getByRole("button", { name: "个人能力", exact: true }).click();
+  await page.getByRole("button", { name: "个人记忆", exact: true }).click();
   assert.equal(await page.locator(".journey-proof").count(), 0);
   passed("会话失效立即清空主工作台的图和个人证据");
   assert.deepEqual(errors, []);

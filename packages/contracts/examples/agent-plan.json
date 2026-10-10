@@ -1,0 +1,13 @@
+{
+  "answer": "你想学摄影主要是为了拍日常照片，还是准备做一套作品？",
+  "action": {
+    "kind": "goal_draft",
+    "instruction": "学摄影",
+    "target_graph_version": null,
+    "draft_suggestions": {
+      "title": "摄影"
+    },
+    "ready_to_start": false,
+    "pause_creation": false
+  }
+}

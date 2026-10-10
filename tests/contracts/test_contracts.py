@@ -9,6 +9,35 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_zero_version_requires_working_marker_and_reasoning_is_an_optional_bounded_field(self):
+        graph=fixture('normal-graph');graph['graph_version']=0
+        with self.assertRaises(ValidationError):validate_graph(graph)
+        graph['working_patch_id']='owned-working-patch';validate_graph(graph)
+        trace=fixture('execution-trace');trace['steps'][0]['reasoning_text']='External provider reasoning';validate(trace,'ExecutionTrace')
+        memory=fixture('agent-memory')
+        with self.assertRaises(ValidationError):validate({**memory,'evidence_status':'verified'},'AgentMemory')
+
+    def test_agent_ability_is_raw_unverified_and_cannot_grant_mastery(self):
+        observation=dict(observation_id='83dcbd51-cfc3-40d3-ac37-515a30a57d48',goal_id='7b41f9f4-5c16-42e0-ab29-6508ff124c6b',created_at='2026-10-10T00:00:00Z',quote='循环还不太会',coverage=['循环'],status='needs_help',evidence_status='unverified')
+        validate(observation,'AgentAbilityObservation')
+        for changes in ({'status':'mastered'},{'evidence_status':'verified'},{'assessment':{'passed':True}}):
+            with self.assertRaises(ValidationError):validate({**observation,**changes},'AgentAbilityObservation')
+        workspace=fixture('learning-workspace');workspace['agent_abilities']=[observation];validate(workspace,'LearningWorkspace')
+
+    def test_execution_facts_accept_bounded_iterations_and_reject_private_reasoning(self):
+        trace=fixture('execution-trace');validate(trace,'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**trace,'reasoning_content':'private'},'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**trace,'model_calls':11},'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**trace,'steps':[{**trace['steps'][0],'codes':['raw-private-message']}]},'ExecutionTrace')
+        response=fixture('ai-chat-response');response['usage']['model_calls']=5;validate(response,'AIChatResponse')
+    def test_native_search_response_preserves_legacy_basic_and_counts_paid_search(self):
+        validate(fixture('ai-chat-response'),'AIChatResponse')
+        native=fixture('ai-chat-native-search');validate(native,'AIChatResponse')
+        self.assertIsNone(native['usage']['search_credits'])
+        trace=fixture('execution-trace');trace.update(model_calls=8,max_model_calls=8)
+        trace['steps']=[dict(stage='search',attempt=1,status='passed',codes=[])]
+        validate(trace,'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**native,'search_provider':'invented'},'AIChatResponse')
     def test_ai_response_model_switch_preserves_old_replies(self):
         response=fixture('ai-chat-response')
         for model in ('glm-4.7-flash','glm-4.5-air'):
@@ -114,4 +143,41 @@ class ContractTests(unittest.TestCase):
             with self.subTest(mutation=mutation),self.assertRaises(ValidationError):validate(value,'AccountGoalExport')
         api=json.loads((ROOT/'packages/contracts/api/openapi.json').read_text(encoding='utf-8'))
         self.assertEqual(api['info']['version'],SCHEMA['x-contract-version'])
+    def test_practice_export_version_and_privacy_are_enforced(self):
+        export=fixture('account-goal-export')
+        practice=fixture('rule-practice-answered')
+        value={**export,'export_version':'1.1','rule_practices':[practice]}
+        validate(value,'AccountGoalExport')
+        for mutation in ({**value,'export_version':'1.0'},
+                         {**value,'learning_records_included':False,'learner_events':[]}):
+            with self.subTest(version=mutation['export_version']),self.assertRaises(ValidationError):
+                validate(mutation,'AccountGoalExport')
+        validate({**value,'learning_records_included':False,'learner_events':[],'rule_practices':[]},'AccountGoalExport')
+
+    def test_autonomous_agent_fields_are_optional_and_typed(self):
+        conversation=fixture('agent-conversation')
+        validate({**conversation,'autonomous':True},'AgentConversation')
+        request=fixture('agent-message-request')
+        validate({**request,'autonomous':True},'AgentMessageRequest')
+        plan=fixture('agent-plan')
+        validate({**plan,'action':{**plan['action'],'current_level_quote':'完全零基础'}},'AgentPlan')
+        for value,definition in (({**request,'autonomous':'true'},'AgentMessageRequest'),
+                                 ({**plan,'action':{**plan['action'],'current_level_quote':''}},'AgentPlan')):
+            with self.subTest(definition=definition),self.assertRaises(ValidationError):validate(value,definition)
+
+    def test_api_paths_resolve_against_one_server_prefix(self):
+        api=json.loads((ROOT/'packages/contracts/api/openapi.json').read_text(encoding='utf-8'))
+        self.assertTrue(api['servers'][0]['url'].endswith('/api/v1'))
+        self.assertTrue(all(not path.startswith('/api/v1/') for path in api['paths']))
+        for suffix in ('record-learning','dismiss'):
+            path='/agent-conversations/{conversation_id}/actions/{action_id}/'+suffix
+            self.assertIn(path,api['paths'])
+    def test_agent_learning_and_practice_are_typed_without_verified_grading(self):
+        plan=fixture('agent-learning-plan')
+        validate(plan,'AgentLearningPlan')
+        question=fixture('agent-practice-question');validate(question,'AgentPracticeRecord')
+        for value,definition in (({**question,'independence':'independent'},'AgentPracticeRecord'),
+                                 ({**question,'grading_mode':'verified'},'AgentPracticeRecord'),
+                                 ({**plan,'evidence_status':'mastered'},'AgentLearningPlan')):
+            with self.subTest(definition=definition),self.assertRaises(ValidationError):validate(value,definition)
 if __name__=='__main__':unittest.main()

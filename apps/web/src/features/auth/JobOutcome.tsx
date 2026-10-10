@@ -1,5 +1,6 @@
 import type { Job } from "../../../../../packages/contracts/api/contracts";
-import RequestDiagnostics from "../../shared/components/RequestDiagnostics";
+import RequestDiagnostics, { publicRequestMessage } from "../../shared/components/RequestDiagnostics";
+import ExecutionProgress from "../tutor/ExecutionProgress";
 
 /** Task completion and knowledge verification are separate statuses. */
 export default function JobOutcome({
@@ -18,37 +19,39 @@ export default function JobOutcome({
     return (
       <div className="info-box job-outcome" role="status">
         <strong>
-          {job.status === "queued" ? "等待生成候选" : "正在生成候选"}
+          {job.status === "queued" ? "地图更新已排队" : "正在完善地图"}
         </strong>
+        <ExecutionProgress value={job.execution} active compact />
         {onCancel && (
           <button className="secondary" disabled={busy} onClick={onCancel}>
-            停止图任务
+            停止
           </button>
         )}
-        <small>停止后不保存新候选；已发出的调用可能仍计费。</small>
       </div>
     );
   if (job.status === "cancelled")
     return (
       <div className="info-box job-outcome" role="status">
-        任务已停止，地图与学习记录保留。
+        已停止。
       </div>
     );
   if (!["degraded", "failed"].includes(job.status)) return null;
   return (
     <div className="info-box job-outcome" role="status">
       <strong>
-        {job.status === "degraded" ? "仅保留目标骨架" : "候选生成未完成"}
+        {job.status === "degraded" ? "地图还需完善" : "地图更新未完成"}
       </strong>
-      <p>{job.error?.message ?? "请查看目标边界后重新生成"}</p>
-      {job.error && <RequestDiagnostics value={{ detail: job.error }} />}
-      <p>正式地图与学习记录保留。</p>
+      <p>{job.error?.stage === "search" ? "资料检索暂未完成，已有节点仍可使用。" : job.error?.code === "INVALID_GRAPH" ? "后续扩展未通过检查，已有节点仍可使用。" : publicRequestMessage(job.error?.message ?? "已有节点已保留，可以继续对话。")}</p>
+      <ExecutionProgress value={job.execution} compact />
+      {job.error && <RequestDiagnostics value={{ detail: job.error }} compact />}
       {job.error?.retryable && onRetry ? (
         <button className="secondary" disabled={busy} onClick={onRetry}>
           重新生成
         </button>
+      ) : job.error?.code === "INVALID_GRAPH" ? (
+        <p>可以继续让助手完善这张地图。</p>
       ) : job.error && !job.error.retryable ? (
-        <p>请先处理配置、额度或资料问题，再重新生成。</p>
+        <p>稍后再试，或告诉助手换一种安排。</p>
       ) : null}
     </div>
   );

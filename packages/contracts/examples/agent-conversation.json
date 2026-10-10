@@ -1,0 +1,11 @@
+{
+  "conversation_id": "agent-demo",
+  "goal_id": null,
+  "conversation_version": 1,
+  "title": "新学习目标",
+  "messages": [],
+  "runs": [],
+  "updated_at": "2026-10-09T00:00:00Z",
+  "goal_conversation_id": null,
+  "autonomous": true
+}

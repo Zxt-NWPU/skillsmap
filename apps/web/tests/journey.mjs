@@ -102,7 +102,7 @@ try {
   await page.locator(".react-flow__node").first().waitFor();
   assert.equal(await page.locator(".journey-nodes").count(), 0);
   results.push("节点索引返回地图恢复画布");
-  await tab("个人能力");
+  await tab("个人记忆");
   assert.equal(await page.locator(".journey-evidence").count(), 1);
   await page.locator(".journey-evidence summary").click();
   assert.equal(await page.locator(".journey-evidence li").count(), 3);
@@ -124,7 +124,7 @@ try {
     path: `${out}/screenshots/journey-memory-desktop.png`,
   });
   results.push("共享能力聚合、证据展开、搜索和自述/检查/回顾筛选正常");
-  await tab("学习历史");
+  await tab("对话管理");
   const rows = page.locator(".journey-history-row strong");
   assert.equal(await rows.count(), 4);
   assert.equal(await rows.nth(1).innerText(), "模拟地图调整");
@@ -148,8 +148,8 @@ try {
     );
     for (const [name, view] of [
       ["学习路线", "route"],
-      ["个人能力", "memory"],
-      ["学习历史", "history"],
+      ["个人记忆", "memory"],
+      ["对话管理", "history"],
     ]) {
       await tab(name);
       await page.locator(`.journey-${view}`).waitFor();
@@ -163,8 +163,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [name, view] of [
     ["学习路线", "route"],
-    ["个人能力", "memory"],
-    ["学习历史", "history"],
+    ["个人记忆", "memory"],
+    ["对话管理", "history"],
   ]) {
     await tab(name);
     await page.locator(`.journey-${view}`).waitFor();

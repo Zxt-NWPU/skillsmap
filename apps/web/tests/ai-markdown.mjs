@@ -143,7 +143,7 @@ try {
     await page
       .getByRole("button", { name: "与 AI 一起规划", exact: true })
       .click();
-  await page.getByRole("checkbox", { name: "联网查资料" }).waitFor();
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(),0);
   await send("**这段用户输入保持原文**");
   await replies().first().locator("h1").waitFor();
   const first = replies().first();
@@ -230,9 +230,8 @@ try {
       text: getComputedStyle(el).color,
       paragraph: getComputedStyle(el.querySelector("p")).color,
       code: getComputedStyle(el.querySelector("pre code")).color,
-      theme: getComputedStyle(document.documentElement)
-        .getPropertyValue("--theme-text")
-        .trim(),
+      theme: (getComputedStyle(document.documentElement).getPropertyValue("--agent-copy") ||
+        getComputedStyle(document.documentElement).getPropertyValue("--theme-text")).trim(),
       pre: getComputedStyle(el.querySelector("pre")).whiteSpace,
     }));
     const expected = await page.evaluate((value) => {
@@ -284,7 +283,7 @@ try {
     await page.evaluate(() => localStorage.getItem("skillsmap.prototype.v1")),
     before,
   );
-  assert(requests.every((r) => r.use_search === false));
+  assert(requests.every((r) => r.use_search === true));
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   results.push(

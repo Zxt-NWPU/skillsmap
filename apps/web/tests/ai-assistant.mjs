@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
 // Browser HTTP fixtures only: no cloud keys, external requests or account database.
+const nativeSearch = process.env.SKILLSMAP_TEST_SEARCH_PROVIDER === "deepseek";
 const browser = await chromium.launch({
   executablePath:
     process.env.SKILLSMAP_BROWSER_PATH ||
@@ -19,12 +20,12 @@ let ready = true,
   delay = 0;
 const response = {
   answer: "合成回答：矩阵表示线性变换 [S1]。",
-  model: "glm-4.7-flash",
-  vision_model: "glm-4.6v-flash",
+  model: nativeSearch ? "deepseek-flash" : "glm-4.7-flash",
+  vision_model: nativeSearch ? "deepseek-flash" : "glm-4.6v-flash",
   sources: [
     {
       citation_id: "S1",
-      source_id: "tavily-synthetic",
+      source_id: nativeSearch ? "deepseek-search-synthetic" : "tavily-synthetic",
       url: "https://example.com/reference",
       title: "合成资料来源",
       verification_status: "unverified",
@@ -32,14 +33,19 @@ const response = {
     },
   ],
   warnings: ["合成测试，不是实际模型返回。"],
-  search_depth: "basic",
+  search_depth: nativeSearch ? "native" : "basic",
+  search_provider: nativeSearch ? "deepseek" : "tavily",
   usage: {
     input_tokens: 10,
     output_tokens: 20,
-    model_calls: 2,
+    model_calls: nativeSearch ? 3 : 2,
     search_calls: 1,
-    search_credits: 1,
+    search_credits: nativeSearch ? null : 1,
   },
+  execution: {max_model_calls:4,model_calls:2,steps:[
+    {stage:"planning",attempt:1,status:"passed",codes:[],reasoning_text:'第一轮：核对矩阵内容。<img src="https://example.com/reasoning.png">'},
+    {stage:"review",attempt:2,status:"passed",codes:[],reasoning_text:"第二轮：检查解释与资料是否一致。"},
+  ]},
 };
 await page.route("**/api/v1/**", async (route) => {
   const path = new URL(route.request().url()).pathname;
@@ -58,9 +64,10 @@ await page.route("**/api/v1/**", async (route) => {
         text_ready: ready,
         vision_ready: ready,
         search_ready: ready,
-        text_model: "glm-4.7-flash",
-        vision_model: "glm-4.6v-flash",
-        search_depth: "basic",
+        text_model: nativeSearch ? "deepseek-flash" : "glm-4.7-flash",
+        vision_model: nativeSearch ? "deepseek-flash" : "glm-4.6v-flash",
+        search_depth: nativeSearch ? "native" : "basic",
+        search_provider: nativeSearch ? "deepseek" : "tavily",
       },
     });
   if (path.endsWith("/ai/chat")) {
@@ -125,7 +132,7 @@ const image = async () => {
   });
 };
 const out = new URL(
-  "../../../artifacts/reports/ai-integration-20261005/",
+  `../../../artifacts/reports/ai-default-search-${Date.now()}/`,
   import.meta.url,
 );
 try {
@@ -149,21 +156,15 @@ try {
   assert(!/真实答疑.*未接入/.test(await page.getByRole("dialog").innerText()));
   await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
   await open();
-  await page.getByLabel("上传学习图片").waitFor();
-  assert.equal(
-    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
-    false,
-  );
+  await page.getByLabel("上传学习图片").waitFor({state:"attached"});
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
   await image();
   await page.getByAltText("待发送的学习图片").waitFor();
-  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await input().fill("解释这张矩阵图片");
   await send().click();
+  await page.locator(".assistant-sources summary").first().click();
   await page.getByRole("link", { name: /合成资料来源/ }).waitFor();
-  assert.equal(
-    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
-    false,
-  );
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
   assert.equal(requests[0].csrf, "synthetic-csrf");
   assert.equal(requests[0].body.images.length, 1);
   assert(
@@ -178,9 +179,17 @@ try {
     "https://example.com/reference",
   );
   results.push("文本/图片/联网入口发送统一后端请求、CSRF 和实际来源链接");
+  const workProcess = page.locator(".agent-activity").first();
+  await workProcess.locator(":scope > summary").click();
+  assert.equal(await workProcess.locator(".agent-round-reasoning").count(),2);
+  for (const round of await workProcess.locator(".agent-round-reasoning").all()) await round.locator("summary").click();
+  assert.match(await workProcess.innerText(),/第一轮：核对矩阵内容/);
+  assert.match(await workProcess.innerText(),/第二轮：检查解释与资料是否一致/);
+  assert.equal(await workProcess.locator("img,script,iframe").count(),0);
+  await workProcess.locator(":scope > summary").click();
+  results.push("逐轮推理保留真实返回文本并独立展开；HTML保持普通文本");
 
   nextFailure = true;
-  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await image();
   await page.getByAltText("待发送的学习图片").waitFor();
   await input().fill("保留这段失败草稿");
@@ -188,45 +197,36 @@ try {
   await page.getByRole("alert").filter({ hasText: "合成上游故障" }).waitFor();
   assert.equal(await input().inputValue(), "保留这段失败草稿");
   assert.equal(requests[1].body.use_search, true);
-  assert.equal(
-    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
-    false,
-  );
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
   assert.equal(await page.getByAltText("待发送的学习图片").count(), 1);
   await send().click();
   await page.waitForFunction(
     () => document.querySelectorAll(".assistant-sources").length === 2,
   );
   assert.equal(requests[2].body.history.length, 2);
-  assert.equal(requests[2].body.use_search, false);
+  assert.equal(requests[2].body.use_search, true);
   assert.equal(await input().inputValue(), "");
   results.push("上游失败保留文本和附件，手动重试携带当前节点对话历史");
 
   delay = 1200;
-  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   await image();
   await input().fill("我要保留的慢请求草稿");
   await send().click();
-  await page.getByRole("button", { name: "停止请求", exact: true }).click();
-  assert.equal(
-    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
-    false,
-  );
+  await page.getByRole("button", { name: "停止", exact: true }).click();
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
+  await page.waitForFunction(() => document.querySelector(".agent-composer textarea")?.value === "我要保留的慢请求草稿");
   assert.equal(await input().inputValue(), "我要保留的慢请求草稿");
   assert.equal(await page.getByAltText("待发送的学习图片").count(), 1);
-  await page
-    .getByText("已停止请求，输入和图片已保留。", { exact: true })
-    .waitFor();
+  assert.equal(await page.getByText("已停止，输入和图片已保留。", { exact: true }).count(),0);
   const answers = await page.locator(".assistant-sources").count();
   await page.waitForTimeout(1500);
   assert.equal(await page.locator(".assistant-sources").count(), answers);
   await page.getByRole("button", { name: "移除图片", exact: true }).click();
-  await page.getByRole("checkbox", { name: "联网查资料" }).check();
   results.push("主动停止保留文本/附件，旧回复不混入当前对话，输入可继续编辑");
   await input().fill("旧节点的慢请求");
   await send().click();
   await page.waitForFunction(
-    () => document.querySelector(".agent-pane .primary")?.disabled,
+    () => document.querySelector('.agent-pane button[aria-label="停止"]'),
   );
   await page.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
   await page.locator(".react-flow__node").nth(1).click({ force: true });
@@ -234,12 +234,9 @@ try {
   await page.waitForTimeout(1500);
   assert.equal(await page.locator(".assistant-sources").count(), answers);
   assert.equal(await input().inputValue(), "旧节点的慢请求");
-  assert.equal(
-    await page.getByRole("checkbox", { name: "联网查资料" }).isChecked(),
-    false,
-  );
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
   results.push(
-    "搜索默认关闭、每次授权只用一轮，成功/失败/停止/切换后不隐式续用",
+    "搜索服务可用时默认开启，成功/失败/停止/节点切换保留选择且不自动重试",
   );
   assert((await page.locator(".assistant-message-context").count()) > 0);
   delay = 0;
@@ -254,8 +251,13 @@ try {
       .at(-1)
       .body.history.some((m) => m.content.startsWith("[讨论节点：")),
   );
-  assert.equal(requests.at(-1).body.use_search, false);
-  results.push("切换节点保留对话/草稿并丢弃旧回复，续问携带各轮节点上下文");
+  assert.equal(requests.at(-1).body.use_search, true);
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
+  await page.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
+  await page.locator(".react-flow__node").first().click({ force: true });
+  await open();
+  assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);
+  results.push("联网始终可用，续问携带各轮上下文");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("skillsmap.prototype.v1")),
     before,
@@ -273,7 +275,7 @@ try {
   await page.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
   await open();
   await page.waitForFunction(() => !document.querySelector(".assistant-tools"));
-  assert((await page.locator(".agent-pane").innerText()).includes("模拟"));
+  assert((await page.locator(".agent-pane").innerText()).includes("演示"));
   results.push("密钥未配置时明确显示本地模拟，不冒充真实调用");
   assert.deepEqual(errors, []);
   await writeFile(

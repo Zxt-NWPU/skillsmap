@@ -270,7 +270,7 @@ class GoalConversationTests(GoalConversationCases, unittest.TestCase):
         self.url = "sqlite:///" + (Path(self.temp.name) / "conversations.db").as_posix()
         with patch.dict(os.environ, {"SKILLSMAP_DATABASE_URL": self.url}):
             command.upgrade(Config(str(ROOT / "apps/api/alembic.ini")), "head")
-        self.app = create_app(Settings(self.url, run_worker=False))
+        self.app = create_app(Settings(self.url, run_worker=False, graph_max_attempts=4, agent_max_rounds=4))
         self.client = TestClient(self.app)
         self.client.__enter__()
         self.login(self.client)

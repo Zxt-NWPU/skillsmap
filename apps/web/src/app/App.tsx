@@ -16,6 +16,9 @@ import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
+import useLearningWorkspace from "../features/learner/useLearningWorkspace";
+import AccountLibrary from "../features/learner/AccountLibrary";
+import { safeSourceUrl } from "../features/graph-changes/candidate-review";
 import SelfReportDialog, {
   type ReportTarget,
 } from "../features/learner/SelfReportDialog";
@@ -33,14 +36,16 @@ import useAccountWorkspace from "../features/auth/useAccountWorkspace";
 import JobOutcome from "../features/auth/JobOutcome";
 import AccountAccess, {
   AccountCandidate,
-  algorithmLabel,
 } from "../features/auth/AccountAccess";
-import { emptyGoal, emptySelection } from "../features/auth/account-workspace";
+import { emptyGoal, emptySelection, workingGraph } from "../features/auth/account-workspace";
 import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
+import useRulePracticeHistory from "../features/assessment/useRulePracticeHistory";
 import type {
   GoalInput,
   ViewState,
+  GraphPatch,
 } from "../../../../packages/contracts/api/contracts";
+import { BusinessClient } from "../shared/api/business-client";
 import "../styles/account-workbench.css";
 import {
   ReactFlow,
@@ -159,12 +164,16 @@ export default function App() {
     workspace.goals[0] ??
     emptyGoal;
   const [selectedId, setSelectedId] = useState(goal.skills[4]?.id);
+  const [selectionRevision,setSelectionRevision]=useState(0);
   const selected =
     goal.skills.find((s) => s.id === selectedId) ??
     goal.skills[0] ??
     emptySelection;
   const [cloudView, setCloudView] = useState<ViewState | null>(null);
   const [viewDirty, setViewDirty] = useState(false);
+  const viewSaveInFlight = useRef(false);
+  const viewSaveAttempts = useRef({key: "", signature: "", count: 0});
+  const [viewSaveTick, setViewSaveTick] = useState(0);
   const [viewEpoch, setViewEpoch] = useState(0);
   const [tab, setTab] = useState<Tab>("map");
   const [detailTab, setDetailTab] = useState<"learn" | "relations">("learn");
@@ -180,7 +189,9 @@ export default function App() {
     | null
   >(null);
   const [includeExportEvents, setIncludeExportEvents] = useState(true);
+  const [includeExportPractices, setIncludeExportPractices] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [agentGoalDraftId, setAgentGoalDraftId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [newStep, setNewStep] = useState(0);
   const [input, setInput] = useState<NewGoalInput>({
@@ -209,11 +220,56 @@ export default function App() {
     open: chatOpen,
     cloud,
     owner: account.session?.user?.user_id ?? "",
-    goalId: goal.id,
+    goalId: goal.id === emptyGoal.id ? "" : goal.id,
     selected,
+    nodeId: account.tree && workingGraph(account.tree)?.nodes.some((n) => n.node_id === selected.id) ? selected.id : null,
+    contextRevision:selectionRevision,
     style,
   });
   const [resourceType, setResourceType] = useState("全部");
+  const mapTaskRunning = Boolean(cloud && account.currentJob && ["queued", "running"].includes(account.currentJob.status));
+  const [pendingThread, setPendingThread] = useState<{conversation_id:string;goal_id:string|null}|null>(null);
+  useEffect(() => {
+    if (!pendingThread || assistant.busy || pendingThread.goal_id && pendingThread.goal_id !== goal.id) return;
+    const id = pendingThread.conversation_id;
+    setPendingThread(null); void assistant.openConversation(id);
+  }, [pendingThread, goal.id, assistant.busy]);
+  useEffect(() => {
+    if (cloud && modal === "new" && account.session?.user && assistant.status.agent_mode && !agentGoalDraftId) {
+      setModal(null);
+      setChatOpen(true);
+      assistant.newGoal();
+    }
+  }, [cloud, modal, agentGoalDraftId, account.session?.user?.user_id, assistant.status.agent_mode]);
+  const practices = useRulePracticeHistory(
+    cloud &&
+      Boolean(account.session?.user) &&
+      goal.id !== emptyGoal.id &&
+      (tab === "history" || modal === "export"),
+    goal.id,
+    `${account.session?.user?.user_id ?? ""}:${account.restore}:${modal}`,
+  );
+  const learning = useLearningWorkspace(
+    cloud && Boolean(account.session?.user) && goal.id !== emptyGoal.id,
+    goal.id,
+    goal.skills.some((s) => s.id === selected.id) ? selected.id : null,
+    `${account.session?.user?.user_id ?? ""}:${goal.version}:${account.restore}:${workspace.events.length}:${assistant.conversation?.conversation_version ?? 0}`,
+  );
+  const selectedResources = useMemo(() => {
+    if (!cloud) return resourcesFor(selected);
+    const graph = account.tree ? workingGraph(account.tree) : null;
+    const refs = new Set(graph?.nodes.find(n => n.node_id === selected.id)?.evidence_refs ?? []);
+    const plan = learning.value?.agent_plan;
+    for (const step of plan?.steps ?? []) if (step.node_id === selected.id) for (const id of step.source_ids) refs.add(id);
+    const chatSources = assistant.messages.filter(m => m.contextTitle === selected.title || m.actions?.some(a => a.node_id === selected.id)).flatMap(m => m.result?.sources ?? []);
+    const sources = [...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(plan?.sources ?? []).filter(s => refs.has(s.source_id)), ...chatSources];
+    return [...new globalThis.Map(sources.filter(s => safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
+      type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",difficulty:"",quality:""}));
+  }, [cloud, selected, account.tree, learning.value, assistant.messages]);
+  useEffect(() => {
+    if (cloud && assistant.conversation && !assistant.busy)
+      void assistant.refreshConversation();
+  }, [cloud, goal.id, goal.version, workspace.events.length]);
   const [resourceInfo, setResourceInfo] = useState(false);
   const [answer, setAnswer] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
@@ -356,6 +412,7 @@ export default function App() {
   );
   const select = useCallback(
     (id: string) => {
+      setSelectionRevision(value=>value+1);
       setSelectedId(id);
       setRightOpen(true);
       setDetailTab("learn");
@@ -371,7 +428,7 @@ export default function App() {
   );
   const cloudThemeView = useMemo(
     () => ({
-      viewport: cloudView?.viewport,
+      viewport: cloudView && cloudView.view_version > 0 ? cloudView.viewport : undefined,
       positions: Object.fromEntries(
         (cloudView?.positions ?? []).map((p) => [
           p.node_id,
@@ -387,25 +444,28 @@ export default function App() {
     [goal.skills, goal.links],
   );
   const fittingTheme = useRef(false);
+  const autoFitEpoch = useRef(0);
   const previousTheme = useRef(theme);
   useEffect(() => {
     if (previousTheme.current === theme) return;
     previousTheme.current = theme;
     fittingTheme.current = true;
+    const fitTicket = ++autoFitEpoch.current;
     const frame = requestAnimationFrame(() => {
+      if (fitTicket !== autoFitEpoch.current) return;
       if (separateView && themeView.viewport)
         void flow.setViewport(themeView.viewport, { duration: 0 });
       else void flow.fitView({ padding: 0.18, maxZoom: 0.9, duration: 0 });
     });
     const timer = setTimeout(() => {
-      fittingTheme.current = false;
+      if (fitTicket === autoFitEpoch.current) fittingTheme.current = false;
     }, 250);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
   }, [theme, flow, themeView.viewport, separateView]);
-  const treePositions = useMemo(() => treeLayout(goal.skills), [goal.skills]);
+  const treePositions = useMemo(() => treeLayout(goal.skills, goal.links), [goal.skills, goal.links]);
   const positionFor = useCallback(
     (s: Skill) => {
       if (layout === "map")
@@ -474,6 +534,7 @@ export default function App() {
       rendering.motion,
     ],
   );
+  const skillById = useMemo(() => new globalThis.Map(goal.skills.map(n => [n.id, n])), [goal.skills]);
   const edges = useMemo<Edge[]>(
     () =>
       goal.links
@@ -482,6 +543,16 @@ export default function App() {
           id: l.id,
           source: l.source,
           target: l.target,
+          ...(() => {
+            const source = skillById.get(l.source);
+            const target = skillById.get(l.target);
+            if (!source || !target) return {};
+            const a = positionFor(source), b = positionFor(target);
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const side = Math.abs(dx) > Math.abs(dy) ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
+            const opposite = {right:"left",left:"right",bottom:"top",top:"bottom"}[side];
+            return {sourceHandle:`source-${side}`,targetHandle:`target-${opposite}`};
+          })(),
           type: "luminous",
           data: {
             active: l.source === selected.id || l.target === selected.id,
@@ -526,7 +597,9 @@ export default function App() {
           labelBgBorderRadius: 4,
         })),
     [
+      skillById,
       goal.links,
+      positionFor,
       visibleIds,
       selected.id,
       detailVisible,
@@ -537,12 +610,21 @@ export default function App() {
     ],
   );
   const wasChatOpen = useRef(chatOpen);
+  const previousSplitWidth = useRef(agentSplit.width);
+  const mapFitKey = `${goal.id}:${viewEpoch}:${layout}:${nodes.map(n => n.id).join(',')}`;
+  const previousMapFitKey = useRef(mapFitKey);
   useEffect(() => {
-    if (wasChatOpen.current === chatOpen) return;
+    const paneChanged = wasChatOpen.current !== chatOpen || previousSplitWidth.current !== agentSplit.width;
+    const unsavedMapChanged = cloud && (!cloudView || cloudView.view_version === 0) && previousMapFitKey.current !== mapFitKey;
     wasChatOpen.current = chatOpen;
+    previousSplitWidth.current = agentSplit.width;
+    previousMapFitKey.current = mapFitKey;
+    if (!paneChanged && !unsavedMapChanged) return;
     if (tab !== "map" || asList) return;
     fittingTheme.current = true;
+    const fitTicket = ++autoFitEpoch.current;
     const fitTimer = setTimeout(() => {
+      if (fitTicket !== autoFitEpoch.current) return;
       void flow.fitView({
         padding: 0.18,
         maxZoom: 0.8,
@@ -550,14 +632,14 @@ export default function App() {
       });
     }, 60);
     const release = setTimeout(() => {
-      fittingTheme.current = false;
+      if (fitTicket === autoFitEpoch.current) fittingTheme.current = false;
     }, 350);
     return () => {
       clearTimeout(fitTimer);
       clearTimeout(release);
       fittingTheme.current = false;
     };
-  }, [chatOpen, tab, asList, flow, rendering.motion]);
+  }, [chatOpen, agentSplit.width, cloud, cloudView?.view_version, mapFitKey, tab, asList, flow, rendering.motion]);
   const recordHistory = (text: string, goalId = goal.id) =>
     !cloud &&
     setWorkspace((w) => ({
@@ -585,6 +667,11 @@ export default function App() {
     if (busy) return;
     if (!selected.id) return;
     if (cloud) {
+      if (assistant.status.agent_mode) {
+        setChatOpen(true);
+        await assistant.send(`继续细分${selected.title}，按我的目标补充合适的知识点和例子。`).then(() => account.sync());
+        return;
+      }
       await account.queue("expand", selected.id);
       return;
     }
@@ -640,6 +727,11 @@ export default function App() {
   };
   const recordReport = () => {
     if (!selected.id || busy) return;
+    if (cloud && assistant.status.agent_mode) {
+      setChatOpen(true);
+        void assistant.send(`我已经学过「${selected.title}」，请和我聊聊具体学到了什么，帮我记住实际情况。`);
+      return;
+    }
     const scope = selected.scopeDetails ?? {
       capability_id: null,
       coverage: selected.scope.split("、").filter(Boolean),
@@ -655,6 +747,11 @@ export default function App() {
     });
   };
   const correctReport = (event: LearnerEvent) => {
+    if (cloud && assistant.status.agent_mode) {
+      setChatOpen(true);
+      void assistant.send(`我想更正之前这条学习自述：「${event.note}」。先问我实际情况，不要立即改记录。`);
+      return;
+    }
     if (
       busy ||
       event.type !== "self-report" ||
@@ -718,6 +815,11 @@ export default function App() {
   };
   const startCheck = () => {
     if (cloud) {
+      if (assistant.status.agent_mode) {
+        setChatOpen(true);
+        void assistant.send(`围绕${selected.title || goal.title}给我一道适合当前基础的练习，直接出题。`);
+        return;
+      }
       setModal("rule-check");
       return;
     }
@@ -845,6 +947,11 @@ export default function App() {
   };
   const rollback = () => {
     if (cloud) {
+      if (assistant.status.agent_mode) {
+        setChatOpen(true);
+        void assistant.send("撤销上一轮地图修改，恢复之前的结构，保留学习记录。").then(() => account.sync());
+        return;
+      }
       const target = account.tree?.versions
         .filter((v) => v.graph_version < goal.version)
         .sort((a, b) => b.graph_version - a.graph_version)[0];
@@ -934,10 +1041,15 @@ export default function App() {
     if (!rendering.economy) setShowDetails(true);
     setQuery("");
     const p = positionFor(selected);
-    void flow.setCenter(p.x + 90, p.y + 60, { zoom: 1.1, duration });
+    moveCanvas(() => flow.setCenter(p.x + 90, p.y + 60, { zoom: 1.1, duration }));
+  };
+  const moveCanvas = (action: () => Promise<boolean>) => {
+    autoFitEpoch.current++;
+    fittingTheme.current = false;
+    void action();
   };
   const fit = () => {
-    void flow.fitView({ padding: 0.2, duration });
+    moveCanvas(() => flow.fitView({ padding: 0.2, duration }));
   };
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
@@ -961,19 +1073,47 @@ export default function App() {
       ),
     }));
   };
-  const saveCloudView = () => {
-    if (!cloudView || !account.tree) return;
-    const ids = new Set(goal.skills.map((n) => n.id));
-    const state = {
-      ...cloudView,
-      layout,
-      focused_node_id: selected.id || null,
-      positions: cloudView.positions.filter((p) => ids.has(p.node_id)),
-    };
-    void account.saveView(state)?.then((ok) => {
-      if (ok) setViewDirty(false);
-    });
-  };
+  const viewSaveKey = cloud ? `${account.session?.user?.user_id}:${goal.id}:${account.restore}` : "";
+  const viewPayload = cloudView && account.tree ? {
+    ...cloudView, layout, focused_node_id: selected.id || null,
+    positions: cloudView.positions.filter(p => goal.skills.some(n => n.id === p.node_id)),
+  } : null;
+  const viewSignature = viewPayload ? JSON.stringify({...viewPayload, view_version: 0}) : "";
+  const latestViewSave = useRef({key:viewSaveKey, signature:viewSignature, state:viewPayload});
+  latestViewSave.current = {key:viewSaveKey, signature:viewSignature, state:viewPayload};
+  useEffect(() => {
+    if (!cloud || !viewDirty || !viewPayload || viewSaveInFlight.current) return;
+    if (viewSaveAttempts.current.key !== viewSaveKey || viewSaveAttempts.current.signature !== viewSignature)
+      viewSaveAttempts.current = {key:viewSaveKey, signature:viewSignature, count:0};
+    if (viewSaveAttempts.current.count >= 3) return;
+    const timer = window.setTimeout(async () => {
+      if (latestViewSave.current.key !== viewSaveKey || !latestViewSave.current.state) return;
+      viewSaveInFlight.current = true;
+      viewSaveAttempts.current.count++;
+      const signature = latestViewSave.current.signature, state = latestViewSave.current.state;
+      try {
+        const saved = await account.saveViewAutomatically(goal.id, state);
+        if (saved && latestViewSave.current.key === viewSaveKey) {
+          setCloudView(current => current ? {...current, view_version:saved.view_version,
+            ...(latestViewSave.current.signature === signature ? {layout:saved.layout} : {})} : current);
+          if (latestViewSave.current.signature === signature) setViewDirty(false);
+        }
+      } catch {
+        if (latestViewSave.current.key === viewSaveKey && viewSaveAttempts.current.count === 3)
+          notify("视图暂未同步，连接恢复后会继续保存。");
+      } finally {
+        viewSaveInFlight.current = false;
+        setViewSaveTick(value => value + 1);
+      }
+    }, viewSaveAttempts.current.count ? 3000 : 650);
+    return () => window.clearTimeout(timer);
+  // Serialize changes and only clear the exact revision that was saved.
+  }, [cloud, viewDirty, viewSaveKey, viewSignature, viewSaveTick, account.saveViewAutomatically]);
+  useEffect(() => {
+    const retry = () => { viewSaveAttempts.current.count = 0; setViewSaveTick(value => value + 1); };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
   const exportCurrent = (format: "json" | "markdown") => {
     if (!cloud) {
       exportFile(workspace, format);
@@ -986,9 +1126,19 @@ export default function App() {
     }
     if (account.busy || account.error || !account.session?.user)
       throw new Error("请先刷新账号数据，再导出。");
+    if (
+      includeExportEvents &&
+      includeExportPractices &&
+      (practices.busy || practices.error)
+    )
+      throw new Error("请等待练习历史加载完成，再导出。");
     const data = buildAccountExport(tree, account.events, {
       includeEvents: includeExportEvents,
       viewDirty,
+      practices:
+        includeExportEvents && includeExportPractices
+          ? practices.items
+          : undefined,
     });
     const text =
       format === "json"
@@ -1131,8 +1281,8 @@ export default function App() {
             [
               { id: "map", icon: Map, label: "技能地图" },
               { id: "route", icon: Route, label: "学习路线" },
-              { id: "memory", icon: Fingerprint, label: "个人能力" },
-              { id: "history", icon: HistoryIcon, label: "学习历史" },
+              { id: "memory", icon: Fingerprint, label: "个人记忆" },
+              { id: "history", icon: HistoryIcon, label: "对话管理" },
             ] as const
           ).map((n) => (
             <button
@@ -1193,7 +1343,7 @@ export default function App() {
             {cloud ? "账号工作台" : "本地交互原型"}
             <small>
               {cloud
-                ? algorithmLabel(account.session?.algorithm_mode)
+                ? "已连接"
                 : assistant.mode === "live"
                   ? "地图保存在此浏览器 · 图文答疑已启用"
                   : "地图保存在此浏览器 · 本地答疑为模拟"}
@@ -1221,7 +1371,7 @@ export default function App() {
       <main className="workspace">
         <div className="prototype-indicator">
           {cloud
-            ? `账号工作台 · ${algorithmLabel(account.session?.algorithm_mode)}`
+            ? "账号空间"
             : assistant.mode === "live"
               ? "本地示例地图 · AI 答疑"
               : "本地原型 · 模拟 AI"}
@@ -1240,7 +1390,7 @@ export default function App() {
               <span className="live-dot" />
               {cloud
                 ? viewDirty
-                  ? "视图待保存"
+                  ? "正在同步"
                   : "账号数据"
                 : saved
                   ? "已保存到此浏览器"
@@ -1291,6 +1441,7 @@ export default function App() {
               className={layout === "map" ? "selected" : ""}
               onClick={() => {
                 setLayout("map");
+                if (cloud) setViewDirty(true);
                 setTab("map");
               }}
             >
@@ -1301,6 +1452,7 @@ export default function App() {
               className={layout === "tree" ? "selected" : ""}
               onClick={() => {
                 setLayout("tree");
+                if (cloud) setViewDirty(true);
                 setTab("map");
               }}
             >
@@ -1352,10 +1504,9 @@ export default function App() {
             />
             {cloud && (
               <>
-                <div className="account-bar" aria-label="账号数据操作">
+                {tab === "map" && <div className="account-bar" aria-label="账号数据操作">
                   <span>
-                    {account.session?.user?.username ?? "请登录"} ·{" "}
-                    {algorithmLabel(account.session?.algorithm_mode)}
+                    {account.session?.user?.username ?? "请登录"}
                   </span>
                   <button
                     className="secondary"
@@ -1364,15 +1515,8 @@ export default function App() {
                   >
                     刷新账号
                   </button>
-                  <button
-                    className="secondary"
-                    disabled={busy || !account.tree}
-                    onClick={saveCloudView}
-                  >
-                    {viewDirty ? "保存视图 *" : "保存视图"}
-                  </button>
                   {(account.tree?.patches ?? [])
-                    .filter((p) => p.status === "proposed")
+                    .filter((p) => p.status === "proposed" && !account.tree?.jobs.some((j) => j.automatic && j.result_patch_id === p.patch_id))
                     .map((p) => (
                       <button
                         key={p.patch_id}
@@ -1383,7 +1527,8 @@ export default function App() {
                         审阅候选
                       </button>
                     ))}
-                </div>
+                </div>}
+                <div className="account-status-stack">
                 {(account.error || account.notice) && (
                   <div
                     className="account-feedback"
@@ -1410,7 +1555,7 @@ export default function App() {
                     )}
                   </div>
                 )}
-                {(goal.skills.length > 0 || tab !== "map") && (
+                {!chatOpen && tab === "map" && goal.skills.length > 0 && (
                   <div className="account-task-outcome">
                     <JobOutcome
                       job={account.currentJob ?? account.latestJob}
@@ -1424,6 +1569,7 @@ export default function App() {
                     />
                   </div>
                 )}
+                </div>
                 {!goal.skills.length && tab === "map" && (
                   <div className="account-empty">
                     <Compass size={32} />
@@ -1432,14 +1578,14 @@ export default function App() {
                         ? "正在读取账号…"
                         : account.session?.user
                           ? account.tree
-                            ? "先确认边界，再展开地图"
+                            ? "正在准备学习地图"
                             : "从一个学习目标开始"
                           : "登录你的账号空间"}
                     </h2>
                     <p>
                       {account.tree
-                        ? "候选经你审阅接受后才会加入地图。"
-                        : "地图、学习记录和视图会保存到你的账号。"}
+                        ? "继续和助手聊聊。"
+                        : "告诉助手你想学什么。"}
                     </p>
                     <JobOutcome
                       job={account.currentJob ?? account.latestJob}
@@ -1468,18 +1614,21 @@ export default function App() {
                             domain: "自定义领域",
                           });
                           setModal("new");
-                        } else if (account.tree.goal.status === "draft")
-                          void account.confirm();
-                        else void account.queue("initial");
+                        } else if (!assistant.status.agent_mode) {
+                          if (account.tree.goal.status === "draft") void account.confirm();
+                          else void account.queue("initial");
+                        } else {
+                          setChatOpen(true);
+                          assistant.setMessage("帮我继续完善学习目标并生成地图");
+                        }
                       }}
                     >
                       {!account.session?.user
                         ? "登录 / 注册"
                         : !account.tree
                           ? "创建学习目标"
-                          : account.tree.goal.status === "draft"
-                            ? "确认边界并生成候选"
-                            : "生成候选地图"}
+                          : assistant.status.agent_mode ? "继续对话"
+                            : account.tree.goal.status === "draft" ? "确认边界并生成候选" : "生成候选地图"}
                     </button>
                   </div>
                 )}
@@ -1542,13 +1691,15 @@ export default function App() {
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
                   fitView={
+                    cloud ? !cloudView || cloudView.view_version === 0 || cloudView.layout !== layout :
                     layout === "tree" ||
                     (separateView
                       ? !themeView.viewport
                       : goal.viewStyle !== "water-v1" || !goal.viewport)
                   }
                   defaultViewport={
-                    layout === "map"
+                    cloud && cloudView && cloudView.view_version > 0 && cloudView.layout === layout
+                      ? cloudView.viewport : layout === "map"
                       ? separateView
                         ? themeView.viewport
                         : goal.viewStyle === "water-v1"
@@ -1568,6 +1719,9 @@ export default function App() {
                     )
                   }
                   onMoveEnd={updateViewport}
+                  onMoveStart={event => {
+                    if (event) { autoFitEpoch.current++; fittingTheme.current = false; }
+                  }}
                   onNodeClick={(_, n) => select(n.id)}
                   onNodeDragStop={(_, n) => {
                     if (cloud) {
@@ -1643,7 +1797,7 @@ export default function App() {
                   {visible.length}
                   {rendering.economy ? ` / ${goal.skills.length}` : ""} 个节点
                 </div>
-                {visible.length === 0 && (
+                {visible.length === 0 && goal.skills.length > 0 && (
                   <div className="map-empty">
                     <Search size={23} />
                     <strong>未找到节点</strong>
@@ -1670,14 +1824,14 @@ export default function App() {
                   <div className="canvas-controls">
                     <button
                       aria-label="缩小地图"
-                      onClick={() => void flow.zoomOut({ duration })}
+                      onClick={() => moveCanvas(() => flow.zoomOut({ duration }))}
                     >
                       <ZoomOut size={16} />
                     </button>
                     <span>{Math.round(zoom * 100)}%</span>
                     <button
                       aria-label="放大地图"
-                      onClick={() => void flow.zoomIn({ duration })}
+                      onClick={() => moveCanvas(() => flow.zoomIn({ duration }))}
                     >
                       <ZoomIn size={16} />
                     </button>
@@ -1693,17 +1847,31 @@ export default function App() {
                 </div>
               </>
             )}
-            {(tab !== "map" || asList) && (
+            {cloud && account.session?.user && (tab === "memory" || tab === "history") ? (
+              <AccountLibrary key={`${account.session.user.user_id}:${tab}`} view={tab} owner={account.session.user.user_id}
+                goalId={goal.id} revision={assistant.conversation?.conversation_version ?? 0} busy={assistant.busy}
+                onNew={() => {assistant.newConversation(); setChatOpen(true);}}
+                onChanged={() => void assistant.refreshConversation()}
+                onOpen={thread => {
+                  if (thread.goal_id && thread.goal_id !== goal.id) account.selectGoal(thread.goal_id);
+                  setPendingThread(thread);setChatOpen(true);
+                }} />
+            ) : (tab !== "map" || asList) && (
               <JourneyViews
                 key={`${goal.id}-${tab}`}
                 view={tab === "map" ? "nodes" : tab}
                 workspace={workspace}
+                learning={learning.value}
+                learningError={cloud ? learning.error : ""}
+                practices={practices.items}
+                practiceError={practices.error}
                 goal={goal}
                 selectedId={selected.id}
                 stateFor={stateFor}
                 onCorrect={correctReport}
                 canRecord={!busy && goal.id !== emptyGoal.id}
-                onReport={() =>
+                onReport={() => {
+                  if (cloud && assistant.status.agent_mode) { setChatOpen(true); void assistant.send("我想记录最近的学习，先和我聊一下实际完成了哪些内容。"); return; }
                   setReportTarget({
                     goalId: goal.id,
                     nodeId: null,
@@ -1715,8 +1883,8 @@ export default function App() {
                       context: cloud ? "学习自述" : "本地演示",
                     },
                     choices: [],
-                  })
-                }
+                  });
+                }}
                 onSelect={select}
                 onMap={() => {
                   setAsList(false);
@@ -1742,7 +1910,7 @@ export default function App() {
             {busy && (
               <div className="job-status" role="status">
                 <LoaderCircle size={17} className="spin" />
-                {cloud && !job ? "正在准备账号候选…" : job}
+                {cloud && !job ? "正在更新…" : job}
                 <span>{cloud ? "账号任务" : "模拟任务"}</span>
               </div>
             )}
@@ -1875,7 +2043,7 @@ export default function App() {
                           </button>
                         ))}
                       </div>
-                      {resourcesFor(selected)
+                      {selectedResources
                         .filter(
                           (r) =>
                             resourceType === "全部" || r.type === resourceType,
@@ -1913,6 +2081,10 @@ export default function App() {
                             <ExternalLink size={13} />
                           </a>
                         ))}
+                      {cloud && selectedResources.length === 0 && <button className="text-button" disabled={assistant.busy} onClick={() => {
+                        setChatOpen(true);
+                        assistant.setMessage(`给我找几份学习「${selected.title}」的具体资料，直接链接到课程、文章或仓库。`);
+                      }}>帮我找学习资料 <Sparkles size={14} /></button>}
                       <button
                         className="text-button resource-info-toggle"
                         onClick={() => setResourceInfo((v) => !v)}
@@ -1922,7 +2094,7 @@ export default function App() {
                       </button>
                       {resourceInfo && (
                         <div className="resource-notes">
-                          {resourcesFor(selected).map((r) => (
+                          {selectedResources.map((r) => (
                             <p key={r.url}>
                               <strong>{r.platform}</strong>
                               {r.quality}
@@ -1937,7 +2109,7 @@ export default function App() {
                       </span>
                       <div>
                         <h3>把知识拆得更清楚</h3>
-                        <p>你决定探索的深度，每次扩展都先预览。</p>
+                        <p>沿着这个主题，继续探索。</p>
                       </div>
                       <button
                         className="primary full"
@@ -2106,13 +2278,17 @@ export default function App() {
           style={style}
           setStyle={setStyle}
           messages={assistant.messages}
+          patches={cloud ? account.tree?.patches : undefined}
           message={assistant.message}
           setMessage={assistant.setMessage}
           busy={busy || assistant.busy}
+          processing={assistant.canCancel || mapTaskRunning}
           mode={assistant.mode}
+          model={assistant.status.text_model}
           error={assistant.error}
           diagnostic={assistant.diagnostic}
           elapsed={assistant.elapsed}
+          execution={assistant.execution ?? (mapTaskRunning ? account.currentJob?.execution : undefined)}
           cooldown={assistant.cooldown}
           statusFailed={assistant.statusFailed}
           onRefreshStatus={assistant.refreshStatus}
@@ -2120,26 +2296,104 @@ export default function App() {
           onAttach={assistant.attach}
           onClearImage={assistant.clearImage}
           visionReady={assistant.status.vision_ready}
-          searchReady={assistant.status.search_ready}
+          searchProvider={assistant.status.search_provider}
+          searchReady={
+            assistant.status.search_ready && assistant.mode === "live"
+          }
           useSearch={assistant.useSearch}
           onSearch={assistant.setUseSearch}
           onSend={() => {
-            void assistant.send();
-          }}
-          canCancel={assistant.canCancel}
-          onCancel={assistant.cancel}
-          onNewGoal={() => {
             if (cloud && !account.session?.user) {
               setAccountOpen(true);
               void account.open();
               return;
             }
+            void assistant.send().then((id) => {
+              if (cloud) { if (id && id !== account.goalId) void account.loadGoal(id); else void account.sync(); }
+            });
+          }}
+          canCancel={assistant.canCancel || mapTaskRunning}
+          onCancel={() => {
+            if (assistant.canCancel) assistant.cancel();
+            else if (mapTaskRunning && account.currentJob) void account.cancelJob(account.currentJob.job_id);
+          }}
+          onNewGoal={() => {
+            setAgentGoalDraftId(null);
+            if (cloud && !account.session?.user) {
+              setAccountOpen(true);
+              void account.open();
+              return;
+            }
+            if (cloud && assistant.status.agent_mode) {
+              setChatOpen(true);
+              assistant.newGoal();
+              return;
+            }
             setNewStep(0);
-            setInput({ title: "", purpose: "", level: "", boundary: "", domain: "自定义领域" });
+            setInput({
+              title: "",
+              purpose: "",
+              level: "",
+              boundary: "",
+              domain: "自定义领域",
+            });
             setModal("new");
           }}
+          onRefreshConversation={
+            cloud
+              ? () => {
+                  void assistant.refreshConversation();
+                  void account.sync();
+                }
+              : undefined
+          }
+          onNewConversation={cloud ? assistant.newConversation : undefined}
+          onManageConversations={cloud ? () => {setTab("history"); setChatOpen(false);} : undefined}
+          conversations={cloud ? assistant.conversations : undefined}
+          conversationId={assistant.conversation?.conversation_id}
+          onSelectConversation={assistant.selectConversation}
+          onStopAction={assistant.stopAction}
+          onDismissAction={cloud ? assistant.dismissAction : undefined}
+          onVisitNode={(id) => {
+            const node = goal.skills.find((s) => s.id === id);
+            if (!node) return;
+            setTab("map");
+            setAsList(false);
+            if (node.kind === "detail") setShowDetails(true);
+            select(id);
+          }}
+          onReviewAction={async (action) => {
+            if (action.goal_conversation_id) {
+              setAgentGoalDraftId(action.goal_conversation_id);
+              setModal("new");
+            } else if (action.patch_id) {
+              try {
+                const patch = await new BusinessClient().read<GraphPatch>(
+                  "/patches/" + action.patch_id,
+                );
+                account.setPreview(patch);
+              } catch {
+                notify("候选暂时无法读取，请更新进度后重试");
+              }
+            } else if (action.kind === "learning_report") {
+              setReportTarget({
+                goalId: goal.id,
+                nodeId: null,
+                title: "学习自述",
+                scope: {
+                  capability_id: null,
+                  coverage: [],
+                  depth: "unspecified",
+                  context: "用户自述",
+                },
+                choices: [],
+                note: action.instruction,
+                agentConversationId: assistant.conversation?.conversation_id,
+                agentActionId: action.action_id,
+              });
+            }
+          }}
           onClose={() => {
-            assistant.cancel();
             setChatOpen(false);
           }}
           width={agentSplit.width}
@@ -2185,7 +2439,15 @@ export default function App() {
           onClose={() => setReportTarget(null)}
           onRetry={async () => Boolean(await account.retry())}
           onSave={async (body) => {
-            if (cloud) return account.report(body);
+            if (cloud) {
+              const ok = await account.report(
+                body,
+                reportTarget.agentConversationId,
+                reportTarget.agentActionId,
+              );
+              if (ok) void assistant.refreshConversation();
+              return ok;
+            }
             setWorkspace((w) => ({
               ...w,
               events: [
@@ -2213,13 +2475,18 @@ export default function App() {
           }}
         />
       )}
-      {cloud && modal === "new" && account.session?.user && (
+      {cloud && modal === "new" && account.session?.user && (agentGoalDraftId || !assistant.status.agent_mode) && (
         <GoalConversationDialog
-          onClose={() => setModal(null)}
+          initialConversationId={agentGoalDraftId ?? undefined}
+          onClose={() => {
+            setModal(null);
+            setAgentGoalDraftId(null);
+          }}
           onConfirmed={async (id) => {
             const ok = await account.loadGoal(id);
             if (ok) {
               setModal(null);
+              setAgentGoalDraftId(null);
               setNewStep(0);
               setTab("map");
             }
@@ -2552,6 +2819,20 @@ export default function App() {
               <p className="modal-intro">
                 仅当前已加载目标和已保存视图；不支持恢复导入。
               </p>
+              <label className="toggle-label">
+                <input
+                  type="checkbox"
+                  checked={includeExportEvents && includeExportPractices}
+                  disabled={
+                    !includeExportEvents ||
+                    practices.busy ||
+                    Boolean(practices.error)
+                  }
+                  onChange={(e) => setIncludeExportPractices(e.target.checked)}
+                />
+                包含最近 20 条规则练习（含作答）
+              </label>
+              {practices.error && <p role="status">{practices.error}</p>}
               {viewDirty && (
                 <p className="map-performance-note">
                   当前视图未保存，导出使用已保存视图。
@@ -2568,6 +2849,9 @@ export default function App() {
                 cloud &&
                 (account.busy ||
                   Boolean(account.error) ||
+                  (includeExportEvents &&
+                    includeExportPractices &&
+                    (practices.busy || Boolean(practices.error))) ||
                   !account.tree ||
                   !account.session?.user)
               }
@@ -2598,6 +2882,9 @@ export default function App() {
                 cloud &&
                 (account.busy ||
                   Boolean(account.error) ||
+                  (includeExportEvents &&
+                    includeExportPractices &&
+                    (practices.busy || Boolean(practices.error))) ||
                   !account.tree ||
                   !account.session?.user)
               }
@@ -2655,7 +2942,7 @@ export default function App() {
         </Modal>
       )}
       {modal === "settings" && (
-        <Modal title="原型说明与状态设置" onClose={() => setModal(null)}>
+        <Modal title="学习者设置" onClose={() => setModal(null)}>
           <ThemeSwitcher />
           <a
             className="asset-credits"
@@ -2665,14 +2952,9 @@ export default function App() {
           >
             素材与组件署名 ↗
           </a>
-          <div className="info-box">
-            <AlertTriangle size={19} />
-            <p>
-              {cloud
-                ? `当前工作台保存到账号；生成模式：${algorithmLabel(account.session?.algorithm_mode)}。${assistant.mode === "live" ? "图文答疑已启用" : "图文答疑待配置"}；正式测评和树合并待接入。`
-                : `当前工作台在此浏览器保存。${assistant.mode === "live" ? "图文答疑已启用，聊天不记录学习进度。" : "本地答疑为模拟。"}登录后可使用账号工作台。`}
-            </p>
-          </div>
+          <div className="info-box"><p>{cloud ? "目标和学习记录保存在账号中。" : "地图保存在此浏览器，登录后可保存到账号。"}
+            {assistant.mode === "live" ? "图文答疑已启用。" : "当前使用演示对话。"}</p></div>
+          <details className="developer-options"><summary>高级调试</summary>
           <label className="field-label">
             模拟服务场景
             <select
@@ -2685,6 +2967,7 @@ export default function App() {
               <option value="conflict">图版本冲突（阻止接受）</option>
             </select>
           </label>
+          </details>
           <label className="field-label">
             地图效果
             <select

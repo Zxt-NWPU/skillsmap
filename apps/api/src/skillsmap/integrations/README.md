@@ -2,6 +2,10 @@
 
 算法适配、模型 API、搜索与资源提供方；内部资料库只预留边界。
 
+`deepseek_search.py`解析原生Messages搜索条目和URL对应引用摘录，最多5来源且unverified；AIRuntime默认DeepSeek native/GLM Tavily，可显式指定，无自动回退。搜索复用DeepSeek key/许可，占1模型+1搜索预算，未知费用不换算为credit；HTTP重定向拒绝、无搜索块失败，停止后不继续推理。见[ADR0030](../../../../../docs/架构设计/decisions/0030-deepseek-native-search.md)。
+
+`source_urls.py`统一将原生/Tavily搜索链接规范化为契约HTTP URI：IDNA域名、UTF-8路径/查询/片段，保留合法转义与查询顺序，拒绝控制字符/凭据/私有地址。规范化后匹配引用和去重；全部非空来源不可用在搜索阶段停止，不浪费后续规划调用。
+
 目录与命名规则以 [项目结构与命名规范](../../../../../docs/开发协作/项目结构与命名规范.md) 为准。
 
 - `algorithm_adapter.py`：明确选择 mock / member_b_offline / member_b_model / member_b_live；未配置或禁止演示时失败，不偷偷回退演示。
@@ -17,3 +21,7 @@
 v0.11.2的ContractJSONProvider保留安全失败，MemberBAlgorithmAdapter把初始目标骨架与有效候选分开交给业务队列；扩展保留已知错误。未知异常只公开通用脱敏说明，不改B方法或复核门槛。见ADR0014。
 
 process_permit.py负责非阻塞OS文件锁；模型各尝试/扩展格式修复检查取消，保留B业务码分类。GLM字段提案固定一次文本/8秒/无搜索。
+
+- `agent_planner.py`：有界JSON只读工具、状态/授权检查、行动复查，schema和原句问题反馈提供具体路径；`execution_trace.py`保存第三方实际返回的分轮推理/摘要，按契约截断，不伪造缺失内容。pending仍待独立复核。
+
+- `deepseek_search.py`兼容单次原生响应内多批绑定结果，合并/去重最多5个安全来源；max_uses请求值不是实际工具次数保证。预算库native_search_usage另计实际服务端工具使用，检索HTTP次数与工具次数区分；不把标题当正文。真实复现与修复见ADR0037和充值后Agent主流程实测。

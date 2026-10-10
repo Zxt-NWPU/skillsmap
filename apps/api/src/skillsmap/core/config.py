@@ -42,8 +42,23 @@ class Settings:
     search_monthly_limit: int = 900
     ai_budget_path: str | None = None
     ai_lock_path: str | None = None
+    ai_provider: str = "glm"
+    deepseek_api_key: str = field(default="", repr=False)
+    deepseek_allow_calls: bool = False
+    graph_search_enabled: bool = False
+    human_reviewer_user_id: str = ""
+    review_attestation_key: str = field(default="", repr=False)
+    graph_max_attempts: int = 6
+    agent_max_rounds: int = 6
+    ai_reasoning_effort: str = "high"
+    ai_reasoning_timeout_seconds: float = 90
+    search_provider: str = "auto"
 
     def __post_init__(self):
+        if self.ai_provider not in ("glm", "deepseek"):
+            raise ValueError("Unknown SKILLSMAP_AI_PROVIDER")
+        if self.search_provider not in ("auto", "deepseek", "tavily"):
+            raise ValueError("Unknown SKILLSMAP_SEARCH_PROVIDER")
         if self.algorithm_mode not in ("mock", "member_b_offline", "member_b_model", "member_b_live", "not_configured"):
             raise ValueError("Unknown SKILLSMAP_ALGORITHM_ADAPTER")
         if self.algorithm_mode == "mock" and not self.enable_mock:
@@ -52,6 +67,12 @@ class Settings:
             raise ValueError("AI timeout must be between 5 and 60 seconds")
         if not 1 <= self.search_daily_limit <= 1000 or not 1 <= self.search_monthly_limit <= 1000:
             raise ValueError("Search limits must be between 1 and 1000")
+        if not 2 <= self.graph_max_attempts <= 6 or not 2 <= self.agent_max_rounds <= 6:
+            raise ValueError("Agent and graph iteration limits must be between 2 and 6")
+        if self.ai_reasoning_effort not in ("low", "high", "max"):
+            raise ValueError("Unsupported reasoning effort")
+        if not 10 <= self.ai_reasoning_timeout_seconds <= 180:
+            raise ValueError("Reasoning timeout must be between 10 and 180 seconds")
 
     @property
     def algorithm_mode(self):
@@ -101,4 +122,15 @@ class Settings:
             search_monthly_limit=int(env.get("SKILLSMAP_SEARCH_MONTHLY_LIMIT", "900")),
             ai_budget_path=env.get("SKILLSMAP_AI_BUDGET_PATH") or None,
             ai_lock_path=env.get("SKILLSMAP_AI_LOCK_PATH") or None,
+            ai_provider=env.get("SKILLSMAP_AI_PROVIDER", "glm").strip().lower(),
+            deepseek_api_key=env.get("SKILLSMAP_DEEPSEEK_API_KEY", "").strip(),
+            deepseek_allow_calls=env.get("SKILLSMAP_DEEPSEEK_ALLOW_CALLS", "false").lower() == "true",
+            graph_search_enabled=env.get("SKILLSMAP_GRAPH_SEARCH_ENABLED", "false").lower() == "true",
+            human_reviewer_user_id=env.get("SKILLSMAP_HUMAN_REVIEWER_USER_ID", "").strip(),
+            review_attestation_key=env.get("SKILLSMAP_REVIEW_ATTESTATION_KEY", "").strip(),
+            graph_max_attempts=int(env.get("SKILLSMAP_GRAPH_MAX_ATTEMPTS", "6")),
+            agent_max_rounds=int(env.get("SKILLSMAP_AGENT_MAX_ROUNDS", "6")),
+            ai_reasoning_effort=env.get("SKILLSMAP_AI_REASONING_EFFORT", "high"),
+            ai_reasoning_timeout_seconds=float(env.get("SKILLSMAP_AI_REASONING_TIMEOUT_SECONDS", "90")),
+            search_provider=env.get("SKILLSMAP_SEARCH_PROVIDER", "auto").strip().lower(),
         )

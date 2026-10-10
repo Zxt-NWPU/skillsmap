@@ -15,6 +15,8 @@ export type ReportTarget = {
   oldId?: string;
   note?: string;
   at?: string;
+  agentConversationId?: string;
+  agentActionId?: string;
 };
 const depthLabel = {
   basic: "基础理解",

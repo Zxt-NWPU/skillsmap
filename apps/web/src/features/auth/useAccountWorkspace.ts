@@ -20,13 +20,18 @@ import { displayWorkspace, type AccountTree } from "./account-workspace";
 const MODE_KEY = "skillsmap.ui.data-mode.v1";
 function preferredMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === "account";
+    return (
+      new URLSearchParams(window.location.search).get("start") === "account" ||
+      localStorage.getItem(MODE_KEY) === "account"
+    );
   } catch {
     return false;
   }
 }
 export default function useAccountWorkspace() {
   const [api] = useState(() => new BusinessClient());
+  // View preferences have their own request keys and never block Agent work.
+  const [viewApi] = useState(() => new BusinessClient());
   const [active, setActive] = useState(preferredMode);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [trees, setTrees] = useState<AccountTree[]>([]);
@@ -37,6 +42,8 @@ export default function useAccountWorkspace() {
     [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<GraphPatch | null>(null);
   const [restore, setRestore] = useState(0);
+  const treesRef = useRef(trees);
+  treesRef.current = trees;
   const epoch = useRef(0),
     selected = useRef(""),
     locked = useRef(false),
@@ -202,9 +209,9 @@ export default function useAccountWorkspace() {
             setNotice(
               job.status === "degraded"
                 ? "仅保留目标骨架，请查看原因"
-                : "候选已准备好，仍需审阅",
+                : job.automatic ? (job.automatic_publication === "published" ? "地图已更新" : "AI 草稿已展开") : "候选已准备好，仍需审阅",
             );
-            if (job.goal_id === selected.current && job.result_patch_id) {
+            if (!job.automatic && job.goal_id === selected.current && job.result_patch_id) {
               const p = await api.read<GraphPatch>(
                 `/patches/${job.result_patch_id}`,
               );
@@ -281,6 +288,34 @@ export default function useAccountWorkspace() {
       setError(latest.error?.message ?? "任务需要补充信息");
     else setNotice(`候选任务已提交（${latest.status}）`);
   }
+  const saveViewAutomatically = useCallback(async (id: string, state: ViewState) => {
+    const ticket = epoch.current, userId = owner.current;
+    const current = () => ticket === epoch.current && userId === owner.current && id === selected.current;
+    const fresh = await viewApi.session();
+    if (!current() || !userId || fresh.user?.user_id !== userId) return null;
+    let version = treesRef.current.find(t => t.goal.goal_id === id)?.view.view_version;
+    if (version === undefined) return null;
+    viewApi.beginOperation(crypto.randomUUID());
+    let saved: ViewState;
+    try {
+      const write = () => viewApi.write<ViewState>(`/goals/${id}/view-state`, {
+        base_view_version: version, state: {...state, view_version: version},
+      }, "PUT");
+      try { saved = await write(); }
+      catch (error) {
+        if (!(error instanceof BusinessError) || error.detail?.code !== "VERSION_CONFLICT" || !current()) throw error;
+        const latest = await viewApi.read<ViewState>(`/goals/${id}/view-state`);
+        if (!current()) return null;
+        version = latest.view_version;
+        viewApi.beginOperation(crypto.randomUUID());
+        saved = await write();
+      }
+      if (!current()) return null;
+      setTrees(items => items.map(t => t.goal.goal_id === id && t.view.view_version <= saved.view_version
+        ? {...t, view: saved} : t));
+      return saved;
+    } finally { viewApi.completeOperation(); }
+  }, [viewApi]);
   return {
     active,
     session,
@@ -294,6 +329,7 @@ export default function useAccountWorkspace() {
     preview,
     setPreview,
     restore,
+    saveViewAutomatically,
     workspace,
     job: pendingJob,
     latestJob: tree?.jobs[0],
@@ -342,6 +378,7 @@ export default function useAccountWorkspace() {
         setPreview(null);
         setNotice("账号数据已刷新");
       }),
+    sync: () => run(() => load()),
     cancelJob: (id: string) =>
       run(async () => {
         epoch.current++;
@@ -352,7 +389,7 @@ export default function useAccountWorkspace() {
     loadGoal: (id: string) =>
       run(async () => {
         await load(id, true);
-        setNotice("目标已确认，可以生成候选地图");
+        setNotice("已切换学习目标");
       }),
     selectGoal: (id: string) => {
       if (locked.current) return;
@@ -424,9 +461,17 @@ export default function useAccountWorkspace() {
           accept ? "地图已更新，学习记录保留" : "已否决候选，正式地图保留",
         );
       }),
-    report: (body: SelfReportRequest) =>
+    report: (
+      body: SelfReportRequest,
+      conversationId?: string,
+      actionId?: string,
+    ) =>
       run(async () => {
-        await api.write("/learner-events", body);
+        const path =
+          conversationId && actionId
+            ? `/agent-conversations/${conversationId}/actions/${actionId}/record-learning`
+            : "/learner-events";
+        await api.write(path, body);
         await load();
         setNotice(
           body.supersedes_event_id

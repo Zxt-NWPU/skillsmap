@@ -78,7 +78,64 @@ const page = await browser.newPage({
   reducedMotion: "reduce",
 });
 const results = [],
-  errors = [];
+  errors = [],
+  colors = [];
+async function checkOutcome(locator, theme, placement) {
+  await locator.waitFor();
+  const sample = await locator.evaluate((box) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    const rgba = (value) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    };
+    const mix = (over, under) =>
+      over
+        .slice(0, 3)
+        .map((v, i) => (v * over[3]) / 255 + under[i] * (1 - over[3] / 255));
+    const light = (rgb) =>
+      rgb
+        .map((v) => v / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    let background = rgba(
+      getComputedStyle(document.documentElement).getPropertyValue("--bg"),
+    ).slice(0, 3);
+    const parents = [];
+    for (let p = box; p; p = p.parentElement) parents.unshift(p);
+    for (const p of parents)
+      background = mix(rgba(getComputedStyle(p).backgroundColor), background);
+    const bgLight = light(background);
+    const text = [...box.querySelectorAll("strong,p,small,summary")]
+      .filter((e) => e.getClientRects().length)
+      .map((el) => {
+        const foreground = light(
+          mix(rgba(getComputedStyle(el).color), background),
+        );
+        return {
+          text: el.textContent.slice(0, 50),
+          ratio:
+            (Math.max(foreground, bgLight) + 0.05) /
+            (Math.min(foreground, bgLight) + 0.05),
+        };
+      });
+    return { background, luminance: bgLight, text };
+  });
+  assert(sample.text.length);
+  for (const text of sample.text)
+    assert(
+      text.ratio >= 4.5,
+      `${theme}/${placement}: ${text.text} contrast ${text.ratio}`,
+    );
+  assert(
+    theme === "water" ? sample.luminance > 0.5 : sample.luminance < 0.2,
+    `${theme}/${placement}: mismatched light/dark panel`,
+  );
+  colors.push({ theme, placement, ...sample });
+}
 page.setDefaultTimeout(15000);
 page.on("pageerror", (e) => errors.push(e.message));
 await page.addInitScript(() =>
@@ -139,6 +196,11 @@ await page.route("**/api/v1/**", async (route) => {
     });
   if (path === "/goals") return json([goal]);
   if (path === "/learner-events") return json({ items: [], next_cursor: null });
+  if (path.endsWith("/learning-workspace")) return json({
+    goal_id:goal.goal_id,goal_version:goal.goal_version,graph_version:goal.graph_version,
+    history_cutoff:"2026-10-09T00:00:00Z",event_count:0,ledger:{},plan:{},resources:[],
+    node_titles:{},unmapped_events:[],warnings:[],agent_plan:null,agent_practices:[],agent_plan_stale:false,working_patch_id:null,
+  });
   if (path.endsWith("/view-state"))
     return json({
       view_version: 0,
@@ -197,7 +259,7 @@ try {
   await page.locator('.app[data-storage="account"]').waitFor();
   await button("生成候选地图").click();
   await dialog().waitFor();
-  await dialog().getByText("仅保留目标骨架", { exact: true }).waitFor();
+  await dialog().getByText("地图还需完善", { exact: true }).waitFor();
   assert(
     await dialog()
       .getByRole("button", { name: "接受变更", exact: true })
@@ -216,8 +278,17 @@ try {
     await page.waitForFunction(
       () => !document.documentElement.dataset.themeSwitching,
     );
+    await checkOutcome(
+      page.locator(".account-empty .job-outcome"),
+      theme,
+      "inline",
+    );
+    await page.screenshot({
+      path: out + "/screenshots/job-outcome-inline-" + theme + ".png",
+    });
     await button("审阅候选").click();
     await dialog().locator(".job-outcome").waitFor();
+    await checkOutcome(dialog().locator(".job-outcome"), theme, "dialog");
     assert(
       await dialog()
         .getByRole("button", { name: "重新生成", exact: true })
@@ -227,7 +298,7 @@ try {
       path: out + "/screenshots/job-outcome-" + theme + ".png",
     });
   }
-  pass("四主题都能恢复骨架原因及手动重新生成入口");
+  pass("四主题内嵌/弹窗任务框明暗适配与正文对比度通过，保留手动生成入口");
   await dialog().getByRole("button", { name: "重新生成", exact: true }).click();
   await page.waitForFunction(
     () => !document.querySelector('[role="dialog"] .job-outcome'),
@@ -251,7 +322,7 @@ try {
   await page.reload();
   await page
     .locator(".job-outcome")
-    .getByText("候选生成未完成", { exact: true })
+    .getByText("地图更新未完成", { exact: true })
     .waitFor();
   assert.equal(await page.locator('[role="dialog"]').count(), 0);
   assert.equal(writes.length, 2);
@@ -278,7 +349,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(
     out + "/job-outcomes.json",
-    JSON.stringify({ results, errors }, null, 2),
+    JSON.stringify({ results, errors, colors }, null, 2),
   );
   console.log("Passed " + results.length + " groups");
 } catch (error) {

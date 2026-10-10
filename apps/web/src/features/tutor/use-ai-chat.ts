@@ -3,12 +3,15 @@ import type {
   AIChatImage,
   AIChatResponse,
   AIStatus,
+  AgentConversation,
+  AgentAction,
+  ExecutionTrace,
 } from "../../../../../packages/contracts/api/contracts";
 import {
   BusinessClient,
   BusinessError,
 } from "../../shared/api/business-client";
-import type { RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
+import { publicRequestMessage, type RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
 import { explain } from "../../shared/api/mock-service";
 import type { Skill } from "../skill-map/skill-graph";
 
@@ -19,6 +22,8 @@ export type AssistantMessage = {
   result?: AIChatResponse;
   mock?: boolean;
   contextTitle?: string;
+  actions?: AgentAction[];
+  execution?: ExecutionTrace;
 };
 
 const unavailable: AIStatus = {
@@ -37,6 +42,8 @@ export default function useAIChat(p: {
   owner: string;
   goalId: string;
   selected: Skill;
+  nodeId?: string | null;
+  contextRevision?: number;
   style: string;
 }) {
   const [api] = useState(() => new BusinessClient());
@@ -51,42 +58,199 @@ export default function useAIChat(p: {
     retryUntil = useRef(0);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [conversation, setConversation] = useState<AgentConversation | null>(
+    null,
+  );
+  const [conversations, setConversations] = useState<AgentConversation[]>([]);
+  const conversationRef = useRef<AgentConversation | null>(null);
+  const newGoalThread = useRef(false);
+  const requestedThread = useRef<string | null>(null);
+  const sessionIdentity = useRef(`${p.cloud}:${p.owner}`);
+  const [restoring, setRestoring] = useState(false);
   const [image, setImage] = useState<AIChatImage | null>(null);
-  const [useSearch, setUseSearch] = useState(false);
+  // Search is available for every live turn; the Agent decides when to use it.
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const sentDraft = useRef<{text:string;image:AIChatImage|null}|null>(null);
   const epoch = useRef(0),
     locked = useRef(false),
     request = useRef<AbortController | null>(null);
   const key = `${p.cloud}:${p.owner}:${p.goalId}`;
-  const contextKey = `${key}:${p.selected.id}`;
+  const threadPreferenceKey = (goalId: string | null) => `skillsmap.ui.agent-thread.v1:${p.owner}:${goalId ?? ""}`;
+  const savedThread = () => {
+    try { return localStorage.getItem(threadPreferenceKey(p.goalId || null)); } catch { return null; }
+  };
+  // Actual user selections cancel stale work; automatic graph/layout arrival
+  // keeps the request's captured context, including a previously absent node.
+  const contextKey = `${key}:${p.cloud && status.agent_mode ? p.contextRevision ?? p.nodeId ?? "" : p.selected.id}`;
   const currentKey = useRef(contextKey);
   currentKey.current = contextKey;
+  const listPath =
+    "/agent-conversations" +
+    (p.goalId ? "?goal_id=" + encodeURIComponent(p.goalId) : "?unbound=true");
   const mode: "live" | "unavailable" | "mock" = statusFailed
     ? "unavailable"
     : status.text_ready
       ? "live"
-      : p.cloud
+      : p.cloud && status.agent_mode !== "offline"
         ? "unavailable"
         : "mock";
 
   useEffect(() => {
+    const identity = `${p.cloud}:${p.owner}`;
+    const keepThread = sessionIdentity.current === identity && Boolean(p.goalId) && conversationRef.current?.goal_id === p.goalId;
+    if (identity !== sessionIdentity.current) requestedThread.current = null;
+    sessionIdentity.current = identity;
+    if (keepThread) return;
     epoch.current++;
     request.current?.abort();
     request.current = null;
     locked.current = false;
     setBusy(false);
+    sentDraft.current=null;
     setMessage("");
     setMessages([]);
+    setConversation(null);
+    setConversations([]);
+    conversationRef.current = null;
+    newGoalThread.current = false;
     setImage(null);
-    setUseSearch(false);
     setError("");
     setDiagnostic(null);
     setCooldown(0);
     retryUntil.current = 0;
     setElapsed(0);
   }, [key]);
+  const adoptConversation = (next: AgentConversation) => {
+    const current = conversationRef.current;
+    if (
+      current?.conversation_id === next.conversation_id &&
+      current.conversation_version > next.conversation_version
+    )
+      return;
+    conversationRef.current = next;
+    // Only the selected ID is a browser preference. Messages remain on the
+    // authenticated server, which checks ownership on every restoration.
+    if (p.cloud && p.owner) {
+      try { localStorage.setItem(threadPreferenceKey(next.goal_id), next.conversation_id); } catch { /* Storage can be disabled. */ }
+    }
+    setConversation(next);
+    setConversations((old) => [
+      next,
+      ...old.filter((c) => c.conversation_id !== next.conversation_id),
+    ]);
+    setMessages(
+      next.messages.map((m) => ({
+        role: m.role,
+        text: m.content,
+        contextTitle: m.context_title ?? undefined,
+        result: m.result,
+        mock: m.role === "assistant" && !m.result,
+        actions: m.actions,
+        execution: m.execution,
+      })),
+    );
+  };
   useEffect(() => {
+    if (!p.cloud || !p.owner || !status.agent_mode) return;
+    let active = true;
+    setRestoring(true);
+    void api
+      .session()
+      .then(() => api.read<AgentConversation[]>(listPath))
+      .then(async (list) => {
+        if (!active) return;
+        setConversations(list);
+        const preferred = requestedThread.current ?? savedThread();
+        let next = list.find(c => c.conversation_id === preferred);
+        if (!next && preferred) {
+          try {
+            const restored = await api.read<AgentConversation>("/agent-conversations/" + encodeURIComponent(preferred));
+            if (restored.goal_id === (p.goalId || null)) next = restored;
+          } catch { /* An unavailable old ID falls back to this owner's list. */ }
+        }
+        next ??= list.find((c) => c.goal_id === (p.goalId || null));
+        if (active && next) adoptConversation(next);
+      })
+      .catch(() => {
+        if (active) setError("对话暂时无法恢复，请点击恢复对话。");
+      })
+      .finally(() => {
+        if (active) setRestoring(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, status.agent_mode]);
+  const refreshConversation = async () => {
+    const guard = currentKey.current;
+    try {
+      await api.session();
+      const list = await api.read<AgentConversation[]>(listPath);
+      if (guard !== currentKey.current) return;
+      setConversations(list);
+      const next = conversationRef.current
+        ? await api.read<AgentConversation>(
+            "/agent-conversations/" + conversationRef.current.conversation_id,
+          )
+        : list.find((c) => c.goal_id === (p.goalId || null));
+      if (guard !== currentKey.current) return;
+      if (!next) {
+        setError("");
+        return;
+      }
+      if (next.goal_id === (p.goalId || null)) {
+        adoptConversation(next);
+        setError("");
+      }
+    } catch {
+      if (guard === currentKey.current)
+        setError("对话暂时无法恢复，请稍后重试。");
+    }
+  };
+  const hasQueuedAction = conversation?.messages.some((m) =>
+    m.actions.some((a) => a.job_id && a.status === "queued"),
+  );
+  useEffect(() => {
+    if (!p.cloud || (!busy && !hasQueuedAction) || !conversation)
+      return;
+    const id = conversation.conversation_id;
+    let active = true;
+    let reading = false;
+    // Only read job results. This cannot retry inference or authorize a search.
+    const timer = setInterval(async () => {
+      if (reading || document.visibilityState === "hidden") return;
+      reading = true;
+      try {
+        const next = await api.read<AgentConversation>(
+          "/agent-conversations/" + id,
+        );
+        if (active && conversationRef.current?.conversation_id === id)
+          adoptConversation(next);
+      } catch {
+        if (active) {
+          clearInterval(timer);
+          setError("进度暂时无法更新，请恢复对话后检查。");
+        }
+      } finally {
+        reading = false;
+      }
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [key, busy, hasQueuedAction, conversation?.conversation_id]);
+  useEffect(() => {
+    // The running Agent uses its captured node. Selecting another node only
+    // changes the next message; hiding the pane never stops background work.
+    if (p.cloud && status.agent_mode) return;
+    const draft=sentDraft.current;
+    if (draft) {
+      setMessage(old=>old || draft.text);
+      setImage(old=>old ?? draft.image);
+      sentDraft.current=null;
+    }
     // A node selection changes the current request context, not the conversation.
     // Cancel late work but keep the user's draft, attachment and prior messages.
     epoch.current++;
@@ -94,7 +258,6 @@ export default function useAIChat(p: {
     request.current = null;
     locked.current = false;
     setBusy(false);
-    setUseSearch(false);
     setError("");
     setDiagnostic(null);
     setElapsed(0);
@@ -140,9 +303,6 @@ export default function useAIChat(p: {
     }, 500);
     return () => clearInterval(timer);
   }, [busy, cooldown > 0]);
-  useEffect(() => {
-    if (!status.search_ready) setUseSearch(false);
-  }, [status.search_ready]);
 
   const attach = async (file: File) => {
     const ticket = epoch.current;
@@ -180,35 +340,75 @@ export default function useAIChat(p: {
         setError(e instanceof Error ? e.message : "图片读取失败");
     }
   };
-  const send = async () => {
-    const text = message.trim();
+  const send = async (requestedText?: string) => {
+    const direct = typeof requestedText === "string";
+    const text = (direct ? requestedText : message).trim();
     if (
       (!text && !image) ||
       locked.current ||
       checking ||
+      restoring ||
+      conversationRef.current?.runs.some((r) => r.status === "running") ||
       Date.now() < retryUntil.current
     )
       return;
     if (mode === "unavailable") {
-      setError("AI 尚未配置，请填写本地后端密钥并重启服务");
+      setError("对话服务暂不可用，请稍后再试。");
       return;
     }
     const ticket = epoch.current,
       sentContextKey = contextKey,
-      attached = image,
-      searchThisTurn = mode === "live" && status.search_ready && useSearch;
+      attached = direct ? null : image,
+      searchThisTurn = mode === "live" && status.search_ready;
     locked.current = true;
     setBusy(true);
     setError("");
     setDiagnostic(null);
     started.current = Date.now();
     setElapsed(0);
-    // Search consent is consumed by this attempt, including failure/cancellation.
-    // A manual retry or the next question needs a fresh explicit opt-in.
-    setUseSearch(false);
+    // Snapshot the visible preference for this explicit send. Never auto-retry.
     const controller = new AbortController();
     request.current = controller;
+    if (!direct) {
+      sentDraft.current={text,image:attached};
+      setMessage("");
+      setImage(null);
+    }
     try {
+      if (p.cloud && p.owner && status.agent_mode) {
+        await api.session();
+        let current = conversationRef.current;
+        if (!current) {
+          api.beginOperation(crypto.randomUUID());
+          current = await api.write<AgentConversation>("/agent-conversations", {
+            goal_id: newGoalThread.current ? null : p.goalId || null,
+            autonomous: true,
+          });
+          api.completeOperation();
+          if (ticket !== epoch.current) return;
+          conversationRef.current = current;
+          setConversation(current);
+        }
+        const next = await api.agentMessage<AgentConversation>(
+          current.conversation_id,
+          {
+            base_conversation_version: current.conversation_version,
+            message: text,
+            node_id: current.goal_id ? (p.nodeId ?? null) : null,
+            autonomous: true,
+            images: attached ? [attached] : [],
+            use_search: searchThisTurn,
+            explanation_preference: p.style.slice(0, 500),
+          },
+          crypto.randomUUID(),
+          controller.signal,
+        );
+        if (ticket !== epoch.current)
+          return;
+        adoptConversation(next);
+        if (next.goal_id) newGoalThread.current = false;
+        return next.goal_id;
+      }
       let assistant: AssistantMessage;
       if (mode === "live") {
         const result = await api.assist(
@@ -240,7 +440,7 @@ export default function useAIChat(p: {
         assistant = {
           role: "assistant",
           text: result.answer,
-          result,
+          result, execution: result.execution,
           contextTitle: p.selected.title,
         };
       } else {
@@ -251,7 +451,7 @@ export default function useAIChat(p: {
           contextTitle: p.selected.title,
         };
       }
-      if (ticket !== epoch.current || currentKey.current !== sentContextKey)
+      if (ticket !== epoch.current)
         return;
       setMessages((old) => [
         ...old,
@@ -263,11 +463,13 @@ export default function useAIChat(p: {
         },
         assistant,
       ]);
-      setMessage((old) => (old.trim() === text ? "" : old));
-      setImage((old) => (old === attached ? null : old));
     } catch (e) {
-      if (ticket === epoch.current && currentKey.current === sentContextKey) {
-        setError(e instanceof Error ? e.message : "AI 请求失败，请重试");
+      if (ticket === epoch.current) {
+        if (!direct) {
+          setMessage(old => old || text);
+          setImage(old => old ?? attached);
+        }
+        setError(e instanceof Error ? publicRequestMessage(e.message) : "这次没有完成，请稍后再试。");
         setDiagnostic(
           e instanceof BusinessError
             ? { detail: e.detail, transport: e.transport }
@@ -283,27 +485,99 @@ export default function useAIChat(p: {
           setCooldown(seconds);
         }
       }
+      if (ticket === epoch.current && p.cloud && conversationRef.current) {
+        // Read-only recovery after failure; never retry paid inference silently.
+        try {
+          const restored = await api.read<AgentConversation>(
+            "/agent-conversations/" + conversationRef.current.conversation_id,
+          );
+          if (ticket === epoch.current) adoptConversation(restored);
+        } catch {
+          /* Explicit recovery remains available. */
+        }
+      }
       // Draft and attachment remain available for an explicit retry.
     } finally {
       if (ticket === epoch.current) {
+        sentDraft.current=null;
         setBusy(false);
         locked.current = false;
         request.current = null;
       }
     }
   };
+  const stopRun = async (runId: string) => {
+    const guard = currentKey.current;
+    try {
+      await api.session();
+      api.beginOperation(crypto.randomUUID());
+      await api.write("/agent-runs/" + runId + "/stop", {});
+      api.completeOperation();
+      if (guard === currentKey.current) await refreshConversation();
+    } catch {
+      if (guard === currentKey.current)
+        setError("停止状态未确认，请恢复对话后检查。");
+    }
+  };
   const cancel = () => {
-    if (!locked.current) return;
+    const active = conversationRef.current?.runs.find(
+      (r) => r.status === "running",
+    ) ?? conversationRef.current?.runs.find(r => conversationRef.current?.messages.some(m => m.actions.some(a => a.job_id === r.job_id && a.status === "queued")));
+    if (!locked.current && !active) return;
+    if (sentDraft.current) {
+      const draft=sentDraft.current;
+      setMessage(old=>old || draft.text);
+      setImage(old=>old ?? draft.image);
+      sentDraft.current=null;
+    }
     epoch.current++;
     request.current?.abort();
     request.current = null;
     locked.current = false;
     setBusy(false);
-    setError("已停止请求，输入和图片已保留。");
-    setDiagnostic({ detail: null, transport: "cancelled" });
+    setError("");
+    setDiagnostic(null);
+    if (active) void stopRun(active.run_id);
+    else if (p.cloud && conversationRef.current) {
+      const guard = currentKey.current;
+      void api
+        .read<AgentConversation>(
+          "/agent-conversations/" + conversationRef.current.conversation_id,
+        )
+        .then((next) => {
+          if (guard !== currentKey.current) return;
+          adoptConversation(next);
+          const running = next.runs.find((r) => r.status === "running");
+          if (running) void stopRun(running.run_id);
+        })
+        .catch(() => {
+          /* ASGI disconnect also guards subsequent external stages. */
+        });
+    }
+  };
+  const activeRun =
+    conversation?.runs.some((r) => r.status === "running") ?? false;
+  const dismissAction = async (action: AgentAction) => {
+    const current = conversationRef.current;
+    if (!current || busy) return;
+    const guard = currentKey.current;
+    try {
+      await api.session();
+      api.beginOperation(crypto.randomUUID());
+      const next = await api.write<AgentConversation>(
+        `/agent-conversations/${current.conversation_id}/actions/${action.action_id}/dismiss`,
+        {},
+      );
+      api.completeOperation();
+      if (guard === currentKey.current) adoptConversation(next);
+    } catch {
+      if (guard === currentKey.current)
+        setError("提议处理未确认，请恢复对话后核对。");
+    }
   };
   return {
     mode,
+    dismissAction,
     status,
     message,
     setMessage,
@@ -311,14 +585,23 @@ export default function useAIChat(p: {
     image,
     clearImage: () => setImage(null),
     attach,
-    useSearch,
-    setUseSearch,
-    busy: busy || checking,
-    canCancel: busy,
+    useSearch: status.search_ready && mode === "live",
+    setUseSearch: (_value: boolean) => {},
+    busy: busy || checking || restoring || activeRun,
+    canCancel: Boolean(busy || activeRun || hasQueuedAction),
     cancel,
-    error,
+    error:
+      error ||
+      (status.provider === "deepseek" && status.calls_allowed === false
+        ? "对话服务暂不可用。"
+        : ""),
     diagnostic,
     elapsed,
+    execution:
+      conversation?.runs.find((r) => r.status === "running")?.execution ??
+      (conversation?.runs.at(-1)?.status === "failed"
+        ? conversation.runs.at(-1)?.execution
+        : undefined),
     cooldown,
     statusFailed,
     refreshStatus: () => {
@@ -327,5 +610,53 @@ export default function useAIChat(p: {
       setDiagnostic(null);
     },
     send,
+    conversation,
+    conversations,
+    openConversation: async (id: string) => {
+      if (busy || activeRun) return;
+      requestedThread.current = id;
+      const identity = `${p.cloud}:${p.owner}`;
+      try {
+        const next = await api.read<AgentConversation>(`/agent-conversations/${id}`);
+        if (sessionIdentity.current !== identity) return;
+        epoch.current++; newGoalThread.current = !next.goal_id; adoptConversation(next);
+        setMessage(""); setImage(null); setError("");
+      } catch { setError("暂时无法打开这段对话，请重试。"); }
+    },
+    selectConversation: (id: string) => {
+      if (busy || activeRun) return;
+      const next = conversations.find((c) => c.conversation_id === id);
+      if (next) {
+        epoch.current++;
+        adoptConversation(next);
+        setMessage("");
+        setImage(null);
+        setError("");
+      }
+    },
+    stopAction: (jobId: string) => {
+      const run = conversationRef.current?.runs.find((r) => r.job_id === jobId);
+      if (run) void stopRun(run.run_id);
+    },
+    refreshConversation,
+    newConversation: () => {
+      if (busy || activeRun) return;
+      requestedThread.current = null;
+      try { localStorage.removeItem(threadPreferenceKey(p.goalId || null)); } catch { /* Optional UI preference. */ }
+      conversationRef.current = null;
+      setConversation(null);
+      setMessages([]);
+      setError("");
+    },
+    newGoal: () => {
+      if (busy || activeRun) return;
+      newGoalThread.current = true;
+      conversationRef.current = null;
+      setConversation(null);
+      setMessages([]);
+      setMessage("");
+      setImage(null);
+      setError("");
+    },
   };
 }

@@ -1,0 +1,25 @@
+{
+  "plan_id": "synthetic-plan",
+  "goal_id": "goal-demo",
+  "goal_version": 1,
+  "graph_version": 0,
+  "working_patch_id": null,
+  "event_refs": [],
+  "created_at": "2026-10-09T00:00:00Z",
+  "sources": [],
+  "basis": "agent",
+  "evidence_status": "unverified",
+  "summary": "先做一个小练习，再结合资料学习。",
+  "capability_notes": [
+    "自述是未核验学习记录。"
+  ],
+  "steps": [
+    {
+      "node_id": null,
+      "title": "名单合并",
+      "activity": "合并两份名字名单，保留重复项。",
+      "reason": "贴近应用目标",
+      "source_ids": []
+    }
+  ]
+}

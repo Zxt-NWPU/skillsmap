@@ -1,5 +1,5 @@
 import { getTheme } from "../../themes/registry";
-import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
+import { Handle, Position, useUpdateNodeInternals, type NodeProps, type Node } from "@xyflow/react";
 import { Check, CircleDot } from "lucide-react";
 import SkillGlyph from "../../shared/components/SkillGlyph";
 import type { Skill } from "./skill-graph";
@@ -18,12 +18,17 @@ export type SkillNodeData = {
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
-function SkillNode({ data }: NodeProps<FlowSkillNode>) {
+function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
   const { theme } = useTheme();
   const skin = getTheme(theme).base;
   const { skill, state, active, vertical, density, arrival, onSelect } = data;
   const previousState = useRef(state);
   const [pulse, setPulse] = useState(false);
+  const updateInternals = useUpdateNodeInternals();
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => updateInternals(id));
+    return () => cancelAnimationFrame(frame);
+  }, [id, vertical, density, skin, updateInternals]);
   useEffect(() => {
     if (state === previousState.current) return;
     previousState.current = state;
@@ -49,6 +54,12 @@ function SkillNode({ data }: NodeProps<FlowSkillNode>) {
         position={vertical ? Position.Top : Position.Left}
         isConnectable={false}
       />
+      {[Position.Top, Position.Right, Position.Bottom, Position.Left].flatMap(side =>
+        (["source", "target"] as const).map(type => (
+          <Handle key={`${type}-${side}`} id={`${type}-${side}`} type={type}
+            position={side} isConnectable={false} />
+        ))
+      )}
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <button

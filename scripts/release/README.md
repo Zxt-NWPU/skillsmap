@@ -7,3 +7,13 @@
 database_backup.py：私有逻辑快照/新SQLite恢复，禁止覆盖，含个人数据不可发布。check_delivery.py：固定离线检查与可选拦截浏览器回归，不启用真实模型、安装或部署。见[运维步骤](../../docs/部署运维/请求控制与备份演练.md)。
 
 check_delivery.py --postgres显式要求本机专用_tests数据库，固定执行*api.py及B适配，不选真实模型用例。私有快照PG一致读和新SQLite恢复在专用合成库已验收；不提供PG原生恢复。
+
+2026-10-09：快照严格兼容0003、已识别A/B/组合0004、0005、0006库存；先验证原校验和再补空新表，恢复只到全新SQLite。固定浏览器白名单新增Agent/导出，无真实外部调用。日常库迁移不能用启动脚本绕过未获准的升级；本轮克隆恢复通过，原库仍0004。
+
+`check_delivery.py --experience`额外运行真实HTTP/浏览器业务闭环；测试脚本先验证localhost独立offline体验profile，不拦截API、只写新QA账号，0模型/搜索。交付账号的handoff-account另做认证和只读验空，不写学习业务。仍不能对日常API运行真实模型验收。
+
+2026-10-09后续：`--browser`白名单加入任务状态四主题内嵌/弹窗明暗及文字对比度、theme-surfaces嵌套控件回归；Agent浏览器补手机空账号重新打开及背景地图非零尺寸。真实模型测试必须另行明确授权，固定离线交付不运行`live-zero-account.mjs`。
+
+固定`--browser`另包含`agent-autonomous.mjs`，所有请求为拦截夹具；无需付费key或真实搜索。
+
+--browser加入agent-learning.mjs，自动路线/题目反馈/局部变更与手机均为完全拦截检查，不额外授权真实AI请求。

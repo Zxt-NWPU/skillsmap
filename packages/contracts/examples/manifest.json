@@ -193,5 +193,55 @@
     "file": "candidate-review-summary.json",
     "definition": "CandidateReviewSummary",
     "expected_valid": true
+  },
+  {
+    "file": "agent-conversation.json",
+    "definition": "AgentConversation",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-message-request.json",
+    "definition": "AgentMessageRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-plan.json",
+    "definition": "AgentPlan",
+    "expected_valid": true
+  },
+  {
+    "file": "learning-workspace.json",
+    "definition": "LearningWorkspace",
+    "expected_valid": true
+  },
+  {
+    "file": "human-review-submission.json",
+    "definition": "HumanReviewSubmission",
+    "expected_valid": true
+  },
+  {
+    "file": "execution-trace.json",
+    "definition": "ExecutionTrace",
+    "expected_valid": true
+  },
+  {
+    "file": "ai-chat-native-search.json",
+    "definition": "AIChatResponse",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-learning-plan.json",
+    "definition": "AgentLearningPlan",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-practice-question.json",
+    "definition": "AgentPracticeRecord",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-memory.json",
+    "definition": "AgentMemory",
+    "expected_valid": true
   }
 ]

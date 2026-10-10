@@ -165,6 +165,59 @@ const out = new URL(
   "../../../artifacts/reports/account-export-20261007/",
   import.meta.url,
 );
+test("规则练习显式选入1.1导出，其他目标与关闭记录时不泄露作答", () => {
+  const practice = {
+    practice_id: "test-practice",
+    template_id: "test-template",
+    goal_id: tree.goal.goal_id,
+    node_id: null,
+    goal_version: 1,
+    graph_version: 1,
+    scope_match: "unmatched",
+    check: {
+      check_id: "test-practice",
+      scope: {
+        capability_id: null,
+        coverage: ["变量"],
+        depth: "basic",
+        context: "练习",
+      },
+      question: "合成题目",
+      choices: [],
+      rubric_version: "test",
+      status: "offered",
+      grading_mode: "deterministic",
+    },
+    answer: { answer: "PRIVATE_PRACTICE_ANSWER", help_used: "unknown" },
+    outcome: null,
+    created_at: fixture.exported_at,
+    updated_at: fixture.exported_at,
+    warnings: [],
+  };
+  const other = {
+    ...practice,
+    practice_id: "other",
+    goal_id: "other-goal",
+    answer: { ...practice.answer, answer: "OTHER_PRIVATE_PRACTICE" },
+  };
+  const data = buildAccountExport(tree, fixture.learner_events, {
+    ...options,
+    practices: [practice, other],
+  });
+  assert.equal(data.export_version, "1.1");
+  assert.equal(data.rule_practices.length, 1);
+  assert.equal(data.rule_practices[0].graph_version, 1);
+  assert.equal(data.rule_practices[0].scope_match, "unmatched");
+  assert(accountExportMarkdown(data).includes(practice.answer.answer));
+  assert(!JSON.stringify(data).includes(other.answer.answer));
+  const privateOff = buildAccountExport(tree, fixture.learner_events, {
+    ...options,
+    includeEvents: false,
+    practices: [practice],
+  });
+  assert.equal(privateOff.export_version, "1.0");
+  assert(!JSON.stringify(privateOff).includes(practice.answer.answer));
+});
 await mkdir(out, { recursive: true });
 await writeFile(
   new URL("model.json", out),

@@ -10,6 +10,21 @@ const fixture = JSON.parse(
     "utf8",
   ),
 );
+const practice = {
+  ...JSON.parse(
+    await readFile(
+      new URL(
+        "../../../packages/contracts/examples/rule-practice-answered.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ),
+  goal_id: fixture.goal.goal_id,
+  goal_version: fixture.goal.goal_version,
+  graph_version: fixture.graph.graph_version,
+  scope_match: "unmatched",
+};
 const out = "../../artifacts/reports/account-export-20261007";
 await mkdir(out, { recursive: true });
 const url = process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173/",
@@ -40,6 +55,9 @@ async function setup(p, account) {
       parsed = new URL(req.url()),
       path = parsed.pathname.replace("/api/v1", "");
     if (req.method() !== "GET") {
+      // This case deliberately checks exporting while automatic sync fails.
+      if(path.endsWith('/view-state') && req.method()==='PUT') return route.fulfill({status:503,
+        json:{code:'SERVICE_UNAVAILABLE',message:'合成视图同步失败',retryable:true,request_id:'synthetic-view'}});
       writes.push(path);
       return route.fulfill({
         status: 500,
@@ -66,6 +84,12 @@ async function setup(p, account) {
         search_ready: false,
       });
     if (path === "/goals") return json([fixture.goal]);
+    if (path.endsWith("/learning-workspace"))
+      return route.fulfill({
+        status: 404,
+        json: { message: "此夹具未配置学习建议" },
+      });
+    if (path === "/rule-practices") return json([practice]);
     if (path === "/learner-events") {
       if (failEvents)
         return route.fulfill({
@@ -135,7 +159,7 @@ try {
   const data = JSON.parse(await download(p, "json", "account-complete"));
   assert.equal(data.export_format, fixture.export_format);
   assert.equal(data.export_version, "1.0");
-  assert.equal(data.contract_version, "0.2.8");
+  assert.equal(data.contract_version, fixture.contract_version);
   assert.deepEqual(data.graph, fixture.graph);
   assert.deepEqual(data.learner_events, fixture.learner_events);
   assert.deepEqual(data.graph_versions, fixture.graph_versions);
@@ -167,6 +191,17 @@ try {
     "Markdown完整附录与JSON一致，旧更正/移除节点/未对齐/局部检查均保持",
   );
   await p
+    .getByRole("checkbox", { name: "包含最近 20 条规则练习（含作答）" })
+    .check();
+  const withPractices = JSON.parse(
+    await download(p, "json", "account-with-practices"),
+  );
+  assert.equal(withPractices.export_version, "1.1");
+  assert.deepEqual(withPractices.rule_practices, [practice]);
+  const practicesMd = await download(p, "markdown", "account-with-practices");
+  assert(practicesMd.includes(practice.check.question));
+  results.push("规则练习显式选入1.1两种下载，保留原范围、版本和独立性");
+  await p
     .getByRole("checkbox", { name: "包含学习记录（含个人说明）", exact: true })
     .uncheck();
   const redacted = JSON.parse(
@@ -174,6 +209,7 @@ try {
   );
   assert.deepEqual(redacted.learner_events, []);
   assert.equal(redacted.learning_records_included, false);
+  assert(!("rule_practices" in redacted));
   const redactedMd = await download(p, "markdown", "account-without-events");
   for (const event of fixture.learner_events) {
     assert(!JSON.stringify(redacted).includes(event.note));
@@ -210,6 +246,8 @@ try {
   await closeExport(p);
   await p.setViewportSize({ width: 1600, height: 1000 });
   results.push("四主题/390px导出弹窗可读无溢出，关闭重新打开保留用户选择");
+  // The conversation layout intentionally hides auxiliary map controls.
+  await p.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
   await p.getByRole("button", { name: "放大地图", exact: true }).click();
   await openExport(p);
   await p

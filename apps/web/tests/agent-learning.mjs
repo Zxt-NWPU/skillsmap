@@ -1,0 +1,426 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import {
+  goal as baseGoal,
+  graph,
+  patch as basePatch,
+} from "./candidate-review-fixture.mjs";
+
+// All requests are intercepted: no real model, credentials or business writes.
+const url = process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173/";
+const origin = new URL(url).origin;
+const browser = await chromium.launch({
+  executablePath:
+    process.env.SKILLSMAP_BROWSER_PATH ||
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  headless: true,
+});
+const page = await browser.newPage({
+  viewport: { width: 1600, height: 1000 },
+  reducedMotion: "reduce",
+});
+page.setDefaultTimeout(15000);
+const out = "../../artifacts/reports/agent-ux-20261010/browser";
+await mkdir(out, { recursive: true });
+const errors = [],
+  writes = [],
+  external = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const goal = { ...structuredClone(baseGoal), graph_version: 0 };
+const candidate = {
+  ...structuredClone(basePatch),
+  goal_id: goal.goal_id,
+  base_goal_version: goal.goal_version,
+  base_graph_version: 0,
+  patch_id: "working-1",
+  created_at: "2026-10-09T08:00:00Z",
+  status: "proposed",
+  operations: [
+    ...graph.nodes.map((value) => ({ op: "add_node", value })),
+    ...graph.edges.map((value) => ({ op: "add_edge", value })),
+  ],
+  validation: { structural: "passed", semantic: "pending" },
+};
+const job = {
+  job_id: "working-job",
+  goal_id: goal.goal_id,
+  status: "succeeded",
+  result_patch_id: candidate.patch_id,
+  error: null,
+  warnings: [],
+  automatic: true,
+  automatic_publication: "pending",
+};
+const conversation = {
+  conversation_id: "learning-thread",
+  conversation_version: 1,
+  goal_id: goal.goal_id,
+  goal_conversation_id: null,
+  autonomous: true,
+  title: goal.spec.title,
+  updated_at: candidate.created_at,
+  messages: [],
+  runs: [],
+};
+const workspace = {
+  goal_id: goal.goal_id,
+  goal_version: goal.goal_version,
+  graph_version: 0,
+  history_cutoff: candidate.created_at,
+  event_count: 0,
+  ledger: {},
+  plan: {},
+  resources: [],
+  node_titles: Object.fromEntries(graph.nodes.map((n) => [n.node_id, n.title])),
+  unmapped_events: [],
+  warnings: [],
+  agent_plan: null,
+  agent_plan_stale: false,
+  agent_practices: [],
+  working_patch_id: candidate.patch_id,
+};
+const question = {
+  record_id: "question-record",
+  question_id: "question-1",
+  goal_id: goal.goal_id,
+  stage: "question",
+  question: "两份名单合并后如何保留重复名字？",
+  coverage: ["列表合并"],
+  created_at: candidate.created_at,
+  feedback: null,
+  outcome: null,
+  answer: null,
+  independence: "unknown",
+  grading_mode: "ai_feedback",
+};
+const libraryChanges=[];
+let savedView={view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
+let memories=[{memory_id:"memory-fixture",memory_version:1,status:"active",content:"循环还需要加强",tags:["Python","循环"],kind:"ability",quotes:["我会一点列表，但是循环还不太会"],created_at:conversation.updated_at,updated_at:conversation.updated_at,evidence_status:"unverified",origin:"agent",conversation_id:conversation.conversation_id,goal_id:goal.goal_id}];
+await page.addInitScript(() =>
+  localStorage.setItem("skillsmap.ui.data-mode.v1", "account"),
+);
+await page.route("**/*", async (route) => {
+  const req = route.request(),
+    parsed = new URL(req.url()),
+    path = parsed.pathname.slice(7);
+  if (parsed.origin !== origin) {
+    external.push(parsed.href);
+    return route.abort();
+  }
+  if (!parsed.pathname.startsWith("/api/v1")) return route.continue();
+  const json = (value) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(value),
+    });
+  if (req.method()==='PUT' && path.endsWith('/view-state')) {
+    const body=req.postDataJSON();assert.equal(body.base_view_version,savedView.view_version);
+    savedView={...body.state,view_version:savedView.view_version+1};return json(savedView);
+  }
+  if (req.method()==="DELETE" && path==="/memories/memory-fixture") {
+    libraryChanges.push({path,body:req.postDataJSON()});memories=[];
+    return json({status:"deleted",memory_version:2});
+  }
+  if (req.method()==="PATCH" && path==="/agent-conversations/learning-thread") {
+    const body=req.postDataJSON();libraryChanges.push({path,body});
+    assert.equal(body.base_conversation_version,conversation.conversation_version);
+    Object.assign(conversation,body.title?{title:body.title}:{archived:body.archived});conversation.conversation_version++;
+    return json(conversation);
+  }
+  if (req.method() !== "GET") {
+    const body = req.postDataJSON();
+    writes.push({ path, body });
+    assert.equal(
+      path,
+      "/agent-conversations/learning-thread/messages",
+      "No manual review, fixed practice or direct graph mutation",
+    );
+    assert.equal(body.autonomous, true);
+    const index = writes.length,
+      stamp = `2026-10-09T08:0${index}:00Z`;
+    let kind = "answer",
+      data = { automatic: true },
+      answer = "可以，按你的目标继续。";
+    if (index === 1) {
+      assert.equal(
+        body.node_id,
+        graph.nodes[0].node_id,
+        "Draft node is a real context",
+      );
+      workspace.agent_plan = {
+        plan_id: "plan-1",
+        goal_id: goal.goal_id,
+        goal_version: goal.goal_version,
+        graph_version: 0,
+        working_patch_id: candidate.patch_id,
+        event_refs: [],
+        created_at: stamp,
+        sources: [],
+        basis: "agent",
+        evidence_status: "unverified",
+        summary: "先整理名单，再练习读写文件。",
+        capability_notes: ["已自述理解列表，尚未独立核验。"],
+        steps: [
+          {
+            node_id: graph.nodes[0].node_id,
+            title: "Agent安排的名单练习",
+            activity: "合并名单，保留重复名字，再打印结果。",
+            reason: "贴近实际用途。",
+            source_ids: [],
+          },
+        ],
+      };
+      kind = "next_steps";
+      data = {
+        ...data,
+        agent_recommendation: true,
+        learning_plan: workspace.agent_plan,
+      };
+      answer = workspace.agent_plan.summary;
+    } else if (index === 2) {
+      kind = "practice";
+      data = { ...data, practice: question };
+      answer = question.question;
+      workspace.agent_practices = [question];
+    } else if (index === 3) {
+      const record = {
+        ...question,
+        record_id: "feedback-record",
+        stage: "feedback",
+        created_at: stamp,
+        answer: body.message,
+        feedback: "a+b可以合并且保留重复项。再试试extend。",
+        outcome: "looks_correct",
+      };
+      workspace.agent_practices = [record, question];
+      kind = "practice";
+      data = { ...data, practice: record };
+      answer = record.feedback;
+    } else if (index === 4) {
+      kind = "rollback_map";
+      data = {
+        ...data,
+        verification_pending: true,
+        round_operations: [{ op: "remove_node", node_id: "removed-detail" }],
+      };
+      answer = "恢复上一轮的结构。";
+    }
+    const action = {
+      action_id: `action-${index}`,
+      kind,
+      status: "completed",
+      title: "学习安排",
+      goal_conversation_id: null,
+      job_id: null,
+      patch_id: kind === "rollback_map" ? candidate.patch_id : null,
+      node_id: body.node_id,
+      instruction: body.message,
+      data,
+    };
+    conversation.conversation_version += 2;
+    conversation.updated_at = stamp;
+    conversation.messages.push(
+      {
+        message_id: `u-${index}`,
+        role: "user",
+        content: body.message,
+        node_id: body.node_id,
+        context_title: null,
+        created_at: stamp,
+        actions: [],
+      },
+      {
+        message_id: `a-${index}`,
+        role: "assistant",
+        content: answer,
+        node_id: body.node_id,
+        context_title: null,
+        created_at: stamp,
+        actions: [action],
+      },
+    );
+    if (index === 1) await new Promise(resolve => setTimeout(resolve,700));
+    return json(conversation);
+  }
+  if (path === "/auth/session")
+    return json({
+      user: { user_id: "synthetic-agent-user", username: "synthetic_agent" },
+      csrf_token: "synthetic",
+      algorithm_mode: "member_b_live",
+    });
+  if (path === "/ai/status")
+    return json({
+      enabled: true,
+      text_ready: true,
+      vision_ready: true,
+      search_ready: false,
+      text_model: "deepseek-flash",
+      vision_model: "deepseek-flash",
+      search_depth: "native",
+      agent_mode: "model",
+    });
+  if (path === "/goals") return json([goal]);
+  if (path === "/learner-events") return json({ items: [], next_cursor: null });
+  if (path === "/rule-practices" || path.endsWith("/graph-versions"))
+    return json([]);
+  if (path === "/memories") return json(memories);
+  if (path === "/agent-conversations/catalog") return json([{conversation_id:conversation.conversation_id,goal_id:goal.goal_id,conversation_version:conversation.conversation_version,title:conversation.title,updated_at:conversation.updated_at,archived:Boolean(conversation.archived),message_count:conversation.messages.length,preview:conversation.messages.at(-1)?.content||"",running:false}]);
+  if (path === "/agent-conversations")
+    return json(parsed.searchParams.has("unbound") ? [] : [conversation]);
+  if (path.startsWith("/agent-conversations/")) return json(conversation);
+  if (path.endsWith("/learning-workspace")) return json(workspace);
+  if (path.endsWith("/patch-proposals")) return json([candidate]);
+  if (path.endsWith("/jobs")) return json([job]);
+  if (path.startsWith("/patches/")) return json(candidate);
+  if (path.endsWith("/graph"))
+    return route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "NOT_FOUND", message: "尚无正式图" }),
+    });
+  if (path.endsWith("/view-state"))
+    return json(savedView);
+  throw new Error("Unexpected read: " + path);
+});
+const input = () => page.getByPlaceholder("告诉我你的目标，或继续问一个问题…");
+const send = async (text, reply) => {
+  await input().fill(text);
+  await page.getByRole("button", { name: "发送问题", exact: true }).click();
+  await page.getByText(reply, { exact: true }).first().waitFor();
+};
+try {
+  workspace.agent_abilities=[{observation_id:'ability-1',goal_id:goal.goal_id,created_at:candidate.created_at,quote:'我会一点列表，但是循环还不太会',coverage:['列表与循环'],status:'needs_help',evidence_status:'unverified'}];
+  await page.goto(url);
+  await input().waitFor();
+  await page.locator(".react-flow__node").first().waitFor();
+  await page.locator(".react-flow__edge-path").first().waitFor();
+  assert.equal(await page.locator('.agent-header').getByText('DeepSeek',{exact:true}).count(),0);
+  await input().fill("安排我下一步怎么学");
+  await page.getByRole("button",{name:"发送问题",exact:true}).click();
+  assert.equal(await input().inputValue(),"",'Send clears the composer immediately');
+  await input().fill("下一轮的草稿");
+  await page.getByLabel("关闭 AI 对话",{exact:true}).click();
+  await page.waitForTimeout(1000);
+  await page.getByRole("button",{name:"与 AI 一起规划",exact:true}).click();
+  await page.getByText("先整理名单，再练习读写文件。",{exact:true}).first().waitFor();
+  assert.equal(await input().inputValue(),"下一轮的草稿",'Completion preserves the next draft');
+  await input().fill("");
+  await page
+    .getByRole("button", { name: "学习路线", exact: true })
+    .first()
+    .click();
+  await page.locator(".journey-agent-plan").waitFor();
+  assert.equal(
+    await page
+      .locator(".journey-agent-plan")
+      .getByText("Agent安排的名单练习", { exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(await page.getByText("规则建议", { exact: true }).count(), 0);
+  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+    await page.getByLabel("界面主题").selectOption(theme);
+    await page.waitForTimeout(800);
+    await page.locator(".journey-agent-plan").waitFor();
+    await page.screenshot({ path: `${out}/route-${theme}.png` });
+  }
+  await page.getByRole('button',{name:'个人记忆',exact:true}).first().click();
+  await page.locator('.memory-entry').getByText('循环还需要加强',{exact:true}).waitFor();
+  await page.locator('.memory-entry summary').click();
+  await page.getByText('我会一点列表，但是循环还不太会',{exact:true}).last().waitFor();
+  for (const theme of ["game","water","galaxy","cosmos"]) {
+    await page.getByLabel("界面主题").selectOption(theme);await page.waitForTimeout(750);
+    await page.locator(".memory-entry").waitFor();await page.screenshot({path:`${out}/memory-${theme}.png`});
+  }
+  await page.getByRole("button",{name:"删除记忆：循环还需要加强",exact:true}).click();
+  await page.getByText("还没有相关记忆。聊聊你的基础、偏好或最近学过的内容。",{exact:true}).waitFor();
+  assert.equal(libraryChanges[0].body.base_memory_version,1);
+
+  await page
+    .getByRole("button", { name: "技能地图", exact: true })
+    .first()
+    .click();
+  await send("来一道名单合并练习", question.question);
+  await send(
+    "我用a+b，保留所有重复名字",
+    "a+b可以合并且保留重复项。再试试extend。",
+  );
+  await page
+    .getByRole("button", { name: "对话管理", exact: true })
+    .first()
+    .click();
+  await page.locator(".conversation-library").getByText("a+b可以合并且保留重复项。再试试extend。",{exact:true}).waitFor();
+  assert.ok(
+    (await page.locator(".conversation-library").textContent()).includes(
+      "a+b可以合并且保留重复项。再试试extend。",
+    ),
+  );
+  const count = writes.length;
+  await page.reload();
+  await page
+    .getByRole("button", { name: "对话管理", exact: true })
+    .first()
+    .click();
+  await page.locator(".conversation-library").getByText("a+b可以合并且保留重复项。再试试extend。",{exact:true}).waitFor();
+  assert.equal(writes.length, count, "Reload cannot infer or grade again");
+  await page.getByRole("button",{name:`重命名：${conversation.title}`,exact:true}).click();
+  await page.getByLabel("对话名称").fill("Python名单复习");await page.getByRole("button",{name:"保存",exact:true}).click();
+  await page.getByRole("button",{name:"Python名单复习",exact:false}).first().waitFor();
+  await page.getByRole("button",{name:"归档：Python名单复习",exact:true}).click();
+  await page.getByText("没有相关对话。",{exact:true}).waitFor();
+  await page.getByLabel("筛选内容").selectOption("已归档");
+  await page.getByRole("button",{name:"恢复：Python名单复习",exact:true}).click();
+  await page.getByText("没有相关对话。",{exact:true}).waitFor();
+  await page.getByLabel("筛选内容").selectOption("全部");
+  await page.getByRole("button",{name:"Python名单复习",exact:false}).first().waitFor();
+  await page.screenshot({path:`${out}/conversation-manager.png`});
+
+  await page
+    .getByRole("button", { name: "技能地图", exact: true })
+    .first()
+    .click();
+  await send("撤销上一轮地图修改", "恢复上一轮的结构。");
+  const change = page.locator(".agent-round-changes").last();
+  await change.locator("summary").click();
+  assert.ok((await change.textContent()).includes("移除 1 个节点"));
+  assert.ok(
+    !(await change.textContent()).includes(`新增 ${graph.nodes.length}`),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("关闭 AI 对话", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "学习路线", exact: true })
+    .first()
+    .click();
+  await page.locator(".journey-agent-plan").waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    ),
+  );
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+  await page.screenshot({ path: `${out}/mobile.png` });
+  await writeFile(
+    `${out}/result.json`,
+    JSON.stringify(
+      {
+        passed: true,
+        groups: 12,
+        model_calls: 0,
+        search_calls: 0,
+        writes: writes.map((w) => w.path),
+        errors,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    "PASS 12 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent route/four themes, draft context, open practice/history, reload, round-only rollback changes, mobile; 0 real model/search",
+  );
+} finally {
+  await browser.close();
+}

@@ -1058,7 +1058,13 @@ function Workspace({ onClose }: { onClose: () => void }) {
                   />
                   <p>{preview.reason}</p>
                   {candidateReview && (
-                    <CandidateReview patch={preview} review={candidateReview} />
+                    <CandidateReview
+                      patch={preview}
+                      review={candidateReview}
+                      onReviewUpdated={(summary) =>
+                        setPreview({ ...preview, review_summary: summary })
+                      }
+                    />
                   )}
                   {!previewVerified && (
                     <p role="status">

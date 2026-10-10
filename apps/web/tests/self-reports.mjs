@@ -125,7 +125,7 @@ try {
   assert.equal(await page.locator(".skill-node.reported.active").count(), 1);
   passed("确认后完整自述持久化，保持未验证身份");
 
-  await button("个人能力").click();
+  await button("个人记忆").click();
   await page.locator(".journey-evidence summary").click();
   await button("更正这条自述").click();
   await page
@@ -141,13 +141,13 @@ try {
   assert.ok(narrow);
   assert.deepEqual(narrow.scope.coverage, [setup.node.scope.coverage[0]]);
   assert.equal(await page.locator(".journey-evidence").count(), 1);
-  await button("学习历史").click();
+  await button("对话管理").click();
   await page.getByText(/已被更正/).waitFor();
   await button("返回地图").click();
   assert.equal(await page.locator(".skill-node.reported").count(), 0);
   passed("更正追加新记录、历史保留，局部范围不点亮整个节点");
 
-  await button("个人能力").click();
+  await button("个人记忆").click();
   await button("记录其他学习").click();
   await page
     .getByLabel("学过的内容", { exact: true })
@@ -161,7 +161,7 @@ try {
   assert.equal(unaligned.scope.capability_id, null);
   assert.equal(unaligned.assessment, null);
   await page.reload();
-  await button("个人能力").click();
+  await button("个人记忆").click();
   await page
     .locator(".journey-evidence")
     .filter({ hasText: "合成未对齐学习" })

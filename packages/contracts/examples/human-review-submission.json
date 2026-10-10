@@ -1,0 +1,11 @@
+{
+  "package_id": "synthetic-package",
+  "decisions": [
+    {
+      "claim_id": "claim-one",
+      "decision": "insufficient",
+      "reason": "缺少正文",
+      "citations": []
+    }
+  ]
+}

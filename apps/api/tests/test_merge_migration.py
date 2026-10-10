@@ -11,6 +11,25 @@ from skillsmap.models.entities import User, Goal, Patch, LearnerEvent, Candidate
 
 
 class MergeMigrationTests(unittest.TestCase):
+    def test_memory_upgrade_backfills_literal_observations_and_keeps_original_rows(self):
+        from skillsmap.models.entities import AgentConversation,UserMemory
+        self.prepare('both')
+        at='2026-10-10T00:00:00Z'
+        with self.engine.begin() as c:
+            command.upgrade(self.config(c),'0006')
+            c.execute(LearnerEvent.__table__.insert(),dict(id='legacy-report',owner_id='owner',goal_id='goal',recorded_at=at,data={'kind':'self_report','note':'我练完了列表'}))
+            observation={'observation_id':'legacy-observation','quote':'循环还不太会','coverage':['循环','循环'],'created_at':at}
+            c.execute(AgentConversation.__table__.insert(),dict(id='legacy-thread',owner_id='owner',goal_id='goal',version=1,updated_at=at,data={'messages':[{'actions':[{'data':{'ability_observations':[observation,observation]}}]}]}))
+            old_events=c.execute(select(LearnerEvent.__table__)).mappings().all()
+            old_threads=c.execute(select(AgentConversation.__table__)).mappings().all()
+            command.upgrade(self.config(c),'head')
+            rows=c.execute(select(UserMemory.__table__)).mappings().all()
+            self.assertEqual(len(rows),2)
+            self.assertEqual({r['data']['content'] for r in rows},{'我练完了列表','循环还不太会'})
+            self.assertTrue(all(r['data']['evidence_status']=='unverified' and r['data']['origin']=='legacy' for r in rows))
+            self.assertEqual(next(r['data']['tags'] for r in rows if r['data']['kind']=='ability'),['循环'])
+            self.assertEqual(c.execute(select(LearnerEvent.__table__)).mappings().all(),old_events)
+            self.assertEqual(c.execute(select(AgentConversation.__table__)).mappings().all(),old_threads)
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -47,7 +66,7 @@ class MergeMigrationTests(unittest.TestCase):
                    for model in (User, Goal, Patch, LearnerEvent, CandidateReviewRecord, RulePractice)
                    if model.__tablename__ in inspect(c).get_table_names()}
             command.upgrade(self.config(c), 'head')
-            self.assertEqual(c.execute(text('SELECT version_num FROM alembic_version')).scalar_one(), '0005')
+            self.assertEqual(c.execute(text('SELECT version_num FROM alembic_version')).scalar_one(), '0007')
             self.assertTrue({'rule_practices', 'candidate_reviews'} <= set(inspect(c).get_table_names()))
             for model in (User, Goal, Patch, LearnerEvent, CandidateReviewRecord, RulePractice):
                 name = model.__tablename__
@@ -81,4 +100,4 @@ class MergeMigrationTests(unittest.TestCase):
     def test_unique_head(self):
         with self.engine.connect() as c:
             scripts = ScriptDirectory.from_config(self.config(c))
-            self.assertEqual(scripts.get_heads(), ['0005'])
+            self.assertEqual(scripts.get_heads(), ['0007'])

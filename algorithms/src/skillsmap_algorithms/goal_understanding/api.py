@@ -593,7 +593,7 @@ def _mentions_acceptance(value: Any) -> bool:
     if not isinstance(value, str):
         return False
     lowered = value.casefold()
-    return any(
+    explicit_marker = any(
         marker in lowered
         for marker in (
             "验收",
@@ -605,6 +605,16 @@ def _mentions_acceptance(value: Any) -> bool:
             "completion criteria",
         )
     )
+    # Ordinary result statements need no magic "acceptance" prefix. This only
+    # recognizes a user-declared result, never verifies feasibility or mastery.
+    if explicit_marker:
+        return True
+    import re
+    return bool(re.search(
+        r"完成(?:一个|一份|一张|一段|一组|一次|[一二三四五六七八九十\d]+个).+"
+        r"|(?:能够|可以|能)独立(?:编写|写出|写|做出|做|拍出|拍|搭建|运行|实现|制作|解释|演示|解决|完成|提交).+",
+        value,
+    ))
 
 
 def _prioritized_questions(gaps: list[str]) -> list[str]:

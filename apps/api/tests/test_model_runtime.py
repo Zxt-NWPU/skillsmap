@@ -23,6 +23,22 @@ GOOD = {"nodes": [{"node_id":"a", "title":"a", "description":"a", "kind":"goal",
 
 
 class ModelRuntimeTests(unittest.TestCase):
+    def test_generic_deepseek_adapter_cannot_bypass_paid_call_gate(self):
+        from skillsmap.integrations.model_runtime import ContractJSONProvider, model_call_guard
+        from types import SimpleNamespace
+        for endpoint, model in (("https://api.deepseek.com/chat/completions", "synthetic-model"),
+                                ("https://synthetic.test/chat/completions", "deepseek-flash")):
+            underlying = MagicMock(method_version="synthetic")
+            underlying.config = SimpleNamespace(endpoint=endpoint, model=model)
+            guarded = ContractJSONProvider(underlying, call_guard=model_call_guard(underlying, {}))
+            for method in ("generate", "propose", "clarify", "propose_fields"):
+                with self.subTest(endpoint=endpoint, method=method), self.assertRaises(ApiFailure) as error:
+                    getattr(guarded, method)({})
+                self.assertEqual(error.exception.status, 403)
+            for method in ("generate", "propose", "clarify", "propose_fields"):
+                getattr(underlying, method).assert_not_called()
+        model_call_guard(underlying, {"SKILLSMAP_DEEPSEEK_ALLOW_CALLS": "true"})()
+
     def test_explicit_mode_and_per_operation_budget(self):
         with patch.dict(os.environ, ENV, clear=True):
             a = create_adapter("member_b_model", enable_mock=False)

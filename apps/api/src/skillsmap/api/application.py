@@ -51,6 +51,7 @@ from skillsmap.services.candidate_reviews import patch_payload, public_summary
 
 from skillsmap.integrations.ai_provider import AIRuntime, AIRequestCancelled
 from skillsmap.services.ai_service import AIService, reply_to_request
+from skillsmap.services.agent_conversations import AgentConversationService, owned as owned_agent, view as agent_view
 
 
 async def body(request, definition, max_bytes=262144):
@@ -85,6 +86,9 @@ async def body(request, definition, max_bytes=262144):
 
 def create_app(settings=None, *, review_dependencies=None):
     settings = settings or Settings.environment()
+    if review_dependencies is None:
+        from skillsmap.services.candidate_reviews import configured_human_review
+        review_dependencies=configured_human_review(settings)
     db = Database(settings.database_url)
     service = BusinessService(settings, review_dependencies)
     conversations = GoalConversationService(settings)
@@ -111,6 +115,7 @@ def create_app(settings=None, *, review_dependencies=None):
     app.state.db = db
     app.state.settings = settings
     app.state.ai = AIService(AIRuntime(settings))
+    app.state.agent = AgentConversationService(settings,app.state.ai.runtime,db)
     app.add_exception_handler(ApiFailure, failure_handler)
 
     @app.exception_handler(RequestValidationError)
@@ -192,6 +197,8 @@ def create_app(settings=None, *, review_dependencies=None):
     @app.get("/api/v1/ai/status")
     def ai_status():
         result = app.state.ai.runtime.status()
+        result["agent_mode"] = "live" if result["text_ready"] else (
+            "unavailable" if settings.ai_provider=="deepseek" and settings.ai_enabled and not result["calls_allowed"] else "offline")
         validate(result, "AIStatus")
         return result
 
@@ -239,6 +246,94 @@ def create_app(settings=None, *, review_dependencies=None):
                 lambda: action(s, owner, value),
             )
             return JSONResponse(result, status_code=status)
+
+    @app.get("/api/v1/agent-conversations")
+    def agent_list(request: Request,goal_id: str | None=None,unbound: bool=False):
+        from skillsmap.models.entities import AgentConversation
+        with db.transaction() as s:
+            owner=user(s,request)
+            query=select(AgentConversation).where(AgentConversation.owner_id==owner)
+            if goal_id:
+                owned_goal(s,owner,goal_id)
+                query=query.where(AgentConversation.goal_id==goal_id)
+            elif unbound:query=query.where(AgentConversation.goal_id.is_(None))
+            return [agent_view(s,row) for row in s.scalars(query.order_by(AgentConversation.updated_at.desc()).limit(60)) if not row.data.get("archived")][:30]
+
+    @app.post("/api/v1/agent-conversations")
+    async def agent_start(request: Request):
+        return await mutate(request,"AgentConversationStart","POST /agent-conversations",app.state.agent.start,201)
+
+    @app.get("/api/v1/memories")
+    def memory_list(request: Request,q: str='',tag: str=''):
+        from skillsmap.services.personal_memory import list_memories
+        with db.transaction() as s:return list_memories(s,user(s,request),q[:500],tag[:80])
+
+    @app.delete("/api/v1/memories/{memory_id}")
+    async def memory_delete(memory_id: str,request: Request):
+        from skillsmap.services.personal_memory import delete
+        return await mutate(request,'MemoryDeleteRequest',f'DELETE /memories/{memory_id}',lambda s,owner,value:delete(s,owner,memory_id,value))
+
+    @app.get("/api/v1/agent-conversations/catalog")
+    def agent_catalog(request: Request):
+        from skillsmap.models.entities import AgentConversation,AgentRun
+        with db.transaction() as s:
+            owner=user(s,request)
+            active=set(s.scalars(select(AgentRun.conversation_id).where(AgentRun.owner_id==owner,AgentRun.status=='running')))
+            result=[]
+            for row in s.scalars(select(AgentConversation).where(AgentConversation.owner_id==owner).order_by(AgentConversation.updated_at.desc(),AgentConversation.id).limit(100)):
+                messages=row.data.get('messages',[])
+                value=dict(conversation_id=row.id,goal_id=row.goal_id,conversation_version=row.version,title=row.data['title'][:200],updated_at=row.updated_at,archived=bool(row.data.get('archived')),message_count=len(messages),preview=messages[-1]['content'][:200] if messages else '',running=row.id in active)
+                validate(value,'ConversationSummary');result.append(value)
+            return result
+
+    @app.patch("/api/v1/agent-conversations/{conversation_id}")
+    async def agent_manage(conversation_id: str,request: Request):
+        return await mutate(request,'ConversationManageRequest',f'PATCH /agent-conversations/{conversation_id}',lambda s,owner,value:app.state.agent.manage(s,owner,conversation_id,value))
+
+    @app.get("/api/v1/agent-conversations/{conversation_id}")
+    def agent_get(conversation_id: str,request: Request):
+        with db.transaction() as s:return agent_view(s,owned_agent(s,user(s,request),conversation_id))
+
+    @app.post("/api/v1/agent-runs/{run_id}/stop")
+    async def agent_stop(run_id: str,request: Request):
+        return await mutate(request,"EmptyRequest",f"POST /agent-runs/{run_id}/stop",
+            lambda s,owner,value:app.state.agent.terminate(s,owner,run_id))
+
+    @app.post("/api/v1/agent-conversations/{conversation_id}/actions/{action_id}/record-learning")
+    async def agent_record_learning(conversation_id: str,action_id: str,request: Request):
+        return await mutate(request,"SelfReportRequest",f"POST /agent-conversations/{conversation_id}/actions/{action_id}/record-learning",
+            lambda s,owner,value:app.state.agent.record_learning(s,owner,conversation_id,action_id,value))
+
+    @app.post("/api/v1/agent-conversations/{conversation_id}/actions/{action_id}/dismiss")
+    async def agent_dismiss_action(conversation_id: str,action_id: str,request: Request):
+        return await mutate(request,"EmptyRequest",f"POST /agent-conversations/{conversation_id}/actions/{action_id}/dismiss",
+            lambda s,owner,value:app.state.agent.dismiss_action(s,owner,conversation_id,action_id,value))
+
+    @app.post("/api/v1/agent-conversations/{conversation_id}/messages")
+    async def agent_message(conversation_id: str,request: Request):
+        value=await body(request,"AgentMessageRequest",max_bytes=3_000_000)
+        with db.transaction() as s:
+            owner=user(s,request,True)
+            snapshot,replay=app.state.agent.begin(s,owner,conversation_id,value,request.headers.get("idempotency-key"))
+        if replay is not None:return replay
+        try:
+            result=await reply_to_request(request,app.state.agent,snapshot,{})
+            prepared=await run_in_threadpool(app.state.agent.prepare_goal,db,snapshot,result)
+            with db.transaction() as s:
+                if user(s,request,True)!=owner:raise ApiFailure("UNAUTHENTICATED","请重新登录",401)
+                return app.state.agent.finish(s,owner,snapshot,result,prepared)
+        except AIRequestCancelled:
+            with db.transaction() as s:app.state.agent.terminate(s,owner,snapshot["run_id"])
+            return Response(status_code=499)
+        except Exception as error:
+            failure=error if isinstance(error,ApiFailure) else ApiFailure("JOB_FAILED","对话处理失败，请恢复后继续",503,True)
+            with db.transaction() as s:app.state.agent.terminate(s,owner,snapshot["run_id"],"failed",failure.message)
+            raise failure
+
+    @app.get("/api/v1/goals/{goal_id}/learning-workspace")
+    def learning_workspace(goal_id: str,request: Request,node_id: str | None=None):
+        from skillsmap.services.learning_workspace import learning_context
+        with db.transaction() as s:return learning_context(s,user(s,request),goal_id,node_id)
 
     @app.get("/api/v1/rule-practices/catalog")
     def rule_catalog():
@@ -466,6 +561,18 @@ def create_app(settings=None, *, review_dependencies=None):
             if patch is None:
                 raise ApiFailure("NOT_FOUND", "找不到候选", 404)
             return public_summary(s,patch,owned_goal(s,owner,patch.goal_id),review_dependencies)
+
+    @app.post("/api/v1/patches/{patch_id}/human-review-package")
+    async def human_review_package(patch_id: str,request: Request):
+        from skillsmap.services.candidate_reviews import human_package
+        return await mutate(request,"EmptyRequest",f"POST /patches/{patch_id}/human-review-package",
+            lambda s,owner,value:human_package(s,owner,patch_id,review_dependencies))
+
+    @app.post("/api/v1/patches/{patch_id}/human-review-decisions")
+    async def human_review_decisions(patch_id: str,request: Request):
+        from skillsmap.services.candidate_reviews import submit_human_review
+        return await mutate(request,"HumanReviewSubmission",f"POST /patches/{patch_id}/human-review-decisions",
+            lambda s,owner,value:submit_human_review(s,owner,patch_id,value,review_dependencies))
 
     @app.post("/api/v1/patches/{patch_id}/{decision}")
     async def decide(patch_id: str, decision: str, request: Request):

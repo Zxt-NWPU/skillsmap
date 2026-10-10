@@ -15,6 +15,10 @@
   --theme-positive: #b6d1ab;
   --theme-warning: #edc582;
   --theme-danger: #e5aaa0;
+  --agent-copy: #eef3e9;
+  --agent-secondary: #b7c5bb;
+  --agent-assistant-bg: #1d2b23;
+  --agent-user-bg: #30463a;
   color-scheme: dark;
   color: var(--theme-text);
   background: var(--bg);

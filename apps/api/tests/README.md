@@ -4,6 +4,8 @@ test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表�
 
 后端业务、授权与持久化测试。
 
+`test_source_urls.py`使用实际共享格式校验国际化链接、转义/参数保持和危险URL拒绝；`test_deepseek_search.py`及`test_agent_conversations.py`覆盖原生/Tavily规范化、引用/去重、中文来源HTTP保存恢复、全部非法来源在规划前停止。均为合成Transport/临时SQLite，0收费API。
+
 目录与命名规则以 [项目结构与命名规范](../../../docs/开发协作/项目结构与命名规范.md) 为准。
 
 `test_member_b_adapter.py` 测试 B 适配器：配置选择、目标澄清、缺 provider 降级、不可用扩展、手动/回退、语义失败及服务端材料/复核边界。全部输入与复核记录为合成数据，不证明真实领域正确性。
@@ -29,3 +31,9 @@ JobOutcomeCases供SQLite与PostgreSQL共享断言；PG类在tests/integration/te
 v0.11.8目标交流增加GLM超时/限流/服务失败的固定安全解释及有效JSON不误报；合成测试不消耗真实服务。AI32项、模型配置8项、目标交流18项，共58项通过。真实浏览器答疑与隔离目标澄清另见云模型接入验收，后者规则回退不算模型理解通过。
 
 v0.11.10新增request_reliability、database_backup、goal_field_workflow、candidate_review_workflow：临时库/合成transport/真实子进程锁，严禁误认为真实模型或专家审查。
+
+`test_agent_conversations.py` 增加自然回复保留/表单兜底、autonomous多轮累积与自动绑定、能力原句/暂停、自动未核验自述与幂等，以及自动图的发布门槛；使用临时库和合成provider，不调用真实模型/搜索。
+
+test_agent_workspace.py验证连续pending工作图编辑、实际草稿上下文、自然撤销保留事件、过期/分叉拒绝、计划/练习/更正恢复及越权引用。自动计划使用真实AIRuntime接口和合成Transport，验证2请求实际计数及超时/非法引用不重试且地图保持；所有密钥为synthetic，0真实外部请求。
+
+2026-10-10 v0.12.8 / 契约0.2.20：渐进目标起点、原话能力线索、实际规划/教学复查、收起继续执行和来源/布局修正；详见docs/测试验收/渐进Agent与后台对话验收.md与ADR0035。本轮仅合成验证，0真实模型/搜索，迁移0006不变。

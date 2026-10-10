@@ -13,6 +13,8 @@ import {
 } from "./candidate-review";
 import "./candidate-review.css";
 import RuleReviewPanel from "./RuleReviewPanel";
+import HumanReviewPanel from "./HumanReviewPanel";
+import type { CandidateReviewSummary } from "../../../../../packages/contracts/api/contracts";
 
 const depthLabels = {
   basic: "理解基础",
@@ -233,9 +235,11 @@ function MapComparison({ review: r }: { review: Review }) {
 export default function CandidateReview({
   patch,
   review: r,
+  onReviewUpdated,
 }: {
   patch: GraphPatch;
   review: Review;
+  onReviewUpdated?: (summary: CandidateReviewSummary) => void;
 }) {
   const [tab, setTab] = useState(0),
     id = useId();
@@ -471,7 +475,10 @@ export default function CandidateReview({
                 <p>
                   {patch.review_summary.binding_valid
                     ? "当前候选绑定有效"
-                    : "尚无有效发布授权"}
+                    : "当前候选绑定无效"}
+                  {patch.review_summary.authorized_for_publication === true
+                    ? " · 允许发布"
+                    : " · 仍需复核通过"}
                 </p>
                 <small>
                   {
@@ -497,6 +504,13 @@ export default function CandidateReview({
                 )}
               </section>
             )}
+            {patch.review_summary?.can_review &&
+              patch.status === "proposed" && (
+                <HumanReviewPanel
+                  patchId={patch.patch_id}
+                  onUpdated={onReviewUpdated}
+                />
+              )}
             <p className="candidate-caption">
               链接可访问性与内容复核分别记录；有链接不代表关系已经核验。
             </p>

@@ -26,9 +26,11 @@ function displayWarning(warning: string) {
 export default function GoalConversationDialog({
   onClose,
   onConfirmed,
+  initialConversationId,
 }: {
   onClose: () => void;
   onConfirmed: (goalId: string) => Promise<boolean>;
+  initialConversationId?: string | null;
 }) {
   const [api] = useState(() => new BusinessClient());
   const [sessions, setSessions] = useState<GoalConversation[]>([]);
@@ -75,11 +77,20 @@ export default function GoalConversationDialog({
       await api.session();
       const list = await api.read<GoalConversation[]>("/goal-conversations");
       if (mounted.current) setSessions(list);
+      if (mounted.current && initialConversationId) {
+        const restored = await api.read<GoalConversation>(
+          "/goal-conversations/" + initialConversationId,
+        );
+        if (mounted.current) {
+          load(restored);
+          setReview(true);
+        }
+      }
     });
     return () => {
       mounted.current = false;
     };
-  }, [api]);
+  }, [api, initialConversationId]);
   const load = (next: GoalConversation | null) => {
     setConversation(next);
     setRecoveryDraft(null);

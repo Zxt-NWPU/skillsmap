@@ -14,12 +14,19 @@ from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 class ContractJSONProvider:
     """Supply actual output shapes, rather than expecting the model to know our contracts."""
 
-    def __init__(self, provider, *, cancelled=None):
+    def __init__(self, provider, *, cancelled=None, call_guard=None, max_attempts=2):
+        from skillsmap.integrations.member_b_algorithm import _modules
+        _modules()
         self.provider = provider
         self.method_version = provider.method_version
         self.successful_drafts = 0
         self.last_failure = None
         self.cancelled = cancelled
+        self.call_guard=call_guard
+        self.max_attempts = max_attempts
+        from skillsmap.integrations.execution_trace import ExecutionTrace
+        self.trace = ExecutionTrace(max_attempts)
+        if getattr(type(provider),"requires_self_review",False):provider.reasoning_observer=self.trace.reasoning
         definitions = json.loads((ROOT / "packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
         def inline(value):
             if isinstance(value, dict):
@@ -60,14 +67,19 @@ class ContractJSONProvider:
         """Retain a safe failure even when B returns an initial fallback."""
         self.last_failure = None
         try:
+            if self.call_guard:self.call_guard()
             return action()
         except ApiFailure as error:
             self.last_failure = error
             raise
         except Exception as error:
+            from skillsmap.integrations.ai_provider import AIRequestCancelled
+            if isinstance(error, AIRequestCancelled):
+                raise
             from skillsmap_algorithms.graph_generation.provider import ModelOutputError
             self.last_failure = (
-                ApiFailure("INVALID_GRAPH", "模型候选格式不符合要求，请修改目标或补充资料", 422)
+                ApiFailure("INVALID_GRAPH", "候选经检查与修正仍未通过，请查看检查结果；当前地图保留", 422,
+                           stage="text", reason="invalid_output")
                 if isinstance(error, ModelOutputError)
                 else ApiFailure("JOB_FAILED", "模型服务未能生成候选，请稍后重试", 503, True)
             )
@@ -77,21 +89,73 @@ class ContractJSONProvider:
     def _generate(self, request):
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
         context = {**deepcopy(request), "output_shapes": self.shapes,
-                   "size_guidance": "At most 3 nodes and 3 edges. Include a goal node. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
+                   "size_guidance": ("Use up to 12 nodes and 18 edges in the first map, enough to cover every included topic; keep descriptions concise. Further detail is added by later expansion. " if self.max_attempts > 2 else "At most 3 nodes and 3 edges. ") + "Include a goal node whose title EXACTLY matches goal.spec.title. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Cover included_topics explicitly, avoid excluded_topics in node content. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
                    "output_example_structure": {"nodes": [{"node_id": "example-goal", "title": "replace with the actual goal", "description": "replace with description", "kind": "goal", "scope": {"capability_id": None, "coverage": ["replace with included topic"], "depth": "basic", "context": "replace with context"}, "evidence_refs": []}], "edges": [], "sources": [], "reason": "replace with reason", "warnings": [], "claim_checks": [], "is_test_fixture": False}}
-        for attempt in range(2):
+        needs_review = getattr(type(self.provider), 'requires_self_review', False)
+        reviewed = False
+        for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
                 from skillsmap.integrations.ai_provider import AIRequestCancelled
                 raise AIRequestCancelled()
-            value = self.provider.generate(context)
+            stage = "review" if reviewed else "generation"
+            self.trace.record(stage, attempt + 1, "running")
+            try:
+                value = self.provider.generate(context)
+            except ApiFailure as error:
+                # Only repair completed malformed output; never retry transport,
+                # authorization, rate limits, timeout or exhausted token output.
+                if not getattr(error, "repairable_output", False):
+                    self.trace.record(stage, attempt + 1, "failed", ["provider"])
+                    raise
+                value = None
             problems = self.shape_problems(value, request)
             if not problems:
+                problems = self.generation_problems(value, request)
+            from skillsmap.integrations.execution_trace import check_codes
+            self.trace.record(stage, attempt + 1, "failed" if problems else "passed", check_codes(problems))
+            if not problems:
+                if needs_review and not reviewed:
+                    reviewed=True
+                    context={**context,'self_review':True,'previous_draft':deepcopy(value)}
+                    continue
                 self.successful_drafts += 1
                 return value
-            if attempt == 0:
+            if attempt + 1 < self.max_attempts:
                 context = {**context, "previous_draft": value, "correction_required": problems,
-                           "repair_instruction": "Return a complete replacement JSON draft. Fix only these structural errors; do not invent sources or independent review."}
+                           "repair_instruction": "Return a complete replacement JSON draft. Fix the supplied contract AND goal/graph constraints. Keep correct nodes unchanged. Do not merely change validation labels, invent sources, independent review or user learning facts."}
         raise ModelOutputError("Candidate shape invalid after bounded repair")
+
+    @staticmethod
+    def generation_problems(value, request):
+        """Run the same B checks before returning, with no network or business writes."""
+        from skillsmap_algorithms.graph_generation.api import CandidateUnavailable, generate_candidate
+        from skillsmap_algorithms.graph_generation.provider import redact_secrets
+        goal = request.get("goal") or {}
+        # Shape-only compatibility callers lack a business snapshot; actual B
+        # generation always supplies both IDs and a confirmed GoalInput.
+        if not goal.get("goal_id") or not goal.get("goal_version"):
+            return []
+        try:
+            candidate = generate_candidate(
+                {**deepcopy(request), "graph": deepcopy(request.get("current_graph"))},
+                provider=lambda _: deepcopy(value), materials=deepcopy(request.get("materials", [])))
+        except (CandidateUnavailable, ValueError, TypeError, KeyError):
+            return ["Candidate must match the confirmed goal, graph snapshot and shared contract."]
+        if any(candidate["validation"][key] == "failed" for key in ("structural", "semantic")):
+            return ContractJSONProvider.hard_problems(candidate, None, goal)
+        # pending independent review is not a generation error or publish permission.
+        return []
+
+    @staticmethod
+    def hard_problems(candidate, base, goal):
+        from skillsmap_algorithms.graph_evolution.api import _apply_candidate, _semantic_checks
+        from skillsmap_algorithms.graph_generation.provider import redact_secrets
+        issues = candidate["validation"]["issues"]
+        if candidate["validation"]["structural"] != "failed":
+            graph, removed = _apply_candidate(base, candidate)
+            hard, _pending = _semantic_checks(base, graph, candidate, goal, removed)
+            issues = hard or ["Candidate violates graph constraints."]
+        return [str(redact_secrets(issue))[:500] for issue in issues[:12]] or ["Candidate violates goal or graph constraints."]
 
     @staticmethod
     def shape_problems(value, request):
@@ -124,6 +188,8 @@ class ContractJSONProvider:
         if any(not isinstance(e, dict) or not isinstance(e.get("source_id"), str) or not isinstance(e.get("target_id"), str) or e["source_id"] not in known or e["target_id"] not in known for e in value["edges"]):
             problems.append("All source_id and target_id values must exist in returned nodes or current_graph; prerequisite points from prior knowledge to later knowledge")
         provided = {item["source_ref"]["source_id"]: item["source_ref"] for item in request.get("materials", [])}
+        if request.get('current_graph'):
+            provided = {**{item['source_id']:item for item in request['current_graph'].get('sources',[])},**provided}
         sources = value.get("sources", [])
         if not isinstance(sources, list) or any(not isinstance(source, dict) or not isinstance(source.get("source_id"), str) or source != provided.get(source["source_id"]) for source in sources):
             problems.append("sources must exactly match supplied source_ref objects, or be empty when there are no materials")
@@ -154,19 +220,62 @@ class ContractJSONProvider:
                 "Do not claim independent review or transfer learning progress."
             ),
         }
-        for attempt in range(2):
+        needs_review = getattr(type(self.provider), 'requires_self_review', False)
+        reviewed = False
+        # Cloud models describe the final graph; serialization alone produces
+        # operations. The model still decides all nodes and relationships.
+        full_graph = bool(getattr(type(self.provider), 'full_graph_revision', False))
+        if full_graph:
+            # Invalid local snapshots cannot be repaired by repeatedly asking
+            # the model for a different answer. Fail before a paid request.
+            try:
+                validate(request.get('current_graph'), 'SkillGraph')
+            except ApiFailure:
+                raise ApiFailure('INVALID_GRAPH', '当前地图暂时无法继续更新，已有内容已保留。', 422,
+                                 stage='admission', reason='invalid_output', retryable=False) from None
+            context['size_guidance'] = ('Return nodes, edges, sources, reason, warnings, claim_checks, is_test_fixture. '
+                'Return the COMPLETE resulting graph, including unchanged nodes/edges with stable IDs. '
+                'No operations or candidate envelope. Copy supplied SourceRef exactly. Keep goal coverage. '
+                'Add a small number of useful branches; do not invent learning progress.')
+            context['output_shapes'] = self.shapes
+        for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
                 from skillsmap.integrations.ai_provider import AIRequestCancelled
                 raise AIRequestCancelled()
-            value = self.provider.propose(context)
-            problems = self.revision_shape_problems(value, request)
+            stage = "review" if reviewed else "generation"
+            self.trace.record(stage, attempt + 1, "running")
+            try:
+                value = self.provider.propose(context)
+            except ApiFailure as error:
+                if not getattr(error, "repairable_output", False):
+                    self.trace.record(stage, attempt + 1, "failed", ["provider"])
+                    raise
+                value = None
+            raw_value = deepcopy(value)
+            if full_graph and isinstance(value, dict) and 'nodes' in value:
+                problems = self.shape_problems(value, request)
+                if not problems:
+                    from skillsmap.services.agent_workspace import graph_diff
+                    value = dict(operations=graph_diff(request.get('current_graph'), value),
+                        sources=[source for source in value.get('sources', []) if source['source_id'] in {m['source_ref']['source_id'] for m in request.get('materials',[])}], source_versions=deepcopy(request.get('source_versions', [])),
+                        node_mappings=[], reason=value.get('reason','按对话完善地图'), warnings=value.get('warnings',[]),
+                        claim_checks=[], is_test_fixture=False)
+                    problems = self.revision_shape_problems(value, request)
+            else:
+                problems = self.revision_shape_problems(value, request)
+            from skillsmap.integrations.execution_trace import check_codes
+            self.trace.record(stage, attempt + 1, "failed" if problems else "passed", check_codes(problems))
             if not problems:
+                if needs_review and not reviewed:
+                    reviewed=True
+                    context={**context,'self_review':True,'previous_draft':raw_value}
+                    continue
                 self.successful_drafts += 1
                 return value
-            if attempt == 0:
+            if attempt + 1 < self.max_attempts:
                 context["correction_required"] = problems
-                context["invalid_draft"] = value
-        raise ModelOutputError("Revision draft did not satisfy the shared operations contract after one correction")
+                context["invalid_draft"] = raw_value
+        raise ModelOutputError("Revision draft did not satisfy graph constraints after bounded corrections")
 
     @staticmethod
     def revision_shape_problems(value, request):
@@ -184,6 +293,19 @@ class ContractJSONProvider:
         for proposal in proposals:
             if not isinstance(proposal, dict) or proposal.get("is_test_fixture", False) is not False:
                 return ["Every revision proposal must be an object with is_test_fixture false."]
+        allowed = {'operations','sources','source_versions','node_mappings','reason','warnings','claim_checks','is_test_fixture'}
+        problems=[]
+        for proposal in proposals:
+            if set(proposal)-allowed:problems.append('Remove unknown fields: '+', '.join(sorted(set(proposal)-allowed)))
+            if not isinstance(proposal.get('operations'),list) or not proposal['operations']:problems.append('operations must be a non-empty array')
+            else:
+                for i, operation in enumerate(proposal['operations']):
+                    try:validate(operation,'PatchOperation')
+                    except ApiFailure as error:
+                        cause=error.__cause__
+                        path='.'.join(str(x) for x in getattr(cause,'absolute_path',[]))
+                        problems.append(f"operations[{i}].{path}: {getattr(cause,'message','must match PatchOperation')}")
+        if problems:return problems[:12]
         context = {**deepcopy(request), "graph": deepcopy(request.get("current_graph"))}
         try:
             candidate, _ = propose_revision_with_report(context, provider=lambda _: deepcopy(value))
@@ -194,15 +316,29 @@ class ContractJSONProvider:
         except (ValueError, TypeError, KeyError):
             return ["Revision fields must match output_shapes and the current goal/base graph."]
         if any(candidate["validation"][key] == "failed" for key in ("structural", "semantic")):
-            return [str(redact_secrets(issue))[:500] for issue in candidate["validation"]["issues"][:8]] or ["Revision violates the current graph or goal boundary."]
+            return ContractJSONProvider.hard_problems(candidate, request.get("current_graph"), request["goal"])
         return []
 
     def clarify(self, request):
+        if self.call_guard:self.call_guard()
         return self.provider.clarify(deepcopy(request))
 
     def propose_fields(self, request):
         """Forward the narrow goal protocol without graph-candidate repair."""
+        if self.call_guard:self.call_guard()
         return self.provider.propose_fields(deepcopy(request))
+
+
+def model_call_guard(provider,env):
+    """The generic compatibility adapter cannot bypass DeepSeek permission."""
+    from urllib.parse import urlsplit
+    config=getattr(provider,"config",None)
+    host=urlsplit(getattr(config,"endpoint","")).hostname or ""
+    is_deepseek=host.casefold().endswith("deepseek.com") or getattr(config,"model","").casefold().startswith("deepseek")
+    def guard():
+        if is_deepseek and env.get("SKILLSMAP_DEEPSEEK_ALLOW_CALLS","false").lower()!="true":
+            raise ApiFailure("JOB_FAILED","DeepSeek调用未获允许",403,stage="admission",reason="not_configured")
+    return guard
 
 
 def create_model_adapter(*, cancelled=None):
@@ -215,7 +351,7 @@ def create_model_adapter(*, cancelled=None):
         provider = provider_from_environment(env)
         if provider is None:
             raise ValueError("Model is disabled")
-        wrapped = ContractJSONProvider(provider, cancelled=cancelled)
+        wrapped = ContractJSONProvider(provider, cancelled=cancelled,call_guard=model_call_guard(provider,env))
         path = env.get("SKILLSMAP_SOURCE_MATERIALS_FILE")
         materials = []
         if path:

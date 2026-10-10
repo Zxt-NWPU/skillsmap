@@ -22,10 +22,13 @@ def create_adapter(mode, *, enable_mock, settings=None, cancelled=None):
         from skillsmap.integrations.model_runtime import ContractJSONProvider
 
         provider = GLMGraphProvider(AIRuntime(settings or Settings.environment()))
-        wrapped = ContractJSONProvider(provider, cancelled=cancelled)
+        wrapped = ContractJSONProvider(provider, cancelled=cancelled, max_attempts=provider.max_attempts)
+        wrapped.trace.limit += provider.runtime.search_model_calls * int(provider.runtime.settings.graph_search_enabled)
         return MemberBAlgorithmAdapter(generation_provider=wrapped,
                                        revision_provider=wrapped,
                                        clarification_provider=wrapped,
                                        materials_resolver=provider.materials,
-                                       execution_guard=lambda: provider.runtime.operation(model_calls=2, search_calls=1, cancelled=cancelled))
+                                       execution_guard=lambda: provider.runtime.operation(
+                                           model_calls=provider.max_attempts + provider.runtime.search_model_calls * int(provider.runtime.settings.graph_search_enabled),
+                                           search_calls=1, cancelled=cancelled))
     raise ApiFailure("JOB_FAILED", "算法模式未配置或当前环境禁止演示算法", 503)

@@ -1,0 +1,32 @@
+{
+  "goal_id": "goal-demo",
+  "goal_version": 1,
+  "graph_version": 1,
+  "history_cutoff": "2026-10-09T00:00:00Z",
+  "event_count": 0,
+  "ledger": {
+    "state_version": "evidence-ledger-rules-v1",
+    "current_graph_targets": []
+  },
+  "plan": {
+    "method_version": "planning-transparent-one-step-0.1.0",
+    "actions": []
+  },
+  "resources": [],
+  "node_titles": {},
+  "unmapped_events": [],
+  "warnings": [],
+  "agent_abilities": [
+    {
+      "observation_id": "83dcbd51-cfc3-40d3-ac37-515a30a57d48",
+      "goal_id": "7b41f9f4-5c16-42e0-ab29-6508ff124c6b",
+      "created_at": "2026-10-10T00:00:00Z",
+      "quote": "循环还不太会",
+      "coverage": [
+        "循环"
+      ],
+      "status": "needs_help",
+      "evidence_status": "unverified"
+    }
+  ]
+}

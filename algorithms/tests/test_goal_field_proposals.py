@@ -248,6 +248,14 @@ class GoalFieldProposalTests(unittest.TestCase):
         self.assertNotIn("mastery", result)
         self.assertNotIn("learner_events", result)
 
+    def test_study_time_and_wish_are_not_conflicting_current_ability(self):
+        result = propose_goal_fields(request(current='我会变量和if，每周能学三小时，希望能独立写一个列表整理脚本。'))
+        proposal = by_path(result)['spec.current_level']
+        self.assertEqual(proposal['status'], 'explicit')
+        self.assertEqual(proposal['value'], '我会变量和if')
+        for message in ('每周能学三小时', '希望能独立写一个脚本', '如果我会Python就做应用', '朋友说他会Python'):
+            self.assertNotIn('spec.current_level', by_path(propose_goal_fields(request(current=message))))
+
     def test_negative_capability_self_report_remains_unverified_draft_text(self):
         result = propose_goal_fields(request(current="\u6211\u4e0d\u4f1a Python\u3002"))
         proposal = by_path(result)["spec.current_level"]

@@ -198,7 +198,13 @@ export function AccountCandidate({ account: a }: { account: AccountState }) {
             : undefined
         }
       />
-      <CandidateReview patch={p} review={review} />
+      <CandidateReview
+        patch={p}
+        review={review}
+        onReviewUpdated={(summary) =>
+          a.setPreview({ ...p, review_summary: summary })
+        }
+      />
       {!valid && (
         <p className="info-box">
           {p.status === "proposed"

@@ -520,7 +520,7 @@ def _provider_safe_graph(graph: Mapping[str, Any] | None) -> dict[str, Any] | No
         safe_edges.append(clean_edge)
     return {
         key: deepcopy(graph[key])
-        for key in ("goal_id", "goal_version", "graph_version", "content_status")
+        for key in ("goal_id", "goal_version", "graph_version", "content_status", "working_patch_id")
         if key in graph
     } | {
         "nodes": safe_nodes,

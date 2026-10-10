@@ -20,6 +20,10 @@ import type {
 import GameIcon from "../../shared/components/GameIcon";
 import { effectiveEvents } from "./evidence-state";
 import { prerequisiteSections, routeOrder } from "./prerequisites";
+import type {
+  LearningWorkspace,
+  RulePractice,
+} from "../../../../../packages/contracts/api/contracts";
 
 type State = "new" | "reported" | "checked";
 type Props = {
@@ -35,6 +39,10 @@ type Props = {
   onCorrect?: (event: LearnerEvent) => void;
   onReport?: () => void;
   canRecord?: boolean;
+  learning?: LearningWorkspace | null;
+  learningError?: string;
+  practices?: RulePractice[];
+  practiceError?: string;
 };
 const stateLabels: Record<State, string> = {
   new: "待探索",
@@ -90,14 +98,62 @@ export default function JourneyViews(p: Props) {
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState("");
   const { view, goal, workspace } = p;
-  const routes = routeOrder(goal);
-  const next = routes.find((s) => p.stateFor(s) === "new");
+  const agentWorkspace = Boolean(p.learning && "agent_plan" in p.learning);
+  const agentPlan = p.learning?.agent_plan;
+  const routes = agentWorkspace ? goal.skills : routeOrder(goal);
+  const serverPlan = p.learning?.plan as
+    | { selected_action?: { target_node_id?: string; kind?: string } | null }
+    | undefined;
+  const next = agentWorkspace
+    ? goal.skills.find((s) => s.id === agentPlan?.steps[0]?.node_id)
+    : p.learning
+      ? goal.skills.find(
+          (s) => s.id === serverPlan?.selected_action?.target_node_id,
+        )
+      : routes.find((s) => p.stateFor(s) === "new");
+  const ledgerTargets = (p.learning?.ledger.current_graph_targets ?? []) as {
+    node_id: string;
+    evidence_status: string;
+    event_refs: string[];
+  }[];
+  const ledgerLabels: Record<string, string> = {
+    verified_independent: "独立证据",
+    self_reported: "自述未验证",
+    assessment_unknown_independence: "独立性未知",
+    assisted_performance: "帮助下作答",
+    mock_only: "模拟记录",
+    unknown: "待验证",
+  };
   const auditEvents = workspace.events
     .slice()
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const events = effectiveEvents(auditEvents);
   const activeEventIds = new Set(events.map((event) => event.id));
   const history = [
+    ...(p.learning?.agent_practices ?? []).map((r) => ({
+      id: `agent-practice-${r.record_id}`,
+      at: r.created_at,
+      kind: "practice",
+      label: r.stage === "question" ? "AI练习" : "AI反馈",
+      title: r.question,
+      note: [
+        r.answer && `作答：${r.answer}`,
+        r.feedback,
+        "AI反馈 · 尚未独立核验",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    })),
+    ...(p.practices ?? [])
+      .filter((r) => r.goal_id === goal.id)
+      .map((r) => ({
+        id: `practice-${r.practice_id}`,
+        at: r.updated_at,
+        kind: "practice",
+        label: "规则练习",
+        title: r.check.question,
+        note: `${r.outcome?.result === "passed" ? "本题通过" : r.outcome?.result === "failed" ? "本题未通过" : "未完成"} · ${r.outcome?.independence === "assisted" ? "帮助下作答" : "独立性未核验"} · ${r.check.scope.coverage.join("、")}`,
+      })),
     ...workspace.history
       .filter((h) => h.goalId === goal.id)
       .map((h) => ({
@@ -184,6 +240,40 @@ export default function JourneyViews(p: Props) {
           返回地图 <ArrowUpRight size={15} />
         </button>
       </header>
+      {p.learningError && <p role="status">{p.learningError}</p>}
+      {view === "history" && p.practiceError && (
+        <p role="status">{p.practiceError}</p>
+      )}
+      {view === "memory" && p.learning && (
+        <section className="journey-ledger" aria-label="服务端能力账本">
+          <h3>能力与起点</h3>
+          {(p.learning.agent_abilities ?? []).slice(0,20).map(item => (
+            <div key={item.observation_id} className="journey-ability-observation">
+              <strong>{item.coverage.join("、")}</strong>
+              <span>{({self_reported:"已接触",needs_help:"需要加强",exploring:"正在了解"})[item.status]} · 来自你的描述</span>
+              <p>{item.quote}</p>
+            </div>
+          ))}
+          {agentPlan?.capability_notes.map((note, index) => (
+            <p key={index}>{note}</p>
+          ))}
+          {ledgerTargets.map((target) => (
+            <div key={target.node_id}>
+              <strong>
+                {(p.learning?.node_titles[target.node_id] as string) ??
+                  target.node_id}
+              </strong>
+              <span>
+                {ledgerLabels[target.evidence_status] ?? "待核实"} ·{" "}
+                {target.event_refs.length} 条关联记录
+              </span>
+            </div>
+          ))}
+          {!agentWorkspace && p.learning.unmapped_events.length > 0 && (
+            <p>{p.learning.unmapped_events.length} 条自述尚未对齐范围</p>
+          )}
+        </section>
+      )}
       {(view === "route" || view === "nodes") && (
         <>
           <Metrics
@@ -212,10 +302,32 @@ export default function JourneyViews(p: Props) {
               </span>
               <div>
                 <small>
-                  继续你的旅程 <span className="journey-badge">模拟路线</span>
+                  继续你的旅程{" "}
+                  <span className="journey-badge">
+                    {agentWorkspace
+                      ? "学习安排"
+                      : p.learning
+                        ? "规则建议"
+                        : "界面路线"}
+                  </span>
                 </small>
-                <h3>{next?.title ?? "探索新的应用方向"}</h3>
-                <p>{next?.subtitle ?? "按你的目标，继续扩展地图"}</p>
+                <h3>
+                  {agentPlan?.steps[0]?.title ??
+                    next?.title ??
+                    (agentWorkspace
+                      ? "随对话自动更新"
+                      : p.learning
+                        ? "补充目标信息"
+                        : "探索新的应用方向")}
+                </h3>
+                <p>
+                  {agentPlan?.summary ??
+                    next?.subtitle ??
+                    "按你的目标，继续扩展地图"}
+                </p>
+                {p.learning?.agent_plan_stale && (
+                  <small>地图或记录有更新，上次安排保留供参考</small>
+                )}
               </div>
               {next && (
                 <button onClick={() => p.onContinue(next.id)}>
@@ -224,7 +336,38 @@ export default function JourneyViews(p: Props) {
               )}
             </div>
           )}
-          <div className="journey-stages">
+          {view === "route" && agentPlan && (
+            <div className="journey-agent-plan">
+              {agentPlan.steps.map((step, index) => (
+                <section
+                  key={`${index}-${step.title}`}
+                  className="journey-stage"
+                >
+                  <header>
+                    <span className="journey-stage-number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h3>{step.title}</h3>
+                  </header>
+                  <p>{step.activity}</p>
+                  <small>{step.reason}</small>
+                  {step.node_id &&
+                    goal.skills.some((s) => s.id === step.node_id) && (
+                      <button
+                        className="journey-link"
+                        onClick={() => p.onContinue(step.node_id!)}
+                      >
+                        查看节点 <ArrowUpRight size={14} />
+                      </button>
+                    )}
+                </section>
+              ))}
+            </div>
+          )}
+          <div
+            className="journey-stages"
+            hidden={view === "route" && agentWorkspace}
+          >
             {stages
               .filter((s) => s.skills.length)
               .map((stage, index) => (
@@ -463,6 +606,7 @@ export default function JourneyViews(p: Props) {
               ["all", "全部记录"],
               ["learning", "学习记录"],
               ["graph", "地图调整"],
+              ["practice", "规则练习"],
             ].map(([id, label]) => (
               <button
                 key={id}

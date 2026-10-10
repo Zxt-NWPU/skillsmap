@@ -15,12 +15,29 @@ sys.path.insert(0, str(ROOT / "apps/api/src"))
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, select, text, inspect
 from skillsmap.core.config import Settings
 from skillsmap.models.entities import Base
 
 MAX_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 100000
+MEMORY_TABLES={"user_memories"}
+AGENT_TABLES={"agent_conversations","agent_runs"}
+REVIEW_TABLES={"candidate_reviews","rule_practices"}
+
+
+def compatible_inventory(revision, names):
+    expected=set(Base.metadata.tables)
+    if revision=="0007":valid=names==expected
+    elif revision=="0006":valid=names==expected-MEMORY_TABLES
+    elif revision=="0005":valid=names==expected-MEMORY_TABLES-AGENT_TABLES
+    elif revision=="0004":
+        present=names & REVIEW_TABLES
+        valid=bool(present) and names==(expected-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES)|present
+    elif revision=="0003":valid=names==expected-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES
+    else:valid=False
+    if not valid:raise ValueError("Unsupported migration/table inventory")
+    return names
 
 
 def migration_config():
@@ -49,11 +66,18 @@ def snapshot_engine(engine):
                 if not connection.connection.driver_connection.in_transaction:
                     connection.exec_driver_sql("BEGIN")
             revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            if revision != ScriptDirectory.from_config(migration_config()).get_current_head():
-                raise ValueError("Migrate before backup")
+            inspector=inspect(connection)
+            names=set(inspector.get_table_names())-{"alembic_version"}
+            compatible_inventory(revision,names)
+            if revision=="0004":
+                migration=ScriptDirectory.from_config(migration_config()).get_revision("0005").module
+                for name in names & REVIEW_TABLES:migration.validate_existing(inspector,name)
             tables = {}
             total = 0
             for table in Base.metadata.sorted_tables:
+                if table.name not in names:continue
+                if set(item["name"] for item in inspector.get_columns(table.name))!=set(table.columns.keys()):
+                    raise ValueError("Snapshot column shape mismatch")
                 rows = connection.execute(select(table).limit(MAX_ROWS + 1)).mappings().all()
                 total += len(rows)
                 if total > MAX_ROWS:
@@ -69,22 +93,25 @@ def snapshot_engine(engine):
 def validate_snapshot(value):
     if (not isinstance(value, dict) or set(value) != {"format", "version", "migration", "created_at", "tables", "sha256"}
             or value["format"] != "skillsmap.private-db" or value["version"] != 1
-            or value["migration"] != ScriptDirectory.from_config(migration_config()).get_current_head()):
+            or value["migration"] not in {"0003","0004","0005","0006","0007"}):
         raise ValueError("Unsupported snapshot")
     tables = value["tables"]
-    if not isinstance(tables, dict) or set(tables) != set(Base.metadata.tables):
+    if not isinstance(tables, dict):
         raise ValueError("Snapshot table inventory mismatch")
+    compatible_inventory(value["migration"],set(tables))
     if checksum(tables) != value["sha256"]:
         raise ValueError("Snapshot checksum mismatch")
     total = 0
     for table in Base.metadata.sorted_tables:
+        if table.name not in tables:continue
         rows = tables[table.name]
         if not isinstance(rows, list):
             raise ValueError("Invalid rows")
         total += len(rows)
         if total > MAX_ROWS or any(not isinstance(row, dict) or set(row) != set(table.columns.keys()) for row in rows):
             raise ValueError("Snapshot row shape mismatch")
-    return tables
+    # Add empty newly introduced tables only after validating the original checksum.
+    return {name:tables.get(name,[]) for name in Base.metadata.tables}
 
 
 def restore_new_sqlite(value, destination):

@@ -37,6 +37,20 @@ def clarify_draft(spec, message, draft, evidence):
 
 
 class GoalUnderstandingTests(unittest.TestCase):
+    def test_plain_result_statement_needs_no_acceptance_magic_word(self):
+        spec = complete_spec()
+        spec["purpose"] = "整理CSV文件"
+        spec["boundary"]["excluded_topics"] = ["训练模型"]
+        for statement in ("完成一个CSV整理脚本", "能够独立解释一个案例"):
+            with self.subTest(statement=statement):
+                spec["boundary"]["notes"] = statement
+                result = clarify_goal({"spec": spec})
+                self.assertTrue(result["ready_to_confirm"])
+                self.assertEqual(result["suggested_spec"]["boundary"]["notes"], statement)
+        for statement in ("希望早日完成学习", "努力学好", ""):
+            with self.subTest(statement=statement):
+                spec["boundary"]["notes"] = statement
+                self.assertFalse(clarify_goal({"spec": spec})["ready_to_confirm"])
     def test_complete_spec_is_echoed_and_contract_valid(self):
         spec = complete_spec()
         result = clarify_goal({"goal": {"spec": spec}, "message": "无排除项"})

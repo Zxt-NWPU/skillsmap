@@ -84,7 +84,7 @@ try {
     ),
     "#87d6ca",
   );
-  for (const name of ["学习路线", "个人能力", "学习历史"]) {
+  for (const name of ["学习路线", "个人记忆", "对话管理"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await page.locator(".journey-view").waitFor();
   }

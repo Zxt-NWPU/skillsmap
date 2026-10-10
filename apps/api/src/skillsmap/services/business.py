@@ -45,7 +45,7 @@ class BusinessService:
         revision(s, goal)
         return goal_payload(goal)
 
-    def queue(self, s, owner, id, body, initial=False):
+    def queue(self, s, owner, id, body, initial=False, *, working_patch_id=None):
         if self.settings.algorithm_mode == "not_configured":
             raise ApiFailure("JOB_FAILED", "尚未配置算法适配器", 503)
         goal = owned_goal(s, owner, id, True)
@@ -53,6 +53,14 @@ class BusinessService:
         if goal.status != "confirmed":
             raise ApiFailure("VALIDATION_FAILED", "请先确认目标边界")
         graph = current_graph(s, goal)
+        formal_graph = deepcopy(graph)
+        if working_patch_id:
+            from skillsmap.services.agent_workspace import working_graph
+            graph, actual_patch = working_graph(s, owner, goal)
+            if actual_patch != working_patch_id:
+                raise ApiFailure('VERSION_CONFLICT', '地图已更新，我会基于当前地图继续', 409)
+            if s.scalar(select(Job.id).where(Job.owner_id == owner, Job.goal_id == id, Job.status.in_(['queued','running']))):
+                raise ApiFailure('RATE_LIMITED', '地图正在更新，完成后继续', 429, True)
         if initial and graph:
             raise ApiFailure(
                 "VERSION_CONFLICT",
@@ -80,6 +88,13 @@ class BusinessService:
             instruction="按已确认目标生成候选" if initial else body["instruction"],
             algorithm_mode=self.settings.algorithm_mode,
         )
+        if working_patch_id:
+            payload.update(working_base_patch_id=working_patch_id, formal_graph=formal_graph)
+        if self.settings.algorithm_mode=="member_b_live":
+            from skillsmap.integrations.ai_provider import AIRuntime
+            runtime=AIRuntime(self.settings)
+            payload["generation_provider"]={"provider_id":runtime.provider_id,"model":runtime.text_model}
+            payload["search_allowed"]=self.settings.graph_search_enabled
         if kind == "rollback":
             target = s.scalar(
                 select(GraphVersion).where(
@@ -216,7 +231,7 @@ class BusinessService:
         return data
 
     def update_view(self, s, owner, id, body):
-        owned_goal(s, owner, id, True)
+        goal = owned_goal(s, owner, id, True)
         view = s.get(View, id)
         version = view.version if view else 0
         if (
@@ -231,6 +246,9 @@ class BusinessService:
             ).all()
             for n in g.data["nodes"]
         }
+        from skillsmap.services.agent_workspace import working_graph
+        working, _ = working_graph(s, owner, goal)
+        allowed.update(n['node_id'] for n in (working or {}).get('nodes', []))
         if any(p["node_id"] not in allowed for p in body["state"]["positions"]) or (
             body["state"]["focused_node_id"]
             and body["state"]["focused_node_id"] not in allowed
