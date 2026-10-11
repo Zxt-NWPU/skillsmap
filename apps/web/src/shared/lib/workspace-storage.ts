@@ -4,6 +4,7 @@ import {
   type Goal,
 } from "../../features/skill-map/skill-graph";
 import { toContractPreview } from "../api/contract-adapter";
+import { BRAND } from "./brand";
 const KEY = "skillsmap.prototype.v1";
 export function loadWorkspace(): {
   workspace: Workspace;
@@ -63,7 +64,7 @@ export function exportFile(workspace: Workspace, format: "json" | "markdown") {
           null,
           2,
         )
-      : `# ${goal.title}\n\n> SkillsMap 本地原型导出，图与 AI 内容为模拟。\n\n用途：${goal.purpose}\n\n边界：${goal.boundary}\n\n图版本：${goal.version}\n\n## 学习节点\n${goal.skills.map((s) => `- ${s.title}：${s.description}`).join("\n")}\n\n## 学习证据\n${workspace.events
+      : `# ${goal.title}\n\n> ${BRAND.name} 本地原型导出，图与 AI 内容为模拟。\n\n用途：${goal.purpose}\n\n边界：${goal.boundary}\n\n图版本：${goal.version}\n\n## 学习节点\n${goal.skills.map((s) => `- ${s.title}：${s.description}`).join("\n")}\n\n## 学习证据\n${workspace.events
           .filter((e) => e.goalId === goal.id)
           .map(
             (e) =>
@@ -77,7 +78,7 @@ export function exportFile(workspace: Workspace, format: "json" | "markdown") {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `skillsmap-${goal.id}.${format === "json" ? "json" : "md"}`;
+  a.download = `zhituvia-${goal.id}.${format === "json" ? "json" : "md"}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

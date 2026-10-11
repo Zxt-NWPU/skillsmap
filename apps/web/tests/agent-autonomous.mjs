@@ -386,6 +386,7 @@ try {
     data: { automatic: true, event_id: "synthetic-event" },
   });
   await page.reload();
+  await page.getByRole('button',{name:'与 AI 一起规划',exact:true}).first().click();
   await page.getByText("目标已整理好，地图已展开。", { exact: true }).waitFor();
   await page
     .locator(".agent-round-changes")
@@ -421,6 +422,7 @@ try {
   conversation.messages.find((m) => m.role === "assistant").content = longReply;
   conversation.conversation_version++;
   await page.reload();
+  await page.getByRole('button',{name:'与 AI 一起规划',exact:true}).first().click();
   await page.getByRole("heading", { name: "阅读练习", exact: true }).waitFor();
   const inputHeight = await input().evaluate(
     (el) => el.getBoundingClientRect().height,

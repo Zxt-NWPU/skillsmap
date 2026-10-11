@@ -293,6 +293,7 @@ const send = async (text, reply) => {
 try {
   workspace.agent_abilities=[{observation_id:'ability-1',goal_id:goal.goal_id,created_at:candidate.created_at,quote:'我会一点列表，但是循环还不太会',coverage:['列表与循环'],status:'needs_help',evidence_status:'unverified'}];
   await page.goto(url);
+  await page.getByRole("button", {name:"与 AI 一起规划", exact:true}).first().click();
   await input().waitFor();
   await page.locator(".react-flow__node").first().waitFor();
   await page.locator(".react-flow__edge-path").first().waitFor();
@@ -359,6 +360,7 @@ try {
   );
   const count = writes.length;
   await page.reload();
+  await page.getByRole("button", {name:"与 AI 一起规划", exact:true}).first().click();
   await page
     .getByRole("button", { name: "对话管理", exact: true })
     .first()

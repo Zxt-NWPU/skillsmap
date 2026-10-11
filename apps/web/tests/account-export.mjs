@@ -247,7 +247,7 @@ try {
   await p.setViewportSize({ width: 1600, height: 1000 });
   results.push("四主题/390px导出弹窗可读无溢出，关闭重新打开保留用户选择");
   // The conversation layout intentionally hides auxiliary map controls.
-  await p.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
+  if(await p.locator('.agent-pane').isVisible()) await p.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
   await p.getByRole("button", { name: "放大地图", exact: true }).click();
   await openExport(p);
   await p
@@ -258,8 +258,10 @@ try {
   assert(unsaved.warnings.some((w) => w.includes("视图未保存")));
   await closeExport(p);
   failEvents = true;
-  await p.getByRole("button", { name: "刷新账号", exact: true }).click();
+  await p.getByRole('button',{name:'账号空间',exact:true}).click();
+  await p.getByRole('button',{name:'进入账号工作台',exact:true}).click();
   await p.getByText("合成记录读取失败", { exact: true }).first().waitFor();
+  await p.getByRole('button',{name:'关闭弹窗',exact:true}).click();
   await openExport(p);
   assert.equal(
     await p.getByRole("button", { name: /技能图 JSON/ }).isEnabled(),

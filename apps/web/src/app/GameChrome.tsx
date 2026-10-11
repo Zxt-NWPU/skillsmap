@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { Goal, Skill } from "../features/skill-map/skill-graph";
+import { BRAND } from "../shared/lib/brand";
 type Tab = "map" | "route" | "memory" | "history";
 type Props = {
   goal: Goal;
@@ -45,7 +46,7 @@ export default function GameChrome(p: Props) {
             <GitBranch size={25} />
           </span>
           <div>
-            SKILLSMAP<small>THE PATH OF KNOWLEDGE</small>
+            {BRAND.wordmark}<small>{BRAND.name} · {BRAND.tagline}</small>
           </div>
         </a>
         <nav className="game-workbench" aria-label="工作台导航">

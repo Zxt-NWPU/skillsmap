@@ -61,7 +61,7 @@ export default function Modal({
       >
         <header>
           <div>
-            <span className="eyebrow">SkillsMap 工作台</span>
+            <span className="eyebrow">学有所程 工作台</span>
             <h2>{title}</h2>
           </div>
           <button

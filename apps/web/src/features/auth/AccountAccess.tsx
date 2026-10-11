@@ -43,8 +43,7 @@ export default function AccountAccess({
         <>
           <div className="info-box">
             <p>
-              {a.session.user.username} ·{" "}
-              {algorithmLabel(a.session.algorithm_mode)}
+              {a.session.user.username}
               <br />
               {a.trees.length} 个学习目标
             </p>
@@ -79,6 +78,12 @@ export default function AccountAccess({
           >
             退出账号
           </button>
+          {a.tree?.patches.some(p => p.status === 'proposed') && <button className="text-button" disabled={a.busy}
+            onClick={() => {
+              const patch = a.tree?.patches.find(p => p.status === 'proposed');
+              onClose();
+              if (patch) a.setPreview(patch);
+            }}>查看地图变更</button>}
         </>
       ) : (
         <form

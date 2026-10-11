@@ -3,9 +3,13 @@ import type { ApiError } from "../../../../../packages/contracts/api/contracts";
 import "./request-diagnostics.css";
 
 /** Backend metadata stays available for support; product surfaces use plain copy. */
-export function publicRequestMessage(message: string) {
-  return /DeepSeek|GLM|智谱|共享契约|载荷|正式数据保留|节点或版本|provider|API Key|计费|请审查后/i.test(message)
-    ? "这一步暂未完成，已有内容已保留，可以继续对话。"
+export function publicRequestMessage(message: string, strict = false) {
+  if (/敏感|隐私|content.?filter|moderation|safety|sensitive/i.test(message))
+    return "这部分内容暂时无法处理，请去掉个人隐私或敏感信息后再试。";
+  if (/超时|timeout|网络|连接|network|限流|rate.?limit|生成|候选|检查|模型|搜索|检索/i.test(message))
+    return "这次暂时没能完成，已有内容已保留。可以稍后再试。";
+  return strict || /DeepSeek|GLM|智谱|共享契约|载荷|正式数据保留|节点或版本|provider|API Key|计费|请审查后/i.test(message)
+    ? "这次暂时没能完成，已有内容已保留。可以稍后再试。"
     : message;
 }
 export type RequestDiagnostic = { detail: ApiError | null; transport?: string };

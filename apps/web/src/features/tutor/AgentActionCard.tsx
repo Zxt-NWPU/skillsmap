@@ -26,6 +26,7 @@ export default function AgentActionCard({
   onVisitNode,
   busy,
   patch,
+  showExecution = true,
 }: {
   action: AgentAction;
   onReview: (action: AgentAction) => void;
@@ -35,6 +36,7 @@ export default function AgentActionCard({
   onVisitNode?: (id: string) => void;
   busy: boolean;
   patch?: GraphPatch;
+  showExecution?: boolean;
 }) {
   const questions = Array.isArray(a.data.questions)
     ? a.data.questions.filter((q): q is string => typeof q === "string")
@@ -75,20 +77,14 @@ export default function AgentActionCard({
         </small>
       </header>
       {typeof a.data.target_title === "string" && <p>{a.data.target_title}</p>}
-      <ExecutionProgress
+      {showExecution && <ExecutionProgress
         value={a.data.execution as ExecutionTrace | undefined}
         active={a.status === "queued"}
         compact
-      />
-      {a.status === "failed" &&
-        typeof (a.data.job_error as { message?: unknown } | null)?.message ===
-          "string" && (
+      />}
+      {a.status === "failed" && (
           <p className="agent-action-error">
-            {(a.data.job_error as { stage?: string; code?: string }).stage === "search"
-              ? "资料检索暂未完成，已有节点仍可使用。"
-              : (a.data.job_error as { code?: string }).code === "INVALID_GRAPH"
-                ? "后续扩展未通过检查，已有节点已保留，可以继续对话。"
-                : publicRequestMessage((a.data.job_error as { message: string }).message)}
+            {publicRequestMessage((a.data.job_error as { message?: string } | null)?.message ?? "地图更新暂未完成", true)}
           </p>
         )}
       {(a.status === "awaiting_review" ? questions.slice(0, 3) : []).map(
@@ -143,7 +139,7 @@ export default function AgentActionCard({
             {a.kind === "learning_report" ? "暂不记录" : "暂不创建"}
           </button>
         )}
-      {a.job_id && !a.patch_id && (
+      {a.job_id && !a.patch_id && a.status === "queued" && !a.data.automatic && (
         <button disabled={busy} onClick={onRefresh}>
           <RefreshCw size={14} />
           更新进度

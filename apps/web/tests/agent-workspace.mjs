@@ -31,14 +31,16 @@ const execution = {
       attempt: 1,
       status: "failed",
       codes: ["goal_title"],
+      reasoning_text: "合成返回第一轮：核对目标与地图范围。",
     },
-    { stage: "generation", attempt: 2, status: "passed", codes: [] },
+    { stage: "generation", attempt: 2, status: "passed", codes: [], reasoning_text:"合成返回第二轮：补全范围并检查先修关系。" },
   ],
 };
 let hasGoal = true,
   blocked = false;
 let savedView = {view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 let delayView = false, releaseView, conflictView = false;
+let activeMapJob = null;
 let candidate = {
   ...structuredClone(patch),
   review_summary: {
@@ -216,7 +218,7 @@ await page.route("**/*", async (route) => {
   }
   if (path === "/auth/session")
     return json({
-      user: { user_id: "synthetic-agent-user", username: "synthetic_agent" },
+      user: { user_id: hasGoal ? "synthetic-agent-user" : "synthetic-empty-user", username: "synthetic_agent" },
       csrf_token: "synthetic",
       algorithm_mode: "mock",
     });
@@ -254,8 +256,9 @@ await page.route("**/*", async (route) => {
   if (path.endsWith("/graph")) return json(graph);
   if (path.endsWith("/patch-proposals")) return json([]);
   if (path.startsWith("/patches/")) return json(candidate);
+  if (path.endsWith('/jobs')) return json(activeMapJob ? [activeMapJob] : []);
+  if (path.startsWith('/jobs/')) return json(activeMapJob);
   if (
-    path.endsWith("/jobs") ||
     path.endsWith("/graph-versions") ||
     path === "/rule-practices"
   )
@@ -296,10 +299,19 @@ const button = (name) => page.getByRole("button", { name, exact: true }),
     console.log("PASS " + label);
   };
 const out = "../../artifacts/reports/agent-workspace-20261009";
+const openAgent = async () => {
+  if (!await page.locator('.agent-pane').isVisible()) await button('与 AI 一起规划').first().click();
+};
 await mkdir(out, { recursive: true });
 try {
   await page.goto(url);
   await page.locator('.app[data-storage="account"]').waitFor();
+  assert.equal(await page.locator('.agent-pane').count(), 0);
+  assert.equal(await page.locator('.account-bar,.account-status-stack,.job-status').count(), 0);
+  assert.equal(await page.locator('.account-empty .job-outcome').count(), 0);
+  assert.equal(await button('刷新账号').count(), 0);
+  assert.equal(await page.title(), '学有所程 · Zhituvia');
+  await openAgent();
   await page.getByRole("heading", { name: "已保存的对话" }).waitFor();
   assert.equal(await page.locator(".chat-bubble.user strong").count(), 0);
   assert.equal(writes.length, 0);
@@ -324,11 +336,14 @@ try {
     await page.waitForFunction(
       () => !document.documentElement.dataset.themeSwitching,
     );
-    const trace = page.locator(".agent-action-card .agent-execution").first();
+    const trace = page.locator(".chat-bubble.assistant > .agent-execution").first();
+    assert.equal(await page.locator('.agent-action-card .agent-execution').count(),0);
     await trace.locator("summary").click();
     await trace.getByText(/构建学习地图/).first().waitFor();
     assert.equal(await trace.getByText("目标标题", { exact: true }).count(), 0);
     assert.equal(await trace.locator("summary").innerText(), "工作过程");
+    assert.equal(await trace.getByText('合成返回第一轮：核对目标与地图范围。',{exact:true}).count(),1);
+    assert.equal(await trace.getByText('合成返回第二轮：补全范围并检查先修关系。',{exact:true}).count(),1);
     const ratios = await trace.evaluate((box) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 1;
@@ -359,7 +374,7 @@ try {
       for (let p = box; p; p = p.parentElement) parents.unshift(p);
       for (const p of parents)
         bg = mix(rgba(getComputedStyle(p).backgroundColor), bg);
-      return [...box.querySelectorAll("small,li>span")]
+      return [...box.querySelectorAll("small,li>span,.agent-round-reasoning p")]
         .filter((e) => e.getClientRects().length)
         .map((e) => {
           const style = getComputedStyle(e),
@@ -385,18 +400,20 @@ try {
   pass("四主题会话历史和待审卡保持布局与主题变量");
   assert.equal(await page.getByRole('button',{name:/^保存视图/}).count(),0);
   const viewWrites=()=>writes.filter(w=>w.path.endsWith('/view-state'));
+  const firstFocus=savedView.focused_node_id==='foundation'?'goal-node':'foundation';
+  const finalFocus=firstFocus==='foundation'?'goal-node':'foundation';
   delayView=true;
-  await button('查看节点 编程基础').click();
+  await button(firstFocus==='foundation'?'查看节点 编程基础':'查看节点 合成编程目标').click();
   await page.waitForFunction(()=>document.querySelector('.skill-node.active'));
-  for(let i=0;i<30&&!releaseView;i++)await page.waitForTimeout(50);
+  for(let i=0;i<80&&!releaseView;i++)await page.waitForTimeout(50);
   assert(releaseView,'Automatic save did not begin');
   const pendingWrites=viewWrites().length;
-  await button('查看节点 合成编程目标').click();
+  await button(finalFocus==='goal-node'?'查看节点 合成编程目标':'查看节点 编程基础').click();
   await page.waitForTimeout(800);
   assert.equal(viewWrites().length,pendingWrites,'Parallel viewport writes');
   releaseView();
-  for(let i=0;i<50&&savedView.focused_node_id!=='goal-node';i++)await page.waitForTimeout(50);
-  assert.equal(savedView.focused_node_id,'goal-node');
+  for(let i=0;i<50&&savedView.focused_node_id!==finalFocus;i++)await page.waitForTimeout(50);
+  assert.equal(savedView.focused_node_id,finalFocus);
   await page.waitForTimeout(850);
   const idleCount=viewWrites().length;
   await page.waitForTimeout(850);assert.equal(viewWrites().length,idleCount);
@@ -406,10 +423,33 @@ try {
   assert.equal(savedView.layout,'tree');
   assert.equal(viewWrites().length,idleCount+2,'Conflict must have one bounded rebase');
   const persisted=structuredClone(savedView);
-  await page.reload();await page.getByRole('heading',{name:'已保存的对话'}).waitFor();
+  await page.reload();await openAgent();await page.getByRole('heading',{name:'已保存的对话'}).waitFor();
   await page.waitForTimeout(1000);
   assert.deepEqual(savedView,persisted,'Reload must not overwrite a saved view');
   pass('自动视图串行保存最新选择，空闲不重复写入，版本冲突自动恢复且刷新不产生新版本');
+  await button('关闭 AI 对话').click();
+  await button('调整节点布局').click();
+  const draggedNode = page.locator('.react-flow__node[data-id="foundation"]');
+  const beforeDrag = await draggedNode.boundingBox();
+  await page.mouse.move(beforeDrag.x + beforeDrag.width/2, beforeDrag.y + beforeDrag.height/2);
+  await page.mouse.down();
+  await page.mouse.move(beforeDrag.x + beforeDrag.width/2 + 55, beforeDrag.y + beforeDrag.height/2 + 35, {steps:12});
+  await page.mouse.up();
+  const afterDrag = await draggedNode.boundingBox();
+  assert(afterDrag.x > beforeDrag.x + 45 && afterDrag.y > beforeDrag.y + 25, 'Pointer dragging did not move the node');
+  await button('完成布局调整').click();
+  for(let i=0;i<50&&!savedView.positions.some(p=>p.node_id==='foundation');i++) await page.waitForTimeout(50);
+  assert(savedView.positions.some(p=>p.node_id==='foundation'));
+  const dragPersisted = structuredClone(savedView);
+  await page.reload();await draggedNode.waitFor();await page.waitForTimeout(900);
+  assert.deepEqual(savedView,dragPersisted);
+  const restoredDrag=await draggedNode.boundingBox();
+  assert(Math.abs(restoredDrag.x-afterDrag.x)<3 && Math.abs(restoredDrag.y-afterDrag.y)<3, 'Dragged layout did not restore');
+  await button('探索地图').click();
+  for(let i=0;i<50&&savedView.layout!=='map';i++) await page.waitForTimeout(50);
+  assert.equal(savedView.layout,'map');assert.deepEqual(savedView.positions,[],'Tree coordinates must not contaminate the atlas layout');
+  await openAgent();
+  pass('编辑开关允许拖动节点，自动保存且刷新恢复，切换布局不误套用坐标');
   await page
     .locator(".agent-action-card")
     .getByRole("button", { name: "查看", exact: true })
@@ -440,6 +480,7 @@ try {
   assert.equal(sent.body.use_search, true);
   assert(sent.key && sent.csrf);
   await page.reload();
+  await openAgent();
   await page.getByText("合成行动结果", { exact: true }).waitFor();
   await page.getByLabel("对话选项", {exact:true}).click();
   await button("管理对话").click();
@@ -462,6 +503,7 @@ try {
     },
   ];
   await page.reload();
+  await openAgent();
   await button("停止").waitFor();
   await button("停止").click();
   await page.waitForFunction(
@@ -469,8 +511,67 @@ try {
   );
   assert.equal(restored.runs[0].status, "cancelled");
   pass("恢复到处理中会话时可主动停止，不重复发起推理");
-  hasGoal = false;
+  activeMapJob = {job_id:'ux-running-job',goal_id:goal.goal_id,status:'running',automatic:true,execution,result_patch_id:null,error:null,warnings:[]};
+  restored.messages[1].actions = [{...restored.messages[1].actions[0],job_id:activeMapJob.job_id,patch_id:null,status:'queued',data:{automatic:true,execution,job_status:'running'}}];
   await page.reload();
+  await page.getByRole('button',{name:'查看地图更新进度',exact:true}).waitFor();
+  const indicator=await page.getByRole('button',{name:'查看地图更新进度',exact:true}).boundingBox();
+  const mapBounds=await page.locator('.map-region').boundingBox();
+  assert(indicator.x > mapBounds.x + mapBounds.width/2 && indicator.y > mapBounds.y + mapBounds.height/2);
+  assert.equal(await page.locator('.job-status,.account-status-stack').count(),0);
+  await page.getByRole('button',{name:'查看地图更新进度',exact:true}).click();
+  assert.equal(await page.locator('.agent-execution').count(),1,'Parent, child and active job must share one trace');
+  assert.equal(await page.getByText('合成返回第一轮：核对目标与地图范围。',{exact:true}).count(),1);
+  activeMapJob = {...activeMapJob,status:'failed',error:{code:'INVALID_GRAPH',message:'模型候选检查失败 DEVELOPER_ONLY',retryable:true}};
+  restored.messages[1].actions[0].status='failed';
+  restored.messages[1].actions[0].data={automatic:true,execution,job_error:activeMapJob.error};
+  await page.waitForTimeout(1200);await button('关闭 AI 对话').click();
+  await openAgent();
+  await page.getByText('这次暂时没能完成，已有内容已保留。可以稍后再试。',{exact:true}).waitFor();
+  assert(!/INVALID_GRAPH|DEVELOPER_ONLY/.test(await page.locator('body').innerText()));
+  assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
+  await button('关闭 AI 对话').click();
+  if(await button('显示知识点').isVisible()) await button('显示知识点').click();
+  await page.waitForFunction(n=>document.querySelectorAll('.react-flow__node').length===n,graph.nodes.length);
+  await page.reload();assert.equal(await page.locator('.agent-pane').count(),0);
+  assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
+  restored.messages[1].actions[0].data.job_error={message:'供应商 content_filter 拒绝'};
+  await openAgent();
+  await page.getByText('这部分内容暂时无法处理，请去掉个人隐私或敏感信息后再试。',{exact:true}).waitFor();
+  await button('关闭 AI 对话').click();
+  pass('后台更新提示位于地图边缘，父子任务只显示一份真实过程，失败留在对话且刷新无残留遮挡');
+  activeMapJob=null;
+  await page.locator('.atlas-add').click();
+  await input().waitFor();
+  assert.equal(await page.locator('.react-flow__node').count(),0,'Old map remained in the new domain');
+  assert.equal(await page.locator('.chat-bubble').count(),0,'Old conversation remained in the new domain');
+  const newDomainWrites=writes.length;
+  await page.reload();await openAgent();
+  assert.equal(await page.locator('.react-flow__node').count(),0);
+  assert.equal(await page.locator('.chat-bubble').count(),0);
+  assert.equal(writes.length,newDomainWrites,'Creating a fresh context must not write business records');
+  await input().fill('我想学习摄影');await button('发送问题').click();
+  await page.getByText('合成行动结果',{exact:true}).waitFor();
+  assert.equal(writes.filter(w=>w.path==='/agent-conversations').at(-1).body.goal_id,null);
+  assert.equal(writes.filter(w=>w.path.endsWith('/messages')).at(-1).body.node_id,null);
+  await button('关闭 AI 对话').click();
+  await page.getByRole('button',{name:/^合成编程目标 编程 ·/}).click();
+  await page.locator('.react-flow__node').first().waitFor();
+  if(await button('显示知识点').isVisible()) await button('显示知识点').click();
+  assert.equal(await page.locator('.react-flow__node').count(),graph.nodes.length);
+  graph.sources=[];for(const n of graph.nodes)n.evidence_refs=[];
+  await page.reload();await button('查看节点 编程基础').click();
+  const resourceMessageCount=writes.filter(w=>w.path.endsWith('/messages')).length;
+  await page.getByRole('button',{name:'帮我找学习资料'}).click();
+  for(let i=0;i<50&&writes.filter(w=>w.path.endsWith('/messages')).length===resourceMessageCount;i++)await page.waitForTimeout(50);
+  assert.equal(writes.filter(w=>w.path.endsWith('/messages')).length,resourceMessageCount+1);
+  assert(writes.filter(w=>w.path.endsWith('/messages')).at(-1).body.message.includes('具体章节'));
+  await page.getByText('合成行动结果',{exact:true}).last().waitFor();
+  pass('探索新领域立即清空当前地图和对话，刷新保持空白；旧图可再打开，资料按钮直接发送请求');
+  hasGoal = false;
+  conversations = [];
+  await page.reload();
+  await openAgent();
   await page.getByText("今天想学什么？", { exact: true }).waitFor();
   await input().fill("我想学习摄影");
   await button("发送问题").click();
@@ -507,11 +608,15 @@ try {
   pass("四主题手机空账号关闭后可重新打开Agent，输入框不溢出且不隐式调用");
   blocked = true;
   await page.reload();
+  await openAgent();
   await input().fill("不得调用DeepSeek");
   await page
     .getByText("对话服务暂不可用。", { exact: true })
     .waitFor();
   assert(await button("发送问题").isDisabled());
+  await button('关闭提示').click();
+  assert.equal(await page.locator('.assistant-error').count(),0);
+  assert(await button('发送问题').isDisabled(),'Closing a hint must not bypass provider authorization');
   pass("DeepSeek授权关闭时禁用发送，不偷跑收费或搜索请求");
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
@@ -541,6 +646,14 @@ try {
       2,
     ),
   );
+} catch(error) {
+  await page.screenshot({path:`${out}/ux-failure.png`});
+  await writeFile(`${out}/ux-failure.json`,JSON.stringify({synthetic:true,passed,errors,writes,savedView,
+    geometry:await page.evaluate(()=>({flow:document.querySelector('.react-flow')?.getBoundingClientRect().toJSON(),
+      viewport:document.querySelector('.react-flow__viewport')?.getAttribute('style'),
+      nodes:[...document.querySelectorAll('.react-flow__node')].map(n=>({id:n.dataset.id,rect:n.getBoundingClientRect().toJSON(),style:n.getAttribute('style')}))})),
+    message:String(error)},null,2));
+  throw error;
 } finally {
   await browser.close();
 }

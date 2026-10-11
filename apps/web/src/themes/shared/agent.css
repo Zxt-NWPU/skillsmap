@@ -693,6 +693,10 @@ details[open] > summary > .agent-fold-glyph {
 .agent-pane .agent-round-reasoning {margin:10px 0 0;color:var(--agent-copy,var(--theme-text));}
 .agent-pane .agent-round-reasoning > summary {font-size:12px;color:var(--agent-secondary,var(--muted));}
 .agent-pane .agent-round-reasoning p {white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8;max-height:400px;overflow:auto;margin:10px 0;padding:12px;border-left:2px solid var(--theme-stroke);}
+.agent-pane .agent-activity .agent-round-reasoning p {font-size:14px;color:var(--agent-copy,var(--theme-text));scrollbar-width:thin;}
+.agent-pane .assistant-error {display:flex;align-items:flex-start;gap:12px;}
+.agent-pane .assistant-error > span {flex:1;}
+.agent-pane .assistant-error > button {flex:none;}
 .agent-attachment-menu {position:relative;}
 .agent-attachment-menu > summary {cursor:pointer;list-style:none;display:grid;place-items:center;width:32px;height:32px;color:var(--theme-accent);border-radius:7px;}
 .agent-attachment-menu > summary::-webkit-details-marker {display:none;}

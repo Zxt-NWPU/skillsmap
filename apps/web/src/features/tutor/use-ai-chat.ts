@@ -71,6 +71,7 @@ export default function useAIChat(p: {
   // Search is available for every live turn; the Agent decides when to use it.
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [serviceHintDismissed, setServiceHintDismissed] = useState(false);
   const sentDraft = useRef<{text:string;image:AIChatImage|null}|null>(null);
   const epoch = useRef(0),
     locked = useRef(false),
@@ -95,6 +96,8 @@ export default function useAIChat(p: {
       : p.cloud && status.agent_mode !== "offline"
         ? "unavailable"
         : "mock";
+
+  useEffect(() => setServiceHintDismissed(false), [key, status.calls_allowed]);
 
   useEffect(() => {
     const identity = `${p.cloud}:${p.owner}`;
@@ -162,6 +165,7 @@ export default function useAIChat(p: {
         if (!active) return;
         setConversations(list);
         const preferred = requestedThread.current ?? savedThread();
+        if (preferred === "__fresh__") return;
         let next = list.find(c => c.conversation_id === preferred);
         if (!next && preferred) {
           try {
@@ -189,6 +193,7 @@ export default function useAIChat(p: {
       const list = await api.read<AgentConversation[]>(listPath);
       if (guard !== currentKey.current) return;
       setConversations(list);
+      if (!conversationRef.current && savedThread() === "__fresh__") return;
       const next = conversationRef.current
         ? await api.read<AgentConversation>(
             "/agent-conversations/" + conversationRef.current.conversation_id,
@@ -469,7 +474,7 @@ export default function useAIChat(p: {
           setMessage(old => old || text);
           setImage(old => old ?? attached);
         }
-        setError(e instanceof Error ? publicRequestMessage(e.message) : "这次没有完成，请稍后再试。");
+        setError(e instanceof Error ? publicRequestMessage(e.message, true) : "这次没有完成，请稍后再试。");
         setDiagnostic(
           e instanceof BusinessError
             ? { detail: e.detail, transport: e.transport }
@@ -592,14 +597,15 @@ export default function useAIChat(p: {
     cancel,
     error:
       error ||
-      (status.provider === "deepseek" && status.calls_allowed === false
+      (status.provider === "deepseek" && status.calls_allowed === false && !serviceHintDismissed
         ? "对话服务暂不可用。"
         : ""),
     diagnostic,
+    dismissError: () => { setError(""); setDiagnostic(null); setServiceHintDismissed(true); },
     elapsed,
     execution:
       conversation?.runs.find((r) => r.status === "running")?.execution ??
-      (conversation?.runs.at(-1)?.status === "failed"
+      (error && conversation?.runs.at(-1)?.status === "failed"
         ? conversation.runs.at(-1)?.execution
         : undefined),
     cooldown,
@@ -640,23 +646,29 @@ export default function useAIChat(p: {
     },
     refreshConversation,
     newConversation: () => {
-      if (busy || activeRun) return;
+      if (busy || activeRun) return false;
       requestedThread.current = null;
-      try { localStorage.removeItem(threadPreferenceKey(p.goalId || null)); } catch { /* Optional UI preference. */ }
+      try { localStorage.setItem(threadPreferenceKey(p.goalId || null), "__fresh__"); } catch { /* Optional UI preference. */ }
       conversationRef.current = null;
       setConversation(null);
       setMessages([]);
+      setMessage(""); setImage(null); setDiagnostic(null);
       setError("");
+      return true;
     },
     newGoal: () => {
-      if (busy || activeRun) return;
+      if (busy || activeRun) return false;
       newGoalThread.current = true;
+      requestedThread.current = null;
+      try { localStorage.setItem(threadPreferenceKey(null), "__fresh__"); } catch { /* Optional UI preference. */ }
       conversationRef.current = null;
       setConversation(null);
       setMessages([]);
       setMessage("");
       setImage(null);
       setError("");
+      setDiagnostic(null);
+      return true;
     },
   };
 }

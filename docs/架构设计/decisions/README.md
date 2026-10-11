@@ -71,3 +71,5 @@
 - [0036 第三方逐轮推理、工作图和个人记忆](0036-provider-reasoning-and-personal-memory.md)。
 
 - [0037 自动视图与原生搜索多批兼容](0037-automatic-view-and-native-search-batches.md)。
+
+- [0038 地图入口、统一反馈与来源ID编译](0038-map-first-feedback-and-source-ids.md)。

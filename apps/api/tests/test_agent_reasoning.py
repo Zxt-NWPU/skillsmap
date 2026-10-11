@@ -106,6 +106,81 @@ class AgentReasoningTests(unittest.TestCase):
         value["goal"]["spec"]["boundary"]["included_topics"].append("输入校验")
         return dict(goal=value["goal"], current_graph=None, materials=[])
 
+    def test_source_ids_compile_authoritative_metadata_before_full_checks_and_self_review(self):
+        from test_member_b_adapter import materials
+        request = self.request();request['materials'] = materials(None)
+        _, result = self.drafts()
+        result['nodes'][0]['evidence_refs'] = ['synthetic-source']
+        result['source_ids'] = ['synthetic-source']
+        class Provider:
+            source_id_output = True
+            requires_self_review = True
+            method_version = 'synthetic-source-id'
+            def __init__(self):self.requests = []
+            def generate(self, context):self.requests.append(deepcopy(context));return deepcopy(result)
+        provider = Provider();wrapped = ContractJSONProvider(provider, max_attempts=4)
+        original = deepcopy(request)
+        actual = wrapped.generate(request)
+        self.assertEqual(actual['sources'], [request['materials'][0]['source_ref']])
+        self.assertNotIn('source_ids', actual)
+        self.assertEqual(wrapped.generation_problems(actual, request), [])
+        self.assertEqual(len(provider.requests), 2)
+        self.assertTrue(provider.requests[1]['self_review'])
+        self.assertEqual(provider.requests[0]['source_catalog']['synthetic-source'], actual['sources'][0])
+        self.assertEqual(request, original)
+        self.assertIn('source_ids', result)
+
+    def test_source_ids_reject_unknown_duplicate_and_conflicting_metadata(self):
+        from test_member_b_adapter import materials
+        request = self.request();request['materials'] = materials(None)
+        _, result = self.drafts()
+        for ids in (['invented-source'], ['synthetic-source'] * 2, 'synthetic-source', [None]):
+            with self.subTest(ids=ids):
+                value = dict(result, source_ids=ids)
+                original = deepcopy(value)
+                _, problems = ContractJSONProvider.materialize_sources(value, request)
+                self.assertTrue(problems)
+                self.assertEqual(value, original)
+        conflicting = dict(result, source_ids=['synthetic-source'], sources=[dict(request['materials'][0]['source_ref'], url='https://example.test/invented')])
+        _, problems = ContractJSONProvider.materialize_sources(conflicting, request)
+        self.assertTrue(problems)
+        self.assertEqual(conflicting['sources'][0]['url'], 'https://example.test/invented')
+
+    def test_unknown_source_id_gets_bounded_feedback_then_valid_source_passes(self):
+        from test_member_b_adapter import materials
+        request = self.request();request['materials'] = materials(None)
+        _, result = self.drafts()
+        wrapped = self.wrapper([dict(result, source_ids=['unknown']), dict(result, source_ids=['synthetic-source'])])
+        actual = wrapped.generate(request)
+        self.assertEqual(actual['sources'], [request['materials'][0]['source_ref']])
+        feedback = wrapped.provider.generate.call_args.args[0]['correction_required']
+        self.assertIn('synthetic-source', feedback[0])
+        self.assertEqual([s['status'] for s in wrapped.trace.steps], ['failed', 'passed'])
+
+    def test_full_graph_revision_can_reference_existing_source_id_without_recopied_metadata(self):
+        from test_member_b_adapter import materials
+        request = self.request();_, result = self.drafts()
+        result.update(source_ids=['synthetic-source'], reason='完善说明', warnings=[], claim_checks=[], is_test_fixture=False)
+        source = materials(None)[0]['source_ref']
+        graph = dict(goal_id=request['goal']['goal_id'], goal_version=request['goal']['goal_version'], graph_version=1,
+            nodes=deepcopy(result['nodes']), edges=[], sources=[source], warnings=[], content_status='sourced')
+        result['nodes'][0]['description'] = '更新后的说明'
+        class Provider:
+            source_id_output = True
+            full_graph_revision = True
+            requires_self_review = True
+            method_version = 'synthetic-source-revision'
+            def propose(self, context):return deepcopy(result)
+        request.update(current_graph=graph, kind='expand', node_id=graph['nodes'][0]['node_id'], base_graph_version=1, source_versions=[])
+        original = deepcopy(request)
+        wrapped = ContractJSONProvider(Provider(), max_attempts=4)
+        actual = wrapped.propose(request)
+        self.assertEqual(actual['operations'][0]['op'], 'update_node')
+        self.assertNotIn('source_ids', actual)
+        self.assertEqual(actual['sources'], [])  # Existing sources stay in the base graph.
+        self.assertEqual(request, original)
+        self.assertEqual([s['stage'] for s in wrapped.trace.steps], ['generation', 'review'])
+
     def drafts(self):
         root = node();root["evidence_refs"] = []
         bad = dict(nodes=[root], edges=[])

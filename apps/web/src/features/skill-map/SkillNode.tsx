@@ -15,6 +15,7 @@ export type SkillNodeData = {
   density: "overview" | "topics" | "detail";
   arrival?: number;
   motion?: boolean;
+  editing?: boolean;
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
@@ -63,8 +64,8 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <button
-            className="skill-button nodrag"
-            onClick={() => onSelect(skill.id)}
+            className={`skill-button ${data.editing ? "" : "nodrag"}`}
+            onClick={() => { if (!data.editing) onSelect(skill.id); }}
             aria-label={`查看节点 ${skill.title}`}
             aria-pressed={active}
           >
@@ -138,6 +139,7 @@ export default memo(SkillNode, (previous, next) => {
     a.density === b.density &&
     a.arrival === b.arrival &&
     a.motion === b.motion &&
+    a.editing === b.editing &&
     a.onSelect === b.onSelect
   );
 });

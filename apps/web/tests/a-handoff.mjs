@@ -216,24 +216,17 @@ try {
   assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(),0);
   await input().fill("私人输入不得出现在诊断复制");
   await button("发送问题").click();
-  await page.getByText("合成频率限制", { exact: true }).waitFor();
+  await page.getByText('这次暂时没能完成，已有内容已保留。可以稍后再试。', {exact:true}).waitFor();
   assert(await button("发送问题").isDisabled());
   assert.equal(await input().inputValue(), "私人输入不得出现在诊断复制");
-  await page.locator(".request-diagnostics summary").click();
-  await button("复制诊断信息").click();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.deepEqual(JSON.parse(copied), {
-    request_id: "synthetic-diagnostic",
-    code: "RATE_LIMITED",
-    stage: "text",
-    reason: "quota",
-    retryable: true,
-  });
+  assert.equal(await page.locator('.request-diagnostics').count(),0,'Main chat hides developer diagnostics');
+  await button('关闭提示').click();
+  assert.equal(await page.locator('.assistant-error').count(),0);
   await page.waitForFunction(
     () => !document.querySelector('button[aria-label="发送问题"]').disabled,
   );
   assert.equal(chatCalls, 1);
-  pass("限流倒计时、输入保留和脱敏诊断；到期没有自动重试");
+  pass("限流倒计时、输入保留、提示可关闭；无工程诊断且到期没有自动重试");
   reply = "ok";
   delay = 3500;
   await button("发送问题").click();
@@ -263,11 +256,10 @@ try {
   );
   await page.reload();
   await page.locator('.app[data-storage="account"]').waitFor();
+  await button('查看地图更新进度').click();
   await button("停止").click();
   await button("关闭 AI 对话").click();
-  await page
-    .getByText("已停止。", { exact: true })
-    .waitFor();
+  await page.waitForFunction(()=>!document.querySelector('button[aria-label="查看地图更新进度"]'));
   const cancel = writes.filter((w) => w.path.endsWith("/cancel"));
   assert.equal(cancel.length, 1);
   assert(cancel[0].key);
@@ -285,6 +277,7 @@ try {
   pass("高级管理复用任务停止，正式图与历史夹具保持");
   await page.reload();
   await page.locator('.app[data-storage="account"]').waitFor();
+  await button('与 AI 一起规划').first().click();
   await page.getByLabel("对话选项", {exact:true}).click();
   await page
     .locator(".agent-pane")

@@ -50,6 +50,7 @@ export default function useAccountWorkspace() {
     retryAction = useRef<(() => Promise<void>) | null>(null),
     operation = useRef("");
   const owner = useRef("");
+  const newGoalContext = useRef(false);
   const rememberGoal = (id: string) => {
     try {
       if (owner.current)
@@ -72,6 +73,7 @@ export default function useAccountWorkspace() {
     setEvents([]);
     setGoalId("");
     selected.current = "";
+    newGoalContext.current = false;
     setPreview(null);
     retryAction.current = null;
   }, []);
@@ -108,16 +110,18 @@ export default function useAccountWorkspace() {
         cursor = page.next_cursor;
       } while (cursor);
       if (ticket !== epoch.current) return;
-      const id =
+      const freshContext = preferred === "__new__" || (newGoalContext.current && !preferred);
+      const id = freshContext ? "" :
         list.find((g) => g.goal_id === (preferred ?? selected.current))
           ?.goal_id ??
         list[0]?.goal_id ??
         "";
       selected.current = id;
+      newGoalContext.current = freshContext;
       setGoalId(id);
       setTrees(bundles);
       setEvents(records);
-      rememberGoal(id);
+      rememberGoal(freshContext ? "__new__" : id);
       if (restoreView) setRestore((v) => v + 1);
     },
     [api],
@@ -222,7 +226,7 @@ export default function useAccountWorkspace() {
             ["failed", "needs_input", "cancelled"].includes(job.status)
           ) {
             await load();
-            setError(
+            if (!job.automatic && job.status !== "cancelled") setError(
               job.error?.message ?? "任务需要补充信息，请查看候选或修改目标",
             );
           } else
@@ -379,6 +383,19 @@ export default function useAccountWorkspace() {
         setNotice("账号数据已刷新");
       }),
     sync: () => run(() => load()),
+    dismissFeedback: () => { setError(""); setNotice(""); },
+    startNewGoal: () => {
+      if (locked.current) return false;
+      epoch.current++;
+      newGoalContext.current = true;
+      selected.current = "";
+      rememberGoal("__new__");
+      setGoalId("");
+      setPreview(null);
+      setError(""); setNotice("");
+      setRestore(v => v + 1);
+      return true;
+    },
     cancelJob: (id: string) =>
       run(async () => {
         epoch.current++;
@@ -393,6 +410,8 @@ export default function useAccountWorkspace() {
       }),
     selectGoal: (id: string) => {
       if (locked.current) return;
+      epoch.current++;
+      newGoalContext.current = false;
       selected.current = id;
       rememberGoal(id);
       setGoalId(id);

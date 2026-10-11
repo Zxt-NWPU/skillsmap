@@ -409,6 +409,7 @@ class AIRuntime:
 class GLMGraphProvider:
     requires_self_review = True
     full_graph_revision = True
+    source_id_output = True
     """Use B's versioned JSON prompts with the explicitly selected text model."""
 
     is_test_fixture = False
@@ -428,6 +429,8 @@ class GLMGraphProvider:
         }[task]).read_text(encoding="utf-8")
         if payload.get('self_review'):
             prompt += '\n你现在负责复查另一角色生成的工作地图。核对目标匹配、遗漏、重复、关系方向、教学难度、当前未知能力、真实来源；返回修正后的完整同格式结果。保持稳定ID，避免过度连线和重复拆分。同模型复查不代表独立专家审核。'
+        if 'source_catalog' in payload:
+            prompt += '\n来源输出协议：以source_catalog为唯一来源目录，只输出source_ids字符串数组，不输出sources元数据。节点和关系的evidence_refs只能引用目录中的source_id。服务器会精确填回已保存的资料元数据。不能猜测或修改链接、标题、来源质量和检索时间。'
         from skillsmap.integrations.member_b_algorithm import _modules
         _modules()
         from skillsmap_algorithms.graph_generation.provider import redact_secrets

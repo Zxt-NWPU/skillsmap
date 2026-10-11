@@ -508,7 +508,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
           返回原型
         </button>
         <strong>
-          SkillsMap <span>账号空间</span>
+          学有所程 <span>账号空间</span>
         </strong>
         <small>{algorithmLabel} · 服务器保存</small>
         {session?.user && (

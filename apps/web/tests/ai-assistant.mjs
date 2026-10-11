@@ -140,8 +140,9 @@ try {
     process.env.SKILLSMAP_WEB_TEST_URL || "http://127.0.0.1:5173/",
   );
   await page.locator(".react-flow__node").first().waitFor();
-  await page.locator(".agent-pane").waitFor();
-  results.push("桌面对话默认展开，地图仍可查看");
+  assert.equal(await page.locator(".agent-pane").count(), 0);
+  await open();
+  results.push("桌面默认地图，按需打开对话");
   const before = await page.evaluate(() =>
     localStorage.getItem("skillsmap.prototype.v1"),
   );
@@ -182,7 +183,6 @@ try {
   const workProcess = page.locator(".agent-activity").first();
   await workProcess.locator(":scope > summary").click();
   assert.equal(await workProcess.locator(".agent-round-reasoning").count(),2);
-  for (const round of await workProcess.locator(".agent-round-reasoning").all()) await round.locator("summary").click();
   assert.match(await workProcess.innerText(),/第一轮：核对矩阵内容/);
   assert.match(await workProcess.innerText(),/第二轮：检查解释与资料是否一致/);
   assert.equal(await workProcess.locator("img,script,iframe").count(),0);
@@ -194,7 +194,7 @@ try {
   await page.getByAltText("待发送的学习图片").waitFor();
   await input().fill("保留这段失败草稿");
   await send().click();
-  await page.getByRole("alert").filter({ hasText: "合成上游故障" }).waitFor();
+  await page.getByRole("alert").filter({ hasText: "可以稍后再试" }).waitFor();
   assert.equal(await input().inputValue(), "保留这段失败草稿");
   assert.equal(requests[1].body.use_search, true);
   assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(), 0);

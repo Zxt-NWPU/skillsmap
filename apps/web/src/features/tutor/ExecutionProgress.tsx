@@ -61,8 +61,8 @@ export default function ExecutionProgress({
           <ChevronDown size={13} className="agent-fold-glyph" />
         </summary>
         <ol>
-          {steps.map((step) => (
-            <li key={`${step.stage}-${step.attempt}`} data-status={step.status}>
+          {steps.map((step, index) => (
+            <li key={`${step.stage}-${step.attempt}-${index}`} data-status={step.status}>
               <span
                 aria-label={
                   step.status === "passed"
@@ -77,10 +77,11 @@ export default function ExecutionProgress({
               <span>{activity[step.stage]}{step.attempt > 1 ? ` · 第 ${step.attempt} 轮` : ""}
                 {step.status === "failed" && <small>待调整</small>}
                 {step.summary && <small>{step.summary}</small>}
-                {step.reasoning_text && <details className="agent-round-reasoning">
-                  <summary>本轮推理</summary><p>{step.reasoning_text}</p>
+                {step.reasoning_text && <div className="agent-round-reasoning" aria-label="模型返回的思考内容">
+                  <p>{step.reasoning_text}</p>
                   {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
-                </details>}
+                </div>}
+                {active && step.status === "running" && !step.reasoning_text && <small>等待本轮回复 · 思考内容会在返回后显示</small>}
               </span>
             </li>
           ))}
@@ -104,8 +105,8 @@ export default function ExecutionProgress({
         </small>
       </summary>
       <ol>
-        {value.steps.map((step) => (
-          <li key={`${step.stage}-${step.attempt}`} data-status={step.status}>
+        {value.steps.map((step, index) => (
+          <li key={`${step.stage}-${step.attempt}-${index}`} data-status={step.status}>
             <span
               aria-label={
                 step.status === "passed"

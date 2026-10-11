@@ -99,7 +99,8 @@ const pass = (label) => {
   console.log("PASS " + label);
 };
 const open = async () => {
-  await page.getByRole("button", { name: "审阅候选", exact: true }).click();
+  await page.getByRole('button',{name:'账号空间',exact:true}).click();
+  await page.getByRole('button',{name:'查看地图变更',exact:true}).click();
   await review().waitFor();
 };
 const close = async () =>

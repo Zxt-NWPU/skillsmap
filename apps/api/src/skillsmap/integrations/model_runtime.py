@@ -92,6 +92,11 @@ class ContractJSONProvider:
                    "size_guidance": ("Use up to 12 nodes and 18 edges in the first map, enough to cover every included topic; keep descriptions concise. Further detail is added by later expansion. " if self.max_attempts > 2 else "At most 3 nodes and 3 edges. ") + "Include a goal node whose title EXACTLY matches goal.spec.title. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Cover included_topics explicitly, avoid excluded_topics in node content. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
                    "output_example_structure": {"nodes": [{"node_id": "example-goal", "title": "replace with the actual goal", "description": "replace with description", "kind": "goal", "scope": {"capability_id": None, "coverage": ["replace with included topic"], "depth": "basic", "context": "replace with context"}, "evidence_refs": []}], "edges": [], "sources": [], "reason": "replace with reason", "warnings": [], "claim_checks": [], "is_test_fixture": False}}
         needs_review = getattr(type(self.provider), 'requires_self_review', False)
+        if getattr(type(self.provider), 'source_id_output', False):
+            context['source_catalog'] = self.source_catalog(request)
+            context['size_guidance'] += ' Return source_ids as an array of selected source_id strings instead of copying SourceRef metadata into sources. The server resolves these IDs from source_catalog. Never invent an ID.'
+            context['output_example_structure'].pop('sources', None)
+            context['output_example_structure']['source_ids'] = []
         reviewed = False
         for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
@@ -108,7 +113,8 @@ class ContractJSONProvider:
                     self.trace.record(stage, attempt + 1, "failed", ["provider"])
                     raise
                 value = None
-            problems = self.shape_problems(value, request)
+            value, source_problems = self.materialize_sources(value, request)
+            problems = source_problems or self.shape_problems(value, request)
             if not problems:
                 problems = self.generation_problems(value, request)
             from skillsmap.integrations.execution_trace import check_codes
@@ -139,7 +145,9 @@ class ContractJSONProvider:
             candidate = generate_candidate(
                 {**deepcopy(request), "graph": deepcopy(request.get("current_graph"))},
                 provider=lambda _: deepcopy(value), materials=deepcopy(request.get("materials", [])))
-        except (CandidateUnavailable, ValueError, TypeError, KeyError):
+        except CandidateUnavailable as error:
+            return [str(redact_secrets(str(error)))[:2000]]
+        except (ValueError, TypeError, KeyError):
             return ["Candidate must match the confirmed goal, graph snapshot and shared contract."]
         if any(candidate["validation"][key] == "failed" for key in ("structural", "semantic")):
             return ContractJSONProvider.hard_problems(candidate, None, goal)
@@ -156,6 +164,31 @@ class ContractJSONProvider:
             hard, _pending = _semantic_checks(base, graph, candidate, goal, removed)
             issues = hard or ["Candidate violates graph constraints."]
         return [str(redact_secrets(issue))[:500] for issue in issues[:12]] or ["Candidate violates goal or graph constraints."]
+
+    @staticmethod
+    def source_catalog(request):
+        return {**{s['source_id']: deepcopy(s) for s in (request.get('current_graph') or {}).get('sources', [])},
+                **{m['source_ref']['source_id']: deepcopy(m['source_ref']) for m in request.get('materials', [])}}
+
+    @staticmethod
+    def materialize_sources(value, request):
+        """Compile explicit model-selected IDs, never infer or repair fabricated sources."""
+        if not isinstance(value, dict) or 'source_ids' not in value:
+            return value, []
+        catalog = ContractJSONProvider.source_catalog(request)
+        ids = value['source_ids']
+        if not isinstance(ids, list) or any(not isinstance(id, str) for id in ids):
+            return value, ['source_ids must be an array of source_catalog IDs.']
+        unknown = [id for id in ids if id not in catalog]
+        if unknown or len(ids) != len(set(ids)):
+            return value, ['source_ids must be unique and selected only from source_catalog; allowed IDs: ' + ', '.join(catalog)[:1500]]
+        refs = [deepcopy(catalog[id]) for id in ids]
+        if value.get('sources') and value['sources'] != refs:
+            return value, ['Return source_ids only; conflicting sources metadata cannot override the supplied source_catalog.']
+        resolved = deepcopy(value)
+        resolved.pop('source_ids')
+        resolved['sources'] = refs
+        return resolved, []
 
     @staticmethod
     def shape_problems(value, request):
@@ -238,6 +271,9 @@ class ContractJSONProvider:
                 'No operations or candidate envelope. Copy supplied SourceRef exactly. Keep goal coverage. '
                 'Add a small number of useful branches; do not invent learning progress.')
             context['output_shapes'] = self.shapes
+            if getattr(type(self.provider), 'source_id_output', False):
+                context['source_catalog'] = self.source_catalog(request)
+                context['size_guidance'] += ' Return source_ids selected from source_catalog instead of copying sources metadata. Use existing source IDs unchanged; do not invent sources.'
         for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
                 from skillsmap.integrations.ai_provider import AIRequestCancelled
@@ -252,8 +288,9 @@ class ContractJSONProvider:
                     raise
                 value = None
             raw_value = deepcopy(value)
+            value, source_problems = self.materialize_sources(value, request)
             if full_graph and isinstance(value, dict) and 'nodes' in value:
-                problems = self.shape_problems(value, request)
+                problems = source_problems or self.shape_problems(value, request)
                 if not problems:
                     from skillsmap.services.agent_workspace import graph_diff
                     value = dict(operations=graph_diff(request.get('current_graph'), value),

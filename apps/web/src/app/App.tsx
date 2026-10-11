@@ -33,7 +33,8 @@ import useThemeView from "../shared/hooks/useThemeView";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import ServerWorkspace from "../features/auth/ServerWorkspace";
 import useAccountWorkspace from "../features/auth/useAccountWorkspace";
-import JobOutcome from "../features/auth/JobOutcome";
+import { BRAND } from "../shared/lib/brand";
+import { publicRequestMessage } from "../shared/components/RequestDiagnostics";
 import AccountAccess, {
   AccountCandidate,
 } from "../features/auth/AccountAccess";
@@ -49,6 +50,8 @@ import { BusinessClient } from "../shared/api/business-client";
 import "../styles/account-workbench.css";
 import {
   ReactFlow,
+  getNodesBounds,
+  getViewportForBounds,
   Background,
   BackgroundVariant,
   MiniMap,
@@ -96,6 +99,7 @@ import {
   Network,
   Link2,
   PanelLeftOpen,
+  Move,
 } from "lucide-react";
 import {
   acceptProposal,
@@ -161,7 +165,7 @@ export default function App() {
   const workspace = cloud ? account.workspace : localWorkspace;
   const goal =
     workspace.goals.find((g) => g.id === workspace.activeGoalId) ??
-    workspace.goals[0] ??
+    (!cloud ? workspace.goals[0] : undefined) ??
     emptyGoal;
   const [selectedId, setSelectedId] = useState(goal.skills[4]?.id);
   const [selectionRevision,setSelectionRevision]=useState(0);
@@ -170,6 +174,7 @@ export default function App() {
     goal.skills[0] ??
     emptySelection;
   const [cloudView, setCloudView] = useState<ViewState | null>(null);
+  const geometryGuardUntil = useRef(0);
   const [viewDirty, setViewDirty] = useState(false);
   const viewSaveInFlight = useRef(false);
   const viewSaveAttempts = useRef({key: "", signature: "", count: 0});
@@ -207,14 +212,17 @@ export default function App() {
   const [showDetails, setShowDetails] = useState(false);
   const [arrivals, setArrivals] = useState<Record<string, number>>({});
   const [layout, setLayout] = useState<"map" | "tree">("map");
+  const [editingLayout, setEditingLayout] = useState(false);
+  const [dragPositions, setDragPositions] = useState<Record<string, {x: number; y: number}>>({});
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
-  const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 760);
+  const [rightOpen, setRightOpen] = useState(false);
   useEffect(() => {
     if (tab !== "map") setRightOpen(false);
   }, [tab]);
   const [navExpanded, setNavExpanded] = useState(false);
-  const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 760);
+  const [chatOpen, setChatOpen] = useState(false);
+  const mapRegion = useRef<HTMLElement>(null);
   const [style, setStyle] = useState("用直觉和类比");
   const assistant = useAIChat({
     open: chatOpen,
@@ -238,7 +246,7 @@ export default function App() {
     if (cloud && modal === "new" && account.session?.user && assistant.status.agent_mode && !agentGoalDraftId) {
       setModal(null);
       setChatOpen(true);
-      assistant.newGoal();
+      beginNewGoal();
     }
   }, [cloud, modal, agentGoalDraftId, account.session?.user?.user_id, assistant.status.agent_mode]);
   const practices = useRulePracticeHistory(
@@ -294,6 +302,13 @@ export default function App() {
   activeGoal.current = goal.id;
   const busy =
     Boolean(job) || (cloud && (account.busy || Boolean(account.job)));
+  const beginNewGoal = () => {
+    if (busy || assistant.busy || !assistant.newGoal()) return;
+    account.startNewGoal();
+    setTab("map"); setAsList(false); setRightOpen(false);
+    setChatOpen(true); setQuery("");
+  };
+  useEffect(() => { setEditingLayout(false); setDragPositions({}); }, [goal.id, layout]);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = (event: MediaQueryListEvent) => setReduced(event.matches);
@@ -317,7 +332,6 @@ export default function App() {
     setSelectedId(goal.skills[4]?.id ?? goal.skills[0]?.id);
     setArrivals({});
     setProposal(null);
-    setChatOpen(window.innerWidth > 760);
     setShowDetails(false);
     setQuery("");
     if (previousGoalId.current !== goal.id) {
@@ -335,12 +349,12 @@ export default function App() {
       return;
     }
     const view = account.tree?.view ?? null;
+    geometryGuardUntil.current = Date.now() + 600;
     setCloudView(view);
     setViewEpoch((v) => v + 1);
     setViewDirty(false);
     setLayout(view?.layout ?? "map");
     setSelectedId(view?.focused_node_id ?? goal.skills[0]?.id);
-    setChatOpen(window.innerWidth > 760);
     setRightOpen(false);
     // Restoration is explicit; ordinary event/patch refreshes preserve the user's viewport.
   }, [cloud, goal.id, account.restore]);
@@ -450,6 +464,7 @@ export default function App() {
     if (previousTheme.current === theme) return;
     previousTheme.current = theme;
     fittingTheme.current = true;
+    geometryGuardUntil.current = Date.now() + 600;
     const fitTicket = ++autoFitEpoch.current;
     const frame = requestAnimationFrame(() => {
       if (fitTicket !== autoFitEpoch.current) return;
@@ -468,11 +483,13 @@ export default function App() {
   const treePositions = useMemo(() => treeLayout(goal.skills, goal.links), [goal.skills, goal.links]);
   const positionFor = useCallback(
     (s: Skill) => {
+      if (dragPositions[s.id]) return dragPositions[s.id];
+      const stored = cloud && cloudView?.layout !== layout ? undefined : themeView.positions?.[s.id];
       if (layout === "map")
         return !separateView
           ? s.position
-          : (themeView.positions?.[s.id] ?? atlasPositions[s.id] ?? s.position);
-      return treePositions[s.id] ?? s.position;
+          : (stored ?? atlasPositions[s.id] ?? s.position);
+      return (cloud ? stored : undefined) ?? treePositions[s.id] ?? s.position;
     },
     [
       goal.skills,
@@ -482,6 +499,9 @@ export default function App() {
       atlasPositions,
       treePositions,
       separateView,
+      dragPositions,
+      cloud,
+      cloudView?.layout,
     ],
   );
   useEffect(() => {
@@ -516,9 +536,10 @@ export default function App() {
           arrival: arrivals[s.id],
           onSelect: select,
           motion: rendering.motion,
+          editing: editingLayout,
         },
         selected: s.id === selected.id,
-        draggable: layout === "map",
+        draggable: editingLayout,
         width: 180,
         height: 166,
       })),
@@ -528,6 +549,7 @@ export default function App() {
       stateFor,
       selected.id,
       layout,
+      editingLayout,
       density,
       arrivals,
       select,
@@ -609,6 +631,15 @@ export default function App() {
       linkLabels,
     ],
   );
+  const currentFitNodes = useRef(nodes);
+  currentFitNodes.current = nodes;
+  const fitCurrentCanvas = useCallback((options: {padding: number; maxZoom?: number; duration?: number}) => {
+    const surface = mapRegion.current?.querySelector<HTMLElement>(':scope > .react-flow');
+    if (!surface?.clientWidth || !surface.clientHeight || !currentFitNodes.current.length) return Promise.resolve(false);
+    const viewport = getViewportForBounds(getNodesBounds(currentFitNodes.current), surface.clientWidth,
+      surface.clientHeight, 0.25, options.maxZoom ?? 1.7, options.padding);
+    return flow.setViewport(viewport, {duration: options.duration ?? 0});
+  }, [flow]);
   const wasChatOpen = useRef(chatOpen);
   const previousSplitWidth = useRef(agentSplit.width);
   const mapFitKey = `${goal.id}:${viewEpoch}:${layout}:${nodes.map(n => n.id).join(',')}`;
@@ -622,10 +653,11 @@ export default function App() {
     if (!paneChanged && !unsavedMapChanged) return;
     if (tab !== "map" || asList) return;
     fittingTheme.current = true;
+    geometryGuardUntil.current = Date.now() + 600;
     const fitTicket = ++autoFitEpoch.current;
     const fitTimer = setTimeout(() => {
       if (fitTicket !== autoFitEpoch.current) return;
-      void flow.fitView({
+      void fitCurrentCanvas({
         padding: 0.18,
         maxZoom: 0.8,
         duration: rendering.motion ? 180 : 0,
@@ -639,7 +671,7 @@ export default function App() {
       clearTimeout(release);
       fittingTheme.current = false;
     };
-  }, [chatOpen, agentSplit.width, cloud, cloudView?.view_version, mapFitKey, tab, asList, flow, rendering.motion]);
+  }, [chatOpen, agentSplit.width, cloud, cloudView?.view_version, mapFitKey, tab, asList, fitCurrentCanvas, rendering.motion]);
   const recordHistory = (text: string, goalId = goal.id) =>
     !cloud &&
     setWorkspace((w) => ({
@@ -1045,16 +1077,17 @@ export default function App() {
   };
   const moveCanvas = (action: () => Promise<boolean>) => {
     autoFitEpoch.current++;
+    geometryGuardUntil.current = 0;
     fittingTheme.current = false;
     void action();
   };
   const fit = () => {
-    moveCanvas(() => flow.fitView({ padding: 0.2, duration }));
+    moveCanvas(() => fitCurrentCanvas({ padding: 0.2, duration }));
   };
   const updateViewport = (_: unknown, v: Viewport) => {
     setZoom(v.zoom);
     if (cloud) {
-      if (fittingTheme.current) return;
+      if (fittingTheme.current || Date.now() < geometryGuardUntil.current) return;
       setCloudView((current) =>
         current ? { ...current, viewport: v } : current,
       );
@@ -1076,7 +1109,7 @@ export default function App() {
   const viewSaveKey = cloud ? `${account.session?.user?.user_id}:${goal.id}:${account.restore}` : "";
   const viewPayload = cloudView && account.tree ? {
     ...cloudView, layout, focused_node_id: selected.id || null,
-    positions: cloudView.positions.filter(p => goal.skills.some(n => n.id === p.node_id)),
+    positions: (cloudView.layout === layout ? cloudView.positions : []).filter(p => goal.skills.some(n => n.id === p.node_id)),
   } : null;
   const viewSignature = viewPayload ? JSON.stringify({...viewPayload, view_version: 0}) : "";
   const latestViewSave = useRef({key:viewSaveKey, signature:viewSignature, state:viewPayload});
@@ -1154,7 +1187,7 @@ export default function App() {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = `skillsmap-account-${goal.id}.${format === "json" ? "json" : "md"}`;
+    a.download = `zhituvia-account-${goal.id}.${format === "json" ? "json" : "md"}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -1178,6 +1211,7 @@ export default function App() {
       data-details={rightOpen && !chatOpen}
       data-storage={cloud ? "account" : "guest"}
       data-map-quality={rendering.economy ? "economy" : "full"}
+      data-map-editing={editingLayout}
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
@@ -1252,7 +1286,7 @@ export default function App() {
             <Network size={23} />
           </span>
           <span>
-            SkillsMap<small>让学习有迹可循</small>
+            {BRAND.name}<small>{BRAND.tagline}</small>
           </span>
         </a>
         <button
@@ -1461,6 +1495,12 @@ export default function App() {
             </button>
           </div>
           <div className="view-options">
+            <button className={`text-button map-edit-toggle ${editingLayout ? "on" : ""}`}
+              aria-label={editingLayout ? "完成布局调整" : "调整节点布局"}
+              aria-pressed={editingLayout} disabled={!goal.skills.length}
+              onClick={() => setEditingLayout(v => !v)}>
+              <Move size={15} />{editingLayout ? "完成调整" : "调整布局"}
+            </button>
             <button
               className={showDetails ? "text-button on" : "text-button"}
               onClick={() => setShowDetails((v) => !v)}
@@ -1492,7 +1532,7 @@ export default function App() {
           </div>
         </section>
         <div className="content-layout">
-          <section className="map-region" aria-label="学习工作区">
+          <section ref={mapRegion} className="map-region" aria-label="学习工作区">
             <ThemeBackdrop
               economy={rendering.economy}
               reduced={
@@ -1504,72 +1544,6 @@ export default function App() {
             />
             {cloud && (
               <>
-                {tab === "map" && <div className="account-bar" aria-label="账号数据操作">
-                  <span>
-                    {account.session?.user?.username ?? "请登录"}
-                  </span>
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => void account.refresh()}
-                  >
-                    刷新账号
-                  </button>
-                  {(account.tree?.patches ?? [])
-                    .filter((p) => p.status === "proposed" && !account.tree?.jobs.some((j) => j.automatic && j.result_patch_id === p.patch_id))
-                    .map((p) => (
-                      <button
-                        key={p.patch_id}
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() => account.setPreview(p)}
-                      >
-                        审阅候选
-                      </button>
-                    ))}
-                </div>}
-                <div className="account-status-stack">
-                {(account.error || account.notice) && (
-                  <div
-                    className="account-feedback"
-                    role={account.error ? "alert" : "status"}
-                  >
-                    <p>{account.error || account.notice}</p>
-                    {account.error && (
-                      <>
-                        <button
-                          className="secondary"
-                          disabled={busy || !account.canRetry}
-                          onClick={() => void account.retry()}
-                        >
-                          重试
-                        </button>
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          onClick={() => void account.refresh()}
-                        >
-                          获取最新数据
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-                {!chatOpen && tab === "map" && goal.skills.length > 0 && (
-                  <div className="account-task-outcome">
-                    <JobOutcome
-                      job={account.currentJob ?? account.latestJob}
-                      busy={account.busy}
-                      onCancel={
-                        account.currentJob
-                          ? () =>
-                              void account.cancelJob(account.currentJob!.job_id)
-                          : undefined
-                      }
-                    />
-                  </div>
-                )}
-                </div>
                 {!goal.skills.length && tab === "map" && (
                   <div className="account-empty">
                     <Compass size={32} />
@@ -1587,16 +1561,6 @@ export default function App() {
                         ? "继续和助手聊聊。"
                         : "告诉助手你想学什么。"}
                     </p>
-                    <JobOutcome
-                      job={account.currentJob ?? account.latestJob}
-                      busy={account.busy}
-                      onCancel={
-                        account.currentJob
-                          ? () =>
-                              void account.cancelJob(account.currentJob!.job_id)
-                          : undefined
-                      }
-                    />
                     <button
                       className="primary"
                       disabled={busy}
@@ -1720,17 +1684,21 @@ export default function App() {
                   }
                   onMoveEnd={updateViewport}
                   onMoveStart={event => {
-                    if (event) { autoFitEpoch.current++; fittingTheme.current = false; }
+                    if (event) { autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }
                   }}
-                  onNodeClick={(_, n) => select(n.id)}
+                  onNodeClick={(_, n) => { if (!editingLayout) select(n.id); }}
+                  onNodeDragStart={() => { autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }}
+                  onNodeDrag={(_, n) => setDragPositions(current => ({...current, [n.id]: n.position}))}
                   onNodeDragStop={(_, n) => {
                     if (cloud) {
                       setCloudView((current) =>
                         current
                           ? {
                               ...current,
+                              layout,
+                              viewport: flow.getViewport(),
                               positions: [
-                                ...current.positions.filter(
+                                ...(current.layout === layout ? current.positions : []).filter(
                                   (p) => p.node_id !== n.id,
                                 ),
                                 { node_id: n.id, ...n.position },
@@ -1907,13 +1875,13 @@ export default function App() {
                 节点详情
               </button>
             )}
-            {busy && (
-              <div className="job-status" role="status">
+            {!chatOpen && (mapTaskRunning || job) && (
+              <button className="map-task-indicator" onClick={() => setChatOpen(true)} aria-label="查看地图更新进度">
                 <LoaderCircle size={17} className="spin" />
-                {cloud && !job ? "正在更新…" : job}
-                <span>{cloud ? "账号任务" : "模拟任务"}</span>
-              </div>
+                {cloud ? "地图更新中" : job}<ChevronRight size={14} />
+              </button>
             )}
+            {!chatOpen && cloud && account.error && <button className="map-task-indicator" onClick={() => setChatOpen(true)}>查看消息 <MessageSquare size={15} /></button>}
           </section>
           {rightOpen && !chatOpen && Boolean(selected.id) && (
             <aside className="detail-panel">
@@ -2081,9 +2049,9 @@ export default function App() {
                             <ExternalLink size={13} />
                           </a>
                         ))}
-                      {cloud && selectedResources.length === 0 && <button className="text-button" disabled={assistant.busy} onClick={() => {
+                      {cloud && selectedResources.length === 0 && <button className="text-button" disabled={assistant.busy || busy} onClick={() => {
                         setChatOpen(true);
-                        assistant.setMessage(`给我找几份学习「${selected.title}」的具体资料，直接链接到课程、文章或仓库。`);
+                        void assistant.send(`给我找几份学习「${selected.title}」的具体资料，直接链接到具体章节、课程、文章或仓库。`).then(() => account.sync());
                       }}>帮我找学习资料 <Sparkles size={14} /></button>}
                       <button
                         className="text-button resource-info-toggle"
@@ -2285,10 +2253,12 @@ export default function App() {
           processing={assistant.canCancel || mapTaskRunning}
           mode={assistant.mode}
           model={assistant.status.text_model}
-          error={assistant.error}
+          error={assistant.error || (account.error ? publicRequestMessage(account.error, true) : "")}
+          onDismissError={() => { assistant.dismissError(); account.dismissFeedback(); }}
           diagnostic={assistant.diagnostic}
           elapsed={assistant.elapsed}
           execution={assistant.execution ?? (mapTaskRunning ? account.currentJob?.execution : undefined)}
+          executionJobId={mapTaskRunning ? account.currentJob?.job_id : undefined}
           cooldown={assistant.cooldown}
           statusFailed={assistant.statusFailed}
           onRefreshStatus={assistant.refreshStatus}
@@ -2326,7 +2296,7 @@ export default function App() {
             }
             if (cloud && assistant.status.agent_mode) {
               setChatOpen(true);
-              assistant.newGoal();
+              beginNewGoal();
               return;
             }
             setNewStep(0);

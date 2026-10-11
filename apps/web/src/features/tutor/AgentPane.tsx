@@ -34,10 +34,10 @@ import AgentActionCard from "./AgentActionCard";
 import ExecutionProgress from "./ExecutionProgress";
 import ReplyActions from "./ReplyActions";
 import type { AssistantMessage } from "./use-ai-chat";
+import { mergeExecutionTraces } from "./execution-display";
+import { BRAND } from "../../shared/lib/brand";
 import "./assistant.css";
-import RequestDiagnostics, {
-  type RequestDiagnostic,
-} from "../../shared/components/RequestDiagnostics";
+import type { RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
 const MarkdownAnswer = lazy(() => import("./MarkdownAnswer"));
 type Props = {
   title: string;
@@ -51,9 +51,11 @@ type Props = {
   diagnostic?: RequestDiagnostic | null;
   elapsed?: number;
   execution?: ExecutionTrace;
+  executionJobId?: string;
   cooldown?: number;
   statusFailed?: boolean;
   onRefreshStatus?: () => void;
+  onDismissError?: () => void;
   image: AIChatImage | null;
   onAttach: (file: File) => Promise<void>;
   onClearImage: () => void;
@@ -92,6 +94,8 @@ type Props = {
   onReset: () => void;
 };
 export default function AgentPane(p: Props) {
+  const activeJobAttached = Boolean(p.executionJobId && p.messages.some(m =>
+    m.actions?.some(a => a.job_id === p.executionJobId && a.status === "queued")));
   const explanationStyles = [
     "用直觉和类比",
     "先看代码示例",
@@ -231,7 +235,7 @@ export default function AgentPane(p: Props) {
       <header className="agent-header">
         <div>
           <Sparkles size={17} />
-          <strong>SkillsMap</strong>
+          <strong>{BRAND.name}</strong>
           {p.mode !== "live" && <span>{p.mode === "mock" ? "演示" : "暂不可用"}</span>}
         </div>
         <div>
@@ -433,7 +437,10 @@ export default function AgentPane(p: Props) {
                   )}
                 </>
               )}
-              <ExecutionProgress value={m.execution} compact />
+              <ExecutionProgress value={mergeExecutionTraces(m.execution,
+                ...(m.actions ?? []).map(a => a.data.execution as ExecutionTrace | undefined),
+                m.actions?.some(a => a.job_id === p.executionJobId && a.status === "queued") ? p.execution : undefined)}
+                active={m.actions?.some(a => a.status === "queued")} compact />
               {m.actions?.map((a) => (
                 <AgentActionCard
                   key={a.action_id}
@@ -441,6 +448,7 @@ export default function AgentPane(p: Props) {
                   patch={p.patches?.find(
                     (patch) => patch.patch_id === a.patch_id,
                   )}
+                  showExecution={false}
                   busy={p.busy}
                   onReview={(action) => p.onReviewAction?.(action)}
                   onRefresh={() => p.onRefreshConversation?.()}
@@ -453,7 +461,7 @@ export default function AgentPane(p: Props) {
             </article>
           ))
         )}
-        {(p.processing ?? p.busy) && !p.execution?.steps.length && (
+        {(p.processing ?? p.busy) && !p.execution?.steps.length && !activeJobAttached && (
           <div className="agent-thinking" role="status">
             <i />
             <i />
@@ -461,11 +469,11 @@ export default function AgentPane(p: Props) {
             正在处理{(p.elapsed ?? 0) > 0 ? ` · ${p.elapsed} 秒` : "…"}
           </div>
         )}
-        <ExecutionProgress
+        {!activeJobAttached && <ExecutionProgress
           value={p.execution}
           active={p.processing ?? p.busy}
           compact
-        />
+        />}
       </div>
       <form
         className="chat-input agent-composer"
@@ -487,14 +495,10 @@ export default function AgentPane(p: Props) {
         )}
         {p.error && (
           <div className="assistant-error" role="alert">
-            {p.error}
+            <span>{p.error}</span>
+            <button type="button" className="icon-button small" aria-label="关闭提示" onClick={p.onDismissError}><X size={14} /></button>
           </div>
         )}
-        <RequestDiagnostics
-          compact
-          value={p.diagnostic}
-          onRefresh={p.statusFailed ? undefined : p.onRefreshStatus}
-        />
         {p.statusFailed && (
           <div role="alert" className="assistant-error">
             无法读取服务状态，输入已保留。

@@ -278,15 +278,12 @@ try {
     await page.waitForFunction(
       () => !document.documentElement.dataset.themeSwitching,
     );
-    await checkOutcome(
-      page.locator(".account-empty .job-outcome"),
-      theme,
-      "inline",
-    );
+    assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
     await page.screenshot({
       path: out + "/screenshots/job-outcome-inline-" + theme + ".png",
     });
-    await button("审阅候选").click();
+    await button('账号空间').click();
+    await button('查看地图变更').click();
     await dialog().locator(".job-outcome").waitFor();
     await checkOutcome(dialog().locator(".job-outcome"), theme, "dialog");
     assert(
@@ -298,7 +295,7 @@ try {
       path: out + "/screenshots/job-outcome-" + theme + ".png",
     });
   }
-  pass("四主题内嵌/弹窗任务框明暗适配与正文对比度通过，保留手动生成入口");
+  pass("四主题地图无重复任务错误框，兼容管理弹窗的对比度通过，保留手动生成入口");
   await dialog().getByRole("button", { name: "重新生成", exact: true }).click();
   await page.waitForFunction(
     () => !document.querySelector('[role="dialog"] .job-outcome'),
@@ -320,13 +317,11 @@ try {
     warnings: [],
   };
   await page.reload();
-  await page
-    .locator(".job-outcome")
-    .getByText("地图更新未完成", { exact: true })
-    .waitFor();
+  await page.locator('.app[data-storage="account"]').waitFor();
+  assert.equal(await page.locator('.job-outcome,.account-status-stack').count(),0);
   assert.equal(await page.locator('[role="dialog"]').count(), 0);
   assert.equal(writes.length, 2);
-  pass("刷新恢复服务失败，不自动重试或修改账号记录");
+  pass("刷新恢复失败任务时地图无残留错误框，不自动重试或修改账号记录");
   jobs[0] = {
     ...jobs[0],
     status: "degraded",
@@ -334,10 +329,8 @@ try {
     error: { ...fault, retryable: false, message: "合成鉴权失败" },
   };
   await page.reload();
-  await page
-    .locator(".job-outcome")
-    .getByText("合成鉴权失败", { exact: true })
-    .waitFor();
+  await page.locator('.app[data-storage="account"]').waitFor();
+  assert.equal(await page.locator('.job-outcome,.account-status-stack').count(),0);
   assert.equal(await button("重新生成").count(), 0);
   await button("账号空间").click();
   await button("高级账号管理").click();

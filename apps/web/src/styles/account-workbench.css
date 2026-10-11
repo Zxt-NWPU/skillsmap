@@ -92,7 +92,24 @@
   border: 1px solid var(--border, #8e856d55);
   border-radius: 12px;
 }
+
+/* One small doorway to background work; errors and full traces live in chat. */
+:root[data-theme] .map-task-indicator {
+  position: absolute; right: 28px; bottom: 38px; z-index: 16;
+  display: inline-flex; align-items: center; gap: 9px;
+  width: max-content; max-width: min(280px, calc(100% - 36px));
+  padding: 10px 14px; border: 1px solid var(--theme-stroke);
+  border-radius: 9px; background: var(--theme-panel); color: var(--theme-text);
+  box-shadow: 0 6px 24px #0002; font-size: 12px; white-space: normal;
+}
+:root[data-theme] .app[data-details="true"] .map-task-indicator { right: 340px; }
+:root[data-theme] .app[data-map-editing="true"] .skill-button { cursor: grab; }
+:root[data-theme] .app[data-map-editing="true"] .react-flow__node.dragging .skill-button { cursor: grabbing; }
+:root[data-theme] .map-edit-toggle.on { color: var(--theme-accent); }
+
 @media (max-width: 760px) {
+  :root[data-theme] .map-task-indicator,
+  :root[data-theme] .app[data-details="true"] .map-task-indicator { right: 18px; bottom: 85px; }
   .account-bar {
     left: 12px;
     bottom: 80px;
