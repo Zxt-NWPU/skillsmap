@@ -1,5 +1,13 @@
 # algorithms/evaluation
 
+当前（2026-10-11）：联网验收仅适配 `workbuddy/deepseek-v4.1-flash`。默认离线运行不读取私有 Settings、不访问网络；`run_extended_acceptance.py --live-fields --live-graphs` 必须显式启用，按所选案例在首个请求前计算图修正/字段调用上限。全量默认选择为12个字段案例、3个图案例，图重试上限按 `GRAPH_MAX_ATTEMPTS` 计算；代码默认6次时模型请求上限为 `12 + 3×6 = 30`，并允许最多4次明确启用的正文下载，搜索和自动重试均为0。真实执行报告记录当次Settings的精确上限、身份、尝试、失败、阻断、耗时和可用usage。
+
+`run_goal_quality_acceptance.py --mode full-rounds --live` 对8个冻结案例的13条消息逐轮调用，预先固定上限13；`--validate-only`只做离线预检。两种入口均保存原始消息和失败，不把规则回退计为模型成功。人工语义标签仍待独立评审；机械检查不等于语义准确率。
+
+历史记录：2026-10-09 `run_goal_quality_acceptance.py`消费8个新增冻结自然语言案例，默认离线；`--live`仅允许每例最后一轮一次真实文本调用，保存原始历史、合成采纳快照、请求成本与机械检查，0搜索/0业务写入。人工语义标签按用户要求暂缓，不将机械通过率写成语义准确率。
+
+2026-10-09：新增run_extended_acceptance.py（冻结12字段/真实资料候选与明确调用上限）、prepare_domain_review.py（不自动做人工决定）、analyze_learning_pilot.py（无真实数据保持not_measured）。默认离线回归，不自动启用真实API。
+
 公共指标、按 owner/格式识别夹具、按案例家族／用户／任务／时间划分、同硬约束候选选择、Wiki 与资源指标、报告写入和对话 1、2 结果编排。此目录负责公共评测与汇总；peer 算法和评分通过其自有入口运行，不复制到这里。
 
 从仓库根目录运行核心算法实验：
@@ -36,5 +44,39 @@ pending review volume, risks, latency, denominators and failure cases.
 All graph labels are repository-authored synthetic expectations awaiting
 expert review. Candidate selection is not business acceptance; test providers
 remain mock/pending. Whole-graph model generation and paid calls are marked
-not_run. The public model provider is opt-in separately through documented
-environment variables; the offline benchmark never invokes it.
+not_run. Live WorkBuddy acceptance is available only through the explicitly
+bounded runners above. The offline benchmark never loads provider settings or
+invokes a model.
+
+## Fairness audit and learning-pilot collection
+
+`run_core_benchmark.py` also imports the pinned 2026-10-09 extended-acceptance
+report through `fairness_audit.py`. This is a read-only historical reference;
+it records its hash and cannot override current failures. The audit separates
+repo-authored invariants from model outputs and human labels, checks paired
+case IDs, requires an explicit per-row provider-success flag for model output (fallback skeletons are not generation successes), and marks body-level claim review `not_run` when reviewer decisions
+are absent. It never rescales peer algorithms or calls a model.
+
+The historical cached goal-field comparison is 12/12 for both full-history rules
+and the bounded GLM method, and 8/12 for last-turn-only rules on authored state
+invariants. It is not semantic accuracy. The historical model usage total
+combines 12 field and 3 graph calls and is kept separate from the current
+offline run. See the machine report and `docs/算法设计/核心实验与消融方案.md`
+for exact costs and limits.
+
+Generate the current pilot collection packet without creating participants:
+
+```powershell
+python algorithms/evaluation/analyze_learning_pilot.py
+```
+
+The report remains `not_measured` with an empty JSON/CSV template. The packet
+contains a consent form template, 50-minute session script, paired transfer
+tasks, blind scoring rubric and `learning-pilot-observation-v2` schema. Actual
+rows require consent, pseudonymous IDs, randomization records, two blind human
+review references, and per-arm request/token/time/failure/degradation fields.
+Missing token or latency costs must be recorded as `not_measured`; the analyzer
+does not generate synthetic participant rows and reports aggregates only.
+
+
+收尾验收脚本：`run_b_closure_acceptance.py`；默认离线计划，显式live才有受限请求，来源与报告保留本地。

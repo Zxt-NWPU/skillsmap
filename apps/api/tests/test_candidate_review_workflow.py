@@ -34,8 +34,11 @@ class CandidateReviewWorkflowTests(unittest.TestCase):
     def test_live_generation_identity_matches_runtime_selected_model(self):
         from skillsmap.services.candidate_reviews import prepare_review
         from skillsmap.integrations.ai_provider import AIRuntime
-        value = prepare_review(cases.candidate(), cases.goal(), None, cases.MATERIALS, 'member_b_live')
-        self.assertEqual(value['generation_identity']['model'], AIRuntime(self.settings).status()['text_model'])
+        runtime = AIRuntime(self.settings)
+        identity = {"provider_id": runtime.provider_id, "model": runtime.text_model}
+        value = prepare_review(cases.candidate(), cases.goal(), None, cases.MATERIALS, 'member_b_live',
+                               generation_identity=identity)
+        self.assertEqual(value['generation_identity'], identity)
         self.assertTrue(all(item['read_status'] == 'summary_only' for item in value['materials']))
 
     def setUp(self):

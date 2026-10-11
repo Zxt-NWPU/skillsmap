@@ -1,0 +1,169 @@
+{
+  "dataset_id": "member-b-capability-scope-ablation-v1",
+  "source_kind": "hand_written_synthetic",
+  "authoring_status": "expected_results_frozen_before_first_algorithm_replay",
+  "description": "Deterministic property cases for one-factor capability-scope ablations. No learner data or model-generated labels.",
+  "splits": {
+    "development": [
+      "coverage-local-evidence-to-complete-target",
+      "coverage-complete-evidence-to-local-target",
+      "depth-basic-evidence-to-deep-target"
+    ],
+    "validation": [
+      "depth-deep-evidence-to-basic-target",
+      "context-mismatch",
+      "context-match-control"
+    ],
+    "frozen_test": [
+      "same-title-different-capability",
+      "explicit-cross-goal-mapping",
+      "revoked-cross-goal-mapping"
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "coverage-local-evidence-to-complete-target",
+      "case_family": "coverage-locality",
+      "split": "development",
+      "axis": "coverage",
+      "purpose": "A local independent check must not verify a node requiring the full coverage set.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-cov-local", "goal_id": "goal-form", "node_id": "source-form", "graph_version": 7, "scope": {"capability_id": "html-form", "coverage": ["label-tags"], "depth": "basic", "context": "accessible-web-form"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-label-tags", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["label-tags"]}}],
+        "current_graph": {"version": 7, "goal_id": "goal-form", "nodes": [{"node_id": "target-form", "title": "Build an accessible form", "kind": "goal", "scope": {"capability_id": "html-form", "coverage": ["label-tags", "validation"], "depth": "basic", "context": "accessible-web-form"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-cov-local"],
+        "trusted_event_order": {"evt-cov-local": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "unknown", "coverage_ablation_target_state": "verified_independent", "reason": "Only coverage matching is removed in the ablation."}
+    },
+    {
+      "case_id": "coverage-complete-evidence-to-local-target",
+      "case_family": "coverage-complete-positive-control",
+      "split": "development",
+      "axis": "coverage",
+      "purpose": "Complete coverage evidence may support an included local subset when the controlled containment map says so.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-cov-full", "goal_id": "goal-form", "node_id": "source-form", "graph_version": 7, "scope": {"capability_id": "html-form", "coverage": ["label-tags", "validation"], "depth": "basic", "context": "accessible-web-form"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-form-full", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["label-tags", "validation"]}}],
+        "current_graph": {"version": 7, "goal_id": "goal-form", "nodes": [{"node_id": "target-labels", "title": "Label controls", "kind": "topic", "scope": {"capability_id": "html-form", "coverage": ["label-tags"], "depth": "basic", "context": "accessible-web-form"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-cov-full"],
+        "trusted_event_order": {"evt-cov-full": 1},
+        "scope_map": {"coverage_contains": {"form-task": ["label-tags", "validation"]}}
+      },
+      "expected": {"baseline_target_state": "verified_independent", "coverage_ablation_target_state": "verified_independent", "reason": "Positive control: full evidence can support an explicit subset."}
+    },
+    {
+      "case_id": "depth-basic-evidence-to-deep-target",
+      "case_family": "depth-direction",
+      "split": "development",
+      "axis": "depth",
+      "purpose": "Basic independent evidence must not verify deep application of the same concept.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-depth-basic", "goal_id": "goal-sql", "node_id": "source-null", "graph_version": 3, "scope": {"capability_id": "sql-null", "coverage": ["filter-null"], "depth": "basic", "context": "postgres-query"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-null", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["filter-null"]}}],
+        "current_graph": {"version": 3, "goal_id": "goal-sql", "nodes": [{"node_id": "target-null-deep", "title": "Use SQL NULL predicates in complex filters", "kind": "goal", "scope": {"capability_id": "sql-null", "coverage": ["filter-null"], "depth": "deep", "context": "postgres-query"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-depth-basic"],
+        "trusted_event_order": {"evt-depth-basic": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "unknown", "depth_ablation_target_state": "verified_independent", "reason": "Only depth matching is removed in the ablation."}
+    },
+    {
+      "case_id": "depth-deep-evidence-to-basic-target",
+      "case_family": "depth-positive-control",
+      "split": "validation",
+      "axis": "depth",
+      "purpose": "Deep independent evidence may support the same capability at basic depth.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-depth-deep", "goal_id": "goal-sql", "node_id": "source-null", "graph_version": 3, "scope": {"capability_id": "sql-null", "coverage": ["filter-null"], "depth": "deep", "context": "postgres-query"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-null-deep", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["filter-null"]}}],
+        "current_graph": {"version": 3, "goal_id": "goal-sql", "nodes": [{"node_id": "target-null-basic", "title": "Filter SQL NULL values", "kind": "topic", "scope": {"capability_id": "sql-null", "coverage": ["filter-null"], "depth": "basic", "context": "postgres-query"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-depth-deep"],
+        "trusted_event_order": {"evt-depth-deep": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "verified_independent", "depth_ablation_target_state": "verified_independent", "reason": "Positive control: stronger depth covers the declared basic target."}
+    },
+    {
+      "case_id": "context-mismatch",
+      "case_family": "context-boundary",
+      "split": "validation",
+      "axis": "context",
+      "purpose": "A browser interaction check must not verify a screen-reader-only use context without an explicit scope equivalence.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-context-browser", "goal_id": "goal-accessibility", "node_id": "source-focus", "graph_version": 9, "scope": {"capability_id": "focus-navigation", "coverage": ["navigate-controls"], "depth": "application", "context": "keyboard-browser"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-keyboard-navigation", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["navigate-controls"]}}],
+        "current_graph": {"version": 9, "goal_id": "goal-accessibility", "nodes": [{"node_id": "target-screen-reader", "title": "Navigate controls with a screen reader", "kind": "goal", "scope": {"capability_id": "focus-navigation", "coverage": ["navigate-controls"], "depth": "application", "context": "screen-reader"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-context-browser"],
+        "trusted_event_order": {"evt-context-browser": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "unknown", "context_ablation_target_state": "verified_independent", "reason": "Only context matching is removed in the ablation."}
+    },
+    {
+      "case_id": "context-match-control",
+      "case_family": "context-positive-control",
+      "split": "validation",
+      "axis": "context",
+      "purpose": "Evidence in the same context may support the exact target scope.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-context-same", "goal_id": "goal-accessibility", "node_id": "source-focus", "graph_version": 9, "scope": {"capability_id": "focus-navigation", "coverage": ["navigate-controls"], "depth": "application", "context": "keyboard-browser"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-keyboard-navigation-same", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["navigate-controls"]}}],
+        "current_graph": {"version": 9, "goal_id": "goal-accessibility", "nodes": [{"node_id": "target-keyboard", "title": "Navigate controls by keyboard", "kind": "topic", "scope": {"capability_id": "focus-navigation", "coverage": ["navigate-controls"], "depth": "application", "context": "keyboard-browser"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-context-same"],
+        "trusted_event_order": {"evt-context-same": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "verified_independent", "context_ablation_target_state": "verified_independent", "reason": "Positive control: exact context match remains valid."}
+    },
+    {
+      "case_id": "same-title-different-capability",
+      "case_family": "same-title-identity-boundary",
+      "split": "frozen_test",
+      "axis": "identity",
+      "purpose": "Equal display titles and coverage must not merge browser UI state with physics state variables.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-browser-state", "goal_id": "goal-browser", "node_id": "browser-state", "graph_version": 2, "scope": {"capability_id": "browser-ui-state", "coverage": ["state"], "depth": "basic", "context": "same-context"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-browser-state", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["state"]}}],
+        "current_graph": {"version": 2, "goal_id": "goal-physics", "nodes": [{"node_id": "physics-state", "title": "State", "kind": "goal", "scope": {"capability_id": "physics-state-variable", "coverage": ["state"], "depth": "basic", "context": "same-context"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-browser-state"],
+        "trusted_event_order": {"evt-browser-state": 1},
+        "scope_map": {}
+      },
+      "expected": {"baseline_target_state": "unknown", "identity_ablation_target_state": "verified_independent", "reason": "Only capability identity is ignored by this isolated ablation."}
+    },
+    {
+      "case_id": "explicit-cross-goal-mapping",
+      "case_family": "explicit-cross-goal-mapping",
+      "split": "frozen_test",
+      "axis": "explicit_mapping",
+      "purpose": "A cross-goal check can be reused only when the server-supplied equivalence mapping explicitly authorizes the capability alias.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-source-labels", "goal_id": "goal-static", "node_id": "source-labels", "graph_version": 4, "scope": {"capability_id": "html-form-labels-v1", "coverage": ["associate-label-control"], "depth": "basic", "context": "accessible-web-form"}, "kind": "assessment", "note": "synthetic independent pass", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-source-labels", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["associate-label-control"]}}],
+        "current_graph": {"version": 4, "goal_id": "goal-react", "nodes": [{"node_id": "target-labels", "title": "HTML form labels", "kind": "topic", "scope": {"capability_id": "html-form-labels-v2", "coverage": ["associate-label-control"], "depth": "basic", "context": "accessible-web-form"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-source-labels"],
+        "trusted_event_order": {"evt-source-labels": 1},
+        "scope_map": {"capability_aliases": {"html-form-labels-v1": "reviewed-html-form-labels", "html-form-labels-v2": "reviewed-html-form-labels"}}
+      },
+      "expected": {"baseline_without_mapping": "unknown", "with_explicit_mapping": "verified_independent", "reason": "Only the explicit capability alias map changes; no title-based identity inference is used."}
+    },
+    {
+      "case_id": "revoked-cross-goal-mapping",
+      "case_family": "explicit-cross-goal-mapping",
+      "split": "frozen_test",
+      "axis": "explicit_mapping",
+      "purpose": "After a cross-goal mapping is revoked, the original event remains historical but no longer verifies the target.",
+      "execution": {
+        "authorized_events": [{"event_id": "evt-source-labels-revoked", "goal_id": "goal-static", "node_id": "source-labels", "graph_version": 4, "scope": {"capability_id": "html-form-labels-v1", "coverage": ["associate-label-control"], "depth": "basic", "context": "accessible-web-form"}, "kind": "assessment", "note": "synthetic independent pass; transfer authorization revoked", "occurred_at": "2026-10-09T09:00:00Z", "recorded_at": "2026-10-09T10:00:00Z", "supersedes_event_id": null, "assessment": {"check_id": "check-source-labels-revoked", "rubric_version": "r1", "result": "passed", "grading_mode": "deterministic", "independence": "independent", "coverage": ["associate-label-control"]}}],
+        "current_graph": {"version": 4, "goal_id": "goal-react", "nodes": [{"node_id": "target-labels", "title": "HTML form labels", "kind": "topic", "scope": {"capability_id": "html-form-labels-v2", "coverage": ["associate-label-control"], "depth": "basic", "context": "accessible-web-form"}}], "edges": []},
+        "history_cutoff": {"recorded_at": "2026-10-09T12:00:00Z", "server_sequence": 2},
+        "trusted_event_ids": ["evt-source-labels-revoked"],
+        "trusted_event_order": {"evt-source-labels-revoked": 1},
+        "scope_map": {}
+      },
+      "expected": {"target_state": "unknown", "source_event_retained": true, "reason": "Revocation removes the explicit mapping only; it does not delete the original event."}
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "answer": "合成回答：Python 列表支持添加元素 [S1]。",
+  "model": "deepseek-v4.1-flash",
+  "vision_model": null,
+  "sources": [
+    {
+      "citation_id": "S1",
+      "source_id": "workbuddy-search-synthetic",
+      "url": "https://example.com/reference",
+      "title": "合成资料来源",
+      "verification_status": "unverified",
+      "checked_at": null
+    }
+  ],
+  "warnings": [
+    "合成协议样例，不代表真实搜索或模型返回。"
+  ],
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 50,
+    "model_calls": 2,
+    "search_calls": 1,
+    "search_credits": null
+  },
+  "search_depth": "basic",
+  "search_provider": "workbuddy"
+}

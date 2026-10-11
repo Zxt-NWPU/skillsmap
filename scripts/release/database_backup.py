@@ -3,6 +3,7 @@
 No provider calls, raw URLs, config values or row contents are logged. Snapshot
 files contain personal data/password hashes and belong in ignored private storage.
 """
+from copy import deepcopy
 import argparse
 import hashlib
 import json
@@ -26,15 +27,21 @@ AGENT_TABLES={"agent_conversations","agent_runs"}
 REVIEW_TABLES={"candidate_reviews","rule_practices"}
 
 
+EVIDENCE_TABLES={"formal_checks", "capability_transfers", "bounded_agent_conversations"}
+
+
 def compatible_inventory(revision, names):
     expected=set(Base.metadata.tables)
-    if revision=="0007":valid=names==expected
-    elif revision=="0006":valid=names==expected-MEMORY_TABLES
-    elif revision=="0005":valid=names==expected-MEMORY_TABLES-AGENT_TABLES
+    legacy=expected-EVIDENCE_TABLES
+    if revision=="0008":valid=names==expected
+    elif revision=="0007":
+        valid=names in (legacy, legacy-MEMORY_TABLES-{"agent_runs"}|{"formal_checks","capability_transfers"})
+    elif revision=="0006":valid=names in (legacy-MEMORY_TABLES, legacy-MEMORY_TABLES-{"agent_runs"})
+    elif revision=="0005":valid=names==legacy-MEMORY_TABLES-AGENT_TABLES
     elif revision=="0004":
         present=names & REVIEW_TABLES
-        valid=bool(present) and names==(expected-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES)|present
-    elif revision=="0003":valid=names==expected-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES
+        valid=bool(present) and names==(legacy-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES)|present
+    elif revision=="0003":valid=names==legacy-MEMORY_TABLES-AGENT_TABLES-REVIEW_TABLES
     else:valid=False
     if not valid:raise ValueError("Unsupported migration/table inventory")
     return names
@@ -93,7 +100,7 @@ def snapshot_engine(engine):
 def validate_snapshot(value):
     if (not isinstance(value, dict) or set(value) != {"format", "version", "migration", "created_at", "tables", "sha256"}
             or value["format"] != "skillsmap.private-db" or value["version"] != 1
-            or value["migration"] not in {"0003","0004","0005","0006","0007"}):
+            or value["migration"] not in {"0003","0004","0005","0006","0007","0008"}):
         raise ValueError("Unsupported snapshot")
     tables = value["tables"]
     if not isinstance(tables, dict):
@@ -111,7 +118,19 @@ def validate_snapshot(value):
         if total > MAX_ROWS or any(not isinstance(row, dict) or set(row) != set(table.columns.keys()) for row in rows):
             raise ValueError("Snapshot row shape mismatch")
     # Add empty newly introduced tables only after validating the original checksum.
-    return {name:tables.get(name,[]) for name in Base.metadata.tables}
+    expanded={name:deepcopy(tables.get(name,[])) for name in Base.metadata.tables}
+    for row in list(expanded["agent_conversations"]):
+        data=row["data"]
+        if "active_action" in data or "last_job_id" in data:
+            if any("actions" in m for m in data.get("messages",[])) or data.get("autonomous") is not None:
+                raise ValueError("Ambiguous legacy Agent session")
+            if any(r["conversation_id"]==row["id"] for r in expanded["agent_runs"]):
+                raise ValueError("Unexpected autonomous references")
+            if any(r["id"]==row["id"] for r in expanded["bounded_agent_conversations"]):
+                raise ValueError("Duplicate bounded Agent session")
+            expanded["bounded_agent_conversations"].append(row)
+            expanded["agent_conversations"].remove(row)
+    return expanded
 
 
 def restore_new_sqlite(value, destination):

@@ -1,0 +1,15 @@
+{
+  "status": "proposal_ready",
+  "message": "合成范围检查建议",
+  "goal_id": "synthetic-goal",
+  "node_id": "synthetic-node",
+  "goal_version": 1,
+  "graph_version": 1,
+  "proposal_token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "existing_check_id": null,
+  "evidence_status": "unknown",
+  "warnings": [
+    "合成示例不授予掌握"
+  ],
+  "proposal_only": true
+}

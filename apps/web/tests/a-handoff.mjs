@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -196,6 +197,7 @@ await page.route("**/*", async (route) => {
     });
   if (path === "/goal-conversations")
     return json(route, conversation ? [conversation] : []);
+  if (path.endsWith("/learning-advice")) return json(route, learningAdviceFixture(goal, goal.graph_version ? graph : null));
   throw new Error("Unexpected fixture read: " + path);
 });
 const button = (name) => page.getByRole("button", { name, exact: true });

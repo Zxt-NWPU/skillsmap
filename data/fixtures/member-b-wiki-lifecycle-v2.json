@@ -1,0 +1,73 @@
+{
+  "dataset_id": "member-b-wiki-lifecycle-v2",
+  "source_kind": "hand_written_simulated",
+  "description": "Version, evidence invalidation, restoration and privacy boundary examples for pure Wiki lifecycle proposals. No persistence, publication, or domain-quality assertion is performed.",
+  "data_version": "2.0.0",
+  "protocol_version": "wiki-lifecycle-proposals-v1",
+  "review_status": "pending_expert_review",
+  "cases": [
+    {
+      "case_id": "proposal-current-version",
+      "family": "proposal-version-binding",
+      "expected_status": "accepted",
+      "required_behavior": "Accept only when proposal base version equals current authorized snapshot version; acceptance is not a write.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "proposal-stale-after-correction",
+      "family": "concurrent-correction",
+      "expected_status": "expired",
+      "required_behavior": "A newer Wiki version expires the earlier proposal and preserves both historical records.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "duplicate-item-identity",
+      "family": "snapshot-identity",
+      "expected_status": "needs_review",
+      "required_behavior": "Duplicate or conflicting item IDs fail closed; do not select a winner by input order.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "event-corrected-after-compile",
+      "family": "event-invalidation",
+      "expected_status": "pause_and_recompile",
+      "required_behavior": "Retain the old item and expose the correction relation; do not substitute the new event silently.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "source-revoked",
+      "family": "source-invalidation",
+      "expected_status": "propose_withdrawal",
+      "required_behavior": "Explicit revocation can propose withdrawal while preserving the prior item and references.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "reference-not-in-snapshot",
+      "family": "unknown-reference-state",
+      "expected_status": "pause_for_review",
+      "required_behavior": "Missing current snapshot data is unknown; never label it revoked or delete the item.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "source-content-version-changed",
+      "family": "source-version-drift",
+      "expected_status": "pause_and_recompile",
+      "required_behavior": "Compare the stored source content version with the current authorized source version.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "restore-with-revoked-consent",
+      "family": "restore-privacy-gate",
+      "expected_status": "blocked",
+      "required_behavior": "Restoration cannot revive previously revoked private-data consent.",
+      "review_status": "pending_expert_review"
+    },
+    {
+      "case_id": "restore-conflicts-with-current-correction",
+      "family": "restore-current-conflict",
+      "expected_status": "conflict",
+      "required_behavior": "Do not restore an old item over a current correction or contradictory claim.",
+      "review_status": "pending_expert_review"
+    }
+  ]
+}

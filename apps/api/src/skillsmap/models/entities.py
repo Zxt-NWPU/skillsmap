@@ -189,3 +189,35 @@ class UserMemory(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     data: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class BoundedAgentConversation(Base):
+    __tablename__ = "bounded_agent_conversations"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    goal_id: Mapped[str | None] = mapped_column(String(160), ForeignKey("goals.id"), nullable=True, index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class FormalCheck(Base):
+    __tablename__ = "formal_checks"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    goal_id: Mapped[str] = mapped_column(String(160), ForeignKey("goals.id"), index=True)
+    observer_id: Mapped[str | None] = mapped_column(String(160), ForeignKey("users.id"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(32), default="offered")
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class CapabilityTransfer(Base):
+    __tablename__ = "capability_transfers"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    source_goal_id: Mapped[str] = mapped_column(String(160), ForeignKey("goals.id"), index=True)
+    target_goal_id: Mapped[str] = mapped_column(String(160), ForeignKey("goals.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="active")
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))

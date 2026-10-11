@@ -15,6 +15,43 @@ from algorithms.evaluation import run_graph_benchmark as graph
 
 class BenchmarkFailureTests(unittest.TestCase):
     @staticmethod
+    def _synthetic_scope_ablation():
+        axes = ("coverage", "depth", "context", "identity", "explicit_mapping")
+        return {
+            "status": "completed",
+            "isolated_worker_process": True,
+            "worker_execution": {"return_code": 0, "retry_count": 0},
+            "ablations": {
+                axis: {
+                    "status": "measured", "case_count": 1, "passed_case_count": 1,
+                    "failed_case_count": 0, "one_factor_change_only": True,
+                }
+                for axis in axes
+            },
+            "pipeline": {
+                "status": "measured",
+                "all_same_graph_version": True,
+                "all_consumers_received_same_ledger_and_graph_object": True,
+                "lifecycle_requirements": {"synthetic_protocol_probe": True},
+            },
+        }
+
+    @classmethod
+    def _with_scope_ablation(cls, invocation):
+        invocation["runs"][0]["raw_result"]["capability_scope_ablation"] = cls._synthetic_scope_ablation()
+        return invocation
+
+    @staticmethod
+    def _owner_entrypoint_sequence(graph_invocation, memory_invocation):
+        def invoke(namespace, _script_relative, parent_run_id):
+            result = graph_invocation if namespace == "dialogue_1" else memory_invocation
+            for run in result.get("runs", []):
+                run["run_id"] = parent_run_id
+                run["parent_run_id"] = parent_run_id
+            return result
+        return invoke
+
+    @staticmethod
     def _memory_v2_report(*, failures=None, baseline_failures=None, status=None):
         current_failures = list(failures or [])
         return {
@@ -166,9 +203,9 @@ class BenchmarkFailureTests(unittest.TestCase):
     def test_memory_v2_failure_reaches_core_report_and_cli_but_baseline_does_not(self):
         current_failure = {"case_id": "case-1", "policy": "scope_evidence_ledger", "constraint": "injected", "expected": "x", "actual": "y"}
         graph_not_run = {"status": "not_run", "runs": []}
-        invocation = self._invoke_memory_report(self._memory_v2_report(failures=[current_failure]))
+        invocation = self._with_scope_ablation(self._invoke_memory_report(self._memory_v2_report(failures=[current_failure])))
         peer_run = invocation["runs"][0]
-        with patch.object(core, "_invoke_owner_entrypoint", side_effect=[graph_not_run, invocation]), patch.object(
+        with patch.object(core, "_invoke_owner_entrypoint", side_effect=self._owner_entrypoint_sequence(graph_not_run, invocation)), patch.object(
             core, "aggregate_peer_experiment_reports", return_value={}
         ), patch.object(core, "write_run_report", return_value=Path("not-written-test-report.json")):
             report, output = core.run_core_benchmark()
@@ -178,10 +215,10 @@ class BenchmarkFailureTests(unittest.TestCase):
         with patch.object(core, "run_core_benchmark", return_value=(report, output)), redirect_stdout(StringIO()):
             self.assertEqual(core.main(), 1)
 
-        baseline_only = self._invoke_memory_report(self._memory_v2_report(baseline_failures=[{
+        baseline_only = self._with_scope_ablation(self._invoke_memory_report(self._memory_v2_report(baseline_failures=[{
             "case_id": "case-1", "policy": "shared_checkbox", "constraint": "known", "expected": "x", "actual": "y",
-        }]))
-        with patch.object(core, "_invoke_owner_entrypoint", side_effect=[graph_not_run, baseline_only]), patch.object(
+        }])))
+        with patch.object(core, "_invoke_owner_entrypoint", side_effect=self._owner_entrypoint_sequence(graph_not_run, baseline_only)), patch.object(
             core, "aggregate_peer_experiment_reports", return_value={}
         ), patch.object(core, "write_run_report", return_value=Path("not-written-test-report.json")):
             baseline_report, baseline_output = core.run_core_benchmark()
@@ -222,20 +259,35 @@ class BenchmarkFailureTests(unittest.TestCase):
                 with patch.object(core, "run_core_benchmark", return_value=(report, output)), redirect_stdout(StringIO()):
                     self.assertEqual(core.main(), 1)
 
-    def test_explicit_not_run_is_not_an_execution_failure(self):
-        with patch.object(core, "_invoke_owner_entrypoint", return_value={"status": "not_run", "runs": []}), patch.object(
+    def test_explicit_graph_not_run_is_not_failure_when_required_scope_ablation_ran(self):
+        memory_completed = self._with_scope_ablation(self._invoke_memory_report(self._memory_v2_report()))
+        with patch.object(core, "_invoke_owner_entrypoint", side_effect=self._owner_entrypoint_sequence(
+            {"status": "not_run", "runs": []}, memory_completed,
+        )), patch.object(
             core, "write_run_report", return_value=Path("not-written-test-report.json")
         ):
             report, output = core.run_core_benchmark()
         self.assertFalse(report["failures"])
+        self.assertTrue(all(item["status"] == "not_run" for item in report["not_run_ablation_axes"]))
         with patch.object(core, "run_core_benchmark", return_value=(report, output)), redirect_stdout(StringIO()):
             self.assertEqual(core.main(), 0)
+
+    def test_missing_required_scope_ablation_is_a_failure(self):
+        invocation = self._invoke_memory_report(self._memory_v2_report())
+        with patch.object(core, "_invoke_owner_entrypoint", side_effect=self._owner_entrypoint_sequence(
+            {"status": "not_run", "runs": []}, invocation,
+        )), patch.object(
+            core, "write_run_report", return_value=Path("not-written-test-report.json")
+        ):
+            report, _output = core.run_core_benchmark()
+        self.assertTrue(any(item.get("case_id") == "ablation:capability_scope" for item in report["failures"]))
 
     def test_graph_revision_expectation_failure_causes_nonzero_exit(self):
         report = {"generation_replay": [{"expectations_met": True}], "revision_methods": {"constrained_revision": {"expectation_failures": ["wrong result"]}}}
         with patch.object(graph, "run_benchmark", return_value=report), redirect_stdout(StringIO()):
             self.assertEqual(graph.main([]), 1)
         report["revision_methods"]["constrained_revision"]["expectation_failures"] = []
+        report["single_factor_ablations"] = {"status": "measured_pass"}
         with patch.object(graph, "run_benchmark", return_value=report), redirect_stdout(StringIO()):
             self.assertEqual(graph.main([]), 0)
 

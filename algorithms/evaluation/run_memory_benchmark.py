@@ -12,14 +12,20 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+from time import perf_counter
 from typing import Any, Mapping
 from uuid import uuid4
 
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "data" / "fixtures" / "member-b-memory-cases.json"
+SCOPE_FIXTURE = ROOT / "data" / "fixtures" / "member-b-capability-scope-ablation-v1.json"
+SCOPE_CONFIG = ROOT / "algorithms" / "configs" / "capability-scope-ablation.json"
+SCOPE_WORKER = ROOT / "algorithms" / "evaluation" / "memory_scope_ablation_worker.py"
 COMPARISON_REPORT = ROOT / "docs" / "算法设计" / "能力记忆对照报告.md"
 if str(ROOT / "algorithms" / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "algorithms" / "src"))
@@ -49,6 +55,141 @@ def _parse_time(value: Any) -> datetime | None:
 
 def _canonical(value: Mapping[str, Any]) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def run_capability_scope_experiment() -> dict[str, Any]:
+    """Run scope ablations in a fresh child interpreter, outside the API process."""
+    input_started = perf_counter()
+    if not SCOPE_FIXTURE.is_file() or not SCOPE_CONFIG.is_file() or not SCOPE_WORKER.is_file():
+        missing = [str(path.relative_to(ROOT)) for path in (SCOPE_FIXTURE, SCOPE_CONFIG, SCOPE_WORKER) if not path.is_file()]
+        return {
+            "report_version": "capability-scope-isolated-report-v1",
+            "status": "not_run",
+            "reason": "required input, config, or isolated worker is missing",
+            "missing_paths": missing,
+            "model_calls": 0,
+            "search_calls": 0,
+            "database_calls": 0,
+        }
+    try:
+        scope_fixture = json.loads(SCOPE_FIXTURE.read_text(encoding="utf-8"))
+        memory_fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        config = json.loads(SCOPE_CONFIG.read_text(encoding="utf-8"))
+        expected_scope_id = config.get("dataset_id")
+        if scope_fixture.get("dataset_id") != expected_scope_id:
+            raise ValueError("scope config dataset_id does not match the input fixture")
+        cases = scope_fixture.get("cases")
+        if not isinstance(cases, list) or not cases:
+            raise ValueError("scope fixture has no executable cases")
+        case_ids = [case.get("case_id") for case in cases if isinstance(case, Mapping)]
+        if len(case_ids) != len(cases) or len(case_ids) != len(set(case_ids)):
+            raise ValueError("scope fixture case IDs are missing or duplicated")
+        assignments = config.get("splits", {})
+        split_ids = [case_id for values in assignments.values() if isinstance(values, list) for case_id in values]
+        fixture_families = {case.get("case_family"): case.get("split") for case in cases}
+        if set(split_ids) != set(fixture_families) or len(split_ids) != len(set(split_ids)):
+            raise ValueError("scope config split families do not match fixture family assignments")
+        for case in cases:
+            if assignments.get(case.get("split")) is None or case.get("case_family") not in assignments[case["split"]]:
+                raise ValueError(f"case family {case.get('case_family')} is not assigned to its declared split")
+        payload = json.dumps({"scope_fixture": scope_fixture, "memory_fixture": memory_fixture}, ensure_ascii=False)
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        return {
+            "report_version": "capability-scope-isolated-report-v1",
+            "status": "failed",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "model_calls": 0,
+            "search_calls": 0,
+            "database_calls": 0,
+        }
+
+    started = perf_counter()
+    child_environment = dict(os.environ)
+    child_environment["PYTHONIOENCODING"] = "utf-8"
+    child_environment["PYTHONUTF8"] = "1"
+    command = [sys.executable, str(SCOPE_WORKER)]
+    process = None
+    try:
+        process = subprocess.run(
+            command,
+            cwd=ROOT,
+            input=payload,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            env=child_environment,
+            timeout=300,
+            check=False,
+        )
+        worker_elapsed = round(perf_counter() - started, 8)
+        output = json.loads(process.stdout) if process.stdout.strip() else None
+        if not isinstance(output, Mapping):
+            raise ValueError("isolated worker did not return a JSON object")
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError) as exc:
+        return {
+            "report_version": "capability-scope-isolated-report-v1",
+            "status": "failed",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "worker_command": command,
+            "worker_elapsed_seconds": round(perf_counter() - started, 8),
+            "worker_retries": 0,
+            "worker_return_code": process.returncode if process is not None else None,
+            "worker_stdout_excerpt": process.stdout[:1000] if process is not None else "",
+            "worker_stderr_excerpt": process.stderr[:2000] if process is not None else "",
+            "model_calls": 0,
+            "search_calls": 0,
+            "database_calls": 0,
+        }
+
+    required_axes = {"coverage", "depth", "context", "identity", "explicit_mapping"}
+    observed_axes = set(output.get("ablations", {}))
+    axis_failure = required_axes - observed_axes
+    payload_failures = list(output.get("failures", [])) if isinstance(output.get("failures"), list) else []
+    if axis_failure:
+        payload_failures.append({"missing_axes": sorted(axis_failure), "status": "not_run"})
+    pipeline = output.get("pipeline", {}) if isinstance(output.get("pipeline"), Mapping) else {}
+    lifecycle = pipeline.get("lifecycle_requirements", {}) if isinstance(pipeline.get("lifecycle_requirements"), Mapping) else {}
+    required_lifecycle = {
+        "unmapped", "unknown", "assisted_and_helped_answer", "correction",
+        "correction_keeps_superseded_history", "rollback_history", "history_cutoff",
+        "revoked_mapping_keeps_source_history", "version_change_rejected_by_both_consumers",
+    }
+    missing_lifecycle = required_lifecycle - set(lifecycle)
+    if missing_lifecycle:
+        payload_failures.append({"missing_lifecycle_checks": sorted(missing_lifecycle), "status": "not_run"})
+    scope_result = {
+        **dict(output),
+        "status": "completed" if process.returncode == 0 and not payload_failures and output.get("status") == "completed" else "failed",
+        "failure_count": len(payload_failures),
+        "failures": payload_failures,
+        "input_sources": {
+            "scope_fixture": {"path": str(SCOPE_FIXTURE.relative_to(ROOT)).replace("\\", "/"), "sha256": _sha256(SCOPE_FIXTURE)},
+            "memory_pipeline_fixture": {"path": str(FIXTURE.relative_to(ROOT)).replace("\\", "/"), "sha256": _sha256(FIXTURE)},
+            "config": {"path": str(SCOPE_CONFIG.relative_to(ROOT)).replace("\\", "/"), "sha256": _sha256(SCOPE_CONFIG)},
+            "worker_source": {"path": str(SCOPE_WORKER.relative_to(ROOT)).replace("\\", "/"), "sha256": _sha256(SCOPE_WORKER)},
+        },
+        "worker_execution": {
+            "command": command,
+            "return_code": process.returncode,
+            "attempt_count": 1,
+            "retry_count": 0,
+            "elapsed_seconds": worker_elapsed,
+            "stdout_bytes": len(process.stdout.encode("utf-8")),
+            "stderr_excerpt": process.stderr[:1000],
+        },
+        "model_calls": 0,
+        "search_calls": 0,
+        "database_calls": 0,
+        "provider_fallbacks": 0,
+        "worker_processes": 1,
+        "worker_retries": 0,
+        "experiment_elapsed_seconds": round(perf_counter() - input_started, 8),
+    }
+    return scope_result
 
 
 def _input_signature(execution: Mapping[str, Any]) -> str:
@@ -640,6 +781,26 @@ def render_report(result: Mapping[str, Any], run_id: str) -> str:
             f"| {display[name]} | {item['case_count']} | {item['cases_with_failures']} | {item['constraint_failures']} | "
             f"{item['retained_event_rows']} | {item['target_record_rows']} | {item['visible_event_refs']} |"
         )
+    scope = result.get("capability_scope_ablation") if isinstance(result.get("capability_scope_ablation"), Mapping) else None
+    if scope is not None:
+        pipeline = scope.get("pipeline", {}) if isinstance(scope.get("pipeline"), Mapping) else {}
+        lines.extend([
+            "",
+            "## 能力范围隔离消融与下游接线",
+            "",
+            f"- 状态 `{scope.get('status')}`；隔离子进程 {scope.get('worker_processes', 0)} 个；失败 {scope.get('failure_count', 0)}。",
+            f"- scope 输入版本 `{scope.get('scope_fixture_id')}`；模型调用 {scope.get('model_calls', 0)}、搜索 {scope.get('search_calls', 0)}、数据库 {scope.get('database_calls', 0)}、重试 {scope.get('worker_retries', 0)}。",
+            f"- ledger→planning→ranking: {pipeline.get('case_count', 0)} 个图案例；同图版本 {pipeline.get('all_same_graph_version')}；同一账本/图对象及消费后未变更 `{pipeline.get('all_consumers_received_same_ledger_and_graph_object')}`。",
+            "| 单因素轴 | 案例 | 预期通过 | 失败 |",
+            "|---|---:|---:|---:|",
+        ])
+        for axis, item in (scope.get("ablations", {}) or {}).items():
+            if isinstance(item, Mapping):
+                lines.append(f"| {axis} | {item.get('case_count', 0)} | {item.get('passed_case_count', 0)} | {item.get('failed_case_count', 0)} |")
+        lines.extend([
+            "",
+            "该组为合成约束行为实验；隔离消融通过只表示相应保护规则确实影响候选匹配，不代表学习收益。",
+        ])
     lines.extend([
         "",
         "## 逐例结果",
@@ -688,6 +849,14 @@ def write_run(result: dict[str, Any]) -> Path:
     result["report_markdown"] = f"../../artifacts/reports/{run_id}/report.md"
     (output_dir / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output_dir / "report.md").write_text(markdown, encoding="utf-8")
+    (output_dir / "README.md").write_text(
+        "# Member B memory benchmark report\n\n"
+        "This report contains synthetic ledger behavior checks and isolated scope ablations. "
+        "It contains no learner database data or model/search outputs.\n\n"
+        f"Report: {run_id}/report.md\n\n"
+        "Metrics are software-behavior results only; learning effect is not measured.\n",
+        encoding="utf-8",
+    )
     COMPARISON_REPORT.write_text(markdown, encoding="utf-8")
     return output_dir
 
@@ -695,6 +864,23 @@ def write_run(result: dict[str, Any]) -> Path:
 def main() -> int:
     result = evaluate_fixture()
     _attach_failure_protocol(result)
+    scope_result = run_capability_scope_experiment()
+    result["capability_scope_ablation"] = scope_result
+    if scope_result.get("status") != "completed":
+        scope_failures = scope_result.get("failures", [])
+        if not isinstance(scope_failures, list) or not scope_failures:
+            scope_failures = [{"status": scope_result.get("status"), "reason": scope_result.get("reason", "scope ablation did not complete") }]
+        result["failures"] = [*result.get("failures", []), *[
+            {
+                "case_id": str(item.get("case_id", item.get("requirement", "capability-scope-ablation"))),
+                "policy": "capability_scope_ablation",
+                "constraint": str(item.get("status", "scope_ablation_failed")),
+                "expected": deepcopy(item.get("expected")),
+                "actual": deepcopy(item),
+            }
+            for item in scope_failures if isinstance(item, Mapping)
+        ]]
+        result["status"] = "completed_with_failures"
     output_dir = write_run(result)
     print(json.dumps({
         "run_id": result["run_id"],
@@ -707,6 +893,15 @@ def main() -> int:
         "summary": result["summary"],
         "same_input_per_policy_verified": result["same_input_per_policy_verified"],
         "bkt": result["bkt"],
+        "capability_scope_ablation": {
+            "status": scope_result.get("status"),
+            "scope_fixture_id": scope_result.get("scope_fixture_id"),
+            "axes": {key: {"case_count": value.get("case_count"), "passed": value.get("passed_case_count"), "failed": value.get("failed_case_count")} for key, value in scope_result.get("ablations", {}).items()},
+            "pipeline_case_count": (scope_result.get("pipeline") or {}).get("case_count"),
+            "pipeline_lifecycle_requirements": (scope_result.get("pipeline") or {}).get("lifecycle_requirements"),
+            "model_calls": scope_result.get("model_calls", 0),
+            "worker_elapsed_seconds": (scope_result.get("worker_execution") or {}).get("elapsed_seconds"),
+        },
     }, ensure_ascii=False, indent=2))
     return 1 if result["failures"] else 0
 

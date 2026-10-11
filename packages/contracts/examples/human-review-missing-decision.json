@@ -1,0 +1,10 @@
+{
+  "base_goal_version": 1,
+  "base_graph_version": 0,
+  "package_fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "decisions": [
+    {
+      "claim_id": "node:test"
+    }
+  ]
+}

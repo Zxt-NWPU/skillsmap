@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -21,7 +22,7 @@ const page = await browser.newPage({
   reducedMotion: "reduce",
 });
 page.setDefaultTimeout(15000);
-const out = "../../artifacts/reports/agent-ux-20261010/browser";
+const out = process.env.SKILLSMAP_TEST_ARTIFACT_DIR || "../../artifacts/reports/agent-ux-20261010/browser";
 await mkdir(out, { recursive: true });
 const errors = [],
   writes = [],
@@ -282,6 +283,7 @@ await page.route("**/*", async (route) => {
     });
   if (path.endsWith("/view-state"))
     return json(savedView);
+  if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(goal, goal.graph_version ? graph : null));
   throw new Error("Unexpected read: " + path);
 });
 const input = () => page.getByPlaceholder("告诉我你的目标，或继续问一个问题…");

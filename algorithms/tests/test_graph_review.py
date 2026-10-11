@@ -9,7 +9,7 @@ from skillsmap_algorithms.graph_evolution.api import (
     submit_review_decisions,
     validate_review_binding,
 )
-from skillsmap_algorithms.graph_evolution.review import _fingerprint
+from skillsmap_algorithms.graph_evolution.review import _fingerprint, _parse_decisions
 
 
 ATTESTATION_KEY = b"test-only-review-attestation-key-32-bytes-minimum"
@@ -139,6 +139,10 @@ def make_decisions(request, *, override=None, reuse_title_for_scope=False):
                 end = start + len(quote)
             citations = [{"source_id": SOURCE["source_id"], "start": start, "end": end}]
         elif claim_type in {"graph_relation", "all_any_prerequisite_group"}:
+            quote = "A submit button sends data to the server."
+            start = MATERIAL_TEXT.index(quote)
+            citations = [{"source_id": SOURCE["source_id"], "start": start, "end": start + len(quote)}]
+        elif claim_type == "candidate_relation_completeness":
             quote = "A submit button sends data to the server."
             start = MATERIAL_TEXT.index(quote)
             citations = [{"source_id": SOURCE["source_id"], "start": start, "end": start + len(quote)}]
@@ -626,6 +630,37 @@ class GraphReviewTests(unittest.TestCase):
                 self.assertEqual(report["status"], "pending")
                 self.assertTrue(all(item["status"] == "pending" for item in report["checks"]))
 
+    def test_unique_exact_quote_locator_becomes_server_resolved_offsets(self):
+        claim = {"claim_id": "edge:e1", "claim_type": "graph_relation",
+                 "source_refs": [SOURCE["source_id"]], "goal_paths": []}
+        body = MATERIALS[0]["text"]
+        quote = "A submit button sends data to the server."
+        result = _parse_decisions(
+            {"decisions": [{"claim_id": "edge:e1", "decision": "supported",
+                            "reason": "正文直接描述此行为。",
+                            "citations": [{"source_id": SOURCE["source_id"], "quote": quote}]}]},
+            [claim], MATERIALS,
+        )
+        evidence = result["edge:e1"]["evidence"][0]
+        self.assertEqual(evidence["start"], body.index(quote))
+        self.assertEqual(evidence["end"], body.index(quote) + len(quote))
+        self.assertEqual(body[evidence["start"]:evidence["end"]], quote)
+
+    def test_quote_locator_must_match_exactly_once_and_offset_quote_must_match(self):
+        claim = {"claim_id": "edge:e1", "claim_type": "graph_relation",
+                 "source_refs": [SOURCE["source_id"]], "goal_paths": []}
+        repeated = [{"source_ref": SOURCE, "text": "Same phrase. Same phrase."}]
+        output = {"decisions": [{"claim_id": "edge:e1", "decision": "supported",
+                                 "reason": "ambiguous", "citations": [
+                                     {"source_id": SOURCE["source_id"], "quote": "Same phrase."}
+                                 ]}]}
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            _parse_decisions(output, [claim], repeated)
+        output["decisions"][0]["citations"] = [{"source_id": SOURCE["source_id"], "start": 0,
+                                                 "end": len("Same phrase."), "quote": "Wrong."}]
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            _parse_decisions(output, [claim], repeated)
+
     def test_prerequisite_all_any_groups_are_individual_review_claims(self):
         for rule in ("all", "any"):
             group = {"group_id": "g-prereq", "rule": rule}
@@ -665,6 +700,28 @@ class GraphReviewTests(unittest.TestCase):
         self.assertEqual(relation["content"]["requirement"], "optional")
         self.assertEqual(report["status"], "pending")
 
+    def test_review_includes_candidate_wide_missing_prerequisite_and_boundary_claim(self):
+        package = export_review_package(
+            candidate(
+                extra_nodes=[node("n-script", "Script", "topic", ["JavaScript"], [SOURCE["source_id"]])],
+                extra_edges=[edge("e-script", "n-script", "n-form", "prerequisite", "optional",
+                                  {"group_id": "script-alternatives", "rule": "any"})],
+            ),
+            goal=goal(), base_graph=None, materials=MATERIALS,
+            generation_identity={"provider_id": "generator", "model": "model-a"},
+            attestation_key=ATTESTATION_KEY,
+        )
+        completeness = next(item for item in package["claims"]
+                            if item["claim_type"] == "candidate_relation_completeness")
+        self.assertEqual(completeness["claim_id"], "candidate:relation_and_boundary_completeness")
+        self.assertIn("e-script", completeness["content"]["changed_edge_ids"])
+        self.assertIn("e-script", {edge["edge_id"] for edge in completeness["content"]["affected_relations"]})
+        self.assertEqual(completeness["content"]["excluded_topics"], ["online payment"])
+        self.assertEqual(completeness["source_refs"], [SOURCE["source_id"]])
+        self.assertEqual(completeness["goal_paths"], [
+            "spec.boundary.included_topics", "spec.boundary.excluded_topics", "spec.boundary.target_depth"
+        ])
+
     def test_timeout_and_invalid_json_preserve_candidate_as_pending(self):
         for reviewer in (
             SimulatedReviewer(error=TimeoutError("private error")),
@@ -681,6 +738,19 @@ class GraphReviewTests(unittest.TestCase):
             candidate(), goal=goal(), base_graph=None, materials=MATERIALS,
             reviewer=None, trusted_reviewer=identity,
             generation_identity={"provider_id": "provider-a", "model": "model-x"},
+            attestation_key=ATTESTATION_KEY,
+        )
+        self.assertEqual(report["status"], "pending")
+        self.assertIn("同一 provider/model", report["reason"])
+
+    def test_same_glm_model_with_host_alias_is_not_independent(self):
+        identity = reviewer_identity(
+            "independent_model", provider_id="glm", model="glm-4.6v"
+        )
+        report = review_candidate(
+            candidate(), goal=goal(), base_graph=None, materials=MATERIALS,
+            reviewer=None, trusted_reviewer=identity,
+            generation_identity={"provider_id": "open.bigmodel.cn", "model": "glm-4.6v"},
             attestation_key=ATTESTATION_KEY,
         )
         self.assertEqual(report["status"], "pending")

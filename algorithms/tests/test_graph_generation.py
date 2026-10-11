@@ -1,6 +1,4 @@
 import copy
-import io
-import json
 import unittest
 
 from packages.contracts.api.validation import validate
@@ -9,10 +7,6 @@ from skillsmap_algorithms.graph_generation.api import (
     CandidateUnavailable,
     METHOD_VERSION,
     generate_candidate,
-)
-from skillsmap_algorithms.graph_generation.provider import (
-    ModelProviderConfig,
-    OpenAICompatibleJSONProvider,
 )
 
 
@@ -276,7 +270,7 @@ class GraphGenerationTests(unittest.TestCase):
         with self.assertRaises(CandidateUnavailable):
             generate_candidate(request(), provider=InventedSourceProvider(), materials=materials())
 
-    def test_real_provider_protocol_candidate_is_validated_and_remains_pending(self):
+    def test_injected_provider_candidate_is_validated_and_remains_pending(self):
         source = materials()[0]["source_ref"]
         raw = {
             "nodes": [
@@ -297,26 +291,18 @@ class GraphGenerationTests(unittest.TestCase):
             "warnings": [],
         }
 
-        class Response(io.BytesIO):
-            status = 200
-            def __enter__(self):
-                return self
-            def __exit__(self, *_args):
-                self.close()
+        class SyntheticProvider:
+            method_version = "synthetic-workbuddy-output-v1"
+            is_test_fixture = False
 
-        envelope = json.dumps({
-            "choices": [{"message": {"content": json.dumps(raw, ensure_ascii=False)}}]
-        }).encode("utf-8")
-        provider = OpenAICompatibleJSONProvider(
-            ModelProviderConfig(
-                endpoint="https://model.example/v1/chat/completions",
-                model="test-model",
-                api_key="test-only-secret",
-                max_retries=0,
-                call_budget=1,
-            ),
-            opener=lambda *_args, **_kwargs: Response(envelope),
-        )
+            def __init__(self):
+                self.calls_used = 0
+
+            def generate(self, _request):
+                self.calls_used += 1
+                return copy.deepcopy(raw)
+
+        provider = SyntheticProvider()
         candidate = generate_candidate(request(), provider=provider, materials=materials())
         validate(candidate, "PatchCandidate")
         self.assertEqual(candidate["validation"]["structural"], "passed")
@@ -367,40 +353,21 @@ class GraphGenerationTests(unittest.TestCase):
                 }],
             )
 
-    def test_invalid_model_json_is_rejected_and_transport_timeout_degrades_safely(self):
-        class Response(io.BytesIO):
-            status = 200
-            def __enter__(self):
-                return self
-            def __exit__(self, *_args):
-                self.close()
+    def test_malformed_provider_output_is_rejected_and_timeout_degrades_safely(self):
+        class MalformedProvider:
+            method_version = "malformed-output-v1"
+            def generate(self, _request):
+                return "{bad json"
 
-        malformed = Response(json.dumps({
-            "choices": [{"message": {"content": "{bad json"}}]
-        }).encode("utf-8"))
-        invalid_provider = OpenAICompatibleJSONProvider(
-            ModelProviderConfig(
-                endpoint="https://model.example/v1/chat/completions",
-                model="test-model",
-                api_key="test-only-secret",
-                max_retries=0,
-                call_budget=1,
-            ),
-            opener=lambda *_args, **_kwargs: malformed,
-        )
         with self.assertRaises(CandidateUnavailable):
-            generate_candidate(request(), provider=invalid_provider, materials=materials())
+            generate_candidate(request(), provider=MalformedProvider(), materials=materials())
 
-        timeout_provider = OpenAICompatibleJSONProvider(
-            ModelProviderConfig(
-                endpoint="https://model.example/v1/chat/completions",
-                model="test-model",
-                api_key="test-only-secret",
-                max_retries=0,
-                call_budget=1,
-            ),
-            opener=lambda *_args, **_kwargs: (_ for _ in ()).throw(TimeoutError()),
-        )
+        class TimeoutProvider:
+            method_version = "timeout-v1"
+            def generate(self, _request):
+                raise TimeoutError()
+
+        timeout_provider = TimeoutProvider()
         fallback = generate_candidate(request(), provider=timeout_provider, materials=materials())
         self.assertEqual(fallback["content_status"], "source_missing")
         self.assertEqual(fallback["validation"]["semantic"], "pending")

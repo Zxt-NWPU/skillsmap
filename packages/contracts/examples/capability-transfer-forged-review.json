@@ -1,0 +1,11 @@
+{
+  "source_goal_id": "source",
+  "source_node_id": "node1",
+  "target_goal_id": "target",
+  "target_node_id": "node2",
+  "source_goal_version": 1,
+  "source_graph_version": 1,
+  "target_goal_version": 1,
+  "target_graph_version": 1,
+  "reviewed_equivalence": true
+}

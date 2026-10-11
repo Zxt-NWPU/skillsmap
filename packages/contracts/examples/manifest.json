@@ -230,6 +230,11 @@
     "expected_valid": true
   },
   {
+    "file": "ai-chat-workbuddy-search.json",
+    "definition": "AIChatResponse",
+    "expected_valid": true
+  },
+  {
     "file": "agent-learning-plan.json",
     "definition": "AgentLearningPlan",
     "expected_valid": true
@@ -243,5 +248,65 @@
     "file": "agent-memory.json",
     "definition": "AgentMemory",
     "expected_valid": true
+  },
+  {
+    "file": "agent-turn-request.json",
+    "definition": "AgentTurnRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-turn-forged-tool.json",
+    "definition": "AgentTurnRequest",
+    "expected_valid": false
+  },
+  {
+    "file": "agent-action-decision.json",
+    "definition": "AgentActionDecision",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-action-bool-version.json",
+    "definition": "AgentActionDecision",
+    "expected_valid": false
+  },
+  {
+    "file": "human-review-missing-decision.json",
+    "definition": "HumanReviewSubmit",
+    "expected_valid": false
+  },
+  {
+    "file": "formal-check-start.json",
+    "definition": "CheckRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "formal-check-forged-trust.json",
+    "definition": "AnswerRequest",
+    "expected_valid": false
+  },
+  {
+    "file": "capability-transfer-start.json",
+    "definition": "CapabilityTransferStart",
+    "expected_valid": true
+  },
+  {
+    "file": "capability-transfer-forged-review.json",
+    "definition": "CapabilityTransferStart",
+    "expected_valid": false
+  },
+  {
+    "file": "evidence-next-step.json",
+    "definition": "EvidenceNextStep",
+    "expected_valid": true
+  },
+  {
+    "file": "evidence-next-step-start.json",
+    "definition": "EvidenceNextStepStartRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "evidence-next-step-forged-trust.json",
+    "definition": "EvidenceNextStepStartRequest",
+    "expected_valid": false
   }
 ]

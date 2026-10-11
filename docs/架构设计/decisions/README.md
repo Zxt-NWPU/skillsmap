@@ -2,9 +2,11 @@
 
 - [0030 DeepSeek原生搜索](0030-deepseek-native-search.md)：Messages协议、结构化来源、付费双计数、取消与兼容边界。
 
+- [0027 范围检查与证据复用](0027-scoped-checks-and-evidence-transfer.md)
+
 编号 ADR：0001-topic-name.md。
 
-目录与命名规则以 [项目结构与命名规范](../../开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
+目录与命名规则以 [项目结构与命名规范](../../开发协作/项目结构与命名规范.md) 为准。功能完成状态以当前代码与对应日期的验收记录为准，目录或文档存在不代表功能已完成。
 
 - [前端原型与真实服务边界](0001-frontend-prototype.md)
 
@@ -73,3 +75,4 @@
 - [0037 自动视图与原生搜索多批兼容](0037-automatic-view-and-native-search-batches.md)。
 
 - [0038 地图入口、统一反馈与来源ID编译](0038-map-first-feedback-and-source-ids.md)。
+- [0026 受控对话主编排与人工复核](0026-bounded-conversation-supervisor.md)

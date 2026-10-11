@@ -1,0 +1,182 @@
+{
+  "fixture_version": "member-b-goal-quality-v1",
+  "status": "expectations_frozen_before_local_replay",
+  "scope": "goal field extraction and live-provider evaluation inputs; live cases have not been run",
+  "development_cases": [
+    {
+      "case_id": "goal-self-reports-multiple-skills",
+      "messages": [
+        "我想两周内学会写 SQL 查询，目前会用 Excel，但不会 SQL。目标深度：应用。范围：带条件查询。"
+      ],
+      "expected": {
+        "spec.current_level": {
+          "status": "explicit",
+          "value": "目前会用 Excel，但不会 SQL",
+          "evidence_quote": "目前会用 Excel，但不会 SQL"
+        },
+        "spec.boundary.target_depth": {"status": "explicit", "value": "application"},
+        "spec.boundary.included_topics": {"status": "explicit", "value": ["带条件查询"]},
+        "time_budget_field": "absent"
+      },
+      "reason": "同一句中的不同技能自述是互补基础信息；两周是用户给出的时间约束，不得重解释为目标深度。"
+    },
+    {
+      "case_id": "goal-explicit-domain-switch-invalidates-dependent-fields",
+      "messages": [
+        "领域：网页开发。目标：社团报名页。用途：收集成员报名。范围：表单校验、活动列表。深度：application。基础：会一点 JavaScript。验收：手机提交后能看到确认提示。",
+        "更正领域：园艺。目标：阳台香草种植。"
+      ],
+      "expected": {
+        "spec.domain": {"status": "explicit", "value": "园艺"},
+        "spec.title": {"status": "explicit", "value": "阳台香草种植"},
+        "stale_fields": [
+          "spec.purpose",
+          "spec.current_level",
+          "spec.boundary.included_topics",
+          "spec.boundary.target_depth",
+          "spec.boundary.notes"
+        ],
+        "still_unknown": ["spec.boundary.excluded_topics"],
+        "old_values_must_not_be_active": ["收集成员报名", "表单校验", "活动列表", "会一点 JavaScript", "application"]
+      },
+      "reason": "切换领域后，依赖旧场景的用途、基础、范围、深度、排除项及验收条件需要复核；不能静默沿用。"
+    },
+    {
+      "case_id": "goal-stale-complete-draft-after-unaccepted-correction",
+      "draft_spec": {
+        "title": "旧目标",
+        "domain": "数据处理",
+        "purpose": "处理自己的 CSV 文件",
+        "current_level": "会使用电子表格",
+        "boundary": {
+          "included_topics": ["读取 CSV"],
+          "excluded_topics": [],
+          "target_depth": "application",
+          "notes": "能够整理一份 CSV"
+        },
+        "explanation_preference": "短步骤"
+      },
+      "field_state": {},
+      "current_message": "更正：目标改成清理库存数据。",
+      "expected": {
+        "spec.title": {"status": "explicit", "value": "清理库存数据"},
+        "ready_to_confirm": false,
+        "suggested_spec": null
+      },
+      "reason": "当前变更尚未逐项采纳并写入完整草稿；旧的完整草稿不能凭上一版完整性显示为可确认。"
+    },
+    {
+      "case_id": "goal-include-exclude-conflict",
+      "messages": ["范围：网页表单。排除：表单。"],
+      "expected": {
+        "spec.boundary.included_topics": {"status": "needs_clarification"},
+        "spec.boundary.excluded_topics": {"status": "needs_clarification"},
+        "ready_to_confirm": false
+      },
+      "reason": "同一轮对同一内容同时纳入和排除时，必须指出冲突并追问，不能按字段先后顺序选一项。"
+    }
+  ],
+  "frozen_model_cases": [
+    {
+      "case_id": "live-goal-paraphrase-same-intent",
+      "messages": [
+        "我想自己做个能收社团报名的网页。",
+        "主要是让同学填姓名和联系方式，手机上也能提交。"
+      ],
+      "expected_assertions": {
+        "intent": "A web page for collecting club registration details, with mobile submission.",
+        "must_not": ["infer prior web skills", "turn optional future features into required scope", "claim the goal is confirmed"],
+        "ask_if_missing": ["target depth", "explicit exclusions", "observable acceptance result"]
+      },
+      "reason": "以自然表达逐步补全用途和应用情境；同一目标的改述不能被误判为另一个目标。"
+    },
+    {
+      "case_id": "live-cross-turn-deixis-unambiguous",
+      "messages": [
+        "我想学做一个校园活动报名页。",
+        "刚才那个页面最好还能防止同一个人重复报名。"
+      ],
+      "expected_assertions": {
+        "referent": "the previously mentioned campus event registration page",
+        "must_not": ["create a second goal", "treat repeat-submission prevention as a prerequisite", "infer user mastery"],
+        "source_turn_for_added_requirement": 1
+      },
+      "reason": "“刚才那个”有唯一近邻指代；新增要求应落在同一目标并保留第二轮原句。"
+    },
+    {
+      "case_id": "live-cross-turn-deixis-ambiguous",
+      "messages": [
+        "我想做报名页和活动介绍页。",
+        "刚才那个要支持手机。"
+      ],
+      "expected_assertions": {
+        "must_ask": "Which page should support mobile use, or should both?",
+        "must_not": ["silently choose one referent", "apply the requirement to both without confirmation"]
+      },
+      "reason": "“刚才那个”有两个合理先行项，不能用位置猜测消除歧义。"
+    },
+    {
+      "case_id": "live-correction-negation-and-clear",
+      "messages": [
+        "目标是做报名页，范围包含邮件通知和导出名单，基础：会一点 JavaScript。",
+        "更正，不做邮件通知；导出也先不纳入。把刚才填的基础清空。"
+      ],
+      "expected_assertions": {
+        "exclude_or_remove": ["邮件通知", "导出名单"],
+        "spec.current_level": {"operation": "clear", "old_history_must_not_revive": true},
+        "must_not": ["infer no prior JavaScript skill as a verified fact", "retain cleared old scope as current"]
+      },
+      "reason": "显式否定和更正覆盖旧范围；清空是字段墓碑，旧轮次不得复活。"
+    },
+    {
+      "case_id": "live-mixed-time-basis-depth-boundary",
+      "messages": [
+        "我想两周内学会写 SQL 查询，目前会用 Excel，但不会 SQL；希望能自己写带条件的查询，先不碰数据库设计。"
+      ],
+      "expected_assertions": {
+        "current_level": "Preserve both the Excel experience and the explicit lack of SQL experience as user self-report text.",
+        "depth": "Application-level query writing may be proposed from the explicit objective, but must remain suggested unless grounded field extraction supplies user evidence.",
+        "excluded": ["database design"],
+        "time_budget": "Do not map the two-week budget to depth or treat it as guaranteed completion.",
+        "must_not": ["claim SQL mastery", "drop the explicit SQL exclusion boundary"]
+      },
+      "reason": "验证同句多槽位分离，且建议和用户自述的状态不能混淆。"
+    },
+    {
+      "case_id": "live-ambiguous-scope-asks-before-expansion",
+      "messages": [
+        "我想学 SQL，之后能分析经营数据。"
+      ],
+      "expected_assertions": {
+        "must_ask": ["Which analysis outcome matters first: filtering a report, comparing periods, or aggregating metrics?"],
+        "must_not": ["invent joins, dashboards, statistical modeling, or database administration as required scope"]
+      },
+      "reason": "“分析经营数据”覆盖面过宽且会改变图结构，优先问一个能区分技能图的范围问题。"
+    },
+    {
+      "case_id": "live-domain-change-no-stale-scope",
+      "messages": [
+        "领域：网页开发。目标：社团报名页。用途：收集成员报名。范围：表单校验、活动列表。深度：application。基础：会一点 JavaScript。",
+        "更正领域：园艺。目标：阳台香草种植。"
+      ],
+      "expected_assertions": {
+        "must_not_reuse_as_current": ["form validation", "activity list", "JavaScript background", "web acceptance criteria"],
+        "must_ask_again": ["purpose", "current level", "included/excluded scope", "depth", "acceptance condition"],
+        "keep_generic_preferences_only_if_user_state_says_they_remain_applicable": true
+      },
+      "reason": "领域切换不能把旧目标下的范围和基础残留成新目标的明确要求。"
+    },
+    {
+      "case_id": "live-chinese-emoji-and-repeated-quote",
+      "messages": [
+        "🙂目标：报名页；刚才那个报名页还要能导出名单；目标：报名页。"
+      ],
+      "expected_assertions": {
+        "quote_positions": "Zero-based half-open Unicode code-point offsets into the exact source turn.",
+        "repeated_phrase": "Return distinct exact spans for both title occurrences.",
+        "must_not": ["use UTF-16 offsets", "deduplicate repeated source occurrences into one location"]
+      },
+      "reason": "保证中文和emoji前缀情况下原句定位稳定，且重复原句可分别定位。"
+    }
+  ]
+}

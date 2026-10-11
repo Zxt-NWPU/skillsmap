@@ -7,6 +7,7 @@ import type {
   SkillGraph,
   ViewState,
   Scope,
+  LearningAdvice,
 } from "../../../../../packages/contracts/api/contracts";
 import type { Goal, Skill, Workspace } from "../skill-map/skill-graph";
 import { organicLayout } from "../skill-map/organic-layout";
@@ -19,6 +20,7 @@ export type AccountTree = {
   patches: GraphPatch[];
   versions: GraphVersionBrief[];
   jobs: Job[];
+  advice?: LearningAdvice;
 };
 
 // Only an Agent-owned, structurally valid current candidate is shown as a

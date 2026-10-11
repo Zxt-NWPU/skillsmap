@@ -2,6 +2,8 @@
 
 `SKILLSMAP_TEST_SEARCH_PROVIDER=deepseek`运行`ai-assistant.mjs`可验证native状态/成本提示/来源/停止与关闭，所有API为拦截合成回复，不调用真实搜索。普通运行保留GLM/basic兼容回归；真实个人服务只读就绪证据见[原生搜索验收](../../../docs/测试验收/DeepSeek原生搜索接入验收.md)。
 
+`SKILLSMAP_TEST_SEARCH_PROVIDER=workbuddy`运行`ai-assistant.mjs`可验证 WorkBuddy/basic 搜索的来源展示、图文请求、失败与停止，以及未知搜索额度不冒充免费或 Tavily/DeepSeek 原生搜索。所有 API 为拦截合成回复，不调用 WorkBuddy、真实模型或搜索服务。
+
 2026-10-09直接验收：`live-zero-account.mjs`专门记录本轮获批的独立DeepSeek新账号，真实浏览器→5175→8002，无响应夹具；固定输出deepseek-zero-20261009，不能作为自动付费回归。--resume恢复原QA/计数，--finish-readonly只读取已保存消息和测试主题/恢复/隔离，不重发问答或图生成；先启动同轮审计服务。手工新一轮流程见[测试成员手册](../../../docs/测试验收/测试成员从零完整操作手册.md)。`agent-workspace.mjs`增加四主题手机空账号重新打开/输入及背景地图非零尺寸检查；`job-outcomes.mjs`增加四主题内嵌/弹窗明暗和文字对比度，均为合成HTTP/0模型。`theme-surfaces.mjs`先关闭默认Agent再打开详情，避免用过时面板假设定位知识关系；Markdown渲染回归显式关闭默认联网，默认选择另由AI/Agent回归覆盖。
 
 2026-10-08：对话相关用例按桌面默认展开更新打开步骤；ai-assistant验证同目标跨节点消息/草稿保持、原上下文、迟到取消及当前搜索授权。ai-live-text仍是显式真实调用工具，本轮未执行。

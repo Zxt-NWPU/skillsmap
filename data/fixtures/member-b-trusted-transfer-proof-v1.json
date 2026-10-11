@@ -1,0 +1,123 @@
+{
+  "protocol_version": "trusted-capability-transfer-proof-v1",
+  "owner_id": "fixture-owner",
+  "history_cutoff": "2026-10-11T12:00:00Z",
+  "mapping": {
+    "transfer_id": "transfer-fixture",
+    "status": "active",
+    "direction": "source_to_target",
+    "source_goal_id": "goal-source",
+    "source_node_id": "node-source",
+    "source_goal_version": 2,
+    "source_graph_version": 3,
+    "target_goal_id": "goal-target",
+    "target_node_id": "node-target",
+    "target_goal_version": 4,
+    "target_graph_version": 5,
+    "source_scope": {
+      "capability_id": "source-dom-query",
+      "coverage": ["DOM query selection"],
+      "depth": "basic",
+      "context": "browser"
+    },
+    "target_scope": {
+      "capability_id": "target-dom-query",
+      "coverage": ["DOM query selection"],
+      "depth": "basic",
+      "context": "browser"
+    },
+    "review": {
+      "verified_by": "capability_transfers.reviewed",
+      "status": "valid",
+      "reviewer_id": "fixture-reviewer",
+      "binding_fingerprint": "sha256:4ee86b50974045f596542e577258473f547420c57d588a678bc8d7a63d6ae87f"
+    }
+  },
+  "source": {
+    "owner_id": "fixture-owner",
+    "goal_id": "goal-source",
+    "node_id": "node-source",
+    "goal_version": 2,
+    "graph_version": 3,
+    "scope": {
+      "capability_id": "source-dom-query",
+      "coverage": ["DOM query selection"],
+      "depth": "basic",
+      "context": "browser"
+    },
+    "evidence_status": "verified_independent",
+    "coverage_status": "matched",
+    "event_refs": ["event-fixture-source"],
+    "conflicts": [],
+    "trusted_event_ids": ["event-fixture-source"],
+    "formal_checks": [
+      {
+        "check_id": "check-row-source",
+        "goal_id": "goal-source",
+        "node_id": "node-source",
+        "goal_version": 2,
+        "graph_version": 3,
+        "check_version": 1,
+        "check": {
+          "check_id": "check-row-source",
+          "scope": {
+            "capability_id": "source-dom-query",
+            "coverage": ["DOM query selection"],
+            "depth": "basic",
+            "context": "browser"
+          },
+          "question": "Select the current DOM element.",
+          "choices": ["querySelector", "queryAll"],
+          "rubric_version": "fixture-r1",
+          "status": "answered",
+          "grading_mode": "deterministic"
+        },
+        "outcome": {
+          "result": "passed",
+          "independence": "independent",
+          "grading_mode": "deterministic",
+          "coverage": ["DOM query selection"]
+        },
+        "event_ids": ["event-fixture-source"]
+      }
+    ],
+    "events": [
+      {
+        "event_id": "event-fixture-source",
+        "node_id": "node-source",
+        "scope": {
+          "capability_id": "source-dom-query",
+          "coverage": ["DOM query selection"],
+          "depth": "basic",
+          "context": "browser"
+        },
+        "recorded_at": "2026-10-11T11:00:00Z",
+        "occurred_at": "2026-10-11T10:55:00Z",
+        "supersedes_event_id": null,
+        "status": "current"
+      }
+    ],
+    "history_cutoff": "2026-10-11T12:00:00Z"
+  },
+  "target": {
+    "owner_id": "fixture-owner",
+    "goal_id": "goal-target",
+    "node_id": "node-target",
+    "goal_version": 4,
+    "graph_version": 5,
+    "scope": {
+      "capability_id": "target-dom-query",
+      "coverage": ["DOM query selection"],
+      "depth": "basic",
+      "context": "browser"
+    },
+    "event_refs": ["projection-c321b1b4de8e24e8e9ae129da155b6bd"],
+    "event_origins": [
+      {
+        "projected_event_id": "projection-c321b1b4de8e24e8e9ae129da155b6bd",
+        "source_event_id": "event-fixture-source"
+      }
+    ],
+    "history_cutoff": "2026-10-11T12:00:00Z"
+  }
+}

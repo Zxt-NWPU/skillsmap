@@ -3,6 +3,7 @@ import type {
   AuthSession,
   EventPage,
   GoalInput,
+  LearningAdvice,
   GoalSpec,
   GraphPatch,
   Job,
@@ -83,7 +84,7 @@ export default function useAccountWorkspace() {
       const list = await api.read<GoalSpec[]>("/goals");
       const bundles = await Promise.all(
         list.map(async (goal) => {
-          const [graph, view, patches, versions, jobs] = await Promise.all([
+          const [graph, view, patches, versions, jobs, advice] = await Promise.all([
             goal.graph_version
               ? api.read<SkillGraph>(`/goals/${goal.goal_id}/graph`)
               : Promise.resolve(null),
@@ -93,10 +94,13 @@ export default function useAccountWorkspace() {
               `/goals/${goal.goal_id}/graph-versions`,
             ),
             api.read<Job[]>(`/goals/${goal.goal_id}/jobs`),
+            api.read<LearningAdvice>(`/goals/${goal.goal_id}/learning-advice`),
           ]);
           if (graph && graph.graph_version !== goal.graph_version)
             throw new Error("地图已在其他窗口更新，请获取最新数据");
-          return { goal, graph, view, patches, versions, jobs };
+          if (advice.goal_version!==goal.goal_version || advice.graph_version!==goal.graph_version)
+            throw new Error("学习建议依据的目标或图已更新，请获取最新数据");
+          return { goal, graph, view, patches, versions, jobs, advice };
         }),
       );
       const records: EventPage["items"] = [];

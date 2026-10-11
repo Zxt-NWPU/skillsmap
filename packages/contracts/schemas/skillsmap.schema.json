@@ -1823,7 +1823,8 @@
           "enum": [
             "mock",
             "deterministic",
-            "model_reviewed"
+            "model_reviewed",
+            "human_reviewed"
           ]
         },
         "independence": {
@@ -2081,6 +2082,18 @@
         },
         "scope": {
           "$ref": "#/$defs/Scope"
+        },
+        "observer_username": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2125,7 +2138,8 @@
           "enum": [
             "offered",
             "answered",
-            "declined"
+            "declined",
+            "draft"
           ]
         },
         "grading_mode": {
@@ -2133,7 +2147,8 @@
           "enum": [
             "mock",
             "deterministic",
-            "model_reviewed"
+            "model_reviewed",
+            "human_reviewed"
           ]
         }
       },
@@ -3029,14 +3044,16 @@
           "enum": [
             "glm-4.7-flash",
             "glm-4.5-air",
-            "deepseek-flash"
+            "deepseek-flash",
+            "deepseek-v4.1-flash"
           ]
         },
         "vision_model": {
           "enum": [
             "glm-4.6v-flash",
             "glm-4.6v",
-            "deepseek-flash"
+            "deepseek-flash",
+            "deepseek-v4.1-flash"
           ]
         },
         "search_depth": {
@@ -3048,7 +3065,8 @@
         "provider": {
           "enum": [
             "glm",
-            "deepseek"
+            "deepseek",
+            "workbuddy"
           ]
         },
         "calls_allowed": {
@@ -3064,7 +3082,8 @@
         "search_provider": {
           "enum": [
             "tavily",
-            "deepseek"
+            "deepseek",
+            "workbuddy"
           ]
         }
       },
@@ -3315,6 +3334,7 @@
           "maximum": 1
         },
         "search_credits": {
+          "description": "Tavily 的实际搜索 credit；其他提供者未返回可确认的计费额度时为 null，不能将 null 当作免费或零消耗。",
           "anyOf": [
             {
               "type": "integer",
@@ -3347,7 +3367,8 @@
           "enum": [
             "glm-4.7-flash",
             "glm-4.5-air",
-            "deepseek-flash"
+            "deepseek-flash",
+            "deepseek-v4.1-flash"
           ]
         },
         "vision_model": {
@@ -3356,7 +3377,8 @@
               "enum": [
                 "glm-4.6v-flash",
                 "glm-4.6v",
-                "deepseek-flash"
+                "deepseek-flash",
+                "deepseek-v4.1-flash"
               ]
             },
             {
@@ -3401,7 +3423,8 @@
             {
               "enum": [
                 "tavily",
-                "deepseek"
+                "deepseek",
+                "workbuddy"
               ]
             },
             {
@@ -4310,7 +4333,8 @@
           ]
         },
         "binding_valid": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Exact signed candidate/goal/graph/material binding validity; pending/failed can still be bound. Never publication authorization."
         },
         "checked_at": {
           "anyOf": [
@@ -5930,7 +5954,1219 @@
         "running"
       ],
       "additionalProperties": false
+    },
+    "AlgorithmAgentAction": {
+      "type": "object",
+      "properties": {
+        "action_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "enum": [
+            "generate",
+            "expand",
+            "manual",
+            "rollback",
+            "next_steps",
+            "clarify_goal"
+          ]
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "instruction": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "target_graph_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "node_id",
+            "instruction",
+            "target_graph_version"
+          ],
+          "additionalProperties": false
+        },
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requires_confirmation": {
+          "const": true
+        }
+      },
+      "required": [
+        "action_id",
+        "kind",
+        "parameters",
+        "base_goal_version",
+        "base_graph_version",
+        "requires_confirmation"
+      ],
+      "additionalProperties": false
+    },
+    "AgentDecision": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "reply",
+            "clarify",
+            "proposed",
+            "waiting",
+            "blocked"
+          ]
+        },
+        "reply": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "maxItems": 3
+        },
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AlgorithmAgentAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method_version": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "model_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "required": [
+        "status",
+        "reply",
+        "questions",
+        "action",
+        "method_version",
+        "model_calls"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmAgentMessage": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decision": {
+          "$ref": "#/$defs/AgentDecision"
+        }
+      },
+      "required": [
+        "message_id",
+        "role",
+        "text",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmAgentConversation": {
+      "type": "object",
+      "properties": {
+        "conversation_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "goal_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AlgorithmAgentMessage"
+          },
+          "maxItems": 220
+        },
+        "active_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AlgorithmAgentAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goal_conversation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "job": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Job"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "patch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphPatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "conversation_id",
+        "conversation_version",
+        "goal_id",
+        "messages",
+        "active_action",
+        "goal_conversation_id",
+        "last_job_id",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmAgentConversationStart": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "goal_id"
+      ],
+      "additionalProperties": false
+    },
+    "AgentTurnRequest": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "focus_node_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "base_conversation_version",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "AgentActionDecision": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "accept": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "base_conversation_version",
+        "action_id",
+        "accept"
+      ],
+      "additionalProperties": false
+    },
+    "AgentAttachGoal": {
+      "type": "object",
+      "properties": {
+        "base_conversation_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "base_conversation_version",
+        "goal_id"
+      ],
+      "additionalProperties": false
+    },
+    "LearningAdvice": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "history_cutoff": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "event_refs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "maxItems": 1000
+              }
+            },
+            "required": [
+              "node_id",
+              "status",
+              "event_refs"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 5000
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "kind": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "node_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "action_id",
+              "kind",
+              "node_id",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "resource_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "node_id",
+              "resource_id",
+              "title",
+              "url",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 3000
+        },
+        "unmapped_event_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 10000
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "history_cutoff",
+        "summary",
+        "states",
+        "actions",
+        "resources",
+        "unmapped_event_ids",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "HumanReviewSubmit": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "package_fingerprint": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AlgorithmHumanReviewDecision"
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "package_fingerprint",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "HumanReviewMaterials": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "source_id",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "materials"
+      ],
+      "additionalProperties": false
+    },
+    "CheckQuestionSubmit": {
+      "type": "object",
+      "properties": {
+        "base_check_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "maxItems": 20,
+          "minItems": 0
+        },
+        "rubric": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "maxItems": 20,
+          "minItems": 1
+        },
+        "reference_answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "maxLength": 2000
+          },
+          "maxItems": 20,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "base_check_version",
+        "question",
+        "choices",
+        "rubric",
+        "reference_answer",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "CheckReviewSubmit": {
+      "type": "object",
+      "properties": {
+        "base_check_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "result": {
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ]
+        },
+        "observed_independently": {
+          "type": "boolean"
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        }
+      },
+      "required": [
+        "base_check_version",
+        "result",
+        "observed_independently",
+        "explanation"
+      ],
+      "additionalProperties": false
+    },
+    "FormalCheckRecord": {
+      "type": "object",
+      "properties": {
+        "check_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "check_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "check": {
+          "$ref": "#/$defs/Check"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnswerRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssessmentOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 100,
+          "minItems": 0
+        },
+        "observer_assigned": {
+          "type": "boolean"
+        },
+        "can_review": {
+          "type": "boolean"
+        },
+        "review_materials": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "rubric": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "maxItems": 20,
+                  "minItems": 1
+                },
+                "reference_answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^https?://",
+                    "maxLength": 2000
+                  },
+                  "maxItems": 20,
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "rubric",
+                "reference_answer",
+                "sources"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "maxItems": 30,
+          "minItems": 0
+        }
+      },
+      "required": [
+        "check_id",
+        "check_version",
+        "goal_id",
+        "node_id",
+        "goal_version",
+        "graph_version",
+        "check",
+        "answer",
+        "outcome",
+        "event_ids",
+        "observer_assigned",
+        "can_review",
+        "review_materials",
+        "created_at",
+        "updated_at",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityTransferStart": {
+      "type": "object",
+      "properties": {
+        "source_goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target_goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target_node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "source_goal_id",
+        "source_node_id",
+        "target_goal_id",
+        "target_node_id",
+        "source_goal_version",
+        "source_graph_version",
+        "target_goal_version",
+        "target_graph_version"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityTransfer": {
+      "type": "object",
+      "properties": {
+        "source_goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target_goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target_node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "transfer_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "target_scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "reviewed_equivalence": {
+          "type": "boolean"
+        },
+        "warning": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "source_goal_id",
+        "source_node_id",
+        "target_goal_id",
+        "target_node_id",
+        "source_goal_version",
+        "source_graph_version",
+        "target_goal_version",
+        "target_graph_version",
+        "transfer_id",
+        "source_scope",
+        "target_scope",
+        "status",
+        "reviewed_equivalence",
+        "warning",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityTransferReview": {
+      "type": "object",
+      "properties": {
+        "source_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_graph_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "source_graph_version",
+        "target_graph_version",
+        "rationale"
+      ],
+      "additionalProperties": false
+    },
+    "LearningHistory": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exported_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "records_included": {
+          "type": "boolean"
+        },
+        "learner_events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerEvent"
+          },
+          "maxItems": 10000,
+          "minItems": 0
+        },
+        "formal_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FormalCheckRecord"
+          },
+          "maxItems": 10000,
+          "minItems": 0
+        },
+        "rule_practices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulePractice"
+          },
+          "maxItems": 10000,
+          "minItems": 0
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "exported_at",
+        "records_included",
+        "learner_events",
+        "formal_checks",
+        "rule_practices"
+      ],
+      "additionalProperties": false
+    },
+    "AlgorithmHumanReviewDecision": {
+      "type": "object",
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "decision": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "insufficient"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "goal_input",
+                  "base_graph"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "source_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "claim_id",
+        "decision",
+        "reason",
+        "citations"
+      ],
+      "additionalProperties": false
+    },
+    "EvidenceNextStep": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "proposal_ready",
+            "waiting",
+            "already_supported",
+            "unsupported",
+            "needs_input",
+            "needs_review",
+            "blocked"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "graph_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposal_token": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "existing_check_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "maxItems": 100
+        },
+        "proposal_only": {
+          "const": true
+        }
+      },
+      "required": [
+        "status",
+        "message",
+        "goal_id",
+        "node_id",
+        "goal_version",
+        "graph_version",
+        "proposal_token",
+        "existing_check_id",
+        "evidence_status",
+        "warnings",
+        "proposal_only"
+      ],
+      "additionalProperties": false
+    },
+    "EvidenceNextStepStartRequest": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proposal_token": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "observer_username": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "node_id",
+        "base_goal_version",
+        "base_graph_version",
+        "proposal_token"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.21"
+  "x-contract-version": "0.2.25"
 }

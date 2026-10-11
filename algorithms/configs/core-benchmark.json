@@ -1,5 +1,5 @@
 {
-  "config_id": "core-benchmark-v1",
+  "config_id": "core-benchmark-v2-owned-resource-and-planning-evaluations",
   "status": "synthetic_core_algorithm_experiment_runnable",
   "data_version": "member-b-core-benchmark-inputs-v2-planning-wiki-resource-scenarios",
   "seed": 17,
@@ -22,7 +22,9 @@
     "planning_same_hard_constraints_ranking": ["transparent_current", "same_hard_constraints_goal_relevance_greedy"],
     "wiki": ["ordinary_summary", "citation_only_owner_gate", "structured_with_conflict_and_correction_validation"],
     "wiki_ablation_variants": ["citation_validation_off", "conflict_gate_only", "correction_lineage_only"],
-    "resource_ranking": ["simple_explicit_mapping_scope_match", "transparent_resource_ranker"]
+    "resource_ranking": ["simple_explicit_mapping_scope_match", "transparent_resource_ranker"],
+    "resource_ranking_v4_owner_entrypoint": ["transparent_resource_ranker", "simple_explicit_mapping_scope_match", "transparent_without_scope_coverage", "transparent_without_difficulty_preference"],
+    "planning_ranking_v2_owner_entrypoint": ["transparent_current", "same_hard_constraints_goal_relevance_greedy", "transparent_without_evidence_gap"]
   },
   "peer_result_integration": {
     "namespaces": ["dialogue_1", "dialogue_2"],
@@ -32,6 +34,22 @@
     },
     "discovery_root": "artifacts/reports",
     "required_fields": ["run_id", "experiment_namespace", "environment", "methods", "metrics"]
+  },
+  "owned_evaluations": {
+    "resource_ranking_v4": {
+      "required": true,
+      "script": "algorithms/evaluation/run_resource_benchmark.py",
+      "fixture": "data/fixtures/member-b-resource-ranking-v4.json",
+      "config": "algorithms/configs/graph-resource-ranking-v4.json",
+      "timeout_seconds": 120
+    },
+    "planning_ranking_v2": {
+      "required": true,
+      "script": "algorithms/evaluation/run_planning_benchmark.py",
+      "fixture": "data/fixtures/member-b-planning-ranking-v2.json",
+      "config": "algorithms/configs/planning-ranking-v2.json",
+      "timeout_seconds": 120
+    }
   },
   "fairness": {
     "fixed_model_and_version": true,
@@ -49,6 +67,20 @@
   },
   "metrics": ["structural_legality", "target_coverage", "prerequisite_omissions", "false_merges", "evidence_transfer_errors", "out_of_scope_actions", "unrelated_changes", "citation_completeness", "citation_support", "executable_actions", "budget_compliance", "failure_count", "pending_review_count", "missing_source_count", "actual_cost"],
   "ablation_axes": ["graph_identity_and_scope", "graph_goal_boundary", "graph_unrelated_change_penalty", "capability_scope", "planning_evidence_gap_weight", "wiki_citation_validation", "wiki_conflict_rule", "wiki_correction_lineage"],
+  "owner_ablation_result_paths": {
+    "graph_identity_and_scope": "dialogue_1 owner report isolated_ablations.graph_identity_and_scope",
+    "graph_goal_boundary": "dialogue_1 owner report isolated_ablations.graph_goal_boundary",
+    "graph_unrelated_change_penalty": "dialogue_1 owner report isolated_ablations.graph_unrelated_change_penalty",
+    "capability_scope": "dialogue_2 owner report capability_scope_ablation"
+  },
+  "capability_scope_execution": {
+    "config_path": "algorithms/configs/capability-scope-ablation.json",
+    "fixture_path": "data/fixtures/member-b-capability-scope-ablation-v1.json",
+    "single_factor_axes": ["coverage", "depth", "context", "identity", "explicit_mapping"],
+    "execution_isolation": "owner entrypoint invokes private subprocess worker; no production switch",
+    "downstream_consumers": ["planning.api.plan_next_actions", "resource_ranking.api.rank_resources"],
+    "result_promotion_requires": ["fresh owner run", "zero worker exit", "nonzero denominator", "zero failed cases", "same-version pipeline checks"]
+  },
   "longitudinal_split_requirements": ["user_disjoint", "task_family_disjoint", "time_ordered_cutoffs", "prediction_cutoff_before_outcome"],
   "result_policy": "Zero-denominator metrics are not_applicable; unrun methods are not_run; absent real calls have not_measured cost. Synthetic labels are software checks, not learning outcomes."
 }

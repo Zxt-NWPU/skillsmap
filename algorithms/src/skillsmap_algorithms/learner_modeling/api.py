@@ -130,7 +130,7 @@ def adapt_business_learner_context(
                 or not isinstance(assessment.get("rubric_version"), str)
                 or not assessment["rubric_version"].strip()
                 or assessment.get("result") not in _ASSESSMENT_RESULTS
-                or assessment.get("grading_mode") not in {"mock", "deterministic", "model_reviewed"}
+                or assessment.get("grading_mode") not in {"mock", "deterministic", "model_reviewed", "human_reviewed"}
                 or assessment.get("independence") not in {"unknown", "assisted", "independent"}
                 or not isinstance(assessment.get("coverage"), list)
                 or not assessment["coverage"]
@@ -265,6 +265,8 @@ def _scope_signature(scope: Mapping[str, Any], capability_id: str | None, scope_
 
 
 def _scope_covers(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, Any], scope_map: Mapping[str, Any], evidence_node_id: Any = None, target_node_id: Any = None) -> bool:
+    if evidence_scope.get("context") != target_scope.get("context"):
+        return False
     aliases = _as_mapping(scope_map.get("capability_aliases"))
     evidence_identity = _scope_identity(evidence_scope, evidence_node_id, scope_map)
     target_identity = _scope_identity(target_scope, target_node_id, scope_map)
@@ -300,6 +302,8 @@ def _scope_covers(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, 
 
 def _self_report_matches_exact_scope(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, Any], scope_map: Mapping[str, Any], evidence_node_id: Any = None, target_node_id: Any = None) -> bool:
     """A broad self-report can match itself, never expand through parent links."""
+    if evidence_scope.get("context") != target_scope.get("context"):
+        return False
     evidence_identity = _scope_identity(evidence_scope, evidence_node_id, scope_map)
     target_identity = _scope_identity(target_scope, target_node_id, scope_map)
     if evidence_identity is None or evidence_identity != target_identity:
@@ -382,7 +386,7 @@ def _event_kind(event: Mapping[str, Any]) -> str:
         return "inconclusive_assessment"
     if independence == "assisted":
         return "assisted_performance"
-    if independence == "independent" and grading_mode in {"deterministic", "model_reviewed"}:
+    if independence == "independent" and grading_mode in {"deterministic", "model_reviewed", "human_reviewed"}:
         return "independent_assessment"
     return "assessment_independence_unknown"
 

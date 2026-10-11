@@ -1,0 +1,891 @@
+{
+  "dataset_id": "member-b-planning-ranking-v2",
+  "dataset_version": "2.0.0",
+  "status": "frozen_authored_synthetic_protocol_not_independent_holdout",
+  "seed": 41,
+  "label_provenance": {
+    "kind": "author_simulated_expected_relevance",
+    "independent_expert_labels": 0,
+    "human_learning_outcomes": 0,
+    "review_status": "pending_independent_domain_review",
+    "source": "Repository-authored scenario labels frozen before first v2 run."
+  },
+  "split_policy": {
+    "development_families": [
+      "prerequisite-any-route-budget",
+      "planning-shared-prerequisite",
+      "planning-normal-action-mix"
+    ],
+    "validation_families": [
+      "planning-declined-check-fallback",
+      "planning-optional-application"
+    ],
+    "holdout_families": [
+      "planning-stale-capability-version",
+      "planning-unknown-cost-boundary"
+    ],
+    "family_disjoint": true,
+    "near_duplicate_policy": "Each task and prerequisite scenario family appears in one split only; authors saw all cases."
+  },
+  "comparison_policy": {
+    "same_hard_constraint_projection": true,
+    "same_filtered_candidate_pool": true,
+    "same_budget_per_case": true,
+    "baseline": "goal relevance descending then stable action_id; ranking only after current planner projection",
+    "ablation": "remove only evidence_gap_weight by test-time isolated configuration patch; all hard filtering remains enabled",
+    "primary_labels": "hand-authored relevant target node IDs; proxy action/target coverage is not mastery or learning gain",
+    "budget_selection": "same cumulative learning minutes, system calls, and generated nodes for each method"
+  },
+  "scenarios": [
+    {
+      "case_id": "any-route-aggregate-budget",
+      "case_family": "prerequisite-any-route-budget",
+      "split": "development",
+      "case_role": "route_resolution",
+      "context": {
+        "goal": {
+          "goal_id": "goal-any",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Synthetic planning target",
+            "domain": "synthetic",
+            "purpose": "Synthetic planning target",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Synthetic planning target"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "target"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "root-a",
+              "title": "Route A root",
+              "description": "Route A root",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "root-a",
+                "coverage": [
+                  "root a"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "root-b",
+              "title": "Route A second root",
+              "description": "Route A second root",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "root-b",
+                "coverage": [
+                  "root b"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "route-a",
+              "title": "Route A",
+              "description": "Route A",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "route-a",
+                "coverage": [
+                  "route a"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "route-b",
+              "title": "Route B",
+              "description": "Route B",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "route-b",
+                "coverage": [
+                  "route b"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "target",
+              "title": "Build a target",
+              "description": "Build a target",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "target",
+                "coverage": [
+                  "target"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-route-a-target",
+              "source_id": "route-a",
+              "target_id": "target",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "route-choice",
+                "rule": "any"
+              },
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-route-b-target",
+              "source_id": "route-b",
+              "target_id": "target",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "route-choice",
+                "rule": "any"
+              },
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-root-a-route-a",
+              "source_id": "root-a",
+              "target_id": "route-a",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-root-b-route-a",
+              "source_id": "root-b",
+              "target_id": "route-a",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "budgets": {
+          "learning_minutes_remaining": 4,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {
+          "root-a": {
+            "estimated_minutes": 1,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          },
+          "root-b": {
+            "estimated_minutes": 1,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          },
+          "route-b": {
+            "estimated_minutes": 3,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          }
+        }
+      },
+      "expected_feasible_frontier_node_ids": [
+        "route-b"
+      ],
+      "rationale": "Route A is shorter by minutes in aggregate (2 versus 3) but needs two calls and two generated nodes; route B fits all three shared budgets.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "shared-prerequisite-deduplicated",
+      "case_family": "planning-shared-prerequisite",
+      "split": "development",
+      "case_role": "route_resolution",
+      "context": {
+        "goal": {
+          "goal_id": "goal-shared",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Two related targets",
+            "domain": "synthetic",
+            "purpose": "Two related targets",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Two related targets"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "target-one",
+          "target-two"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "shared-foundation",
+              "title": "Shared foundation",
+              "description": "Shared foundation",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "shared-foundation",
+                "coverage": [
+                  "shared foundation"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "target-one",
+              "title": "Target one",
+              "description": "Target one",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "target-one",
+                "coverage": [
+                  "target one"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "target-two",
+              "title": "Target two",
+              "description": "Target two",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "target-two",
+                "coverage": [
+                  "target two"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-shared-foundation-target-one",
+              "source_id": "shared-foundation",
+              "target_id": "target-one",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            },
+            {
+              "edge_id": "e-shared-foundation-target-two",
+              "source_id": "shared-foundation",
+              "target_id": "target-two",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "budgets": {
+          "learning_minutes_remaining": 8,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {
+          "shared-foundation": {
+            "estimated_minutes": 4,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          }
+        }
+      },
+      "expected_feasible_frontier_node_ids": [
+        "shared-foundation"
+      ],
+      "rationale": "Two targets share the same required prerequisite; the frontier contains and charges the shared node once.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "normal-prerequisite-with-short-check",
+      "case_family": "planning-normal-action-mix",
+      "split": "development",
+      "case_role": "ranking",
+      "context": {
+        "goal": {
+          "goal_id": "goal-normal",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Complete the synthetic task",
+            "domain": "synthetic",
+            "purpose": "Complete the synthetic task",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Complete the synthetic task"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "target-alpha"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "foundation-alpha",
+              "title": "Foundation Alpha",
+              "description": "Foundation Alpha",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "foundation-alpha",
+                "coverage": [
+                  "foundation alpha"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "target-alpha",
+              "title": "Target Alpha",
+              "description": "Target Alpha",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "target-alpha",
+                "coverage": [
+                  "target alpha"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-foundation-alpha-target-alpha",
+              "source_id": "foundation-alpha",
+              "target_id": "target-alpha",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": {
+                "group_id": "required-foundations",
+                "rule": "all"
+              },
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "history_cursor": "cutoff-normal-v1",
+        "diagnostic_candidates": [
+          {
+            "candidate_id": "check-foundation-alpha",
+            "node_id": "foundation-alpha",
+            "coverage": [
+              "foundation alpha"
+            ],
+            "estimated_minutes": 1,
+            "related_goal_ids": [
+              "goal-normal"
+            ],
+            "expected_burden": {
+              "minutes": 1
+            }
+          }
+        ],
+        "budgets": {
+          "learning_minutes_remaining": 5,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {
+          "foundation-alpha": {
+            "estimated_minutes": 4,
+            "system_calls": 1,
+            "estimated_new_nodes": 1,
+            "goal_relevance": 0.9,
+            "evidence_gap": 1.0
+          }
+        }
+      },
+      "relevant_target_node_ids": [
+        "foundation-alpha"
+      ],
+      "necessary_prerequisite_node_ids": [
+        "foundation-alpha"
+      ],
+      "excluded_target_node_ids": [],
+      "expected_positive_action": true,
+      "rationale": "A normal executable learning action and a matching short check are both available under the same five-minute budget.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "declined-check-learning-fallback",
+      "case_family": "planning-declined-check-fallback",
+      "split": "validation",
+      "case_role": "ranking",
+      "context": {
+        "goal": {
+          "goal_id": "goal-declined",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Declined check task",
+            "domain": "synthetic",
+            "purpose": "Declined check task",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Declined check task"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "declined-target"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "declined-foundation",
+              "title": "Declined check foundation",
+              "description": "Declined check foundation",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "declined-foundation",
+                "coverage": [
+                  "declined foundation"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "declined-target",
+              "title": "Declined check target",
+              "description": "Declined check target",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "declined-target",
+                "coverage": [
+                  "declined target"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-declined-foundation-declined-target",
+              "source_id": "declined-foundation",
+              "target_id": "declined-target",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "user_preferences": {
+          "declined_candidate_ids": [
+            "check-declined-foundation"
+          ]
+        },
+        "diagnostic_candidates": [
+          {
+            "candidate_id": "check-declined-foundation",
+            "node_id": "declined-foundation",
+            "coverage": [
+              "declined foundation"
+            ],
+            "estimated_minutes": 1
+          }
+        ],
+        "budgets": {
+          "learning_minutes_remaining": 6,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {
+          "declined-foundation": {
+            "estimated_minutes": 4,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          }
+        }
+      },
+      "relevant_target_node_ids": [
+        "declined-foundation"
+      ],
+      "necessary_prerequisite_node_ids": [
+        "declined-foundation"
+      ],
+      "excluded_target_node_ids": [],
+      "expected_positive_action": true,
+      "rationale": "Reject only the declined diagnostic action while preserving its necessary learning fallback.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "optional-application-does-not-become-required",
+      "case_family": "planning-optional-application",
+      "split": "validation",
+      "case_role": "ranking",
+      "context": {
+        "goal": {
+          "goal_id": "goal-optional",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Practice the selected goal",
+            "domain": "synthetic",
+            "purpose": "Practice the selected goal",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Practice the selected goal"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "optional-goal"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "optional-goal",
+              "title": "Optional relation target",
+              "description": "Optional relation target",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "optional-goal",
+                "coverage": [
+                  "optional goal"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "optional-app",
+              "title": "Optional application",
+              "description": "Optional application",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "optional-app",
+                "coverage": [
+                  "optional app"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-optional-goal-optional-app",
+              "source_id": "optional-goal",
+              "target_id": "optional-app",
+              "relation": "application",
+              "requirement": "optional",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "budgets": {
+          "learning_minutes_remaining": 10,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "practice_actions": [
+          {
+            "action_id": "practice-optional-goal",
+            "node_id": "optional-goal",
+            "estimated_minutes": 5
+          }
+        ]
+      },
+      "relevant_target_node_ids": [
+        "optional-goal"
+      ],
+      "necessary_prerequisite_node_ids": [],
+      "excluded_target_node_ids": [],
+      "expected_positive_action": true,
+      "rationale": "The goal is executable and the outgoing optional application relation adds no mandatory prerequisite.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "stale-capability-version-conservative-fallback",
+      "case_family": "planning-stale-capability-version",
+      "split": "holdout",
+      "case_role": "ranking",
+      "context": {
+        "goal": {
+          "goal_id": "goal-version",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Versioned target",
+            "domain": "synthetic",
+            "purpose": "Versioned target",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Versioned target"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "version-target"
+        ],
+        "graph": {
+          "graph_version": 2,
+          "nodes": [
+            {
+              "node_id": "version-foundation",
+              "title": "Versioned foundation",
+              "description": "Versioned foundation",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "version-foundation",
+                "coverage": [
+                  "version foundation"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "version-target",
+              "title": "Versioned target",
+              "description": "Versioned target",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "version-target",
+                "coverage": [
+                  "version target"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-version-foundation-version-target",
+              "source_id": "version-foundation",
+              "target_id": "version-target",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "state_version": "evidence-ledger-rules-v1",
+          "graph_version": 1,
+          "verified_node_ids": [
+            "version-foundation"
+          ],
+          "current_graph_targets": [
+            {
+              "node_id": "version-foundation",
+              "evidence_status": "verified_independent"
+            }
+          ]
+        },
+        "budgets": {
+          "learning_minutes_remaining": 8,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {
+          "version-foundation": {
+            "estimated_minutes": 4,
+            "system_calls": 1,
+            "estimated_new_nodes": 1
+          }
+        }
+      },
+      "relevant_target_node_ids": [
+        "version-foundation"
+      ],
+      "necessary_prerequisite_node_ids": [
+        "version-foundation"
+      ],
+      "excluded_target_node_ids": [],
+      "expected_positive_action": true,
+      "rationale": "A verified state from graph v1 cannot satisfy the same-ID skill in graph v2; current evidence is conservatively treated as stale.",
+      "review_status": "pending_independent_domain_review"
+    },
+    {
+      "case_id": "unknown-cost-under-finite-budget",
+      "case_family": "planning-unknown-cost-boundary",
+      "split": "holdout",
+      "case_role": "boundary",
+      "context": {
+        "goal": {
+          "goal_id": "goal-cost",
+          "goal_version": 1,
+          "graph_version": 1,
+          "status": "confirmed",
+          "spec": {
+            "title": "Unknown cost target",
+            "domain": "synthetic",
+            "purpose": "Unknown cost target",
+            "current_level": "unknown",
+            "boundary": {
+              "included_topics": [
+                "Unknown cost target"
+              ],
+              "excluded_topics": [],
+              "target_depth": "basic",
+              "notes": ""
+            }
+          }
+        },
+        "target_node_ids": [
+          "unknown-cost-target"
+        ],
+        "graph": {
+          "graph_version": 1,
+          "nodes": [
+            {
+              "node_id": "unknown-cost-foundation",
+              "title": "Unknown cost foundation",
+              "description": "Unknown cost foundation",
+              "kind": "foundation",
+              "scope": {
+                "capability_id": "unknown-cost-foundation",
+                "coverage": [
+                  "unknown cost foundation"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            },
+            {
+              "node_id": "unknown-cost-target",
+              "title": "Unknown cost target",
+              "description": "Unknown cost target",
+              "kind": "goal",
+              "scope": {
+                "capability_id": "unknown-cost-target",
+                "coverage": [
+                  "unknown cost target"
+                ],
+                "depth": "basic",
+                "context": "synthetic planning benchmark"
+              },
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {
+              "edge_id": "e-unknown-cost-foundation-unknown-cost-target",
+              "source_id": "unknown-cost-foundation",
+              "target_id": "unknown-cost-target",
+              "relation": "prerequisite",
+              "requirement": "required",
+              "prerequisite_group": null,
+              "evidence_refs": []
+            }
+          ]
+        },
+        "capability_state": {
+          "verified_node_ids": []
+        },
+        "budgets": {
+          "learning_minutes_remaining": 5,
+          "system_call_budget_remaining": 1,
+          "generated_node_budget_remaining": 1
+        },
+        "action_catalog": {}
+      },
+      "expected_feasible_frontier_node_ids": [],
+      "expected_blocker": "learning_cost_unknown_under_finite_budget",
+      "rationale": "Finite user time is available but the required action has no cost estimate, so it must not be presented as executable.",
+      "review_status": "pending_independent_domain_review"
+    }
+  ]
+}

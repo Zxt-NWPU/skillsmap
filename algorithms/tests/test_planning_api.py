@@ -114,6 +114,86 @@ class PlanningApiTests(unittest.TestCase):
         self.assertNotIn("optional", learn_targets)
         self.assertNotIn("route-a", learn_targets)
 
+    def test_any_route_selection_accounts_for_cumulative_call_and_node_budgets(self) -> None:
+        root_a = node("root-a", "Short but multi-call route root A", "root-a", "foundation")
+        root_b = node("root-b", "Short but multi-call route root B", "root-b", "foundation")
+        route_a = node("route-a", "Route A", "route-a", "foundation")
+        route_b = node("route-b", "Route B", "route-b", "foundation")
+        target = node("target", "Target", "target", "goal")
+        context = {
+            "goal": goal(), "target_node_ids": ["target"],
+            "graph": {"nodes": [root_a, root_b, route_a, route_b, target], "edges": [
+                {"source_id": "route-a", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "route-choice", "rule": "any"}},
+                {"source_id": "route-b", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "route-choice", "rule": "any"}},
+                {"source_id": "root-a", "target_id": "route-a", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+                {"source_id": "root-b", "target_id": "route-a", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None},
+            ]},
+            "capability_state": {"verified_node_ids": []},
+            "budgets": {"learning_minutes_remaining": 4, "system_call_budget_remaining": 1, "generated_node_budget_remaining": 1},
+            "action_catalog": {
+                "root-a": {"estimated_minutes": 1, "system_calls": 1, "estimated_new_nodes": 1},
+                "root-b": {"estimated_minutes": 1, "system_calls": 1, "estimated_new_nodes": 1},
+                "route-b": {"estimated_minutes": 3, "system_calls": 1, "estimated_new_nodes": 1},
+            },
+        }
+
+        result = plan_next_actions(context)
+
+        learns = [item["target_node_id"] for item in result["actions"] if item["kind"] == "learn"]
+        self.assertEqual(["route-b"], learns)
+        self.assertFalse(any("exceeds_system_call_budget" in item.get("reason_codes", []) for item in result["blocked_candidates"]))
+
+    def test_any_route_that_only_fits_per_node_is_blocked_when_aggregate_budget_is_exceeded(self) -> None:
+        roots = [node(f"root-{letter}", f"Root {letter}", f"root-{letter}", "foundation") for letter in "ab"]
+        route_a = node("route-a", "Route A", "route-a", "foundation")
+        route_b = node("route-b", "Route B", "route-b", "foundation")
+        target = node("target", "Target", "target", "goal")
+        context = {
+            "goal": goal(), "target_node_ids": ["target"],
+            "graph": {"nodes": [*roots, route_a, route_b, target], "edges": [
+                {"source_id": route_id, "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "route-choice", "rule": "any"}}
+                for route_id in ("route-a", "route-b")
+            ] + [
+                {"source_id": f"root-{letter}", "target_id": "route-a", "relation": "prerequisite", "requirement": "required", "prerequisite_group": None}
+                for letter in "ab"
+            ]},
+            "capability_state": {"verified_node_ids": []},
+            "budgets": {"learning_minutes_remaining": 4, "system_call_budget_remaining": 1, "generated_node_budget_remaining": 1},
+            "action_catalog": {
+                "root-a": {"estimated_minutes": 1, "system_calls": 1, "estimated_new_nodes": 1},
+                "root-b": {"estimated_minutes": 1, "system_calls": 1, "estimated_new_nodes": 1},
+                "route-b": {"estimated_minutes": 5, "system_calls": 2, "estimated_new_nodes": 2},
+            },
+        }
+
+        result = plan_next_actions(context)
+
+        self.assertFalse(any(item["kind"] == "learn" for item in result["actions"]))
+        target_block = next(item for item in result["blocked_candidates"] if item.get("target_node_id") == "target")
+        self.assertIn("exceeds_system_call_budget", target_block["reason_codes"])
+
+    def test_non_finite_prerequisite_cost_is_not_treated_as_a_free_route(self) -> None:
+        foundation = node("foundation", "Foundation", "foundation", "foundation")
+        alternative = node("alternative", "Feasible alternative", "alternative", "foundation")
+        target = node("target", "Target", "target", "goal")
+        context = {
+            "goal": goal(), "target_node_ids": ["target"],
+            "graph": {"nodes": [foundation, alternative, target], "edges": [
+                {"source_id": "foundation", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "finite-cost-choice", "rule": "any"}},
+                {"source_id": "alternative", "target_id": "target", "relation": "prerequisite", "requirement": "required", "prerequisite_group": {"group_id": "finite-cost-choice", "rule": "any"}},
+            ]},
+            "capability_state": {"verified_node_ids": []},
+            "budgets": {"learning_minutes_remaining": 30},
+            "action_catalog": {
+                "foundation": {"estimated_minutes": float("inf")},
+                "alternative": {"estimated_minutes": 10},
+            },
+        }
+
+        result = plan_next_actions(context)
+
+        self.assertEqual(["alternative"], [item["target_node_id"] for item in result["actions"] if item["kind"] == "learn"])
+
     def test_recursive_prerequisite_cycle_blocks_instead_of_skipping(self) -> None:
         html = node("html", "HTML", "HTML", "foundation")
         javascript = node("javascript", "JavaScript", "JavaScript", "foundation")

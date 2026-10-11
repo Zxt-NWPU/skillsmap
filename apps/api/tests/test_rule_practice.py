@@ -52,7 +52,8 @@ class RulePracticeTests(unittest.TestCase):
 
     def test_catalog_hides_keys_and_checks_include_multiple_domains(self):
         value = self.client.get("/api/v1/rule-practices/catalog").json()
-        self.assertEqual(len(value), 16)
+        self.assertEqual(len(value), 29)
+        self.assertIn("check-sql-null-predicate", {item["check_id"] for item in value})
         self.assertNotIn("criteria", str(value))
         self.assertNotIn("correct_answer", str(value))
         self.assertNotIn("accepted_answers", str(value))

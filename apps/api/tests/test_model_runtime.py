@@ -1,9 +1,7 @@
-"""Synthetic provider/configuration tests; never call a live model."""
+"""WorkBuddy adapter selection and provider-independent repair regressions."""
 import json
-import os
 from pathlib import Path
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch, MagicMock
 
@@ -12,106 +10,82 @@ sys.path.insert(0, str(ROOT / "apps/api/src"))
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.algorithm_adapter import create_adapter
-from skillsmap.services.jobs import renew_lease
+from skillsmap.integrations.ai_provider import WorkBuddyGraphProvider
+from skillsmap.integrations.model_runtime import ContractJSONProvider
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
+from skillsmap.services.jobs import renew_lease
 
-ENV = {"SKILLSMAP_MODEL_ENABLED": "1", "SKILLSMAP_MODEL_NAME": "synthetic-model",
-       "SKILLSMAP_MODEL_ENDPOINT": "http://127.0.0.1:11434/v1/chat/completions",
-       "SKILLSMAP_MODEL_API_KEY": "synthetic-placeholder"}
 GOOD = {"nodes": [{"node_id":"a", "title":"a", "description":"a", "kind":"goal",
                    "scope":{"capability_id":None,"coverage":["a"],"depth":"basic","context":"a"},"evidence_refs":[]}], "edges":[]}
 
 
 class ModelRuntimeTests(unittest.TestCase):
-    def test_generic_deepseek_adapter_cannot_bypass_paid_call_gate(self):
-        from skillsmap.integrations.model_runtime import ContractJSONProvider, model_call_guard
-        from types import SimpleNamespace
-        for endpoint, model in (("https://api.deepseek.com/chat/completions", "synthetic-model"),
-                                ("https://synthetic.test/chat/completions", "deepseek-flash")):
-            underlying = MagicMock(method_version="synthetic")
-            underlying.config = SimpleNamespace(endpoint=endpoint, model=model)
-            guarded = ContractJSONProvider(underlying, call_guard=model_call_guard(underlying, {}))
-            for method in ("generate", "propose", "clarify", "propose_fields"):
-                with self.subTest(endpoint=endpoint, method=method), self.assertRaises(ApiFailure) as error:
-                    getattr(guarded, method)({})
-                self.assertEqual(error.exception.status, 403)
-            for method in ("generate", "propose", "clarify", "propose_fields"):
-                getattr(underlying, method).assert_not_called()
-        model_call_guard(underlying, {"SKILLSMAP_DEEPSEEK_ALLOW_CALLS": "true"})()
+    def settings(self, **changes):
+        values = dict(database_url="sqlite://", algorithm_adapter="member_b_live",
+                      enable_mock=False, ai_enabled=True, ai_provider="workbuddy",
+                      workbuddy_api_key="synthetic-workbuddy", graph_max_attempts=4)
+        values.update(changes)
+        return Settings(**values)
 
-    def test_explicit_mode_and_per_operation_budget(self):
-        with patch.dict(os.environ, ENV, clear=True):
-            a = create_adapter("member_b_model", enable_mock=False)
-            b = create_adapter("member_b_model", enable_mock=False)
-            self.assertIsNot(a.generation_provider.provider, b.generation_provider.provider)
-            self.assertEqual(a.generation_provider.provider.calls_used, 0)
-            self.assertEqual(Settings("sqlite://", enable_mock=False, algorithm_adapter="member_b_model").algorithm_mode, "member_b_model")
+    def test_legacy_network_provider_configuration_is_rejected(self):
+        with patch("skillsmap.core.config.local_environment", return_value={"SKILLSMAP_GLM_API_KEY": "synthetic"}):
+            with self.assertRaisesRegex(ValueError, "Legacy provider configuration"):
+                Settings.environment()
+        with patch("skillsmap.core.config.local_environment", return_value={"SKILLSMAP_AI_PROVIDER": "deepseek"}):
+            with self.assertRaisesRegex(ValueError, "Only SKILLSMAP_AI_PROVIDER"):
+                Settings.environment()
+        for provider in ("glm", "deepseek", "unknown"):
+            with self.subTest(provider=provider), self.assertRaisesRegex(ValueError, "Only SKILLSMAP_AI_PROVIDER"):
+                self.settings(ai_provider=provider)
+        with self.assertRaisesRegex(ValueError, "Only SKILLSMAP_SEARCH_PROVIDER"):
+            self.settings(search_provider="tavily")
 
-    def test_disabled_missing_and_invalid_config_fail_closed(self):
-        for changes in ({"SKILLSMAP_MODEL_ENABLED": "0"}, {"SKILLSMAP_MODEL_API_KEY": ""},
-                        {"SKILLSMAP_MODEL_TIMEOUT_SECONDS": "9999"}):
-            with self.subTest(changes=changes), patch.dict(os.environ, {**ENV, **changes}, clear=True):
-                with self.assertRaises(ApiFailure) as error:
-                    create_adapter("member_b_model", enable_mock=False)
-                self.assertNotIn("synthetic-placeholder", error.exception.message)
+    def test_retired_generic_model_adapter_is_rejected_without_loading_environment(self):
+        with self.assertRaisesRegex(ValueError, "Unknown SKILLSMAP_ALGORITHM_ADAPTER"):
+            Settings("sqlite://", enable_mock=False, algorithm_adapter="member_b_model")
+        with self.assertRaisesRegex(ApiFailure, "旧通用模型适配器已停用"):
+            create_adapter("member_b_model", enable_mock=False)
 
-    def test_offline_mode_does_not_create_provider_even_when_enabled(self):
-        with patch.dict(os.environ, ENV, clear=True):
-            self.assertIsNone(create_adapter("member_b_offline", enable_mock=False).generation_provider)
+    def test_explicit_workbuddy_mode_builds_one_proxy_provider_without_calling_it(self):
+        adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings())
+        self.assertIsInstance(adapter.generation_provider.provider, WorkBuddyGraphProvider)
+        self.assertEqual(adapter.generation_provider.provider.runtime.provider_id, "workbuddy")
+        self.assertEqual(adapter.generation_provider.provider.runtime.text_model, "deepseek-v4.1-flash")
+        self.assertEqual(adapter.generation_provider.provider.calls_used, 0)
+        self.assertEqual(adapter.generation_provider.trace.limit, 4)
 
-    def test_material_file_is_explicit_bounded_and_validated(self):
-        with tempfile.TemporaryDirectory() as directory:
-            p = Path(directory) / "materials.json"
-            for content in ('{}', '[{"secret":"do not send"}]', 'x' * 1_048_577):
-                p.write_text(content, encoding="utf-8")
-                with patch.dict(os.environ, {**ENV, "SKILLSMAP_SOURCE_MATERIALS_FILE": str(p)}, clear=True):
-                    with self.assertRaises(ApiFailure):
-                        create_adapter("member_b_model", enable_mock=False)
-            p.write_text('[]', encoding="utf-8")
-            with patch.dict(os.environ, {**ENV, "SKILLSMAP_SOURCE_MATERIALS_FILE": str(p)}, clear=True):
-                self.assertEqual(create_adapter("member_b_model", enable_mock=False).materials_resolver({}), [])
+    def test_offline_mode_does_not_create_a_provider(self):
+        adapter = create_adapter("member_b_offline", enable_mock=False)
+        self.assertIsNone(adapter.generation_provider)
 
-    def test_provider_receives_shapes_without_fabricated_review(self):
-        with patch.dict(os.environ, ENV, clear=True):
-            adapter = create_adapter("member_b_model", enable_mock=False)
-        provider = adapter.generation_provider
-        provider.provider = MagicMock()
-        provider.provider.generate.return_value = GOOD
+    def test_provider_receives_contract_shapes_without_fabricated_review(self):
+        adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings())
+        wrapped = adapter.generation_provider
+        wrapped.provider = MagicMock(method_version="synthetic-workbuddy")
+        wrapped.provider.generate.return_value = GOOD
         value = {"goal": {"spec": {"title": "synthetic"}}, "materials": []}
-        provider.generate(value)
-        request = provider.provider.generate.call_args.args[0]
+        wrapped.generate(value)
+        request = wrapped.provider.generate.call_args.args[0]
         self.assertIn("SkillNode", request["output_shapes"])
         self.assertNotIn("reviewed_claims", request)
         self.assertNotIn("output_shapes", value)
 
-    def test_decoder_projection_is_small_but_canonical_validation_stays_strict(self):
-        with patch.dict(os.environ, {**ENV, "SKILLSMAP_MODEL_JSON_SCHEMA": "true"}, clear=True):
-            provider = create_adapter("member_b_model", enable_mock=False).generation_provider
-        schema = provider.provider.response_schemas["generate"]
-        self.assertNotIn("allOf", schema["properties"]["edges"]["items"])
-        self.assertEqual(schema["properties"]["nodes"]["maxItems"], 3)
-        self.assertEqual(schema["properties"]["claim_checks"], {"const": []})
-        invalid = {"node_id":"a", "title":"a", "description":"a", "kind":"goal",
-                   "scope":{"capability_id":None,"coverage":["a"],"depth":"basic","context":"a"},"evidence_refs":[]}
-        edge = {"edge_id":"e","source_id":"a","target_id":"a","relation":"composition",
-                "requirement":"required","prerequisite_group":{"group_id":"g","rule":"any"},"evidence_refs":[]}
-        self.assertTrue(provider.shape_problems({"nodes":[invalid],"edges":[edge]}, {}))
-
     def test_structural_repair_is_bounded_and_never_fills_model_fields(self):
-        with patch.dict(os.environ, ENV, clear=True):
-            provider = create_adapter("member_b_model", enable_mock=False).generation_provider
-        provider.provider = MagicMock()
+        adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings())
+        provider = adapter.generation_provider
+        provider.provider = MagicMock(method_version="synthetic-workbuddy")
         bad = {"nodes": [{"node_id": "a"}], "edges": []}
-        good = GOOD
-        provider.provider.generate.side_effect = [bad, good]
-        self.assertEqual(provider.generate({"materials": []}), good)
+        provider.provider.generate.side_effect = [bad, GOOD]
+        self.assertEqual(provider.generate({"materials": []}), GOOD)
         self.assertEqual(provider.provider.generate.call_count, 2)
         self.assertIn("correction_required", provider.provider.generate.call_args.args[0])
         self.assertEqual(bad, {"nodes": [{"node_id": "a"}], "edges": []})
-        provider.provider.generate.side_effect = [bad, bad]
+        provider.provider.generate.reset_mock()
+        provider.provider.generate.side_effect = [bad] * provider.max_attempts
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
         with self.assertRaises(ModelOutputError):
             provider.generate({"materials": []})
+        self.assertEqual(provider.provider.generate.call_count, provider.max_attempts)
 
     def test_revision_repair_uses_operation_schema_and_preserves_snapshot(self):
         from test_member_b_adapter import payload
@@ -197,6 +171,99 @@ class ModelRuntimeTests(unittest.TestCase):
             provider.propose({})
         self.assertEqual(underlying.propose.call_count, 1)
         self.assertEqual(provider.last_failure.code, "RATE_LIMITED")
+
+    def test_complete_graph_revision_preserves_explicit_mapping_without_transferring_progress(self):
+        from copy import deepcopy
+        from test_member_b_adapter import payload
+        from skillsmap_algorithms.graph_evolution.api import classify_identity, propose_revision_with_report
+
+        original = payload()
+        root = MemberBAlgorithmAdapter().propose(original)["operations"][0]["value"]
+        graph = dict(goal_id=original["goal"]["goal_id"], goal_version=2, graph_version=1,
+                     nodes=[root], edges=[], sources=[], content_status="source_missing", warnings=[])
+        new_root = deepcopy(root)
+        new_root["node_id"] += "-v2"
+        new_root["scope"]["coverage"].append("additional-synthetic-topic")
+        mapping = dict(old_goal_id=graph["goal_id"], old_node_id=root["node_id"],
+                       new_node_id=new_root["node_id"], relation=classify_identity(root, new_root),
+                       transfer_policy="no_automatic_transfer")
+        versions = [dict(goal_id=graph["goal_id"], goal_version=2, graph_version=1)]
+        complete = dict(nodes=[new_root], edges=[], sources=[], source_versions=versions,
+                        node_mappings=[mapping], reason="Extend the requested scope", warnings=[],
+                        claim_checks=[], is_test_fixture=False)
+        goal = deepcopy(original["goal"])
+        goal["goal_version"] = 3
+        goal["spec"]["boundary"]["included_topics"].append("additional-synthetic-topic")
+        request = dict(goal=goal, graph=graph, current_graph=graph, base_graph_version=1,
+                       source_versions=versions, materials=[], instruction="Extend the goal scope")
+
+        class CompleteGraphProvider:
+            method_version = "synthetic-full-graph"
+            full_graph_revision = True
+            requires_self_review = True
+            def __init__(self): self.calls = []
+            def propose(self, context):
+                self.calls.append(deepcopy(context))
+                return deepcopy(complete)
+
+        underlying = CompleteGraphProvider()
+        before = deepcopy(request)
+        wrapped = ContractJSONProvider(underlying, max_attempts=2)
+        candidate, _ = propose_revision_with_report(request, provider=wrapped)
+        self.assertEqual(candidate["validation"]["structural"], "passed")
+        self.assertEqual(candidate["validation"]["semantic"], "pending")
+        self.assertEqual(candidate["node_mappings"], [mapping])
+        self.assertEqual(candidate["source_versions"], versions)
+        self.assertEqual(len(underlying.calls), 2)
+        self.assertEqual(request, before)
+        self.assertEqual(complete["node_mappings"][0]["transfer_policy"], "no_automatic_transfer")
+
+        complete["source_versions"] = [dict(goal_id=graph["goal_id"], goal_version=99, graph_version=1)]
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+        with self.assertRaises(ModelOutputError):
+            ContractJSONProvider(underlying, max_attempts=2).propose(request)
+
+    def test_explicit_source_id_alias_uses_catalog_and_rejects_unknown_duplicate_or_conflicting_ids(self):
+        from copy import deepcopy
+        source = dict(source_id="source-a", url="https://example.org/tutorial", title="Known tutorial",
+                      verification_status="reachable", checked_at="2026-10-11T00:00:00Z")
+        request = dict(materials=[dict(source_ref=source, text="Synthetic source body")])
+        value = dict(nodes=[], edges=[], sources=["source-a"])
+        before = deepcopy(value)
+        resolved, issues = ContractJSONProvider.materialize_sources(value, request)
+        self.assertEqual(issues, [])
+        self.assertEqual(resolved["sources"], [source])
+        self.assertEqual(value, before)
+        for bad in (dict(sources=["missing"]), dict(sources=["source-a", "source-a"]),
+                    dict(sources=["source-a"], source_ids=[])):
+            with self.subTest(bad=bad):
+                self.assertTrue(ContractJSONProvider.materialize_sources(bad, request)[1])
+
+    def test_different_identity_cannot_be_fabricated_into_a_related_or_trusted_mapping(self):
+        from copy import deepcopy
+        old = deepcopy(GOOD['nodes'][0])
+        old['title'] = 'Vectors'
+        new = deepcopy(old)
+        new.update(node_id='b', title='Unrelated skill')
+        new['scope'] = dict(capability_id=None, coverage=['unrelated'], depth='deep', context='other context')
+        request = dict(current_graph=dict(goal_id='goal-a', nodes=[old]))
+        mapping = dict(old_goal_id='goal-a', old_node_id='a', new_node_id='b', relation='different', transfer_policy='no_automatic_transfer')
+        value = dict(nodes=[new], node_mappings=[mapping])
+        compiled, problems, warnings = ContractJSONProvider.compile_full_graph_mappings(value, request)
+        self.assertEqual(compiled, [])
+        self.assertEqual(problems, [])
+        self.assertTrue(warnings)
+        self.assertEqual(value['node_mappings'], [mapping])
+        demoted = ContractJSONProvider.compile_full_graph_mappings(
+            {**value, 'node_mappings': [{**mapping, 'relation': 'related'}]}, request)
+        self.assertEqual(demoted[:2], ([], []))
+        self.assertTrue(demoted[2])
+        for invalid in ({**mapping, 'transfer_policy': 'automatic'}, {**mapping, 'old_goal_id': 'other-owner-goal'}):
+            self.assertTrue(ContractJSONProvider.compile_full_graph_mappings({**value, 'node_mappings': [invalid]}, request)[1])
+        equivalent = {**old, 'node_id': 'b'}
+        self.assertTrue(ContractJSONProvider.compile_full_graph_mappings({**value, 'nodes': [equivalent]}, request)[1])
+        from skillsmap_algorithms.graph_evolution.api import classify_identity
+        self.assertEqual(classify_identity({**old, 'title': 'a'}, new), 'different')
 
     def test_lease_renewal_checks_claim_and_status(self):
         for claim, status, renewed in (("mine", "running", True), ("other", "running", False), ("mine", "succeeded", False)):

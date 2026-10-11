@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from skillsmap.core.config import Settings
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
-from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, AIRequestCancelled
+from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider, AIRequestCancelled
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.integrations.model_runtime import ContractJSONProvider
 from skillsmap.integrations.execution_trace import ExecutionTrace
@@ -70,7 +70,7 @@ class AgentReasoningTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.settings = Settings("sqlite://", run_worker=False, ai_enabled=True, graph_max_attempts=4, agent_max_rounds=4,
-            ai_provider="deepseek", deepseek_api_key="synthetic-only", deepseek_allow_calls=True,
+            ai_provider="workbuddy", workbuddy_api_key="synthetic-only",
             ai_budget_path=str(Path(self.temp.name) / "budget.sqlite"))
 
     def test_unsupported_ui_preference_quote_gets_specific_repair_without_losing_goal_memory(self):
@@ -242,7 +242,7 @@ class AgentReasoningTests(unittest.TestCase):
         for first,expected in ((completion("not json"),3),({"unexpected_envelope":True},1),(HTTPError("synthetic",429,"private",{},None),1),(TimeoutError(),1)):
             with self.subTest(first=type(first).__name__):
                 transport=Transport(first,completion(json.dumps(good)),completion(json.dumps(good)))
-                wrapped=ContractJSONProvider(GLMGraphProvider(AIRuntime(self.settings,opener=transport)),max_attempts=4)
+                wrapped=ContractJSONProvider(WorkBuddyGraphProvider(AIRuntime(self.settings,opener=transport)),max_attempts=4)
                 try:wrapped.generate(self.request())
                 except ApiFailure:self.assertEqual(expected,1)
                 self.assertEqual(len(transport.requests),expected)
@@ -316,8 +316,7 @@ class AgentReasoningTests(unittest.TestCase):
     def test_simple_answer_is_reviewed_and_reasoning_is_separate_from_answer_and_usage(self):
         plan,calls,trace,transport=self.run_planner([self.plan("answer"),self.plan("answer")])
         self.assertEqual(calls,2);body=transport.requests[0][1]
-        self.assertEqual(body["thinking"],{"type":"enabled"})
-        self.assertEqual(body["reasoning_effort"],"high");self.assertNotIn("temperature",body)
+        self.assertEqual(body["reasoning_effort"],"high");self.assertNotIn("thinking",body)
         self.assertEqual(transport.requests[0][2],90)
         value=completion("安全回答");value["choices"][0]["message"]["reasoning_content"]="private-thinking"
         content,usage=AIRuntime(self.settings,opener=Transport(value)).chat([],reasoning=True)
@@ -329,7 +328,8 @@ class AgentReasoningTests(unittest.TestCase):
         result,calls,trace,transport=self.run_planner([first,final])
         self.assertEqual(result['answer'],final['answer']);self.assertEqual(calls,2)
         self.assertTrue(any(s['stage']=='review' for s in trace.steps))
-        self.assertEqual(transport.requests[1][1]['thinking'],{'type':'enabled'})
+        self.assertEqual(transport.requests[1][1]['reasoning_effort'],'high')
+        self.assertNotIn('thinking',transport.requests[1][1])
         self.assertIn('复查角色',transport.requests[1][1]['messages'][-2]['content'])
 
     def test_configuration_is_bounded_and_live_adapter_uses_same_budget(self):
@@ -344,9 +344,10 @@ class AgentReasoningTests(unittest.TestCase):
         response=completion("{}")
         response["choices"][0]["message"]["reasoning_content"]="private-thinking"
         transport=Transport(response)
-        cloud=GLMGraphProvider(AIRuntime(self.settings,opener=transport))
+        cloud=WorkBuddyGraphProvider(AIRuntime(self.settings,opener=transport))
         self.assertEqual(cloud.generate({}),{})
         body=transport.requests[0][1]
         self.assertEqual(body["max_tokens"],16384)
-        self.assertEqual(body["thinking"],{"type":"enabled"})
+        self.assertEqual(body["reasoning_effort"],"high")
+        self.assertNotIn("thinking",body)
         self.assertNotIn("private-thinking",json.dumps(cloud.last_error))

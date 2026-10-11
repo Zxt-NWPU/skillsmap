@@ -1,14 +1,8 @@
 import copy
-import io
-import json
 import time
 import unittest
 
 from skillsmap_algorithms.goal_understanding.api import clarify_goal, propose_goal_fields
-from skillsmap_algorithms.graph_generation.provider import (
-    ModelProviderConfig,
-    OpenAICompatibleJSONProvider,
-)
 from packages.contracts.api.validation import validate
 
 
@@ -32,28 +26,6 @@ def by_path(result):
 
 def clarification(result):
     return result.get("clarification", result)
-
-
-class FakeResponse(io.BytesIO):
-    status = 200
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_args):
-        self.close()
-
-
-def fake_chat_response(content):
-    envelope = {"choices": [{"message": {
-        "content": json.dumps(content, ensure_ascii=False),
-    }}]}
-    return FakeResponse(json.dumps(envelope, ensure_ascii=False).encode("utf-8"))
-
-
-def fake_chat_text(content):
-    envelope = {"choices": [{"message": {"content": content}}]}
-    return FakeResponse(json.dumps(envelope, ensure_ascii=False).encode("utf-8"))
 
 
 class GoalFieldProposalTests(unittest.TestCase):
@@ -344,48 +316,36 @@ class GoalFieldProposalTests(unittest.TestCase):
         self.assertNotIn("spec.domain", by_path(result))
         self.assertTrue(any("ValueError" in warning for warning in clarification(result)["warnings"]))
 
-    def test_invalid_model_json_preserves_rule_proposal(self):
-        provider = OpenAICompatibleJSONProvider(ModelProviderConfig(
-            endpoint="https://model.example/v1/chat/completions",
-            model="test-model",
-            api_key="test-only-secret",
-            timeout_seconds=1,
-            max_retries=0,
-            call_budget=1,
-        ), opener=lambda _request, timeout: fake_chat_text("{invalid"))
+    def test_invalid_provider_payload_preserves_rule_proposal(self):
+        class Provider:
+            def propose_fields(self, _request):
+                return "{invalid"
+
+        provider = Provider()
         result = propose_goal_fields(request(current="\u76ee\u6807\uff1a\u62a5\u540d\u9875"), provider=provider)
         self.assertEqual(by_path(result)["spec.title"]["value"], "\u62a5\u540d\u9875")
-        self.assertEqual(provider.calls_used, 1)
-        self.assertTrue(
-            any("ModelOutputError" in warning for warning in clarification(result)["warnings"]),
-            clarification(result)["warnings"],
-        )
+        self.assertTrue(any("ValueError" in warning for warning in clarification(result)["warnings"]))
 
-    def test_fake_model_transport_is_one_call_and_has_no_search_path(self):
-        requests = []
-        endpoint = "https://model.example/v1/chat/completions"
+    def test_injected_provider_is_called_once_and_receives_only_field_context(self):
+        class Provider:
+            def __init__(self):
+                self.calls = 0
+                self.seen = None
 
-        def opener(model_request, timeout):
-            requests.append(model_request)
-            return fake_chat_response({
-                "suggestions": {"spec.domain": "\u6821\u56ed\u793e\u56e2\u7ba1\u7406"},
-                "questions": [],
-            })
+            def propose_fields(self, value):
+                self.calls += 1
+                self.seen = copy.deepcopy(value)
+                return {
+                    "suggestions": {"spec.domain": "\u6821\u56ed\u793e\u56e2\u7ba1\u7406"},
+                    "questions": [],
+                }
 
-        provider = OpenAICompatibleJSONProvider(ModelProviderConfig(
-            endpoint=endpoint,
-            model="test-model",
-            api_key="test-only-secret",
-            timeout_seconds=1,
-            max_retries=0,
-            call_budget=1,
-        ), opener=opener)
+        provider = Provider()
         result = propose_goal_fields(request(current="\u76ee\u6807\uff1a\u505a\u793e\u56e2\u62a5\u540d\u9875"), provider=provider)
 
-        self.assertEqual(len(requests), 1, clarification(result)["warnings"])
-        self.assertEqual(provider.calls_used, 1)
-        self.assertEqual(requests[0].full_url, endpoint)
-        self.assertNotIn("search", requests[0].full_url.casefold())
+        self.assertEqual(provider.calls, 1)
+        self.assertIsInstance(provider.seen, dict)
+        self.assertNotIn("search", provider.seen)
         self.assertEqual(by_path(result)["spec.domain"]["status"], "suggested")
         self.assertEqual(by_path(result)["spec.title"]["status"], "explicit")
 

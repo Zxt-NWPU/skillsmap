@@ -4,7 +4,6 @@ from threading import Event, Thread
 from sqlalchemy import select, or_
 from skillsmap.models.entities import Job, Patch, Goal
 from skillsmap.integrations.algorithm_adapter import create_adapter
-from skillsmap.integrations.ai_provider import TEXT_MODEL
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure, new_id, timestamp
 from skillsmap.core.contracts import validate
@@ -103,8 +102,9 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
         if not job:
             return False
         job.status = "running"
-        # A live job may spend 20s searching and up to 60s on GLM. Keep its
-        # lease beyond that bounded request window to avoid duplicate calls.
+        # WorkBuddy chat, vision, ordinary search and bounded graph repair all
+        # share a finite request window. Keep the lease beyond it to avoid
+        # duplicate calls while an already-issued proxy request is returning.
         job.lease_until = now + (180 if job.payload.get("algorithm_mode") == "member_b_live" else 30)
         job.lease_token = claim
         id = job.id
@@ -127,15 +127,15 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
                 if actual != payload['working_base_patch_id']:
                     raise ApiFailure('VERSION_CONFLICT', '地图工作版本已变化，未执行旧修改', 409)
         from dataclasses import replace
-        execution_settings = replace(settings, graph_search_enabled=bool(payload.get("search_allowed",settings.graph_search_enabled)))
-        if mode=="member_b_live":
+        execution_settings = replace(settings, graph_search_enabled=bool(payload.get("search_allowed",settings.graph_search_enabled)) and payload.get("allow_search") is not False)
+        if mode == "member_b_live":
             from skillsmap.integrations.ai_provider import AIRuntime
             runtime=AIRuntime(execution_settings)
-            captured=payload.get("generation_provider",{"provider_id":"glm","model":TEXT_MODEL})
+            captured=payload.get("generation_provider")
             if captured!={"provider_id":runtime.provider_id,"model":runtime.text_model}:
                 raise ApiFailure("JOB_FAILED","任务创建后模型配置已变化，请审查后重新发起",409,False,
                                  stage="admission",reason="not_configured")
-        selected = adapter or create_adapter(mode, enable_mock=settings.enable_mock, settings=execution_settings, cancelled=cancellation)
+        selected = adapter or create_adapter(mode, enable_mock=settings.enable_mock, settings=execution_settings, cancelled=cancellation, allow_search=payload.get("allow_search") is not False)
         wrapped = getattr(selected, "generation_provider", None)
         if getattr(wrapped, "trace", None):
             # Dependency-injected adapters must receive this claim's stop and
@@ -157,7 +157,7 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
                     tracked.payload = {**tracked.payload, "execution":{
                         **execution, "model_calls": tracked.payload.get("calls_issued",{}).get("model",getattr(wrapped.provider,"calls_used",0))}}
             wrapped.trace.on_step = save_trace
-        if mode in ("member_b_model", "member_b_live"):
+        if mode == "member_b_live":
             renewal = Thread(target=renew_lease, args=(db, id, claim, renewal_stop), daemon=True)
             renewal.start()
         materials = []
@@ -209,23 +209,19 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
             runtime = getattr(getattr(getattr(selected, "generation_provider", None), "provider", None), "runtime", None)
             if runtime:
                 identity = {"provider_id":runtime.provider_id, "model":runtime.text_model}
-        if mode == "member_b_model":
-            config = getattr(getattr(getattr(selected, "generation_provider", None), "provider", None), "config", None)
-            if config:
-                from urllib.parse import urlsplit
-                identity = {"provider_id":urlsplit(config.endpoint).hostname or "unresolved", "model":config.model}
         review_graph = payload.get('formal_graph') if payload.get('working_base_patch_id') else payload['graph']
-        review_data = prepare_review(candidate,payload["goal"],review_graph,materials,mode,review_dependencies,identity)
+        review_mode = "operator_supplied" if payload.get("allow_search") is False and not payload.get("agent_materials") else mode
+        review_data = prepare_review(candidate,payload["goal"],review_graph,materials,review_mode,review_dependencies,identity,cancelled=cancellation)
         cancellation.check()
         automatic_plan=None;plan_error=None;plan_event_refs=[]
-        if mode=='member_b_live' and payload.get('agent_automatic') and not getattr(selected,'result_is_skeleton',False) and runtime:
+        if mode == 'member_b_live' and payload.get('agent_automatic') and not getattr(selected,'result_is_skeleton',False) and runtime:
             from skillsmap.services.agent_workspace import generate_learning_plan, ability_observations
             from skillsmap.models.entities import LearnerEvent
             from types import SimpleNamespace
             base=SimpleNamespace(id=payload['goal']['goal_id'],goal_version=payload['goal']['goal_version'],graph_version=payload['goal']['graph_version'])
             planned_graph=apply_operations(base,review_graph,candidate)
             with db.transaction() as session:
-                event_rows=list(session.scalars(select(LearnerEvent).where(LearnerEvent.owner_id==job.owner_id).order_by(LearnerEvent.recorded_at.desc(),LearnerEvent.id).limit(40)))
+                event_rows=list(session.scalars(select(LearnerEvent).where(LearnerEvent.owner_id==job.owner_id,LearnerEvent.goal_id==job.goal_id).order_by(LearnerEvent.recorded_at.desc(),LearnerEvent.id).limit(40)))
                 events=[row.data for row in event_rows];plan_event_refs=[row.id for row in event_rows]
                 observed_abilities=ability_observations(session,job.owner_id)
             # Graph planning/repairs plus two teaching roles have a finite budget.
@@ -309,15 +305,6 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
                         job.payload={**job.payload,'automatic_publication':'stale'}
                 else:
                     job.payload={**job.payload,'automatic_publication':'pending'}
-            if mode == "member_b_model" and getattr(selected, "generation_provider", None):
-                wrapped = selected.generation_provider
-                provider = wrapped.provider
-                job.payload = {**job.payload, "model_execution": {
-                    "model": provider.config.model, "calls_used": provider.calls_used,
-                    "shape_valid_drafts": wrapped.successful_drafts,
-                    "json_schema": bool(provider.response_schemas),
-                    "prompt_versions": provider.prompt_versions,
-                }}
             if mode == "member_b_live" and getattr(selected, "generation_provider", None):
                 wrapped = selected.generation_provider
                 job.payload = {**job.payload, "model_execution": {
@@ -331,7 +318,7 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
                 session.flush()
                 try:
                     with session.begin_nested():
-                        attached=attach_job_plan(session,job,goal,automatic_plan,plan_event_refs)
+                        attached=attach_job_plan(session,job,goal,automatic_plan,plan_event_refs,settings=settings)
                     job.payload={**job.payload,'automatic_plan':'saved' if attached else 'stale'}
                 except ApiFailure:
                     job.payload={**job.payload,'automatic_plan':'stale'}

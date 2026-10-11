@@ -5,7 +5,6 @@ from sqlalchemy import select
 from skillsmap.core.errors import timestamp, ApiFailure
 from skillsmap.models.entities import CandidateReviewRecord
 from skillsmap.services.graph_service import goal_payload, current_graph
-from skillsmap.integrations.ai_provider import TEXT_MODEL
 
 
 @dataclass(frozen=True)
@@ -14,6 +13,7 @@ class ReviewDependencies:
     trusted_identity: dict
     attestation_key: bytes
     authorized_user_ids: frozenset[str] = frozenset()
+    configuration_source: str = "server_injected"
 
 
 def configured_human_review(settings):
@@ -24,7 +24,19 @@ def configured_human_review(settings):
     return ReviewDependencies(None,dict(reviewer_id="account:"+id,kind="human",
         method_version="human-decision-submission-v1",identity_source="server",
         independent_from_generator=True,independence_basis="Operator-appointed human reviewing model proposals"),
-        key,frozenset({id}))
+        key,frozenset({id}),"appointed_account")
+
+
+def independent_review_configuration(settings):
+    """There is no independent model source in the WorkBuddy-only runtime."""
+    if not getattr(settings, "independent_review_enabled", False):
+        return {"status": "disabled", "reason": "feature_disabled"}
+    return {"status": "not_configured", "reason": "independent_reviewer_source_unavailable"}
+
+
+def build_independent_review_dependencies(settings, runtime=None):
+    """Never treat same-model WorkBuddy self-check as independent review."""
+    return None
 
 
 def modules():
@@ -34,16 +46,18 @@ def modules():
     return review_candidate, validate_review_binding
 
 
-def prepare_review(candidate, goal, graph, materials, mode, dependencies=None, generation_identity=None):
+def prepare_review(candidate, goal, graph, materials, mode, dependencies=None, generation_identity=None, cancelled=None):
     review, _ = modules()
-    generation = generation_identity or ({"provider_id":"glm", "model":TEXT_MODEL} if mode == "member_b_live"
-                  else {"provider_id":mode, "model":"unresolved"})
-    # Tavily results are summaries, even if they happen to contain a long quote.
+    generation = generation_identity or {"provider_id":mode, "model":"unresolved"}
+    # Search results are summaries, even if they happen to contain a long quote.
     sources = [{**deepcopy(item), **({"read_status":"summary_only"} if mode == "member_b_live" else {})} for item in materials]
     data = dict(candidate=deepcopy(candidate), goal=deepcopy(goal), graph=deepcopy(graph), materials=sources,
                 generation_identity=generation)
+    reviewer = dependencies.reviewer if dependencies else None
+    if cancelled is not None and hasattr(reviewer, "with_cancellation"):
+        reviewer = reviewer.with_cancellation(cancelled)
     data["report"] = review(candidate,goal=goal,base_graph=graph,materials=sources,
-        reviewer=dependencies.reviewer if dependencies else None,
+        reviewer=reviewer,
         trusted_reviewer=dependencies.trusted_identity if dependencies else None,
         generation_identity=generation,attestation_key=dependencies.attestation_key if dependencies else None)
     return data
@@ -54,13 +68,26 @@ def candidate_from_patch(patch, record):
             "method_version":record.data["candidate"]["method_version"]}
 
 
-def binding(session, patch, goal, dependencies):
+def binding(session, patch, goal, dependencies, settings=None):
     record = session.get(CandidateReviewRecord,patch.id)
+    if record and record.data.get("appointed_human_reviewer_user_id"):
+        appointed = configured_human_review(settings) if settings else dependencies
+        if appointed is None and dependencies and dependencies.configuration_source == "server_injected" and dependencies.trusted_identity.get("kind") == "human":
+            appointed = dependencies
+        if not appointed or record.data["appointed_human_reviewer_user_id"] not in appointed.authorized_user_ids:
+            return record, {"status":"pending","binding_valid":False,"authorized_for_publication":False}
+        dependencies = appointed
+    if record and record.data.get("human_reviewer_user_id"):
+        from skillsmap.services.human_reviews import dependencies_for
+        try:
+            dependencies=dependencies_for(session,record.data['human_reviewer_user_id'],settings)
+        except ApiFailure:
+            return record, {"status":"pending","binding_valid":False,"authorized_for_publication":False}
     if record is None or dependencies is None:
-        return record, {"status":"pending","authorized_for_publication":False}
+        return record, {"status":"pending","binding_valid":False,"authorized_for_publication":False}
     report = record.data.get("report", {})
     if report.get("status") == "pending" and report.get("integrity", {}).get("algorithm") == "none":
-        return record, {"status":"pending","authorized_for_publication":False}
+        return record, {"status":"pending","binding_valid":False,"authorized_for_publication":False}
     _, validate = modules()
     data=record.data
     checked=validate(data["report"],candidate_from_patch(patch,record),goal=goal_payload(goal),
@@ -70,27 +97,36 @@ def binding(session, patch, goal, dependencies):
     return record, checked
 
 
-def public_summary(session, patch, goal, dependencies=None):
-    record, checked = binding(session,patch,goal,dependencies)
+def public_summary(session, patch, goal, dependencies=None, settings=None):
+    record, checked = binding(session,patch,goal,dependencies,settings)
     report=record.data["report"] if record else {}
     checks=report.get("checks",[])
+    manual = configured_human_review(settings) if settings else None
+    if record and record.data.get("appointed_human_reviewer_user_id"):
+        dependencies = manual or dependencies
     kind = dependencies.trusted_identity.get("kind", "unconfigured") if dependencies else "unconfigured"
-    valid=bool(record and dependencies and report.get("integrity",{}).get("algorithm")=="HMAC-SHA256" and not checked.get("issues",["unconfigured"]))
-    return dict(patch_id=patch.id,status=checked["status"],binding_valid=valid,
+    if record and record.data.get("human_reviewer_user_id") and settings:
+        try:
+            from skillsmap.services.human_reviews import dependencies_for
+            dependencies=dependencies_for(session,record.data['human_reviewer_user_id'],settings)
+            kind='human'
+        except ApiFailure:
+            kind='unconfigured'
+    return dict(patch_id=patch.id,status=checked["status"],binding_valid=bool(checked.get("binding_valid")),
         authorized_for_publication=bool(checked.get("authorized_for_publication")),
-        can_review=bool(dependencies and kind=="human" and patch.owner_id in dependencies.authorized_user_ids),
+        can_review=bool((manual and patch.owner_id in manual.authorized_user_ids) or (dependencies and kind=="human" and patch.owner_id in dependencies.authorized_user_ids)),
         checked_at=record.checked_at if record else None,
         reviewer_kind=kind if kind in ("human","independent_model","simulated","rule") else "unconfigured",
         reviewer_configured=bool(dependencies),
         checks={key:sum(c.get("status")==key for c in checks) for key in ("passed","failed","pending")})
 
 
-def patch_payload(session, patch, goal, dependencies=None):
-    return {**deepcopy(patch.data), "review_summary":public_summary(session,patch,goal,dependencies)}
+def patch_payload(session, patch, goal, dependencies=None, settings=None):
+    return {**deepcopy(patch.data), "review_summary":public_summary(session,patch,goal,dependencies,settings)}
 
 
-def ensure_publication(session, patch, goal, dependencies):
-    _, checked=binding(session,patch,goal,dependencies)
+def ensure_publication(session, patch, goal, dependencies, settings=None):
+    _, checked=binding(session,patch,goal,dependencies,settings)
     if not checked.get("authorized_for_publication"):
         raise ApiFailure("INVALID_GRAPH","候选没有与当前内容、版本和来源绑定的有效独立复核",409)
 
@@ -149,7 +185,7 @@ def submit_human_review(s,owner,patch_id,body,dependencies):
     except (ValueError,TypeError,KeyError):
         raise ApiFailure("VALIDATION_FAILED","复核决定、引用区间或签名待审包无效",422) from None
     now=timestamp()
-    record.data={**record.data,"report":pair["review"],"human_submissions":[*history,
+    record.data={**record.data,"report":pair["review"],"appointed_human_reviewer_user_id":owner,"human_submissions":[*history,
         dict(submitted_at=now,package_id=body["package_id"],decisions=deepcopy(body["decisions"]),
              previous_report=deepcopy(record.data["report"]),report=deepcopy(pair["review"]))]}
     record.checked_at=now

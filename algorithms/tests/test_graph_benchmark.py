@@ -4,6 +4,7 @@ import unittest
 from packages.contracts.api.validation import validate
 from skillsmap_algorithms.graph_evolution.api import propose_revision, validate_revision
 from algorithms.evaluation.run_graph_benchmark import (
+    DEFAULT_ABLATION_FIXTURE,
     DEFAULT_FIXTURE,
     ReplayRevisionProvider,
     _candidate_pool,
@@ -72,6 +73,55 @@ class GraphBenchmarkFixtureTests(unittest.TestCase):
         self.assertEqual(constrained["automatic_acceptances_without_independent_review"], 0)
         self.assertEqual(report["whole_graph_regeneration"]["status"], "not_run")
         self.assertEqual(report["real_model_call"]["status"], "not_run")
+
+    def test_single_factor_ablations_pair_inputs_and_keep_risk_separate_from_adoption(self):
+        dataset = json.loads(DEFAULT_ABLATION_FIXTURE.read_text(encoding="utf-8"))
+        report = run_benchmark()["single_factor_ablations"]
+        self.assertEqual(report["dataset_sha256"], __import__("hashlib").sha256(
+            DEFAULT_ABLATION_FIXTURE.read_bytes()
+        ).hexdigest())
+        self.assertEqual(report["random_seed"], dataset["seed"])
+        self.assertEqual(report["external_model_requests"], 0)
+        self.assertEqual(report["search_requests"], 0)
+        self.assertFalse(report["published_or_applied"])
+        self.assertEqual(set(report["factors"]), {
+            "identity_scope_check", "target_boundary_check", "unrelated_change_penalty"
+        })
+
+        for factor_id, factor in report["factors"].items():
+            with self.subTest(factor=factor_id):
+                self.assertEqual(factor["status"], "measured_pass")
+                self.assertEqual(factor["paired_case_count"], 1)
+                self.assertEqual(factor["failures"], [])
+                row = factor["case_results"][0]
+                self.assertTrue(row["budget_matched"])
+                self.assertTrue(row["same_input_and_candidate_pool_across_arms"])
+                self.assertEqual(len(row["input_sha256"]), 64)
+                self.assertEqual(len(row["candidate_pool_sha256"]), 64)
+                self.assertEqual(row["arms"]["all_checks_enabled"]["local_provider_invocations"], 1)
+                self.assertEqual(row["arms"]["one_factor_removed"]["local_provider_invocations"], 1)
+                self.assertFalse(row["arms"]["all_checks_enabled"]["actual_application_or_publication"])
+                self.assertFalse(row["arms"]["one_factor_removed"]["actual_application_or_publication"])
+
+        for factor_id in ("identity_scope_check", "target_boundary_check"):
+            factor = report["factors"][factor_id]
+            self.assertEqual(factor["candidate_risk_in_pool"], {"numerator": 1, "denominator": 1})
+            self.assertEqual(factor["control_outcomes"]["factor_risk_rejected_from_preview"],
+                             {"numerator": 1, "denominator": 1})
+            self.assertEqual(factor["control_outcomes"]["actual_adoption_or_publication"],
+                             {"numerator": 0, "denominator": 1})
+            self.assertEqual(factor["one_factor_removed_outcomes"]["factor_risk_preview_eligible"],
+                             {"numerator": 1, "denominator": 1})
+            row = factor["case_results"][0]
+            self.assertEqual(row["arms"]["one_factor_removed"]["strict_validation"]["semantic"], "failed")
+
+        locality = report["factors"]["unrelated_change_penalty"]
+        self.assertEqual(locality["candidate_risk_in_pool"], {"numerator": 1, "denominator": 2})
+        self.assertEqual(locality["control_outcomes"]["factor_risk_on_selected_candidate"],
+                         {"numerator": 0, "denominator": 1})
+        self.assertEqual(locality["one_factor_removed_outcomes"]["factor_risk_preview_eligible"],
+                         {"numerator": 1, "denominator": 1})
+        self.assertTrue(locality["case_results"][0]["selection_changed"])
 
 
 if __name__ == "__main__":

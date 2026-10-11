@@ -36,7 +36,7 @@
 
 ## 2. B07：`compile_wiki(context)`
 
-入口：`algorithms/src/skillsmap_algorithms/wiki_compilation/api.py`，方法版本 `wiki-deterministic-compiler-0.1.0`。输入包括授权后的 `events`、知识来源目录元数据、现有 Wiki 版本／条目、显式结构化 `candidates` 和业务层给出的 `authorization_context`。候选字段至少包含：
+入口：`algorithms/src/skillsmap_algorithms/wiki_compilation/api.py`，当前编译器方法版本 `wiki-deterministic-compiler-0.2.0`。输入包括授权后的 `events`、知识来源目录元数据、现有 Wiki 版本／条目、显式结构化 `candidates` 和业务层给出的 `authorization_context`。候选字段至少包含：
 
 ```json
 {
@@ -160,4 +160,65 @@ Wiki 回归只将已授权事件、审核来源和当前候选传给编译器。
 
 memory v2 故障测试已用临时目录与真实 JSON 读写，保留当前失败/弱基线区分和 CLI 传播断言，不依赖本机历史 `artifacts`。新增路径越界、缺报告及坏 JSON 回归。独立 audit 与 core 复用 `validate_owner_fixture` 检查图/记忆回放输入形状；坏格式和家族切分失败进入报告 failures。记忆算法与指标继续由 owner 执行，形状校验不重新评分；结构化历史截点和仅生成回放格式保持兼容。
 
-总控 242 项算法、14 项 A adapter、8 项契约、14 项 basic smoke 全通过；独立审计和完整 core 当前/夹具失败均为 0，两个 owner 子入口实际执行并聚合。统一状态仍包含弱基线缺陷及 8 项未执行研究/消融。真实账号规划、Wiki/资源服务与模型调用仍未接入，详见 [A 与 B 当前实现审查与待办](A与B当前实现审查与待办.md)。
+总控 242 项算法、14 项 A adapter、8 项契约、14 项 basic smoke 全通过；独立审计和完整 core 当前/夹具失败均为 0，两个 owner 子入口实际执行并聚合。统一状态仍包含弱基线缺陷及 8 项未执行研究/消融。真实账号规划、Wiki/资源服务与模型调用仍未接入，详见 [A 与 B 当前问题清单](A与B当前问题清单.md)。
+
+## 9. 2026-10-11：Wiki 生命周期纯算法与版本协议
+
+本节是 B 的内部协议补充；原 `compile_wiki(context)` 入口保持兼容。算法包没有存储、事务或发布能力，四个生命周期入口为：
+
+```python
+from skillsmap_algorithms.wiki_compilation import (
+    compile_wiki,
+    validate_wiki_snapshot,
+    validate_wiki_proposal_binding,
+    propose_wiki_invalidation_updates,
+    propose_wiki_restore,
+)
+```
+
+### 当前快照和编译输入
+
+新的服务调用使用：
+
+```python
+wiki_snapshot = {
+    "wiki_id": "wiki-user-a",
+    "owner_id": "user-a",             # domain Wiki 使用服务器定义的域身份
+    "visibility": "private",          # private | domain
+    "version": 4,                      # 非负整数
+    "history_cutoff": "2026-10-11T12:00:00Z",
+    "items": current_items,
+    "applied_proposal_ids": [],         # 可选，幂等记录
+}
+proposal = compile_wiki({
+    "wiki_snapshot": wiki_snapshot,
+    "base_wiki_version": 4,
+    "history_cutoff": wiki_snapshot["history_cutoff"],
+    "events": authorized_events,
+    "knowledge_sources": authorized_source_versions,
+    "candidates": explicit_candidates,
+    "authorization_context": current_server_authorization,
+})
+```
+
+`validate_wiki_snapshot` 要求身份、owner、visibility、Wiki version、带时区截点及 items。当前 item 具有稳定 `item_id`、正数 item `version`、status、匹配 visibility/owner、以及分离的事件和来源引用。重复/冲突 item ID 会阻断整次新协议调用。编译的 `base_wiki_version` 必须等于授权快照 version；历史截点必须完全一致。截点之后或缺失合法 `recorded_at`/`occurred_at` 的事件不进入编译依据，引用它们的候选不会被接受。
+
+追加提案包含稳定 `proposal_id`、`candidate_id`、`wiki_id`、`wiki_owner_id`、`base_wiki_version`、`history_cutoff`、来源/事件版本绑定和更正基线 `supersedes_item_id/supersedes_item_version`。源数据未提供版本时记成未知，不会推定原内容仍然相同。`validate_wiki_proposal_binding(proposal_item, current_wiki)` 会比较提案与当前授权快照：版本旧为 `expired`；未来版本、身份不符、并发事实冲突或更正目标变化为 `conflict`；完全一致才 `accepted`。`accepted` 仍需 A 权限检查、人工审核、幂等和事务重验，且 `write_performed=false`。
+
+### 失效、暂停、撤回、恢复
+
+`propose_wiki_invalidation_updates(current_wiki, events=..., knowledge_sources=..., authorization_context=...)` 将事件更正、显式撤销/失效、来源内容版本变化、重复冲突身份分别报告，并给出 `pause_for_review`、`pause_and_recompile` 或 `propose_withdrawal`。旧 Wiki item、旧 evidence refs 和版本历史不覆盖。来源/事件 ID 本轮快照没有提供时明确作为 unknown/refresh required；未确认撤销不触发删除或撤回。
+
+`propose_wiki_restore(current_wiki, item_id, base_wiki_version, events, knowledge_sources, authorization_context)` 仅对 paused/suspended/withdrawn/retired/invalidated 项提恢复建议。它核当前权限、Wiki 和条目版本、原始依据当前状态和内容版本、现行更正冲突，以及公共条目引用个人事件时当前仍有效的 consent/de-identification。缺引用为 `needs_input`；明确撤销/失效或 consent revoked 为 `blocked`；冲突为 `conflict`；依据改版为 `needs_review`。`proposal_ready` 只提议追加一个 `pending_human_review` 新版本，不恢复之前审核通过状态。
+
+### A 的保存/审核顺序
+
+1. 在登录用户/域授权上下文中加载完整当前 snapshot、来源当前版本与截点内的事件。不要从浏览器或模型中信任 owner、可见性、version、consent 或 current 标记。
+2. 调 `compile_wiki` 生成 proposal 并展示引用分组、冲突、状态、history cutoff 和 base version；提案生成不等于写入。
+3. 用户/领域审核后，在锁定事务中重新载入 Wiki，调用 `validate_wiki_proposal_binding`，再核 owner、发布权限、事件/来源当前版本、consent、幂等 `proposal_id` 和 `supersedes_item_version`；追加新 item 版本，保留旧 item。
+4. 事件更正/来源撤销触发失效扫描时，A 对 `propose_wiki_invalidation_updates` 返回逐项展示；由 A 的权限/审核操作决定是否以新版本 pause/withdraw，不能直接改写/删除旧历史。
+5. 恢复先调用 `propose_wiki_restore` 并展示当前来源/冲突。只有 current authorization、current consent、人工复核和事务版本检查都再次通过后，A 才能追加 pending restore 版本。已撤销的个人数据同意不能靠恢复旧 item 重置。
+
+### 已交付/未交付
+
+B 已交付纯函数、兼容的 `compile_wiki` 扩展、协议 fixture `data/fixtures/member-b-wiki-lifecycle-v2.json` 与回归。旧调用仍可得到历史兼容输出，但缺完整 `wiki_snapshot` 的旧提案无法通过新生命周期绑定校验。A 仍要实现持久化的 `wiki_id/owner_id/visibility/version/history_cutoff`、条目 item/version、source/event content-version、proposal ID 幂等记录、锁和事务、人工审核决定、状态展示，以及 pause/withdraw/restore 的审计历史。共享 schema 未改。模拟样例不验证领域知识质量；没有人工标签就不能报告语义准确率或已审阅。

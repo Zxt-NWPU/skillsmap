@@ -1,8 +1,10 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { accountFixture } from "./map-performance-fixture.mjs";
-const root = "../../artifacts/reports/map-performance-20261006";
+const checkedAt = new Date().toISOString();
+const root = "../../artifacts/reports/map-rendering-" + checkedAt.replace(/[-:.]/g, "");
 await mkdir(root, { recursive: true });
 const browser = await chromium.launch({
   executablePath:
@@ -64,6 +66,7 @@ async function open(size, options = {}) {
     if (path === "/goals/" + fixture.goal.goal_id) return json(fixture.goal);
     if (path === "/learner-events")
       return json({ items: [], next_cursor: null });
+    if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(fixture.goal,fixture.graph,fixture.events ?? []));
     if (path.endsWith("/graph")) return json(fixture.graph);
     if (path.endsWith("/view-state"))
       return json({
@@ -96,7 +99,9 @@ const quality = (p, value) =>
     value,
   );
 async function settings(p, mode) {
-  await p.getByRole("button", { name: "模拟状态设置", exact: true }).click();
+  await p.locator(".game-header").getByRole("button", {
+    name: "学习者设置", exact: true,
+  }).click();
   await p
     .getByRole("combobox", { name: "地图效果", exact: true })
     .selectOption(mode);
@@ -126,9 +131,12 @@ try {
   await selected.waitFor({ state: "visible" });
   assert.equal(await selected.getAttribute("aria-pressed"), "true");
   assert((await p.locator(".react-flow__node").count()) < 150);
-  await p
-    .getByRole("button", { name: "显示全部知识点", exact: true })
-    .waitFor();
+  // The shared atlas hides the legacy view-options toolbar. Verify the
+  // selected node's visible detail instead of waiting for that hidden control.
+  await p.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
+  await p.locator(".detail-panel").getByRole("heading", {
+    name: "合成知识 999", exact: true,
+  }).waitFor({ state: "visible" });
   // Preserve the complete graph in the existing JSON export despite display scope.
   await p.getByRole("button", { name: "导出", exact: true }).click();
   const download = p.waitForEvent("download");
@@ -206,9 +214,10 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(
     root + "/rendering-results.json",
-    JSON.stringify({ results, writes, errors }, null, 2),
+    JSON.stringify({ checked_at: checkedAt, results, writes, errors }, null, 2),
   );
   console.log(results.join("\n"));
+  console.log("Report: " + root);
 } finally {
   await browser.close();
 }

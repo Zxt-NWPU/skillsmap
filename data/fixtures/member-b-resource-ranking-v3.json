@@ -1,0 +1,2992 @@
+{
+  "dataset_id": "member-b-resource-ranking-v3",
+  "dataset_version": "3.0.0",
+  "status": "frozen_authored_synthetic_protocol_not_independent_holdout",
+  "seed": 37,
+  "case_count": 8,
+  "label_provenance": {
+    "kind": "author_simulated_expected_relevance",
+    "independent_expert_labels": 0,
+    "human_learning_outcomes": 0,
+    "source": "Repository-authored synthetic case expectations, frozen before first v3 benchmark execution.",
+    "review_status": "pending_independent_domain_review"
+  },
+  "split_policy": {
+    "development_families": [
+      "web-css-grid",
+      "data-sql-join"
+    ],
+    "validation_families": [
+      "programming-python-comprehension",
+      "productivity-spreadsheet-lookup"
+    ],
+    "holdout_families": [
+      "mathematics-ratio-reasoning",
+      "web-accessibility-semantics",
+      "boundary-no-resource-candidates",
+      "boundary-all-resources-unavailable"
+    ],
+    "family_disjoint": true,
+    "near_duplicate_policy": "One target/domain family occurs in one split only; the visible holdout is not blinded or independent.",
+    "case_role_policy": "Ranking cases are used for paired quality aggregates; boundary cases are reported separately and excluded from ranking aggregates."
+  },
+  "metric_policy": {
+    "top_k": 5,
+    "frozen_before_first_v3_run": true,
+    "raw_candidate_and_eligible_pool_views": true,
+    "zero_denominator": "not_applicable",
+    "precision_denominator": "min(top_k, eligible_unique_resource_count)",
+    "relevance_grades": "0 to 3; authors' expected target-fit labels, not expert judgements",
+    "ndcg": "graded DCG with gain 2^grade-1 and log2(rank+1); ideal DCG uses matching population labels",
+    "boundary_cases_in_quality_aggregates": false
+  },
+  "weight_policy": {
+    "source": "Existing transparent ranker constants; not changed after viewing v3 outputs.",
+    "method_selection_or_tuning_on_v3": false,
+    "difficulty_bonus_version": "resource-difficulty-preference-additive-0.1.0"
+  },
+  "cases": [
+    {
+      "case_id": "css-grid-ranking",
+      "case_family": "web-css-grid",
+      "split": "development",
+      "case_role": "ranking",
+      "target_node_id": "skill-css-grid",
+      "target_title": "CSS grid layout",
+      "coverage": [
+        "grid layout",
+        "responsive layout"
+      ],
+      "target_terms": [
+        "grid",
+        "layout",
+        "responsive"
+      ],
+      "preferred_difficulty": "beginner",
+      "target_prefix": "CSS grid layout",
+      "domain": "web-css",
+      "verified_foundation": "css-foundation",
+      "unverified_foundation": "webgl-foundation",
+      "target_node": {
+        "node_id": "skill-css-grid",
+        "title": "CSS grid layout",
+        "description": "Synthetic target for web-css",
+        "scope": {
+          "capability_id": "skill-css-grid",
+          "coverage": [
+            "grid layout",
+            "responsive layout"
+          ],
+          "depth": "basic",
+          "context": "web-css"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "web-css-mapped-full",
+            "url": "https://web-css.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-mapped-partial",
+            "url": "https://web-css.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout partial notes",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-scope-full",
+            "url": "https://web-css.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to grid layout and responsive layout",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-title-only",
+            "url": "https://web-css.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout names in a different context",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-same-name-other-scope",
+            "url": "https://web-css.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout in another discipline",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "web-css-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-preferred-level",
+            "url": "https://web-css.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout at stated level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-other-level",
+            "url": "https://web-css.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout at another level",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-unknown-level",
+            "url": "https://web-css.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner CSS grid layout guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-verified-foundation",
+            "url": "https://web-css.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout with prerequisite",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": [
+              "css-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-missing-foundation",
+            "url": "https://web-css.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout before its foundation",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": [
+              "webgl-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-partial-scope",
+            "url": "https://web-css.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for grid layout",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "grid layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-unrelated-a",
+            "url": "https://web-css.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-unrelated-b",
+            "url": "https://web-css.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-unreachable-relevant",
+            "url": "https://web-css.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout archived copy",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "web-css-mapped-full",
+            "url": "https://web-css.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "CSS grid layout complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-css-grid"
+            ],
+            "scope_terms": [
+              "grid layout",
+              "responsive layout"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "css-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "beginner",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "web-css-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "web-css-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "web-css-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "web-css-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "web-css-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "web-css-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "web-css-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "web-css-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "web-css-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "web-css-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "web-css-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "web-css-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "web-css-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "web-css-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "sql-join-ranking",
+      "case_family": "data-sql-join",
+      "split": "development",
+      "case_role": "ranking",
+      "target_node_id": "skill-sql-join",
+      "target_title": "Join records by key",
+      "coverage": [
+        "relational join",
+        "key matching"
+      ],
+      "target_terms": [
+        "join",
+        "records",
+        "key"
+      ],
+      "preferred_difficulty": "intermediate",
+      "target_prefix": "SQL join records",
+      "domain": "database-join",
+      "verified_foundation": "sql-table-foundation",
+      "unverified_foundation": "network-join-foundation",
+      "target_node": {
+        "node_id": "skill-sql-join",
+        "title": "Join records by key",
+        "description": "Synthetic target for database-join",
+        "scope": {
+          "capability_id": "skill-sql-join",
+          "coverage": [
+            "relational join",
+            "key matching"
+          ],
+          "depth": "basic",
+          "context": "database-join"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "database-join-mapped-full",
+            "url": "https://database-join.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records complete guide",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-mapped-partial",
+            "url": "https://database-join.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records partial notes",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-scope-full",
+            "url": "https://database-join.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to relational join and key matching",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-title-only",
+            "url": "https://database-join.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Join records by key names in a different context",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-same-name-other-scope",
+            "url": "https://database-join.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Join records by key in another discipline",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "database-join-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-preferred-level",
+            "url": "https://database-join.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records at stated level",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-other-level",
+            "url": "https://database-join.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records at another level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-unknown-level",
+            "url": "https://database-join.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner SQL join records guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-verified-foundation",
+            "url": "https://database-join.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records with prerequisite",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": [
+              "sql-table-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-missing-foundation",
+            "url": "https://database-join.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records before its foundation",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": [
+              "network-join-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-partial-scope",
+            "url": "https://database-join.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for relational join",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "relational join"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-unrelated-a",
+            "url": "https://database-join.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-unrelated-b",
+            "url": "https://database-join.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Join records by key in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-unreachable-relevant",
+            "url": "https://database-join.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records archived copy",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "database-join-mapped-full",
+            "url": "https://database-join.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "SQL join records complete guide",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-sql-join"
+            ],
+            "scope_terms": [
+              "relational join",
+              "key matching"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "sql-table-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "intermediate",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "database-join-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "database-join-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "database-join-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "database-join-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "database-join-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "database-join-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "database-join-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "database-join-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "database-join-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "database-join-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "database-join-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "database-join-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "database-join-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "database-join-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "python-comprehension-ranking",
+      "case_family": "programming-python-comprehension",
+      "split": "validation",
+      "case_role": "ranking",
+      "target_node_id": "skill-python-comprehension",
+      "target_title": "Python list comprehension",
+      "coverage": [
+        "list iteration",
+        "conditional expression"
+      ],
+      "target_terms": [
+        "python",
+        "list",
+        "iteration"
+      ],
+      "preferred_difficulty": "beginner",
+      "target_prefix": "Python list comprehension",
+      "domain": "python-comprehension",
+      "verified_foundation": "python-list-foundation",
+      "unverified_foundation": "html-list-foundation",
+      "target_node": {
+        "node_id": "skill-python-comprehension",
+        "title": "Python list comprehension",
+        "description": "Synthetic target for python-comprehension",
+        "scope": {
+          "capability_id": "skill-python-comprehension",
+          "coverage": [
+            "list iteration",
+            "conditional expression"
+          ],
+          "depth": "basic",
+          "context": "python-comprehension"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "python-comprehension-mapped-full",
+            "url": "https://python-comprehension.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-mapped-partial",
+            "url": "https://python-comprehension.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension partial notes",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-scope-full",
+            "url": "https://python-comprehension.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to list iteration and conditional expression",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-title-only",
+            "url": "https://python-comprehension.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension names in a different context",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-same-name-other-scope",
+            "url": "https://python-comprehension.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension in another discipline",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "python-comprehension-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-preferred-level",
+            "url": "https://python-comprehension.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension at stated level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-other-level",
+            "url": "https://python-comprehension.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension at another level",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-unknown-level",
+            "url": "https://python-comprehension.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner Python list comprehension guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-verified-foundation",
+            "url": "https://python-comprehension.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension with prerequisite",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": [
+              "python-list-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-missing-foundation",
+            "url": "https://python-comprehension.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension before its foundation",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": [
+              "html-list-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-partial-scope",
+            "url": "https://python-comprehension.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for list iteration",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "list iteration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-unrelated-a",
+            "url": "https://python-comprehension.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-unrelated-b",
+            "url": "https://python-comprehension.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-unreachable-relevant",
+            "url": "https://python-comprehension.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension archived copy",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "python-comprehension-mapped-full",
+            "url": "https://python-comprehension.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Python list comprehension complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-python-comprehension"
+            ],
+            "scope_terms": [
+              "list iteration",
+              "conditional expression"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "python-list-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "beginner",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "python-comprehension-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "python-comprehension-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "python-comprehension-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "python-comprehension-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "python-comprehension-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "python-comprehension-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "python-comprehension-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "python-comprehension-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "python-comprehension-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "python-comprehension-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "python-comprehension-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "python-comprehension-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "python-comprehension-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "python-comprehension-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "spreadsheet-lookup-ranking",
+      "case_family": "productivity-spreadsheet-lookup",
+      "split": "validation",
+      "case_role": "ranking",
+      "target_node_id": "skill-spreadsheet-lookup",
+      "target_title": "Spreadsheet lookup formulas",
+      "coverage": [
+        "lookup formula",
+        "exact match"
+      ],
+      "target_terms": [
+        "spreadsheet",
+        "lookup",
+        "formula"
+      ],
+      "preferred_difficulty": "advanced",
+      "target_prefix": "Spreadsheet lookup formulas",
+      "domain": "spreadsheet-lookup",
+      "verified_foundation": "cell-reference-foundation",
+      "unverified_foundation": "database-lookup-foundation",
+      "target_node": {
+        "node_id": "skill-spreadsheet-lookup",
+        "title": "Spreadsheet lookup formulas",
+        "description": "Synthetic target for spreadsheet-lookup",
+        "scope": {
+          "capability_id": "skill-spreadsheet-lookup",
+          "coverage": [
+            "lookup formula",
+            "exact match"
+          ],
+          "depth": "basic",
+          "context": "spreadsheet-lookup"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-mapped-full",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas complete guide",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-mapped-partial",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas partial notes",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-scope-full",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to lookup formula and exact match",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-title-only",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas names in a different context",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-same-name-other-scope",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas in another discipline",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "spreadsheet-lookup-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-preferred-level",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas at stated level",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-other-level",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas at another level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-unknown-level",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner Spreadsheet lookup formulas guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-verified-foundation",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas with prerequisite",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": [
+              "cell-reference-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-missing-foundation",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas before its foundation",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": [
+              "database-lookup-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-partial-scope",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for lookup formula",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "lookup formula"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-unrelated-a",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-unrelated-b",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-unreachable-relevant",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas archived copy",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "spreadsheet-lookup-mapped-full",
+            "url": "https://spreadsheet-lookup.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Spreadsheet lookup formulas complete guide",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-spreadsheet-lookup"
+            ],
+            "scope_terms": [
+              "lookup formula",
+              "exact match"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "cell-reference-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "advanced",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "spreadsheet-lookup-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "spreadsheet-lookup-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "spreadsheet-lookup-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "spreadsheet-lookup-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "spreadsheet-lookup-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "spreadsheet-lookup-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "spreadsheet-lookup-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "spreadsheet-lookup-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "spreadsheet-lookup-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "spreadsheet-lookup-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "spreadsheet-lookup-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "spreadsheet-lookup-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "spreadsheet-lookup-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "spreadsheet-lookup-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "ratio-reasoning-ranking",
+      "case_family": "mathematics-ratio-reasoning",
+      "split": "holdout",
+      "case_role": "ranking",
+      "target_node_id": "skill-ratio-reasoning",
+      "target_title": "Reason about ratios",
+      "coverage": [
+        "equivalent ratios",
+        "proportional reasoning"
+      ],
+      "target_terms": [
+        "ratio",
+        "equivalent",
+        "proportional"
+      ],
+      "preferred_difficulty": "beginner",
+      "target_prefix": "Mathematics ratio reasoning",
+      "domain": "ratio-reasoning",
+      "verified_foundation": "fraction-foundation",
+      "unverified_foundation": "probability-foundation",
+      "target_node": {
+        "node_id": "skill-ratio-reasoning",
+        "title": "Reason about ratios",
+        "description": "Synthetic target for ratio-reasoning",
+        "scope": {
+          "capability_id": "skill-ratio-reasoning",
+          "coverage": [
+            "equivalent ratios",
+            "proportional reasoning"
+          ],
+          "depth": "basic",
+          "context": "ratio-reasoning"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-mapped-full",
+            "url": "https://ratio-reasoning.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-mapped-partial",
+            "url": "https://ratio-reasoning.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning partial notes",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-scope-full",
+            "url": "https://ratio-reasoning.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to equivalent ratios and proportional reasoning",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-title-only",
+            "url": "https://ratio-reasoning.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Reason about ratios names in a different context",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-same-name-other-scope",
+            "url": "https://ratio-reasoning.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Reason about ratios in another discipline",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "ratio-reasoning-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-preferred-level",
+            "url": "https://ratio-reasoning.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning at stated level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-other-level",
+            "url": "https://ratio-reasoning.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning at another level",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-unknown-level",
+            "url": "https://ratio-reasoning.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner Mathematics ratio reasoning guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-verified-foundation",
+            "url": "https://ratio-reasoning.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning with prerequisite",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": [
+              "fraction-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-missing-foundation",
+            "url": "https://ratio-reasoning.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning before its foundation",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": [
+              "probability-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-partial-scope",
+            "url": "https://ratio-reasoning.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for equivalent ratios",
+            "difficulty": "advanced",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "equivalent ratios"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-unrelated-a",
+            "url": "https://ratio-reasoning.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-unrelated-b",
+            "url": "https://ratio-reasoning.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Reason about ratios in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-unreachable-relevant",
+            "url": "https://ratio-reasoning.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning archived copy",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "ratio-reasoning-mapped-full",
+            "url": "https://ratio-reasoning.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Mathematics ratio reasoning complete guide",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-ratio-reasoning"
+            ],
+            "scope_terms": [
+              "equivalent ratios",
+              "proportional reasoning"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "fraction-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "beginner",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "ratio-reasoning-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "ratio-reasoning-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "ratio-reasoning-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "ratio-reasoning-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "ratio-reasoning-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "ratio-reasoning-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "ratio-reasoning-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "ratio-reasoning-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "ratio-reasoning-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "ratio-reasoning-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "ratio-reasoning-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "ratio-reasoning-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "ratio-reasoning-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "ratio-reasoning-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "accessibility-semantics-ranking",
+      "case_family": "web-accessibility-semantics",
+      "split": "holdout",
+      "case_role": "ranking",
+      "target_node_id": "skill-accessibility-semantics",
+      "target_title": "Accessible semantic controls",
+      "coverage": [
+        "semantic elements",
+        "accessible names"
+      ],
+      "target_terms": [
+        "semantic",
+        "accessible",
+        "controls"
+      ],
+      "preferred_difficulty": "intermediate",
+      "target_prefix": "Accessibility semantic controls",
+      "domain": "accessibility-semantics",
+      "verified_foundation": "html-foundation",
+      "unverified_foundation": "visual-layout-foundation",
+      "target_node": {
+        "node_id": "skill-accessibility-semantics",
+        "title": "Accessible semantic controls",
+        "description": "Synthetic target for accessibility-semantics",
+        "scope": {
+          "capability_id": "skill-accessibility-semantics",
+          "coverage": [
+            "semantic elements",
+            "accessible names"
+          ],
+          "depth": "basic",
+          "context": "accessibility-semantics"
+        }
+      },
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-mapped-full",
+            "url": "https://accessibility-semantics.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls complete guide",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-mapped-partial",
+            "url": "https://accessibility-semantics.example.invalid/resources/mapped-partial",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls partial notes",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-scope-full",
+            "url": "https://accessibility-semantics.example.invalid/resources/scope-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Guide to semantic elements and accessible names",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-title-only",
+            "url": "https://accessibility-semantics.example.invalid/resources/title-only",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Accessible semantic controls names in a different context",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated storage administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-same-name-other-scope",
+            "url": "https://accessibility-semantics.example.invalid/resources/same-name-other-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessible semantic controls in another discipline",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "accessibility-semantics-different-node"
+            ],
+            "scope_terms": [
+              "unrelated control flow"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-preferred-level",
+            "url": "https://accessibility-semantics.example.invalid/resources/preferred-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls at stated level",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-other-level",
+            "url": "https://accessibility-semantics.example.invalid/resources/other-level",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls at another level",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-unknown-level",
+            "url": "https://accessibility-semantics.example.invalid/resources/unknown-level",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Beginner Accessibility semantic controls guide",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-verified-foundation",
+            "url": "https://accessibility-semantics.example.invalid/resources/verified-foundation",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls with prerequisite",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": [
+              "html-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-missing-foundation",
+            "url": "https://accessibility-semantics.example.invalid/resources/missing-foundation",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls before its foundation",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": [
+              "visual-layout-foundation"
+            ]
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-partial-scope",
+            "url": "https://accessibility-semantics.example.invalid/resources/partial-scope",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Partial notes for semantic elements",
+            "difficulty": "beginner",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "semantic elements"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-unrelated-a",
+            "url": "https://accessibility-semantics.example.invalid/resources/unrelated-a",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Operations guide for unrelated systems",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated operations"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-unrelated-b",
+            "url": "https://accessibility-semantics.example.invalid/resources/unrelated-b",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessible semantic controls in an unrelated system",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [
+              "unrelated system administration"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-unreachable-relevant",
+            "url": "https://accessibility-semantics.example.invalid/resources/unreachable-relevant",
+            "type": "video",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls archived copy",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "accessibility-semantics-mapped-full",
+            "url": "https://accessibility-semantics.example.invalid/resources/mapped-full",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Accessibility semantic controls complete guide",
+            "difficulty": "intermediate",
+            "quality_basis": [],
+            "verification_status": "unverified",
+            "checked_at": null
+          },
+          "match_context": {
+            "node_ids": [
+              "skill-accessibility-semantics"
+            ],
+            "scope_terms": [
+              "semantic elements",
+              "accessible names"
+            ],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": [
+          "html-foundation"
+        ]
+      },
+      "user_preferences": {
+        "preferred_difficulty": "intermediate",
+        "preferred_types": [],
+        "preferred_platforms": []
+      },
+      "top_k": 5,
+      "relevance": {
+        "accessibility-semantics-mapped-full": {
+          "grade": 3,
+          "reason": "explicit node mapping and complete declared scope match"
+        },
+        "accessibility-semantics-mapped-partial": {
+          "grade": 2,
+          "reason": "explicit node mapping with partial declared scope match"
+        },
+        "accessibility-semantics-scope-full": {
+          "grade": 2,
+          "reason": "complete declared scope match without explicit identity mapping"
+        },
+        "accessibility-semantics-title-only": {
+          "grade": 0,
+          "reason": "title overlap only; declared scope does not support the target"
+        },
+        "accessibility-semantics-same-name-other-scope": {
+          "grade": 0,
+          "reason": "same or overlapping label in a different capability scope"
+        },
+        "accessibility-semantics-preferred-level": {
+          "grade": 3,
+          "reason": "explicit mapping and scope; explicit user difficulty preference matches"
+        },
+        "accessibility-semantics-other-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope but known difficulty differs from preference"
+        },
+        "accessibility-semantics-unknown-level": {
+          "grade": 2,
+          "reason": "explicit mapping and scope; unknown difficulty remains unknown"
+        },
+        "accessibility-semantics-verified-foundation": {
+          "grade": 3,
+          "reason": "complete scope and required foundation is in the supplied verified state"
+        },
+        "accessibility-semantics-missing-foundation": {
+          "grade": 2,
+          "reason": "scope matches but required foundation evidence is absent"
+        },
+        "accessibility-semantics-partial-scope": {
+          "grade": 1,
+          "reason": "only part of declared scope is covered"
+        },
+        "accessibility-semantics-unrelated-a": {
+          "grade": 0,
+          "reason": "no target mapping, scope overlap, or meaningful title match"
+        },
+        "accessibility-semantics-unrelated-b": {
+          "grade": 0,
+          "reason": "title collision does not support declared target scope"
+        },
+        "accessibility-semantics-unreachable-relevant": {
+          "grade": 3,
+          "reason": "would be relevant by declared scope but explicitly inaccessible"
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_expected_relevance_pending_expert_review",
+      "feature_coverage": [
+        "explicit_node_mapping",
+        "title_only_collision",
+        "declared_scope_coverage",
+        "prerequisite_foundation",
+        "difficulty_preference",
+        "unknown_difficulty",
+        "duplicate_id",
+        "inaccessible_resource"
+      ]
+    },
+    {
+      "case_id": "no-candidate-boundary",
+      "case_family": "boundary-no-resource-candidates",
+      "split": "holdout",
+      "case_role": "boundary",
+      "target_node_id": "skill-empty",
+      "target_node": {
+        "node_id": "skill-empty",
+        "title": "No catalog match",
+        "scope": {
+          "capability_id": "skill-empty",
+          "coverage": [
+            "unavailable content"
+          ],
+          "depth": "basic",
+          "context": "boundary"
+        }
+      },
+      "target_terms": [
+        "unavailable",
+        "content"
+      ],
+      "resources": [],
+      "capability_state": {
+        "verified_node_ids": []
+      },
+      "user_preferences": {},
+      "top_k": 5,
+      "relevance": {},
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "no_candidates_boundary_not_ranked"
+    },
+    {
+      "case_id": "all-unavailable-boundary",
+      "case_family": "boundary-all-resources-unavailable",
+      "split": "holdout",
+      "case_role": "boundary",
+      "target_node_id": "skill-unavailable",
+      "target_node": {
+        "node_id": "skill-unavailable",
+        "title": "Unavailable target material",
+        "scope": {
+          "capability_id": "skill-unavailable",
+          "coverage": [
+            "unavailable target"
+          ],
+          "depth": "basic",
+          "context": "boundary"
+        }
+      },
+      "target_terms": [
+        "unavailable",
+        "target"
+      ],
+      "resources": [
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-0",
+            "url": "https://unavailable.example.invalid/0",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 0",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-1",
+            "url": "https://unavailable.example.invalid/1",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 1",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-2",
+            "url": "https://unavailable.example.invalid/2",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 2",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-3",
+            "url": "https://unavailable.example.invalid/3",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 3",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-4",
+            "url": "https://unavailable.example.invalid/4",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 4",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-5",
+            "url": "https://unavailable.example.invalid/5",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 5",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-6",
+            "url": "https://unavailable.example.invalid/6",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 6",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        },
+        {
+          "resource": {
+            "resource_id": "boundary-unavailable-7",
+            "url": "https://unavailable.example.invalid/7",
+            "type": "article",
+            "platform": "Synthetic catalog",
+            "title": "Synthetic unavailable resource 7",
+            "difficulty": "unknown",
+            "quality_basis": [],
+            "verification_status": "unreachable",
+            "checked_at": "2026-10-01T00:00:00Z"
+          },
+          "match_context": {
+            "node_ids": [],
+            "scope_terms": [],
+            "required_foundation_node_ids": []
+          }
+        }
+      ],
+      "capability_state": {
+        "verified_node_ids": []
+      },
+      "user_preferences": {},
+      "top_k": 5,
+      "relevance": {
+        "boundary-unavailable-0": {
+          "grade": 1,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-1": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-2": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-3": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-4": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-5": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-6": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        },
+        "boundary-unavailable-7": {
+          "grade": 0,
+          "reason": "Synthetic boundary label; inaccessible candidates are retained only in the raw denominator."
+        }
+      },
+      "review_status": "pending_independent_domain_review",
+      "labels_are": "author_simulated_boundary_expectation_pending_expert_review"
+    }
+  ]
+}

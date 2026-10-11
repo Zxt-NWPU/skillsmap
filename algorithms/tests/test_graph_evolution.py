@@ -1,6 +1,4 @@
 import copy
-import io
-import json
 import unittest
 
 from packages.contracts.api.validation import validate
@@ -11,10 +9,6 @@ from skillsmap_algorithms.graph_evolution.api import (
     propose_revision,
     propose_revision_with_report,
     validate_revision,
-)
-from skillsmap_algorithms.graph_generation.provider import (
-    ModelProviderConfig,
-    OpenAICompatibleJSONProvider,
 )
 
 
@@ -600,7 +594,7 @@ class GraphEvolutionTests(unittest.TestCase):
         self.assertNotIn("n-bad-app", str(candidate["operations"]))
         self.assertIn("不代表学习收益", candidate["reason"])
 
-    def test_real_provider_protocol_proposes_local_patch_and_excludes_learner_events(self):
+    def test_injected_provider_proposes_local_patch_and_excludes_learner_events(self):
         base = graph()
         new_node = node("n-model-detail", "报名字段校验", "detail", ["报名字段校验"])
         operations = [
@@ -609,37 +603,25 @@ class GraphEvolutionTests(unittest.TestCase):
         ]
         captured = {}
 
-        class Response(io.BytesIO):
-            status = 200
-            def __enter__(self):
-                return self
-            def __exit__(self, *_args):
-                self.close()
+        class SyntheticProvider:
+            method_version = "synthetic-revision-output-v1"
+            is_test_fixture = False
 
-        content = json.dumps({"operations": operations, "reason": "在焦点表单下增加字段校验。"})
-        envelope = json.dumps({"choices": [{"message": {"content": content}}]}).encode("utf-8")
+            def __init__(self):
+                self.calls_used = 0
 
-        def opener(request, timeout):
-            captured["body"] = json.loads(request.data.decode("utf-8"))
-            return Response(envelope)
+            def propose(self, value):
+                self.calls_used += 1
+                captured["context"] = copy.deepcopy(value)
+                return {"operations": copy.deepcopy(operations), "reason": "在焦点表单下增加字段校验。"}
 
-        provider = OpenAICompatibleJSONProvider(
-            ModelProviderConfig(
-                endpoint="https://model.example/v1/chat/completions",
-                model="test-model",
-                api_key="test-only-secret",
-                max_retries=0,
-                call_budget=1,
-            ),
-            opener=opener,
-        )
+        provider = SyntheticProvider()
         ctx = context(base)
         ctx["learner_events"][0]["note"] = "must not be sent to provider"
         candidate = propose_revision(ctx, provider=provider)
         validate(candidate, "PatchCandidate")
-        sent_user_json = captured["body"]["messages"][1]["content"]
-        self.assertNotIn("learner_events", sent_user_json)
-        self.assertNotIn("must not be sent to provider", sent_user_json)
+        self.assertNotIn("learner_events", captured["context"])
+        self.assertNotIn("must not be sent to provider", str(captured["context"]))
         self.assertEqual(candidate["validation"]["structural"], "passed")
         self.assertEqual(candidate["validation"]["semantic"], "pending")
         self.assertEqual(candidate["content_status"], "source_missing")
@@ -676,22 +658,14 @@ class GraphEvolutionTests(unittest.TestCase):
         with self.assertRaises(CandidateUnavailable):
             propose_revision(context(base), provider=UnknownFieldProvider())
 
-    def test_revision_model_timeout_and_stale_base_version_are_rejected(self):
+    def test_revision_provider_timeout_and_stale_base_version_are_rejected(self):
         base = graph()
 
-        def timeout(_request, _timeout):
-            raise TimeoutError("do not expose endpoint secret")
+        class TimeoutProvider:
+            def propose(self, _context):
+                raise TimeoutError("synthetic timeout")
 
-        provider = OpenAICompatibleJSONProvider(
-            ModelProviderConfig(
-                endpoint="https://model.example/v1/chat/completions",
-                model="test-model",
-                api_key="test-only-secret",
-                max_retries=0,
-                call_budget=1,
-            ),
-            opener=timeout,
-        )
+        provider = TimeoutProvider()
         with self.assertRaises(CandidateUnavailable):
             propose_revision(context(base), provider=provider)
 

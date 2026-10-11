@@ -1,13 +1,17 @@
 # apps/api/src/skillsmap/services
 
-`rule_practice.py` 提供本地题库、独立练习记录、规则评分、跳过与候选规则复核，不使用模型或搜索。结果不是独立能力认证；正式自查/账本链路和人工内容复核仍需后续接入。
+当前运行时只经 WorkBuddy 本地代理访问 `deepseek-v4.1-flash`。文本、JSON、识图和普通搜索共用该代理；没有直连 GLM、官方 DeepSeek 或 Tavily 的服务路径。图候选缺少独立审核来源时保持 pending，人工审核与历史签名校验继续有效。
+
+`learning_algorithm_context.py`在当前拥有者、目标和图快照上调用B账本、规划及排序；复核可信事件签名，只通过显式有效映射复用其他目标的记录。`learning_workspace.py`供主Agent与页面读取这些结果，保留AI安排；工作草稿不授予正式掌握。`agent_evidence.py`适配B只读检查建议，绑定发布记录、节点/版本和题库指纹，显式执行时复查后复用正式检查服务。
+
+`rule_practice.py` 提供本地题库、独立练习记录、规则评分、跳过与候选规则复核，不使用模型或搜索。`formal_checks.py`提供范围检查、私有评分和授权独立观察。普通规则答对不证明独立掌握；实际观察及内容质量判断仍需要真实人员。
 
 目标、树、状态、资源、自查、对话及变更的业务编排。
 
-`business.py` 管已实现的目标/图/事件/视图流程；`jobs.py` 管候选任务与租约；`graph_service.py` 提供版本、幂等及图操作。`goal_conversations.py` 管私有目标草稿和确认，推理在事务外，提交时检查身份与会话版本。正式评分、节点资源服务尚未实现。
+`business.py` 管已实现的目标/图/事件/视图流程；`jobs.py` 管候选任务与租约；`graph_service.py` 提供版本、幂等及图操作。`goal_conversations.py` 管私有目标草稿和确认，推理在事务外，提交时检查身份与会话版本。当前规则题评分和已有来源的节点匹配可用，不能当作任意领域可靠评分或已核验资源质量。
 
 目录与命名规则以 [项目结构与命名规范](../../../../../docs/开发协作/项目结构与命名规范.md) 为准。
-`ai_service.py` 编排固定 GLM 图文答疑与可选单次 Tavily basic 搜索；来源由后端编号，不写图、学习事件或测评结果。真实外部调用与业务候选复核分别记录，见 [免费接入说明](../../../../../docs/部署运维/免费多模态AI与基础搜索接入.md)。
+`ai_service.py` 编排 WorkBuddy 图文答疑与可选的 WorkBuddy 普通搜索；来源由后端编号，不写图、学习事件或测评结果。运行配置、超时、取消、锁和预算由服务端 Settings/AIRuntime 管理，详见[WorkBuddy接入说明](../../../../../docs/部署运维/WorkBuddy反向代理接入与搜索实测.md)。
 
 `reply_to_request` 在消费完整请求体后监听ASGI断开，传取消标记给同步工作线程；收到取消后不启动后续外部阶段，结束时清理监听。整轮预算/准入由AIRuntime维护；异步任务组中的业务错误原样重抛，不丢失错误码。
 
@@ -17,7 +21,7 @@ BusinessService.self_report在目标锁下防止更正分叉，保持追加事�
 
 GoalConversationService.save_draft独立合并用户字段、规则检查，不调用provider；保存加版本、不加turns，新对话移除draft_review，confirm核对精确保存稿。
 
-v0.11.8：goal_conversations为GLM已知失败附加固定安全解释，保留规则问题/草稿，不透传供应商原始消息；mode=model仅代表入口选择，真实规则回退不得记为模型理解通过。
+历史版本 v0.11.8：goal_conversations 为当时的 GLM 接入失败附加固定安全解释，保留规则问题/草稿，不透传供应商原始消息；此记录不表示当前仍支持 GLM。
 
 v0.11.10：goal_conversations持久化B field_state与部分提案、不自动写稿。jobs取消/租约保护；candidate_reviews保存私有签名报告与快照、公开白名单摘要，非mock接受实时绑定校验。默认无真实reviewer。
 

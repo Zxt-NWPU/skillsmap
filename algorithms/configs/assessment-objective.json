@@ -3,34 +3,471 @@
     {
       "check_id": "check-math-matrix-shape",
       "rubric_version": "objective-rules-v1",
-      "scope": {"capability_id": "math-matrix-shape", "coverage": ["matrix-dimensions"], "depth": "basic", "context": "线性代数基础"},
+      "scope": {
+        "capability_id": "math-matrix-shape",
+        "coverage": [
+          "matrix-dimensions"
+        ],
+        "depth": "basic",
+        "context": "线性代数基础"
+      },
       "question": "矩阵 [[1, 2, 3], [4, 5, 6]] 的行数和列数是多少？",
-      "choices": ["2 行 3 列", "3 行 2 列", "2 行 2 列"],
-      "criteria": [{"coverage": "matrix-dimensions", "grammar": "exact_choice", "accepted_answers": ["2 行 3 列"]}]
+      "choices": [
+        "2 行 3 列",
+        "3 行 2 列",
+        "2 行 2 列"
+      ],
+      "criteria": [
+        {
+          "coverage": "matrix-dimensions",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "2 行 3 列"
+          ]
+        }
+      ]
     },
     {
       "check_id": "check-math-vector-dot",
       "rubric_version": "objective-rules-v1",
-      "scope": {"capability_id": "math-vector-dot", "coverage": ["two-dimensional-dot-product"], "depth": "basic", "context": "线性代数基础"},
+      "scope": {
+        "capability_id": "math-vector-dot",
+        "coverage": [
+          "two-dimensional-dot-product"
+        ],
+        "depth": "basic",
+        "context": "线性代数基础"
+      },
       "question": "向量 [1, 2] 与 [3, 4] 的点积是多少？请只填写数值。",
       "choices": [],
-      "criteria": [{"coverage": "two-dimensional-dot-product", "grammar": "decimal_number", "expected": "11"}]
+      "criteria": [
+        {
+          "coverage": "two-dimensional-dot-product",
+          "grammar": "decimal_number",
+          "expected": "11"
+        }
+      ]
     },
     {
       "check_id": "check-python-list-length",
       "rubric_version": "objective-rules-v1",
-      "scope": {"capability_id": "python-list-length", "coverage": ["list-length-with-len"], "depth": "basic", "context": "Python 基础"},
+      "scope": {
+        "capability_id": "python-list-length",
+        "coverage": [
+          "list-length-with-len"
+        ],
+        "depth": "basic",
+        "context": "Python 基础"
+      },
       "question": "Python 表达式 len([10, 20, 30]) 的结果是什么？",
-      "choices": ["2", "3", "30"],
-      "criteria": [{"coverage": "list-length-with-len", "grammar": "exact_choice", "accepted_answers": ["3"]}]
+      "choices": [
+        "2",
+        "3",
+        "30"
+      ],
+      "criteria": [
+        {
+          "coverage": "list-length-with-len",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "3"
+          ]
+        }
+      ]
     },
     {
       "check_id": "check-photography-shutter",
       "rubric_version": "objective-rules-v1",
-      "scope": {"capability_id": "photography-shutter", "coverage": ["short-shutter-freezes-motion"], "depth": "basic", "context": "摄影基础"},
+      "scope": {
+        "capability_id": "photography-shutter",
+        "coverage": [
+          "short-shutter-freezes-motion"
+        ],
+        "depth": "basic",
+        "context": "摄影基础"
+      },
       "question": "在其他条件相同的情况下，哪个快门时间更适合凝固快速运动？",
-      "choices": ["1/30 秒", "1/1000 秒", "1 秒"],
-      "criteria": [{"coverage": "short-shutter-freezes-motion", "grammar": "exact_choice", "accepted_answers": ["1/1000 秒"]}]
+      "choices": [
+        "1/30 秒",
+        "1/1000 秒",
+        "1 秒"
+      ],
+      "criteria": [
+        {
+          "coverage": "short-shutter-freezes-motion",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "1/1000 秒"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-python-list-index",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "python-list-index",
+        "coverage": [
+          "python-list-index"
+        ],
+        "depth": "basic",
+        "context": "Python基础"
+      },
+      "question": "Python列表 [10, 20, 30] 的索引0对应哪个值？",
+      "choices": [
+        "10",
+        "20",
+        "30"
+      ],
+      "criteria": [
+        {
+          "coverage": "python-list-index",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "10"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-python-range",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "python-range",
+        "coverage": [
+          "python-range"
+        ],
+        "depth": "basic",
+        "context": "Python基础"
+      },
+      "question": "list(range(3)) 的结果是什么？",
+      "choices": [
+        "[0, 1, 2]",
+        "[1, 2, 3]",
+        "[0, 1, 2, 3]"
+      ],
+      "criteria": [
+        {
+          "coverage": "python-range",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "[0, 1, 2]"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-python-dict-key",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "python-dict-key",
+        "coverage": [
+          "python-dict-key"
+        ],
+        "depth": "basic",
+        "context": "Python基础"
+      },
+      "question": "字典 {\"name\": \"Li\"} 中表达式 d[\"name\"] 的结果是什么？",
+      "choices": [
+        "Li",
+        "name",
+        "0"
+      ],
+      "criteria": [
+        {
+          "coverage": "python-dict-key",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "Li"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-python-boolean",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "python-boolean",
+        "coverage": [
+          "python-boolean"
+        ],
+        "depth": "basic",
+        "context": "Python基础"
+      },
+      "question": "表达式 3 > 5 的布尔值是什么？",
+      "choices": [
+        "False",
+        "True",
+        "None"
+      ],
+      "criteria": [
+        {
+          "coverage": "python-boolean",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "False"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-sql-where",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "sql-where",
+        "coverage": [
+          "sql-where"
+        ],
+        "depth": "basic",
+        "context": "SQL基础"
+      },
+      "question": "SQL查询中，按行条件过滤通常使用哪个子句？",
+      "choices": [
+        "WHERE",
+        "ORDER BY",
+        "SELECT"
+      ],
+      "criteria": [
+        {
+          "coverage": "sql-where",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "WHERE"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-sql-order",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "sql-order",
+        "coverage": [
+          "sql-order"
+        ],
+        "depth": "basic",
+        "context": "SQL基础"
+      },
+      "question": "SQL查询中，将结果排序使用哪个子句？",
+      "choices": [
+        "ORDER BY",
+        "WHERE",
+        "FROM"
+      ],
+      "criteria": [
+        {
+          "coverage": "sql-order",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "ORDER BY"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-http-404",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "http-status-404",
+        "coverage": [
+          "http-status-404"
+        ],
+        "depth": "basic",
+        "context": "HTTP基础"
+      },
+      "question": "HTTP 404 状态通常表示什么？",
+      "choices": [
+        "请求的资源未找到",
+        "请求成功",
+        "需要重定向"
+      ],
+      "criteria": [
+        {
+          "coverage": "http-status-404",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "请求的资源未找到"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-http-200",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "http-status-200",
+        "coverage": [
+          "http-status-200"
+        ],
+        "depth": "basic",
+        "context": "HTTP基础"
+      },
+      "question": "HTTP 200 状态通常表示什么？",
+      "choices": [
+        "请求成功",
+        "服务器内部错误",
+        "资源未找到"
+      ],
+      "criteria": [
+        {
+          "coverage": "http-status-200",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "请求成功"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-linux-pwd",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "linux-pwd",
+        "coverage": [
+          "linux-pwd"
+        ],
+        "depth": "basic",
+        "context": "Linux基础"
+      },
+      "question": "在常用Linux shell中，显示当前工作目录的命令是什么？",
+      "choices": [
+        "pwd",
+        "cd",
+        "mkdir"
+      ],
+      "criteria": [
+        {
+          "coverage": "linux-pwd",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "pwd"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-linux-mkdir",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "linux-mkdir",
+        "coverage": [
+          "linux-mkdir"
+        ],
+        "depth": "basic",
+        "context": "Linux基础"
+      },
+      "question": "在常用Linux shell中，创建目录使用哪个命令？",
+      "choices": [
+        "mkdir",
+        "pwd",
+        "cat"
+      ],
+      "criteria": [
+        {
+          "coverage": "linux-mkdir",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "mkdir"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-probability-coin",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "fair-coin-probability",
+        "coverage": [
+          "fair-coin-probability"
+        ],
+        "depth": "basic",
+        "context": "概率基础"
+      },
+      "question": "一枚公平硬币一次投掷正面朝上的概率是多少？",
+      "choices": [
+        "1/2",
+        "1/3",
+        "1"
+      ],
+      "criteria": [
+        {
+          "coverage": "fair-coin-probability",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "1/2"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-fraction-half",
+      "rubric_version": "objective-rules-v2",
+      "scope": {
+        "capability_id": "fraction-comparison",
+        "coverage": [
+          "fraction-comparison"
+        ],
+        "depth": "basic",
+        "context": "数学基础"
+      },
+      "question": "下列哪个分数与1/2相等？",
+      "choices": [
+        "2/4",
+        "1/4",
+        "3/4"
+      ],
+      "criteria": [
+        {
+          "coverage": "fraction-comparison",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "2/4"
+          ]
+        }
+      ]
+    },
+    {
+      "check_id": "check-sql-null-predicate",
+      "rubric_version": "sql-null-predicate-v1",
+      "scope": {
+        "capability_id": "sql-null-predicate",
+        "coverage": [
+          "filter-null-with-is-null"
+        ],
+        "depth": "basic",
+        "context": "PostgreSQL SQL基础"
+      },
+      "question": "表 users 的 email 列允许为 NULL。若要筛出 email 为空值的行，下面哪种 WHERE 条件正确？",
+      "choices": [
+        "email IS NULL",
+        "email ISNULL",
+        "email = NULL",
+        "email IS NOT NULL"
+      ],
+      "criteria": [
+        {
+          "coverage": "filter-null-with-is-null",
+          "grammar": "exact_choice",
+          "accepted_answers": [
+            "email IS NULL",
+            "email ISNULL"
+          ]
+        }
+      ],
+      "reference_answer": "email IS NULL",
+      "accepted_variants": [
+        "email ISNULL"
+      ],
+      "prerequisites": [
+        "WHERE行过滤",
+        "NULL不是普通相等值"
+      ],
+      "typical_error": "把 email = NULL 当成普通等值判断，或误用反向条件 email IS NOT NULL。",
+      "typical_error_answers": [
+        "email = NULL",
+        "email IS NOT NULL"
+      ],
+      "uncertainty_policy": "只按列出的选项精确判分；空白、解释文本、未列选项或题目版本不匹配均返回 inconclusive。"
     }
   ]
 }

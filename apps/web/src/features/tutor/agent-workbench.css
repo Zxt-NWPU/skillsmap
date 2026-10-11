@@ -1,0 +1,8 @@
+.agent-workbench { display:grid;gap:1rem;max-width:760px; }
+.agent-workbench textarea { width:100%;min-height:90px;color:inherit;background:var(--surface,#101820);border:1px solid #49606d;padding:12px;border-radius:6px; }
+.agent-workbench section,.agent-thread article { border:1px solid #49606d;padding:14px;border-radius:8px; }
+.agent-thread { display:grid;gap:10px;max-height:38vh;overflow:auto; }
+.agent-workbench p { white-space:pre-wrap;overflow-wrap:anywhere; }
+.agent-workbench pre { white-space:pre-wrap;max-height:35vh;overflow:auto; }
+.agent-actions { display:flex;gap:8px;flex-wrap:wrap; }
+.agent-workbench li { overflow-wrap:anywhere; }

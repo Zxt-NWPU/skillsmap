@@ -43,6 +43,7 @@ def main():
     if args.postgres:
         for name, pattern in [('postgres-api','*api.py'),('postgres-b','test_member_b_integration.py')]:
             checks.append((name,[sys.executable,'-m','unittest','discover','-s','tests/integration','-p',pattern],ROOT))
+        checks.append(('postgres-evidence',[sys.executable,'-m','unittest','discover','-s','tests/integration','-p','test_evidence_workflow.py'],ROOT))
     if args.browser:
         for name, script, strip in [
             ('candidate-model','candidate-review-model.mjs',True),
@@ -58,6 +59,8 @@ def main():
             ('agent-learning-browser','agent-learning.mjs',False),
             ('export-model','account-export-model.mjs',True),
             ('export-browser','account-export.mjs',False),
+            ('bounded-agent-browser','agent-workbench.mjs',False),
+            ('evidence-browser','evidence-workspace.mjs',False),
         ]:
             checks.append((name,[node,*(['--experimental-strip-types'] if strip else []),'tests/'+script],ROOT/'apps/web'))
     if args.experience:

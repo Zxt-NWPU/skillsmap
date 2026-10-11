@@ -38,6 +38,9 @@ data/raw/**
 data/processed/**
 !data/processed/**/
 !data/processed/**/README.md
+data/private/**
+!data/private/**/
+!data/private/**/README.md
 artifacts/**
 !artifacts/**/
 !artifacts/**/README.md

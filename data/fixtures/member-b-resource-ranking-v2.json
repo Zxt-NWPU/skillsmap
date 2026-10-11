@@ -1,0 +1,294 @@
+{
+  "dataset_id": "member-b-resource-ranking-v2",
+  "dataset_version": "2.0.0",
+  "seed": 17,
+  "created_at": "2026-10-11",
+  "label_provenance": {
+    "kind": "author_simulated_expected_relevance",
+    "review_status": "pending_independent_domain_review",
+    "independent_expert_labels": 0,
+    "human_learning_outcomes": 0,
+    "meaning": "Per-case relevance grades are authored synthetic hypotheses for transparent regression and comparison. They are not resource quality, access, difficulty, or learning-effect ground truth."
+  },
+  "split_policy": {
+    "unit": "case_family",
+    "family_overlap": false,
+    "development_families": ["web_layout", "python_functions", "sql_joins_and_foundations"],
+    "validation_families": ["sql_aggregation", "ml_linear_regression"],
+    "holdout_families": ["api_authentication", "git_branch_workflows", "linear_algebra_eigenvectors", "access_all_ineligible", "access_mixed", "empty_candidate_pool"],
+    "holdout_caveat": "Families are distinct and not paraphrases of the development or validation families. This is a small author-created synthetic holdout; its cases were visible to the dataset author and it is not an independent or blinded test set."
+  },
+  "metric_policy": {
+    "top_k": 5,
+    "relevant_grade_rule": "grade > 0",
+    "precision_denominator": "min(top_k, admitted_candidate_count)",
+    "raw_candidate_recall_denominator": "all positive-grade unique resource IDs in the original case, including rejected candidates",
+    "eligible_pool_recall_denominator": "positive-grade unique resource IDs admitted by the current ranker before both methods",
+    "ndcg": "graded gain 2^grade - 1 with logarithmic discount; raw ideal includes rejected candidates, eligible ideal includes admitted candidates only",
+    "zero_denominator": "not_applicable"
+  },
+  "cases": [
+    {
+      "case_id": "dev-web-grid-scope",
+      "case_family": "web_layout",
+      "split": "development",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "A precise CSS grid resource competes with title-only, partial-scope, and unrelated web material.",
+      "target_node_id": "web-css-grid",
+      "target_node": {"node_id": "web-css-grid", "title": "CSS grid layout", "description": "Build responsive page layouts with CSS grid.", "scope": {"capability_id": "web-css-grid", "coverage": ["grid layout", "responsive behavior"], "depth": "basic", "context": "web styling"}},
+      "target_terms": ["CSS grid", "grid layout", "responsive behavior", "web styling"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "web-grid-exact", "url": "https://example.invalid/web-grid-exact", "type": "article", "platform": "Synthetic", "title": "CSS grid layout and responsive design", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["web-css-grid"], "scope_terms": ["grid layout", "responsive behavior"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "web-grid-partial", "url": "https://example.invalid/web-grid-partial", "type": "course", "platform": "Synthetic", "title": "Responsive CSS layout", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["responsive behavior"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "web-grid-title-only", "url": "https://example.invalid/web-grid-title-only", "type": "article", "platform": "Synthetic", "title": "CSS grid layout", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": [], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "web-animation-distractor", "url": "https://example.invalid/web-animation", "type": "article", "platform": "Synthetic", "title": "CSS animation basics", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["keyframes", "transitions"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "web-grid-exact": {"grade": 3, "reason": "Author expectation: exact node mapping and both declared coverage areas."},
+        "web-grid-partial": {"grade": 2, "reason": "Author expectation: declared responsive coverage, with grid coverage absent."},
+        "web-grid-title-only": {"grade": 1, "reason": "Author expectation: title overlaps, but no scope metadata supports coverage."},
+        "web-animation-distractor": {"grade": 0, "reason": "Author expectation: related platform vocabulary without target coverage."}
+      }
+    },
+    {
+      "case_id": "dev-python-functions",
+      "case_family": "python_functions",
+      "split": "development",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Python function documentation is distinguished from broad Python titles and adjacent module material.",
+      "target_node_id": "python-functions",
+      "target_node": {"node_id": "python-functions", "title": "Python functions", "description": "Define functions with parameters and return values.", "scope": {"capability_id": "python-functions", "coverage": ["function definitions", "parameters", "return values"], "depth": "basic", "context": "Python programming"}},
+      "target_terms": ["Python functions", "function definitions", "parameters", "return values"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "python-functions-exact", "url": "https://example.invalid/python-functions-exact", "type": "article", "platform": "Synthetic", "title": "Python functions: parameters and return values", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["python-functions"], "scope_terms": ["function definitions", "parameters", "return values"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "python-parameters", "url": "https://example.invalid/python-parameters", "type": "course", "platform": "Synthetic", "title": "Writing functions in Python", "difficulty": "beginner", "quality_basis": [], "verification_status": "reachable", "checked_at": "2026-10-10T08:00:00Z"}, "match_context": {"node_ids": [], "scope_terms": ["function definitions", "parameters"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "python-general-title", "url": "https://example.invalid/python-general", "type": "article", "platform": "Synthetic", "title": "Python programming", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": [], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "python-modules", "url": "https://example.invalid/python-modules", "type": "article", "platform": "Synthetic", "title": "Python modules and imports", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["modules", "imports"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "python-functions-exact": {"grade": 3, "reason": "Author expectation: exact node mapping and complete function coverage."},
+        "python-parameters": {"grade": 2, "reason": "Author expectation: two declared function coverage areas."},
+        "python-general-title": {"grade": 1, "reason": "Author expectation: broad title overlap only."},
+        "python-modules": {"grade": 0, "reason": "Author expectation: adjacent Python topic without function coverage."}
+      }
+    },
+    {
+      "case_id": "dev-sql-joins-foundation",
+      "case_family": "sql_joins_and_foundations",
+      "split": "development",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Two mapped join resources differ in whether an unverified SELECT foundation is required.",
+      "target_node_id": "sql-joins",
+      "target_node": {"node_id": "sql-joins", "title": "SQL joins", "description": "Combine rows across related tables.", "scope": {"capability_id": "sql-joins", "coverage": ["join conditions", "table relationships"], "depth": "basic", "context": "relational queries"}},
+      "target_terms": ["SQL joins", "join conditions", "table relationships", "relational queries"],
+      "capability_state": {"verified_node_ids": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "sql-joins-supported", "url": "https://example.invalid/sql-joins-supported", "type": "article", "platform": "Synthetic", "title": "SQL joins and table relationships", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["sql-joins"], "scope_terms": ["join conditions", "table relationships"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "sql-joins-assumes-select", "url": "https://example.invalid/sql-joins-assumes-select", "type": "course", "platform": "Synthetic", "title": "SQL joins and table relationships", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["sql-joins"], "scope_terms": ["join conditions", "table relationships"], "required_foundation_node_ids": ["sql-select"]}},
+        {"resource": {"resource_id": "sql-join-title-only", "url": "https://example.invalid/sql-join-title-only", "type": "article", "platform": "Synthetic", "title": "SQL joins", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": [], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "sql-indexes", "url": "https://example.invalid/sql-indexes", "type": "article", "platform": "Synthetic", "title": "SQL indexes", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["index selection", "query plans"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "sql-joins-supported": {"grade": 3, "reason": "Author expectation for a learner without recorded SELECT evidence: exact mapped coverage without an unverified foundation requirement."},
+        "sql-joins-assumes-select": {"grade": 1, "reason": "Author expectation: exact topic but the listed prerequisite is not verified in the supplied state."},
+        "sql-join-title-only": {"grade": 1, "reason": "Author expectation: title overlap without scope metadata."},
+        "sql-indexes": {"grade": 0, "reason": "Author expectation: adjacent SQL topic without join coverage."}
+      }
+    },
+    {
+      "case_id": "val-sql-aggregation-mapping-conflict",
+      "case_family": "sql_aggregation",
+      "split": "validation",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "A complete explicit mapping to window functions conflicts with a GROUP BY target despite a similar title.",
+      "target_node_id": "sql-group-by",
+      "target_node": {"node_id": "sql-group-by", "title": "SQL GROUP BY aggregation", "description": "Group rows and calculate aggregates.", "scope": {"capability_id": "sql-group-by", "coverage": ["group by", "aggregate functions"], "depth": "basic", "context": "relational queries"}},
+      "target_terms": ["SQL GROUP BY", "aggregate functions", "group rows", "relational queries"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "sql-group-by-exact", "url": "https://example.invalid/sql-group-by-exact", "type": "article", "platform": "Synthetic", "title": "SQL GROUP BY and aggregate functions", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["sql-group-by"], "scope_terms": ["group by", "aggregate functions"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "sql-aggregation-partial", "url": "https://example.invalid/sql-aggregation-partial", "type": "course", "platform": "Synthetic", "title": "Aggregate functions in SQL", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["aggregate functions"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "sql-window-title-conflict", "url": "https://example.invalid/sql-window-title-conflict", "type": "article", "platform": "Synthetic", "title": "SQL GROUP BY examples and window functions", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["sql-window-functions"], "node_mapping_complete": true, "scope_terms": ["window functions", "partition rows"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "sql-joins-adjacent", "url": "https://example.invalid/sql-joins-adjacent", "type": "article", "platform": "Synthetic", "title": "Joining relational tables", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["join conditions", "foreign keys"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "sql-group-by-exact": {"grade": 3, "reason": "Author expectation: exact map and both target coverage areas."},
+        "sql-aggregation-partial": {"grade": 2, "reason": "Author expectation: aggregate coverage without GROUP BY coverage."},
+        "sql-window-title-conflict": {"grade": 0, "reason": "Author expectation: complete mapping explicitly excludes the target node; title collision is insufficient."},
+        "sql-joins-adjacent": {"grade": 0, "reason": "Author expectation: related relational query topic without aggregation coverage."}
+      }
+    },
+    {
+      "case_id": "val-ml-linear-regression",
+      "case_family": "ml_linear_regression",
+      "split": "validation",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Linear regression scope is compared with a broad machine-learning title and a distinct complete mapping.",
+      "target_node_id": "ml-linear-regression",
+      "target_node": {"node_id": "ml-linear-regression", "title": "Linear regression", "description": "Fit a linear model and interpret residuals.", "scope": {"capability_id": "ml-linear-regression", "coverage": ["linear model fitting", "residual interpretation"], "depth": "basic", "context": "supervised learning"}},
+      "target_terms": ["linear regression", "linear model fitting", "residual interpretation", "supervised learning"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "ml-linear-exact", "url": "https://example.invalid/ml-linear-exact", "type": "article", "platform": "Synthetic", "title": "Linear regression: fitting and residuals", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["ml-linear-regression"], "scope_terms": ["linear model fitting", "residual interpretation"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "ml-linear-scope", "url": "https://example.invalid/ml-linear-scope", "type": "course", "platform": "Synthetic", "title": "Linear models in practice", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["linear model fitting"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "ml-tree-conflict", "url": "https://example.invalid/ml-tree-conflict", "type": "article", "platform": "Synthetic", "title": "Linear regression alternatives: decision trees", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["ml-decision-trees"], "node_mapping_complete": true, "scope_terms": ["decision tree splits", "feature thresholds"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "ml-general-title", "url": "https://example.invalid/ml-general-title", "type": "article", "platform": "Synthetic", "title": "Machine learning overview", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["training data", "model evaluation"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "ml-linear-exact": {"grade": 3, "reason": "Author expectation: exact mapped scope and explicit beginner preference."},
+        "ml-linear-scope": {"grade": 2, "reason": "Author expectation: partial declared coverage, unknown difficulty remains unknown."},
+        "ml-tree-conflict": {"grade": 0, "reason": "Author expectation: complete mapping identifies a different capability."},
+        "ml-general-title": {"grade": 1, "reason": "Author expectation: broad domain relevance without linear-regression coverage."}
+      }
+    },
+    {
+      "case_id": "holdout-api-authentication",
+      "case_family": "api_authentication",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "API authentication is separated from pagination material with a title collision.",
+      "target_node_id": "api-authentication",
+      "target_node": {"node_id": "api-authentication", "title": "API authentication", "description": "Use access tokens and understand OAuth scopes.", "scope": {"capability_id": "api-authentication", "coverage": ["access tokens", "OAuth scopes"], "depth": "basic", "context": "web APIs"}},
+      "target_terms": ["API authentication", "access tokens", "OAuth scopes", "web APIs"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "api-auth-exact", "url": "https://example.invalid/api-auth-exact", "type": "article", "platform": "Synthetic", "title": "API authentication with access tokens", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["api-authentication"], "scope_terms": ["access tokens", "OAuth scopes"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "api-oauth-scope", "url": "https://example.invalid/api-oauth-scope", "type": "course", "platform": "Synthetic", "title": "OAuth scopes explained", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["OAuth scopes"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "api-pagination-collision", "url": "https://example.invalid/api-pagination", "type": "article", "platform": "Synthetic", "title": "API authentication examples for paginated endpoints", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["api-pagination"], "node_mapping_complete": true, "scope_terms": ["pagination cursors", "page tokens"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "api-title-only", "url": "https://example.invalid/api-overview", "type": "article", "platform": "Synthetic", "title": "API authentication overview", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": [], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "api-auth-exact": {"grade": 3, "reason": "Author expectation: exact node and complete declared token/scope coverage."},
+        "api-oauth-scope": {"grade": 2, "reason": "Author expectation: one of the two declared coverage areas."},
+        "api-pagination-collision": {"grade": 0, "reason": "Author expectation: complete mapping excludes authentication; title words do not override it."},
+        "api-title-only": {"grade": 1, "reason": "Author expectation: title overlap without declared scope."}
+      }
+    },
+    {
+      "case_id": "holdout-git-branch-workflows",
+      "case_family": "git_branch_workflows",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Branch creation and merge conflict coverage is compared with adjacent Git topics.",
+      "target_node_id": "git-branch-workflows",
+      "target_node": {"node_id": "git-branch-workflows", "title": "Git branch workflows", "description": "Create branches and resolve merge conflicts.", "scope": {"capability_id": "git-branch-workflows", "coverage": ["branch creation", "merge conflicts"], "depth": "basic", "context": "version control"}},
+      "target_terms": ["Git branch workflows", "branch creation", "merge conflicts", "version control"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "git-branches-exact", "url": "https://example.invalid/git-branches-exact", "type": "article", "platform": "Synthetic", "title": "Git branches and merge conflicts", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["git-branch-workflows"], "scope_terms": ["branch creation", "merge conflicts"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "git-merge-partial", "url": "https://example.invalid/git-merge-partial", "type": "course", "platform": "Synthetic", "title": "Resolving merge conflicts in version control", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["merge conflicts"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "git-installation", "url": "https://example.invalid/git-installation", "type": "article", "platform": "Synthetic", "title": "Installing Git", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["installation", "configuration"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "git-branching-database", "url": "https://example.invalid/git-branching-database", "type": "article", "platform": "Synthetic", "title": "Branching strategies for database schemas", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["database-schema-branching"], "node_mapping_complete": true, "scope_terms": ["schema migrations", "database releases"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "git-branches-exact": {"grade": 3, "reason": "Author expectation: exact map and both requested workflow areas."},
+        "git-merge-partial": {"grade": 2, "reason": "Author expectation: merge conflict coverage without branch creation."},
+        "git-installation": {"grade": 0, "reason": "Author expectation: same tool but outside the target workflow."},
+        "git-branching-database": {"grade": 0, "reason": "Author expectation: complete map points to database schema workflow."}
+      }
+    },
+    {
+      "case_id": "holdout-linear-algebra-eigenvectors",
+      "case_family": "linear_algebra_eigenvectors",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Eigenvector coverage is distinguished from vector databases and general matrix material.",
+      "target_node_id": "linear-algebra-eigenvectors",
+      "target_node": {"node_id": "linear-algebra-eigenvectors", "title": "Eigenvectors and eigenvalues", "description": "Relate eigenvectors and eigenvalues to linear transformations.", "scope": {"capability_id": "linear-algebra-eigenvectors", "coverage": ["eigenvectors", "eigenvalues", "linear transformations"], "depth": "basic", "context": "linear algebra"}},
+      "target_terms": ["eigenvectors and eigenvalues", "eigenvectors", "linear transformations", "linear algebra"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "eigenvectors-exact", "url": "https://example.invalid/eigenvectors-exact", "type": "article", "platform": "Synthetic", "title": "Eigenvectors, eigenvalues, and transformations", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["linear-algebra-eigenvectors"], "scope_terms": ["eigenvectors", "eigenvalues", "linear transformations"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "matrix-transformations", "url": "https://example.invalid/matrix-transformations", "type": "course", "platform": "Synthetic", "title": "Linear transformations and matrices", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["linear transformations"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "vector-database", "url": "https://example.invalid/vector-database", "type": "article", "platform": "Synthetic", "title": "Vector databases and similarity search", "difficulty": "intermediate", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["vector-database-search"], "node_mapping_complete": true, "scope_terms": ["embeddings", "similarity search"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "linear-algebra-overview", "url": "https://example.invalid/linear-algebra-overview", "type": "article", "platform": "Synthetic", "title": "Linear algebra overview", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["vectors", "matrices"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "eigenvectors-exact": {"grade": 3, "reason": "Author expectation: exact mapping and full target coverage."},
+        "matrix-transformations": {"grade": 2, "reason": "Author expectation: related declared transformation coverage."},
+        "vector-database": {"grade": 0, "reason": "Author expectation: vector terminology belongs to a different domain."},
+        "linear-algebra-overview": {"grade": 1, "reason": "Author expectation: broad title relation without eigenvector scope."}
+      }
+    },
+    {
+      "case_id": "holdout-all-candidates-ineligible",
+      "case_family": "access_all_ineligible",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "Every useful item is explicitly unreachable; malformed and duplicate inputs are also retained as rejection probes.",
+      "target_node_id": "python-decorators",
+      "target_node": {"node_id": "python-decorators", "title": "Python decorators", "description": "Understand decorator functions and wrapped callables.", "scope": {"capability_id": "python-decorators", "coverage": ["decorator functions", "wrapped callables"], "depth": "basic", "context": "Python programming"}},
+      "target_terms": ["Python decorators", "decorator functions", "wrapped callables"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "unreachable-decorators", "url": "https://example.invalid/decorators", "type": "article", "platform": "Synthetic", "title": "Python decorators and wrapped callables", "difficulty": "beginner", "quality_basis": [], "verification_status": "unreachable", "checked_at": "2026-10-10T08:00:00Z"}, "match_context": {"node_ids": ["python-decorators"], "scope_terms": ["decorator functions", "wrapped callables"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "unreachable-decorators", "url": "https://example.invalid/decorators-duplicate", "type": "article", "platform": "Synthetic", "title": "Decorators duplicate candidate", "difficulty": "beginner", "quality_basis": [], "verification_status": "unreachable", "checked_at": "2026-10-10T08:00:00Z"}, "match_context": {"node_ids": ["python-decorators"], "scope_terms": ["decorator functions"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "invalid-url-candidate", "url": "javascript:alert(1)", "type": "article", "platform": "Synthetic", "title": "Python decorators", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["python-decorators"], "scope_terms": ["decorator functions"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "invalid-type-candidate", "url": "https://example.invalid/invalid-type", "type": "newsletter", "platform": "Synthetic", "title": "Python decorators", "difficulty": "beginner", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": ["python-decorators"], "scope_terms": ["decorator functions"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "unreachable-decorators": {"grade": 3, "reason": "Author expectation for relevance only; known access rejection is a separate admission fact."},
+        "invalid-url-candidate": {"grade": 0, "reason": "Invalid input structure is rejected before ranking."},
+        "invalid-type-candidate": {"grade": 0, "reason": "Invalid resource type is rejected before ranking."}
+      }
+    },
+    {
+      "case_id": "holdout-accessible-pool-with-rejected-relevant-item",
+      "case_family": "access_mixed",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "One relevant resource is unreachable while a relevant admitted alternative remains.",
+      "target_node_id": "python-decorators",
+      "target_node": {"node_id": "python-decorators", "title": "Python decorators", "description": "Understand decorator functions and wrapped callables.", "scope": {"capability_id": "python-decorators", "coverage": ["decorator functions", "wrapped callables"], "depth": "basic", "context": "Python programming"}},
+      "target_terms": ["Python decorators", "decorator functions", "wrapped callables"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [
+        {"resource": {"resource_id": "unreachable-decorators-mixed", "url": "https://example.invalid/decorators-mixed", "type": "article", "platform": "Synthetic", "title": "Python decorators and wrapped callables", "difficulty": "beginner", "quality_basis": [], "verification_status": "unreachable", "checked_at": "2026-10-10T08:00:00Z"}, "match_context": {"node_ids": ["python-decorators"], "scope_terms": ["decorator functions", "wrapped callables"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "decorator-functions-unverified", "url": "https://example.invalid/decorator-functions", "type": "article", "platform": "Synthetic", "title": "Decorator functions in Python", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["decorator functions"], "required_foundation_node_ids": []}},
+        {"resource": {"resource_id": "python-callables-adjacent", "url": "https://example.invalid/callables", "type": "course", "platform": "Synthetic", "title": "Python callable objects", "difficulty": "unknown", "quality_basis": [], "verification_status": "unverified", "checked_at": null}, "match_context": {"node_ids": [], "scope_terms": ["callable objects"], "required_foundation_node_ids": []}}
+      ],
+      "relevance": {
+        "unreachable-decorators-mixed": {"grade": 3, "reason": "Author relevance expectation; excluded by explicit unreachable access state."},
+        "decorator-functions-unverified": {"grade": 2, "reason": "Author expectation: partial declared coverage among admitted items."},
+        "python-callables-adjacent": {"grade": 0, "reason": "Author expectation: adjacent term without decorator coverage."}
+      }
+    },
+    {
+      "case_id": "holdout-empty-candidate-pool",
+      "case_family": "empty_candidate_pool",
+      "split": "holdout",
+      "review_status": "pending_independent_domain_review",
+      "scenario": "No candidates were supplied; relevance metrics have no denominator.",
+      "target_node_id": "rust-ownership",
+      "target_node": {"node_id": "rust-ownership", "title": "Rust ownership", "description": "Understand ownership and borrowing rules.", "scope": {"capability_id": "rust-ownership", "coverage": ["ownership", "borrowing"], "depth": "basic", "context": "systems programming"}},
+      "target_terms": ["Rust ownership", "ownership", "borrowing"],
+      "capability_state": {"current_graph_targets": []},
+      "user_preferences": {},
+      "top_k": 5,
+      "resources": [],
+      "relevance": {}
+    }
+  ]
+}

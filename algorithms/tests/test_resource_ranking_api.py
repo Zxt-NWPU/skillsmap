@@ -68,6 +68,51 @@ class ResourceRankingApiTests(unittest.TestCase):
         self.assertEqual(signals["foundation_fit"], 1.0)
         self.assertEqual(signals["unverified_foundations"], [])
 
+    def test_server_trusted_human_reviewed_assessment_satisfies_matching_foundation(self):
+        graph = self._business_graph()
+        event = {
+            "event_id": "evt-html-human-reviewed", "goal_id": "goal-web", "node_id": "web-html",
+            "scope": graph["nodes"][0]["scope"], "kind": "assessment", "note": "server-recognized human review",
+            "occurred_at": "2026-10-07T01:00:00Z", "recorded_at": "2026-10-07T01:05:00Z",
+            "supersedes_event_id": None,
+            "assessment": {
+                "check_id": "check-html-human", "rubric_version": "html-human-v1", "result": "passed",
+                "grading_mode": "human_reviewed", "independence": "independent", "coverage": ["HTML structure"],
+            },
+        }
+        ledger = build_learner_state_from_business(
+            [event], graph, "2026-10-07T02:00:00Z", server_trusted_event_ids=[event["event_id"]],
+        )
+        self.assertEqual("verified_independent", ledger["current_graph_targets"][0]["evidence_status"])
+
+        ranked = self._rank_css_with_ledger(ledger, graph)
+
+        signals = ranked["items"][0]["ranking"]["signals"]
+        self.assertEqual(1.0, signals["foundation_fit"])
+        self.assertEqual([], signals["unverified_foundations"])
+
+    def test_client_claimed_human_reviewed_string_does_not_create_trusted_foundation(self):
+        graph = self._business_graph()
+        event = {
+            "event_id": "evt-html-untrusted-human", "goal_id": "goal-web", "node_id": "web-html",
+            "scope": graph["nodes"][0]["scope"], "kind": "assessment", "note": "untrusted browser claim",
+            "occurred_at": "2026-10-07T01:00:00Z", "recorded_at": "2026-10-07T01:05:00Z",
+            "supersedes_event_id": None,
+            "assessment": {
+                "check_id": "check-html-human", "rubric_version": "html-human-v1", "result": "passed",
+                "grading_mode": "human_reviewed", "independence": "independent", "coverage": ["HTML structure"],
+            },
+        }
+        ledger = build_learner_state_from_business([event], graph, "2026-10-07T02:00:00Z")
+        self.assertNotEqual("verified_independent", ledger["current_graph_targets"][0]["evidence_status"])
+        ledger["verified_node_ids"] = ["web-html"]
+
+        ranked = self._rank_css_with_ledger(ledger, graph)
+
+        signals = ranked["items"][0]["ranking"]["signals"]
+        self.assertEqual(0.0, signals["foundation_fit"])
+        self.assertEqual(["web-html"], signals["unverified_foundations"])
+
     def test_legacy_verified_id_cannot_override_unverified_new_ledger_target(self):
         graph = self._business_graph()
         event = {
@@ -206,22 +251,181 @@ class ResourceRankingApiTests(unittest.TestCase):
         self.assertEqual("unknown", js["resource"]["difficulty"])
         self.assertIsNone(js["ranking"]["signals"]["difficulty_fit"])
 
-    def test_unreachable_resource_is_deprioritized_and_extra_formal_fields_rejected(self) -> None:
+    def test_unreachable_resource_is_excluded_and_extra_formal_fields_rejected(self) -> None:
         unreachable = {
             "resource": {"resource_id": "bad", "url": "https://example.org", "type": "article", "platform": "Example", "title": "Bad", "difficulty": "unknown", "quality_basis": [], "verification_status": "unreachable", "checked_at": "2026-10-04T00:00:00Z"},
             "match_context": {"node_ids": ["web-css"]},
         }
         with_extra = {"resource": {**self.candidates[0]["resource"], "stars": 100000}, "match_context": {"node_ids": ["web-css"]}}
         result = rank_resources({"target_node_id": "web-css", "target_node": {"node_id": "web-css", "title": "CSS", "scope": {"coverage": ["CSS"]}}, "available_resources": [unreachable, with_extra]})
-        self.assertEqual(["bad"], [item["resource"]["resource_id"] for item in result["items"]])
-        self.assertIn("access_unreachable", result["items"][0]["ranking"]["reasons"])
-        self.assertIn("unexpected_formal_fields:stars", result["rejected"][0]["issues"])
+        self.assertEqual([], result["items"])
+        self.assertEqual("needs_input", result["status"])
+        self.assertIn("access_unreachable", result["rejected"][0]["issues"])
+        self.assertIn("unexpected_formal_fields:stars", result["rejected"][1]["issues"])
+        self.assertIn("no_eligible_resources; unreachable candidates were excluded", result["warnings"])
 
     def test_invalid_url_and_duplicate_ids_are_rejected(self) -> None:
         invalid = {"resource": {**self.candidates[0]["resource"], "url": "javascript:alert(1)"}}
         result = rank_resources({"available_resources": [invalid, self.candidates[0], self.candidates[0]]})
         self.assertEqual("invalid_http_url", result["rejected"][0]["issues"][0])
         self.assertIn("duplicate_resource_id", result["rejected"][1]["issues"])
+
+    def _difficulty_context(self, access="unverified"):
+        resource = deepcopy(self.candidates[0]["resource"])
+        resource.update(verification_status=access, checked_at=None if access == "unverified" else "2026-10-11T00:00:00Z")
+        return {"target_node_id": "web-css", "target_node": {"node_id": "web-css", "title": "CSS"},
+            "available_resources": [
+                {"resource": {**resource, "resource_id": "a-advanced", "difficulty": "advanced"}, "match_context": {"node_ids": ["web-css"]}},
+                {"resource": {**resource, "resource_id": "b-beginner", "difficulty": "beginner"}, "match_context": {"node_ids": ["web-css"]}},
+            ], "user_preferences": {"preferred_difficulty": "beginner"}}
+
+    def test_production_ranker_applies_difficulty_preference_and_preserves_inputs(self):
+        context = self._difficulty_context()
+        before = deepcopy(context)
+        result = rank_resources(context)
+        self.assertEqual(["b-beginner", "a-advanced"], [x["resource"]["resource_id"] for x in result["items"]])
+        self.assertGreater(result["items"][0]["ranking"]["match_score"], result["items"][1]["ranking"]["match_score"])
+        self.assertIn("difficulty_preference_match", result["items"][0]["ranking"]["reasons"])
+        self.assertEqual(before, context)
+
+    def test_explicit_difficulty_preference_changes_score_and_order(self):
+        result = rank_resources(self._difficulty_context("reachable"))
+        self.assertEqual("b-beginner", result["items"][0]["resource"]["resource_id"])
+        self.assertGreater(
+            result["items"][0]["ranking"]["match_score"],
+            result["items"][1]["ranking"]["match_score"],
+        )
+
+    def test_absent_or_invalid_difficulty_preference_does_not_change_new_match_score(self):
+        expected = None
+        for preferences in ({}, {"preferred_difficulty": "unknown"}, {"preferred_difficulty": "expert"}):
+            with self.subTest(preferences=preferences):
+                context = self._difficulty_context()
+                context["user_preferences"] = preferences
+                result = rank_resources(context)
+                self.assertEqual(["a-advanced", "b-beginner"], [x["resource"]["resource_id"] for x in result["items"]])
+                scores = [x["ranking"]["match_score"] for x in result["items"]]
+                if expected is None:
+                    expected = scores
+                self.assertEqual(expected, scores)
+                if preferences.get("preferred_difficulty") == "expert":
+                    self.assertIn("preferred_difficulty_invalid; ignored", result["warnings"])
+
+    def test_unknown_difficulty_is_not_inferred_from_title(self):
+        context = self._difficulty_context()
+        context["available_resources"][0]["resource"].update(title="Beginner CSS", difficulty="unknown")
+        result = rank_resources(context)
+        unknown = next(x for x in result["items"] if x["resource"]["resource_id"] == "a-advanced")
+        self.assertIsNone(unknown["ranking"]["signals"]["difficulty_fit"])
+        context["user_preferences"] = {}
+        without_preference = rank_resources(context)
+        baseline_score = next(x["ranking"]["match_score"] for x in without_preference["items"] if x["resource"]["resource_id"] == "a-advanced")
+        self.assertEqual(baseline_score, unknown["ranking"]["match_score"])
+
+    def _rank_targeted(self, resources, *, target_id="target", coverage=None, title="Target capability"):
+        scope = {"coverage": coverage} if coverage is not None else {}
+        return rank_resources({
+            "target_node_id": target_id,
+            "target_node": {"node_id": target_id, "title": title, "scope": scope},
+            "available_resources": resources,
+        })
+
+    def _resource_wrapper(self, resource_id, title, node_ids=(), scope_terms=(), **match_options):
+        base = deepcopy(self.candidates[0]["resource"])
+        base.update(resource_id=resource_id, title=title, verification_status="unverified", checked_at=None, quality_basis=[])
+        return {
+            "resource": base,
+            "match_context": {
+                "node_ids": list(node_ids),
+                "scope_terms": list(scope_terms),
+                "required_foundation_node_ids": [],
+                **match_options,
+            },
+        }
+
+    def test_exact_mapping_and_declared_coverage_rank_above_title_only_hit(self):
+        result = self._rank_targeted([
+            self._resource_wrapper("title-only", "CSS grid layout"),
+            self._resource_wrapper("partial-scope", "Responsive design", scope_terms=["responsive behavior"]),
+            self._resource_wrapper(
+                "exact-scope", "CSS grid layout and responsive behavior",
+                node_ids=["target"], scope_terms=["grid layout", "responsive behavior"],
+            ),
+        ], coverage=["grid layout", "responsive behavior"], title="CSS grid layout")
+
+        self.assertEqual(["exact-scope", "partial-scope", "title-only"], [x["resource"]["resource_id"] for x in result["items"]])
+        by_id = {x["resource"]["resource_id"]: x["ranking"] for x in result["items"]}
+        self.assertEqual(1.0, by_id["exact-scope"]["signals"]["scope_coverage_fit"])
+        self.assertEqual(0.5, by_id["partial-scope"]["signals"]["scope_coverage_fit"])
+        self.assertEqual(0.0, by_id["title-only"]["signals"]["scope_coverage_fit"])
+        self.assertIn("title_term_match_only", by_id["title-only"]["reasons"])
+
+    def test_complete_mapping_conflict_blocks_title_and_scope_credit(self):
+        result = self._rank_targeted([
+            self._resource_wrapper(
+                "mapped-elsewhere", "Target capability complete guide",
+                node_ids=["another-node"], scope_terms=["target skill"], node_mapping_complete=True,
+            ),
+            self._resource_wrapper(
+                "unmapped-scope", "Unrelated title",
+                scope_terms=["target skill"],
+            ),
+        ], coverage=["target skill"], title="Target capability")
+
+        conflict = next(x for x in result["items"] if x["resource"]["resource_id"] == "mapped-elsewhere")
+        self.assertTrue(conflict["ranking"]["signals"]["explicit_mapping_conflict"])
+        self.assertEqual(0.0, conflict["ranking"]["signals"]["scope_coverage_fit"])
+        self.assertEqual(0.0, conflict["ranking"]["signals"]["title_overlap_fit"])
+        self.assertIn("explicit_mapping_conflict", conflict["ranking"]["reasons"])
+        self.assertEqual("unmapped-scope", result["items"][0]["resource"]["resource_id"])
+
+    def test_access_and_quality_observations_do_not_add_relevance_score(self):
+        reachable = self._resource_wrapper("reachable", "Target capability", node_ids=["target"], scope_terms=["target skill"])
+        reachable["resource"]["verification_status"] = "reachable"
+        reachable["resource"]["checked_at"] = "2026-10-11T00:00:00Z"
+        unknown_access = deepcopy(reachable)
+        unknown_access["resource"].update(resource_id="unverified", verification_status="unverified", checked_at=None)
+        unknown_access["resource"]["quality_basis"] = ["author note"]
+        result = self._rank_targeted([reachable, unknown_access], coverage=["target skill"], title="Target capability")
+        scores = {x["resource"]["resource_id"]: x["ranking"]["match_score"] for x in result["items"]}
+        self.assertEqual(scores["reachable"], scores["unverified"])
+        self.assertTrue(all(not x["ranking"]["signals"]["access_used_for_match_score"] for x in result["items"]))
+        unverified = next(x for x in result["items"] if x["resource"]["resource_id"] == "unverified")
+        self.assertEqual("basis_recorded_not_quality_score", unverified["ranking"]["quality_observation"])
+
+    def test_coverage_and_scores_are_deterministic_and_input_is_unchanged(self):
+        context = {
+            "target_node_id": "target",
+            "target_node": {"node_id": "target", "title": "Target capability", "scope": {"coverage": ["alpha beta", "gamma"]}},
+            "available_resources": [
+                self._resource_wrapper("b", "Target", scope_terms=["alpha"]),
+                self._resource_wrapper("a", "Target", scope_terms=["alpha", "gamma"]),
+            ],
+        }
+        before = deepcopy(context)
+        first = rank_resources(context)
+        second = rank_resources(context)
+        self.assertEqual(first, second)
+        self.assertEqual(before, context)
+
+    def test_adapter_target_scope_terms_are_used_only_when_node_coverage_is_absent(self):
+        candidate = self._resource_wrapper("scope-adapter", "Unrelated title", scope_terms=["specific skill"])
+        result = rank_resources({
+            "target_node_id": "target",
+            "target_node": {"node_id": "target", "title": "Target"},
+            "target_scope_terms": ["specific skill", "advanced application"],
+            "available_resources": [candidate],
+        })
+        signal = result["items"][0]["ranking"]["signals"]
+        self.assertEqual(0.5, signal["scope_coverage_fit"])
+        self.assertEqual(["specific skill"], signal["matched_scope_terms"])
+
+    def test_all_unreachable_candidates_remain_rejected_without_fallback(self):
+        result = rank_resources(self._difficulty_context("unreachable"))
+        self.assertEqual([], result["items"])
+        self.assertEqual("needs_input", result["status"])
+        self.assertEqual(2, len(result["rejected"]))
+        self.assertTrue(all(x["issues"] == ["access_unreachable"] for x in result["rejected"]))
 
 
 if __name__ == "__main__":

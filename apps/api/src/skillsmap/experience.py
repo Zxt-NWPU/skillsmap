@@ -17,7 +17,6 @@ def experience_settings():
         enable_mock=True,
         run_worker=True,
         ai_enabled=False,
-        deepseek_allow_calls=False,
         graph_search_enabled=False,
         ai_budget_path=str(ROOT / "runtime/storage/skillsmap.experience-ai-budget.db"),
         ai_lock_path=str(ROOT / "runtime/storage/skillsmap.experience-ai.lock"),

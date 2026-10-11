@@ -11,7 +11,7 @@ from urllib.request import Request
 spec = importlib.util.spec_from_file_location("live_acceptance", Path(__file__).resolve().parents[3] / "scripts/dev/serve_live_acceptance.py")
 acceptance = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(acceptance)
-from skillsmap.integrations.ai_provider import DEEPSEEK_ENDPOINT, TAVILY_ENDPOINT, DEEPSEEK_SEARCH_ENDPOINT
+from skillsmap.integrations.ai_provider import WORKBUDDY_MODEL
 
 
 class LiveAcceptanceAuditTests(unittest.TestCase):
@@ -29,8 +29,8 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         return io.BytesIO(json.dumps({"choices": [{"message": {"content": "synthetic-private-answer"}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "secret": "never-store"}}).encode())
 
-    def request(self, endpoint=DEEPSEEK_ENDPOINT, **changes):
-        return Request(endpoint, data=json.dumps({"model": "deepseek-flash", **changes}).encode(),
+    def request(self, endpoint="http://127.0.0.1:8787/v1/chat/completions", **changes):
+        return Request(endpoint, data=json.dumps({"model": WORKBUDDY_MODEL, **changes}).encode(),
             headers={"Authorization": "Bearer synthetic-private-key"}, method="POST")
 
     def test_concurrent_requests_cannot_exceed_twelve(self):
@@ -57,12 +57,12 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         self.assertEqual(restored.report["requests"][0]["usage"], {"prompt_tokens": 10, "completion_tokens": 20})
 
     def test_search_unknown_endpoint_and_expired_session(self):
-        request = self.request(TAVILY_ENDPOINT, search_depth="basic")
+        request = self.search_request()
         for _ in range(2):
             with self.audit(request, timeout=1) as response:
                 response.read()
         with self.assertRaises(RuntimeError): self.audit(request, timeout=1)
-        with self.assertRaises(RuntimeError): self.audit(self.request("https://example.com"), timeout=1)
+        with self.assertRaises(RuntimeError): self.audit(self.request("https://api.deepseek.com/chat/completions"), timeout=1)
         self.now = 1201
         with self.assertRaises(RuntimeError): self.audit(self.request(), timeout=1)
         self.assertEqual(len(self.sent), 2)
@@ -79,7 +79,7 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         for _ in range(8):
             with bounded(self.request(), timeout=1) as response: response.read()
         with self.assertRaises(RuntimeError): bounded(self.request(), timeout=1)
-        with self.assertRaises(RuntimeError): bounded(self.request(TAVILY_ENDPOINT, search_depth="basic"), timeout=1)
+        with self.assertRaises(RuntimeError): bounded(self.search_request(), timeout=1)
         self.assertEqual(len(self.sent), 8)
         restored = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=8, search_limit=0, resume=True)
         self.assertEqual(restored.report["model_calls"], 8)
@@ -90,27 +90,33 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         for _ in range(13):
             with audit(self.request(), timeout=1) as response: response.read()
         self.assertEqual(audit.report["model_calls"], 13)
-        with self.assertRaises(RuntimeError): audit(self.request(TAVILY_ENDPOINT, search_depth="basic"), timeout=1)
+        with self.assertRaises(RuntimeError): audit(self.search_request(), timeout=1)
         restored = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=0, search_limit=0, resume=True)
         self.assertEqual(restored.report["model_calls"], 13)
 
-    def test_native_search_reserves_both_ceilings_once_and_resumes(self):
+    def test_workbuddy_search_has_its_own_ceiling_and_resumes(self):
         audit = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=1, search_limit=1)
-        request = self.request(DEEPSEEK_SEARCH_ENDPOINT, tools=[dict(type="web_search_20250305", name="web_search", max_uses=1)])
+        request = self.search_request()
         with audit(request, timeout=1) as response: response.read()
-        self.assertEqual((audit.report["model_calls"], audit.report["search_calls"]), (1, 1))
+        self.assertEqual((audit.report["model_calls"], audit.report["search_calls"]), (0, 1))
         self.assertEqual(len(audit.report["requests"]), 1)
         with self.assertRaises(RuntimeError): audit(request, timeout=1)
         restored = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=1, search_limit=1, resume=True)
         self.assertEqual(restored.report["search_calls"], 1)
         self.assertEqual(len(self.sent), 1)
 
-    def test_zero_search_rejects_native_before_any_model_reservation(self):
+    def test_zero_search_rejects_workbuddy_search_before_any_reservation(self):
         audit = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=3, search_limit=0)
-        request = self.request(DEEPSEEK_SEARCH_ENDPOINT, tools=[dict(type="web_search_20250305", name="web_search", max_uses=1)])
+        request = self.search_request()
         with self.assertRaises(RuntimeError): audit(request, timeout=1)
         self.assertEqual((audit.report["model_calls"], audit.report["search_calls"]), (0, 0))
         self.assertEqual(self.sent, [])
+
+    @staticmethod
+    def search_request():
+        return Request("http://127.0.0.1:8787/v1/search",
+            data=json.dumps({"query": "synthetic query", "max_results": 5}).encode(),
+            headers={"Authorization": "Bearer synthetic-private-key"}, method="POST")
 
 
 if __name__ == "__main__": unittest.main()

@@ -8,6 +8,23 @@ SkillNode and SkillEdge shapes. Do not add any other top-level or node/edge
 fields. A generated graph must contain at least one node or edge; do not return
 an empty result.
 
+Exact node shape (every field required):
+{"node_id":"n1","title":"topic","description":"scope description","kind":"goal",
+ "scope":{"capability_id":null,"coverage":["topic"],"depth":"basic","context":"learning context"},"evidence_refs":[]}
+kind is goal/topic/foundation/application/detail. Do not use node_type, type,
+prerequisites, compositions or applications fields on a node.
+Include a goal-kind node whose title exactly matches goal.spec.title. A different
+goal title or a topic-kind node with the same title is not the requested root.
+Exact edge shape (every field required):
+{"edge_id":"e1","source_id":"n1","target_id":"n2","relation":"composition",
+ "requirement":"required","prerequisite_group":null,"evidence_refs":[]}
+Use source_id/target_id/relation, never from_node/to_node/relation_type.
+The source nodes of prerequisite edges are foundations; the target is the skill
+that requires them. Composition edges go from whole to part. Do not duplicate
+edges for a node pair/relation or invent cycles. Every referenced node must exist.
+An empty claim_checks array is valid; status, if supplied, is supported,
+unsupported or pending and claim_id is node:<node_id> or edge:<edge_id>.
+
 Only cite source IDs in the supplied materials. Return SourceRef values exactly
 as supplied; never invent or alter source metadata. Evidence references name
 SourceRef.source_id only, never learner events. A claim_checks entry has

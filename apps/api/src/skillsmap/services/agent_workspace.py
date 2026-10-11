@@ -40,7 +40,7 @@ def generate_learning_plan(runtime, goal, graph, events, *, observations=None, t
     return value
 
 
-def attach_job_plan(s,job,goal,proposal,event_refs):
+def attach_job_plan(s,job,goal,proposal,event_refs,settings=None):
     """Save into the originating conversation, without a synthetic user message."""
     from skillsmap.models.entities import AgentRun
     run=s.get(AgentRun,job.payload.get('agent_run_id'))
@@ -54,7 +54,7 @@ def attach_job_plan(s,job,goal,proposal,event_refs):
     if patch_id != job.result_patch_id and (not goal.graph_version or s.get(Patch,job.result_patch_id).status!='accepted'):
         return False
     snapshot={'working_patch_id':patch_id}
-    value=save_plan(s,job.owner_id,goal,snapshot,proposal,[],event_refs=event_refs)
+    value=save_plan(s,job.owner_id,goal,snapshot,proposal,[],event_refs=event_refs,settings=settings)
     action['data']={**action['data'],'learning_plan':value}
     action['status']='completed';action['patch_id']=job.result_patch_id
     row.data=data;row.version+=1;row.updated_at=timestamp()
@@ -186,6 +186,11 @@ def validate_artifact_action(proposal, snapshot):
             issues.append('reference')
         if any(id not in source_ids for step in plan['steps'] for id in step['source_ids']):
             issues.append('reference')
+        algorithm_plan=(snapshot.get('algorithm_learning_context') or {}).get('plan',{})
+        blocked={row.get('target_node_id') for row in algorithm_plan.get('blocked_candidates',[])}
+        first=next((step['node_id'] for step in plan['steps'] if step.get('node_id')),None)
+        if first and first in blocked:
+            issues.append('learning_scope')
     practice = proposal.get('practice')
     if proposal['kind'] == 'practice' and not practice:
         issues.append('schema')
@@ -197,13 +202,16 @@ def validate_artifact_action(proposal, snapshot):
     return issues
 
 
-def save_plan(s, owner, goal, snapshot, proposal, sources, *, event_refs=None):
+def save_plan(s, owner, goal, snapshot, proposal, sources, *, event_refs=None, settings=None):
     graph, patch_id = working_graph(s, owner, goal)
     if patch_id != snapshot.get('working_patch_id'):
         raise ApiFailure('VERSION_CONFLICT', '地图刚刚有变化，我会基于新地图继续安排', 409)
-    if validate_artifact_action({'kind':'next_steps','learning_plan':proposal}, {'graph':graph,'search_source_ids':[item['source_id'] for item in sources]}):
+    from skillsmap.services.learning_algorithm_context import algorithm_context
+    computed=algorithm_context(s,owner,goal,graph,settings,working_patch_id=patch_id)
+    if validate_artifact_action({'kind':'next_steps','learning_plan':proposal}, {'graph':graph,
+        'algorithm_learning_context':computed,'search_source_ids':[item['source_id'] for item in sources]}):
         raise ApiFailure('INVALID_GRAPH','学习安排引用的节点或资料已经变化',422)
-    events = list(s.scalars(select(LearnerEvent).where(LearnerEvent.owner_id == owner).order_by(LearnerEvent.recorded_at.desc(), LearnerEvent.id).limit(41)))
+    events = list(s.scalars(select(LearnerEvent).where(LearnerEvent.owner_id == owner, LearnerEvent.goal_id == goal.id).order_by(LearnerEvent.recorded_at.desc(), LearnerEvent.id).limit(41)))
     value = dict(**deepcopy(proposal), plan_id=new_id(), goal_id=goal.id,
         goal_version=goal.goal_version, graph_version=goal.graph_version, working_patch_id=patch_id,
         event_refs=event_refs if event_refs is not None else [e.id for e in events[:40]], created_at=timestamp(), sources=deepcopy(sources),

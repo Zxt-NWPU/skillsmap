@@ -196,7 +196,7 @@ class AgentWorkspaceTests(unittest.TestCase):
         from skillsmap.integrations.algorithm_adapter import create_adapter
         from test_ai_integration import Transport,completion,GOOD
         settings=replace(self.app.state.settings,algorithm_adapter='member_b_live',ai_enabled=True,
-            ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,graph_search_enabled=False,
+            ai_provider='workbuddy',workbuddy_api_key='synthetic',graph_search_enabled=False,
             ai_budget_path=str(Path(self.temp.name)/'automatic-plan-budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,db=self.app.state.db)
         g=self.goal();c=self.start(g['goal_id'])

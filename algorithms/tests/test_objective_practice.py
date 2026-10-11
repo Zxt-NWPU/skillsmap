@@ -8,7 +8,7 @@ class ObjectivePracticeTests(unittest.TestCase):
 
     def test_private_keys_are_not_published_and_legacy_bank_stays_compatible(self):
         self.assertEqual(len(get_public_checks()), 12)
-        self.assertEqual(len(get_practice_checks()), 16)
+        self.assertEqual(len(get_practice_checks()), 29)
         for check in get_practice_checks():
             self.assertNotIn("criteria", check)
             self.assertNotIn("accepted_answers", check)

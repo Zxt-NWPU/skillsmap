@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -290,6 +291,7 @@ await page.route("**/*", async (route) => {
     });
   if (path.endsWith("/view-state"))
     return json(savedView);
+  if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(goal, goal.graph_version ? graph : null));
   throw new Error("Unexpected read: " + path);
 });
 const button = (name) => page.getByRole("button", { name, exact: true }),

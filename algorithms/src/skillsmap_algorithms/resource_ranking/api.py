@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import re
 from typing import Any, Mapping
 from urllib.parse import urlparse
+from .difficulty_preference import adjust_difficulty_score
+from .eligibility import resource_access_rejection
 
 
-METHOD_VERSION = "resource-ranking-transparent-match-0.1.0"
+METHOD_VERSION = "resource-ranking-transparent-match-0.3.0"
 RESOURCE_FIELDS = {
     "resource_id", "url", "type", "platform", "title", "difficulty",
     "quality_basis", "verification_status", "checked_at",
@@ -16,6 +19,15 @@ RESOURCE_TYPES = {"video", "article", "repository", "course", "other"}
 DIFFICULTIES = {"beginner", "intermediate", "advanced", "unknown"}
 VERIFICATION = {"unverified", "reachable", "unreachable"}
 DEPTH_RANK = {"basic": 0, "application": 1, "deep": 2, "unspecified": 0}
+_RANKING_WEIGHTS = {
+    "explicit_node_match": 0.45,
+    "scope_coverage": 0.25,
+    "title_overlap": 0.10,
+    "foundation_fit": 0.10,
+    "preferred_type_fit": 0.025,
+    "preferred_platform_fit": 0.025,
+}
+_TOKEN_PATTERN = re.compile(r"[^\W_]+|[+#]+", re.UNICODE)
 
 
 def _s(value: Any) -> str:
@@ -35,6 +47,55 @@ def _target_terms(node: Mapping[str, Any]) -> list[str]:
         if value and value not in terms:
             terms.append(value)
     return terms
+
+
+def _tokens(values: list[Any]) -> list[str]:
+    found: list[str] = []
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        for token in _TOKEN_PATTERN.findall(value.casefold()):
+            if token not in found:
+                found.append(token)
+    return found
+
+
+def _scope_coverage_fit(
+    target: Mapping[str, Any],
+    match_context: Mapping[str, Any],
+    target_scope_terms: list[Any] | None = None,
+) -> tuple[float | None, list[str]]:
+    """Measure declared target coverage against declared resource scope metadata.
+
+    Resource titles are intentionally excluded: a title hit is reported as its own,
+    weaker signal and cannot stand in for declared scope coverage.
+    """
+    scope = target.get("scope") if isinstance(target.get("scope"), Mapping) else {}
+    coverage = [item for item in _list(scope.get("coverage")) if _s(item)]
+    if not coverage and isinstance(target_scope_terms, list):
+        coverage = [item for item in target_scope_terms if _s(item)]
+    if not coverage:
+        return None, []
+    target_tokens = _tokens(coverage)
+    if not target_tokens:
+        return None, []
+    resource_scope_terms = [item for item in _list(match_context.get("scope_terms")) if _s(item)]
+    resource_tokens = set(_tokens(resource_scope_terms))
+    matched_tokens = [item for item in target_tokens if item in resource_tokens]
+    matched_coverage = [
+        phrase for phrase in coverage
+        if any(token in resource_tokens for token in _tokens([phrase]))
+    ]
+    return len(matched_tokens) / len(target_tokens), matched_coverage
+
+
+def _title_overlap_fit(target: Mapping[str, Any], resource: Mapping[str, Any]) -> tuple[float | None, list[str]]:
+    target_tokens = _tokens([target.get("title")])
+    if not target_tokens:
+        return None, []
+    resource_tokens = set(_tokens([resource.get("title")]))
+    matched = [token for token in target_tokens if token in resource_tokens]
+    return len(matched) / len(target_tokens), matched
 
 
 def _validate_resource(resource: Any) -> list[str]:
@@ -207,7 +268,11 @@ def _ledger_verified_nodes(
                 and bool(evidence_scope["coverage"])
                 and evidence_scope.get("depth") in DEPTH_RANK
                 and assessment.get("result") == "passed"
-                and assessment.get("grading_mode") in {"deterministic", "model_reviewed"}
+                # The upstream evidence ledger has already validated this
+                # formal outcome and marked the event with server trust. Keep
+                # every independent grading mode accepted by that owner; the
+                # mode string alone can never grant trust here.
+                and assessment.get("grading_mode") in {"deterministic", "model_reviewed", "human_reviewed"}
                 and assessment.get("independence") == "independent"
                 and isinstance(assessment.get("coverage"), list)
                 and bool(assessment["coverage"])
@@ -253,6 +318,10 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
     rejected: list[dict[str, Any]] = []
     warnings: list[str] = list(ledger_warnings)
     seen_ids: set[str] = set()
+    preferred_difficulty = _s(preferences.get("preferred_difficulty")).casefold()
+    if preferred_difficulty and preferred_difficulty not in DIFFICULTIES:
+        warnings.append("preferred_difficulty_invalid; ignored")
+        preferred_difficulty = ""
 
     candidates = context.get("available_resources", context.get("resource_candidates", []))
     for index, candidate in enumerate(_list(candidates)):
@@ -269,45 +338,70 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
         if resource_id in declined_ids:
             rejected.append({"candidate_index": index, "resource_id": resource_id, "issues": ["user_declined_resource"]})
             continue
+        access_rejection = resource_access_rejection(resource)
+        if access_rejection:
+            rejected.append({"candidate_index": index, "resource_id": resource_id, "issues": [access_rejection]})
+            continue
 
         mapped_nodes = {str(item) for item in _list(match_context.get("node_ids"))}
         exact_node = bool(target_id and target_id in mapped_nodes)
-        scope_terms = [_s(item).casefold() for item in _list(match_context.get("scope_terms")) if _s(item)]
-        haystack = " ".join([_s(resource.get("title")).casefold(), *scope_terms])
-        matched_terms = [term for term in target_terms if term and term in haystack]
-        lexical = min(1.0, len(matched_terms) / max(1, min(3, len(target_terms))))
-        relevance = 1.0 if exact_node else lexical
+        mapping_complete = match_context.get("node_mapping_complete") is True
+        mapping_conflict = bool(target_id and mapping_complete and target_id not in mapped_nodes)
+        coverage_fit, matched_coverage_terms = _scope_coverage_fit(
+            target,
+            match_context,
+            _list(context.get("target_scope_terms")),
+        )
+        title_fit, matched_title_terms = _title_overlap_fit(target, resource)
+        effective_coverage_fit = 0.0 if mapping_conflict else (coverage_fit or 0.0)
+        effective_title_fit = 0.0 if mapping_conflict else (title_fit or 0.0)
 
         prerequisite_ids = [str(item) for item in _list(match_context.get("required_foundation_node_ids"))]
         unknown_prerequisites = [node_id for node_id in prerequisite_ids if node_id not in verified]
         foundation_fit = 1.0 if not prerequisite_ids else max(0.0, 1.0 - len(unknown_prerequisites) / len(prerequisite_ids))
 
         difficulty = resource["difficulty"]
-        preferred_difficulty = _s(preferences.get("preferred_difficulty"))
-        difficulty_fit: float | None = None
-        if difficulty != "unknown" and preferred_difficulty:
-            difficulty_fit = 1.0 if difficulty == preferred_difficulty else 0.5
 
         type_fit = 1.0 if not preferred_types or resource["type"] in preferred_types else 0.0
         platform_fit = 1.0 if not preferred_platforms or _s(resource["platform"]).casefold() in preferred_platforms else 0.0
         verification = resource["verification_status"]
         access_fit = {"reachable": 1.0, "unverified": 0.5, "unreachable": 0.0}[verification]
-        # Match score intentionally contains no quality rating. Quality basis is reported separately.
-        match_score = 0.55 * relevance + 0.15 * foundation_fit + 0.10 * type_fit + 0.10 * platform_fit + 0.10 * access_fit
+        # Scope coverage, explicit identity, and title overlap stay distinct. Access and
+        # quality observations are not relevance credit: access has a shared admission
+        # rule, while quality_basis is descriptive and is not independently graded.
+        match_score = (
+            _RANKING_WEIGHTS["explicit_node_match"] * float(exact_node)
+            + _RANKING_WEIGHTS["scope_coverage"] * effective_coverage_fit
+            + _RANKING_WEIGHTS["title_overlap"] * effective_title_fit
+            + _RANKING_WEIGHTS["foundation_fit"] * foundation_fit
+            + _RANKING_WEIGHTS["preferred_type_fit"] * type_fit
+            + _RANKING_WEIGHTS["preferred_platform_fit"] * platform_fit
+        )
+        difficulty_result = adjust_difficulty_score(match_score, difficulty, preferred_difficulty)
+        match_score = difficulty_result["match_score"]
+        difficulty_fit = difficulty_result["difficulty_fit"]
         reasons: list[str] = []
-        if exact_node:
+        if mapping_conflict:
+            reasons.append("explicit_mapping_conflict")
+        elif exact_node:
             reasons.append("explicit_node_match")
-        elif matched_terms:
+        if not mapping_conflict and matched_coverage_terms:
             reasons.append("scope_term_match")
-        else:
+            if coverage_fit is not None and coverage_fit < 1.0:
+                reasons.append("target_scope_coverage_partial")
+        elif not mapping_conflict and matched_title_terms:
+            reasons.append("title_term_match_only")
+        elif not mapping_conflict and not exact_node:
             reasons.append("no_explicit_scope_match")
         if prerequisite_ids:
             reasons.append("foundations_verified" if not unknown_prerequisites else "foundation_evidence_incomplete")
         if difficulty == "unknown":
             reasons.append("difficulty_unknown")
-        if verification == "unreachable":
-            reasons.append("access_unreachable")
-        elif verification == "unverified":
+        if difficulty_result["difficulty_status"] == "matched":
+            reasons.append("difficulty_preference_match")
+        elif difficulty_result["difficulty_status"] == "mismatched":
+            reasons.append("difficulty_preference_mismatch")
+        if verification == "unverified":
             reasons.append("access_unverified")
         if not resource["quality_basis"]:
             reasons.append("quality_basis_unknown")
@@ -318,12 +412,19 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
             "match_score": round(match_score, 6),
             "signals": {
                 "explicit_node_match": exact_node,
-                "matched_scope_terms": matched_terms,
+                "explicit_mapping_conflict": mapping_conflict,
+                "matched_scope_terms": [] if mapping_conflict else matched_coverage_terms,
+                "declared_scope_coverage_fit": round(coverage_fit, 6) if coverage_fit is not None else None,
+                "scope_coverage_fit": round(effective_coverage_fit, 6) if coverage_fit is not None else None,
+                "matched_title_terms": [] if mapping_conflict else matched_title_terms,
+                "observed_title_overlap_fit": round(title_fit, 6) if title_fit is not None else None,
+                "title_overlap_fit": round(effective_title_fit, 6) if title_fit is not None else None,
                 "foundation_fit": round(foundation_fit, 6),
                 "unverified_foundations": unknown_prerequisites,
                 "preferred_type_fit": type_fit,
                 "preferred_platform_fit": platform_fit,
                 "access_fit": access_fit,
+                "access_used_for_match_score": False,
                 "difficulty_fit": difficulty_fit,
             },
             "reasons": reasons,
@@ -334,11 +435,22 @@ def rank_resources(context: Mapping[str, Any]) -> dict[str, Any]:
         }
         wrappers.append({"resource": deepcopy(dict(resource)), "ranking": rank_data})
 
-    wrappers.sort(key=lambda item: (-item["ranking"]["match_score"], item["resource"]["resource_id"]))
+    # The bonus is capped at 1.0. An explicit difficulty match must still win
+    # a score tie at that ceiling; without a preference the old ID order stays.
+    wrappers.sort(key=lambda item: (
+        -item["ranking"]["match_score"],
+        -int(item["ranking"]["signals"]["explicit_node_match"]),
+        -(item["ranking"]["signals"]["scope_coverage_fit"] or 0.0),
+        -(item["ranking"]["signals"]["title_overlap_fit"] or 0.0),
+        -int(item["ranking"]["signals"]["difficulty_fit"] == 1.0),
+        item["resource"]["resource_id"],
+    ))
     for position, item in enumerate(wrappers, 1):
         item["ranking"]["position"] = position
     if not target_id and not target_terms:
         warnings.append("target_scope_missing; ordering reflects preferences and access status only")
+    if not wrappers and any("access_unreachable" in entry["issues"] for entry in rejected):
+        warnings.append("no_eligible_resources; unreachable candidates were excluded")
     return {
         "status": "ok" if wrappers else "needs_input",
         "target_node_id": target_id or None,

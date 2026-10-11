@@ -1,5 +1,13 @@
 # deploy/local
 
+当前本地模型与搜索路径只支持 `workbuddy/deepseek-v4.1-flash`，通过本机127.0.0.1代理；provider配置必须为`workbuddy`，不支持GLM、官方DeepSeek、Tavily、`auto`或通用直连端点。文本、JSON、识图与普通搜索均经过代理；独立模型审核未配置，人工复核和旧历史报告保持原样。操作细节见[WorkBuddy反向代理接入与搜索实测](../../docs/部署运维/WorkBuddy反向代理接入与搜索实测.md)。
+
+本地服务启动和环境模板。以下日期段落记录较早部署，现为历史材料，不是当前运行指引。
+
+## 历史部署记录
+
+2026-10-09：本地SQLite已备份并由0002升级0007，API8000启动；新增upgrade-with-backup.py（只操作workspace SQLite）及configure-human-review.py（只授权指定已存在账号）。GLM/Tavily密钥保持不变，新增独立私有审核签名密钥；审核账号仍空。后文0004部署说明为历史。
+
 本地服务启动和环境模板。
 
 v0.12.3原生搜索：SEARCH_PROVIDER默认auto，DeepSeek模式复用已允许的DeepSeek key使用native，无需Tavily key；GLM仍Tavily basic。仅需重启后端并刷新，真实账户权限尚未请求验证，搜索按额外model token计费，见[ADR0030](../../docs/架构设计/decisions/0030-deepseek-native-search.md)。下方缺Tavily为此前模式记录。
@@ -17,7 +25,9 @@ powershell -NoProfile -File deploy/local/start-api.ps1 -NoWorker
 
 目录与命名规则以 [项目结构与命名规范](../../docs/开发协作/项目结构与命名规范.md) 为准。当前目录为结构骨架，README 不代表对应功能已实现。
 
-## 当前云模型配置（2026-10-07）
+## 历史模型配置（2026-10-07，已停用）
+
+以下GLM与Tavily型号/配置只解释旧验收记录，不能作为本机当前服务的配置或连接方式。
 
 - 文本答疑、目标澄清、图谱生成与扩展：`glm-4.5-air`。
 - 图片识别：`glm-4.6v`；识图后讲解仍使用 `glm-4.5-air`。

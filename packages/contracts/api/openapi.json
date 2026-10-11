@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SkillsMap business API review draft",
-    "version": "0.2.21",
+    "version": "0.2.25",
     "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
   },
   "servers": [
@@ -22,6 +22,389 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "skillsmap_session"
+      }
+    },
+    "schemas": {
+      "Id": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+      },
+      "Scope": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Scope"
+      },
+      "Boundary": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Boundary"
+      },
+      "GoalInput": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalInput"
+      },
+      "GoalSpec": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+      },
+      "GoalRevision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalRevision"
+      },
+      "ClarificationRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ClarificationRequest"
+      },
+      "Clarification": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Clarification"
+      },
+      "GoalFieldPath": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldPath"
+      },
+      "GoalFieldEvidence": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldEvidence"
+      },
+      "GoalFieldProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldProposal"
+      },
+      "GoalFieldState": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldState"
+      },
+      "GoalFieldStateMap": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldStateMap"
+      },
+      "GoalFieldProposalTurn": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldProposalTurn"
+      },
+      "GoalFieldProposalRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldProposalRequest"
+      },
+      "GoalFieldProposalResult": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalFieldProposalResult"
+      },
+      "SourceRef": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/SourceRef"
+      },
+      "SkillNode": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/SkillNode"
+      },
+      "PrerequisiteGroup": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrerequisiteGroup"
+      },
+      "SkillEdge": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/SkillEdge"
+      },
+      "SkillGraph": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/SkillGraph"
+      },
+      "ValidationReport": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ValidationReport"
+      },
+      "NodeMapping": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/NodeMapping"
+      },
+      "PatchOperation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchOperation"
+      },
+      "GraphPatch": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphPatch"
+      },
+      "PatchRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchRequest"
+      },
+      "PatchDecision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchDecision"
+      },
+      "GenerationRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GenerationRequest"
+      },
+      "ApiError": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+      },
+      "Job": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Job"
+      },
+      "SelfReportRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/SelfReportRequest"
+      },
+      "AssessmentOutcome": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AssessmentOutcome"
+      },
+      "LearnerEvent": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearnerEvent"
+      },
+      "ViewState": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ViewState"
+      },
+      "ViewUpdate": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ViewUpdate"
+      },
+      "CheckRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckRequest"
+      },
+      "Check": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Check"
+      },
+      "AnswerRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AnswerRequest"
+      },
+      "ResourceCandidate": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ResourceCandidate"
+      },
+      "EventPage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/EventPage"
+      },
+      "PatchCandidate": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PatchCandidate"
+      },
+      "AlgorithmRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmRequest"
+      },
+      "AlgorithmResult": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmResult"
+      },
+      "Credentials": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Credentials"
+      },
+      "AuthUser": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AuthUser"
+      },
+      "AuthSession": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AuthSession"
+      },
+      "LogoutResult": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LogoutResult"
+      },
+      "GraphVersionBrief": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphVersionBrief"
+      },
+      "Health": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/Health"
+      },
+      "GoalDraft": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalDraft"
+      },
+      "GoalConversationStart": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationStart"
+      },
+      "GoalConversationTurnRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationTurnRequest"
+      },
+      "GoalConversationConfirm": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationConfirm"
+      },
+      "GoalConversationTurn": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationTurn"
+      },
+      "GoalConversation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversation"
+      },
+      "AIStatus": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIStatus"
+      },
+      "AIChatHistory": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatHistory"
+      },
+      "AIChatImage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatImage"
+      },
+      "AIChatContext": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatContext"
+      },
+      "AIChatRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatRequest"
+      },
+      "AIChatSource": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatSource"
+      },
+      "AIChatUsage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatUsage"
+      },
+      "AIChatResponse": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AIChatResponse"
+      },
+      "GoalConversationDraftUpdate": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalConversationDraftUpdate"
+      },
+      "AccountGoalExport": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AccountGoalExport"
+      },
+      "EmptyRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/EmptyRequest"
+      },
+      "RulePracticeStart": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/RulePracticeStart"
+      },
+      "RulePractice": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/RulePractice"
+      },
+      "GraphReviewEvidence": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewEvidence"
+      },
+      "GraphReviewCheck": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewCheck"
+      },
+      "GraphReviewSourceFingerprint": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewSourceFingerprint"
+      },
+      "GraphReviewGenerationIdentity": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewGenerationIdentity"
+      },
+      "GraphReviewBinding": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewBinding"
+      },
+      "GraphReviewReviewer": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphReviewReviewer"
+      },
+      "GraphCandidateReviewReport": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCandidateReviewReport"
+      },
+      "GraphCandidateReviewResult": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCandidateReviewResult"
+      },
+      "RuleReviewItem": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/RuleReviewItem"
+      },
+      "RuleReview": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/RuleReview"
+      },
+      "JobCancelRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/JobCancelRequest"
+      },
+      "CandidateReviewSummary": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CandidateReviewSummary"
+      },
+      "AgentActionProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentActionProposal"
+      },
+      "AgentPlan": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentPlan"
+      },
+      "AgentAction": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentAction"
+      },
+      "AgentMessage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMessage"
+      },
+      "AgentRun": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentRun"
+      },
+      "AgentConversation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentConversation"
+      },
+      "AgentConversationStart": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentConversationStart"
+      },
+      "AgentMessageRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMessageRequest"
+      },
+      "LearningWorkspace": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningWorkspace"
+      },
+      "ReviewCitation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ReviewCitation"
+      },
+      "HumanReviewDecision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewDecision"
+      },
+      "HumanReviewSubmission": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewSubmission"
+      },
+      "HumanReviewPackage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewPackage"
+      },
+      "ExecutionStep": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ExecutionStep"
+      },
+      "ExecutionTrace": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ExecutionTrace"
+      },
+      "AgentLearningPlanProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentLearningPlanProposal"
+      },
+      "AgentLearningPlan": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentLearningPlan"
+      },
+      "AgentPracticeProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentPracticeProposal"
+      },
+      "AgentPracticeRecord": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentPracticeRecord"
+      },
+      "AgentAbilityObservationProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentAbilityObservationProposal"
+      },
+      "AgentAbilityObservation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentAbilityObservation"
+      },
+      "AgentMemoryProposal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMemoryProposal"
+      },
+      "AgentMemory": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMemory"
+      },
+      "MemoryDeleteRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/MemoryDeleteRequest"
+      },
+      "ConversationManageRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ConversationManageRequest"
+      },
+      "ConversationSummary": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/ConversationSummary"
+      },
+      "AlgorithmAgentAction": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentAction"
+      },
+      "AgentDecision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentDecision"
+      },
+      "AlgorithmAgentMessage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentMessage"
+      },
+      "AlgorithmAgentConversation": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+      },
+      "AlgorithmAgentConversationStart": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversationStart"
+      },
+      "AgentTurnRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentTurnRequest"
+      },
+      "AgentActionDecision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentActionDecision"
+      },
+      "AgentAttachGoal": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentAttachGoal"
+      },
+      "LearningAdvice": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningAdvice"
+      },
+      "HumanReviewSubmit": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewSubmit"
+      },
+      "HumanReviewMaterials": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewMaterials"
+      },
+      "CheckQuestionSubmit": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckQuestionSubmit"
+      },
+      "CheckReviewSubmit": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckReviewSubmit"
+      },
+      "FormalCheckRecord": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+      },
+      "CapabilityTransferStart": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransferStart"
+      },
+      "CapabilityTransfer": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransfer"
+      },
+      "CapabilityTransferReview": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransferReview"
+      },
+      "LearningHistory": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningHistory"
+      },
+      "AlgorithmHumanReviewDecision": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmHumanReviewDecision"
+      },
+      "EvidenceNextStep": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/EvidenceNextStep"
+      },
+      "EvidenceNextStepStartRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/EvidenceNextStepStartRequest"
       }
     }
   },
@@ -1765,7 +2148,7 @@
     "/checks": {
       "post": {
         "operationId": "post_checks",
-        "description": "待实现",
+        "description": "Existing owner-bound scoped check creation; the Agent suggestion executor adds proposal and release/version revalidation.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1871,7 +2254,80 @@
             }
           }
         },
-        "x-implementation-status": "planned"
+        "x-implementation-status": "implemented"
+      },
+      "get": {
+        "operationId": "get_checks",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/checks/{check_id}/answers": {
@@ -2871,7 +3327,7 @@
         "operationId": "post_ai_chat",
         "x-implementation-status": "implemented",
         "x-idempotency-exempt": true,
-        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 严格 basic，每轮至多一次。 整轮单进程准入在搜索前执行；忙碌429不扣搜索计数。答疑客户端断开后不启动后续外部调用；已发出的调用不能保证撤销，不自动退款。",
+        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 与 WorkBuddy 网页搜索采用 basic；DeepSeek 官方搜索采用 native，每轮至多一次。WorkBuddy 搜索使用独立桌面搜索工具，搜索本身不增加模型调用数，未知搜索额度返回 null，不宣称免费。整轮单进程准入在搜索前执行；忙碌429不扣搜索计数。答疑客户端断开后不启动后续外部调用；已发出的调用不能保证撤销，不自动退款。",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -4575,7 +5031,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Authorized local rule projection",
+            "description": "Owned B ledger/planning/ranking plus saved Agent artifacts; no model calls on reads.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4725,6 +5181,26 @@
                 }
               }
             }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_human_review_package",
+        "x-implementation-status": "implemented",
+        "description": "Requires a server-configured human reviewer account. Includes authorized private materials, never signing keys.",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed claim/material package for authorized reviewer only"
           }
         }
       }
@@ -5371,6 +5847,1496 @@
         "parameters": [],
         "operationId": "conversation_catalog",
         "description": "已实现；个人账号隔离，写入采用CSRF、幂等与版本检查。"
+      }
+    },
+    "/algorithm-agent-conversations": {
+      "post": {
+        "operationId": "post_algorithm_algorithm_agent_conversations",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversationStart"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_algorithm_algorithm_agent_conversations",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithm-agent-conversations/{conversation_id}": {
+      "get": {
+        "operationId": "get_algorithm_algorithm_agent_conversations_conversation_id",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithm-agent-conversations/{conversation_id}/turns": {
+      "post": {
+        "operationId": "post_algorithm_algorithm_agent_conversations_conversation_id_turns",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentTurnRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithm-agent-conversations/{conversation_id}/actions": {
+      "post": {
+        "operationId": "post_algorithm_algorithm_agent_conversations_conversation_id_actions",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentActionDecision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithm-agent-conversations/{conversation_id}/goal": {
+      "post": {
+        "operationId": "post_algorithm_algorithm_agent_conversations_conversation_id_goal",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AlgorithmAgentConversation"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentAttachGoal"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/learning-advice": {
+      "get": {
+        "operationId": "get__goals_goal_id_learning-advice",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningAdvice"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}/human-review": {
+      "post": {
+        "operationId": "post__patches_patch_id_human-review",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CandidateReviewSummary"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewSubmit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/patches/{patch_id}/review-materials": {
+      "post": {
+        "operationId": "post__patches_patch_id_review-materials",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "patch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; proposals do not change the graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CandidateReviewSummary"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/HumanReviewMaterials"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/custom": {
+      "post": {
+        "operationId": "post_checks_custom",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/{check_id}": {
+      "get": {
+        "operationId": "get_checks_check_id",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/{check_id}/question": {
+      "post": {
+        "operationId": "post_checks_check_id_question",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckQuestionSubmit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checks/{check_id}/review": {
+      "post": {
+        "operationId": "post_checks_check_id_review",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CheckReviewSubmit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capability-transfers": {
+      "get": {
+        "operationId": "get_capability_transfers",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransfer"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_capability_transfers",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransferStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capability-transfers/{transfer_id}/revoke": {
+      "post": {
+        "operationId": "post_capability_transfers_transfer_id_revoke",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/EmptyRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capability-transfers/{transfer_id}/review": {
+      "post": {
+        "operationId": "post_capability_transfers_transfer_id_review",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/CapabilityTransferReview"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/learning-history": {
+      "get": {
+        "operationId": "get_goals_goal_id_learning_history",
+        "description": "授权、范围与版本绑定的证据工作流；不自动认证独立掌握。",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "结构化错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/evidence-next-step": {
+      "get": {
+        "operationId": "get_evidence_next_step",
+        "description": "Read-only formal-check proposal; never creates a check or grants mastery.",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "node_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-bound B suggestion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/EvidenceNextStep"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/evidence-next-step/start": {
+      "post": {
+        "operationId": "start_evidence_next_step",
+        "description": "Explicit atomic execution; rechecks owner, versions, release, scope, catalog and pending checks.",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "../schemas/skillsmap.schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "description": "由服务端会话发放；不替代SameSite与Origin检查"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/EvidenceNextStepStartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created check or idempotent restoration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/FormalCheckRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Owned object, version, scope or permission failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

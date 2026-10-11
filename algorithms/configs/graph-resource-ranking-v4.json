@@ -1,0 +1,39 @@
+{
+  "config_id": "member-b-resource-ranking-v4",
+  "config_version": "resource-ranking-benchmark-config-v4.0.0",
+  "dataset_path": "data/fixtures/member-b-resource-ranking-v4.json",
+  "dataset_version": "4.0.0",
+  "status": "frozen_before_first_v4_result",
+  "top_k": 5,
+  "frozen_weights": {
+    "explicit_node_match": 0.45,
+    "scope_coverage": 0.25,
+    "title_overlap": 0.1,
+    "foundation_fit": 0.1,
+    "preferred_type_fit": 0.025,
+    "preferred_platform_fit": 0.025
+  },
+  "method_ids": [
+    "transparent_resource_ranker",
+    "simple_explicit_mapping_scope_match",
+    "transparent_without_scope_coverage",
+    "transparent_without_difficulty_preference"
+  ],
+  "common_population": "same raw case, production-admitted candidate occurrences, unique admitted pool, labels, top-k, metric definitions, and per-method local call budget",
+  "split_policy": {
+    "development_families": ["web-css-grid", "data-sql-inner-join"],
+    "validation_families": ["programming-python-comprehension", "productivity-spreadsheet-lookup"],
+    "holdout_families": ["mathematics-ratio-reasoning", "web-accessibility-semantics", "boundary-no-resources", "boundary-all-unavailable"]
+  },
+  "metrics": ["precision_at_k", "recall_at_k", "ndcg_at_k"],
+  "boundary_policy": "no-candidate and all-unavailable cases are reported separately and excluded from ranking-quality aggregates",
+  "budget": {
+    "ranker_calls_per_method_per_case": 1,
+    "baseline_calls_per_case": 1,
+    "model_calls": 0,
+    "search_calls": 0,
+    "http_requests": 0,
+    "retries": 0
+  },
+  "labels": "author-simulated expectations, frozen before the first v4 run; visible holdout, pending independent domain review; no learning outcomes"
+}

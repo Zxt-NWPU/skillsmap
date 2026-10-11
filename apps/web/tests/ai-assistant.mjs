@@ -4,6 +4,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 // Browser HTTP fixtures only: no cloud keys, external requests or account database.
 const nativeSearch = process.env.SKILLSMAP_TEST_SEARCH_PROVIDER === "deepseek";
+const workbuddySearch = process.env.SKILLSMAP_TEST_SEARCH_PROVIDER === "workbuddy";
+const searchProvider = nativeSearch ? "deepseek" : workbuddySearch ? "workbuddy" : "tavily";
+const textModel = nativeSearch ? "deepseek-flash" : workbuddySearch ? "deepseek-v4.1-flash" : "glm-4.7-flash";
+const visionModel = nativeSearch ? "deepseek-flash" : workbuddySearch ? "deepseek-v4.1-flash" : "glm-4.6v-flash";
 const browser = await chromium.launch({
   executablePath:
     process.env.SKILLSMAP_BROWSER_PATH ||
@@ -20,12 +24,12 @@ let ready = true,
   delay = 0;
 const response = {
   answer: "合成回答：矩阵表示线性变换 [S1]。",
-  model: nativeSearch ? "deepseek-flash" : "glm-4.7-flash",
-  vision_model: nativeSearch ? "deepseek-flash" : "glm-4.6v-flash",
+  model: textModel,
+  vision_model: visionModel,
   sources: [
     {
       citation_id: "S1",
-      source_id: nativeSearch ? "deepseek-search-synthetic" : "tavily-synthetic",
+      source_id: `${searchProvider}-search-synthetic`,
       url: "https://example.com/reference",
       title: "合成资料来源",
       verification_status: "unverified",
@@ -34,13 +38,13 @@ const response = {
   ],
   warnings: ["合成测试，不是实际模型返回。"],
   search_depth: nativeSearch ? "native" : "basic",
-  search_provider: nativeSearch ? "deepseek" : "tavily",
+  search_provider: searchProvider,
   usage: {
     input_tokens: 10,
     output_tokens: 20,
     model_calls: nativeSearch ? 3 : 2,
     search_calls: 1,
-    search_credits: nativeSearch ? null : 1,
+    search_credits: nativeSearch || workbuddySearch ? null : 1,
   },
   execution: {max_model_calls:4,model_calls:2,steps:[
     {stage:"planning",attempt:1,status:"passed",codes:[],reasoning_text:'第一轮：核对矩阵内容。<img src="https://example.com/reasoning.png">'},
@@ -64,10 +68,11 @@ await page.route("**/api/v1/**", async (route) => {
         text_ready: ready,
         vision_ready: ready,
         search_ready: ready,
-        text_model: nativeSearch ? "deepseek-flash" : "glm-4.7-flash",
-        vision_model: nativeSearch ? "deepseek-flash" : "glm-4.6v-flash",
+        provider: nativeSearch ? "deepseek" : workbuddySearch ? "workbuddy" : "glm",
+        text_model: textModel,
+        vision_model: visionModel,
         search_depth: nativeSearch ? "native" : "basic",
-        search_provider: nativeSearch ? "deepseek" : "tavily",
+        search_provider: searchProvider,
       },
     });
   if (path.endsWith("/ai/chat")) {
@@ -180,6 +185,13 @@ try {
     "https://example.com/reference",
   );
   results.push("文本/图片/联网入口发送统一后端请求、CSRF 和实际来源链接");
+  if (workbuddySearch) {
+    const visible = await page.locator(".agent-pane").innerText();
+    assert(!/Tavily|DeepSeek\s*原生|免费搜索|0\s*credit/i.test(visible));
+    assert.equal(response.search_depth, "basic");
+    assert.equal(response.usage.search_credits, null);
+    results.push("WorkBuddy basic 搜索来源可显示，未知额度不冒充免费或其他提供者");
+  }
   const workProcess = page.locator(".agent-activity").first();
   await workProcess.locator(":scope > summary").click();
   assert.equal(await workProcess.locator(".agent-round-reasoning").count(),2);
@@ -281,7 +293,7 @@ try {
   await writeFile(
     new URL("browser-results.json", out),
     JSON.stringify(
-      { synthetic: true, results, errors, calls: requests.length },
+      { synthetic: true, search_provider: searchProvider, results, errors, calls: requests.length },
       null,
       2,
     ),

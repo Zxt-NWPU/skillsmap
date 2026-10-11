@@ -317,7 +317,7 @@ def _candidate_from_provider(
 
     if not nodes and not edges:
         raise CandidateUnavailable("provider 返回空图；拒绝伪装成有效生成结果")
-    if not any(node["kind"] == "goal" or node["title"].casefold() == spec["title"].strip().casefold() for node in nodes):
+    if not any(node["kind"] == "goal" and node["title"].casefold() == spec["title"].strip().casefold() for node in nodes):
         nodes.insert(0, _target_node(spec, goal_id))
 
     operations = [{"op": "add_node", "value": node} for node in nodes]

@@ -9,8 +9,15 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Mapping
 
+from .lifecycle import (
+    METHOD_VERSION as LIFECYCLE_METHOD_VERSION,
+    filter_events_for_history_cutoff,
+    make_wiki_proposal_id,
+    validate_wiki_snapshot,
+)
 
-METHOD_VERSION = "wiki-deterministic-compiler-0.1.0"
+
+METHOD_VERSION = "wiki-deterministic-compiler-0.2.0"
 CLAIM_TYPES = {"event_summary", "source_fact", "error_hypothesis", "correction"}
 VISIBILITIES = {"private", "domain"}
 
@@ -58,6 +65,14 @@ def _event_observation(event: Mapping[str, Any]) -> str:
     return f"A self-report event was recorded for {coverage} at {depth} depth; the original note is not copied into the Wiki."
 
 
+def _reference_version(record: Mapping[str, Any], keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        value = record.get(key)
+        if (isinstance(value, str) and value.strip()) or (type(value) is int and value >= 0):
+            return value
+    return None
+
+
 def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
     """Return a deterministic Wiki proposal for explicit candidates in ``context``.
 
@@ -68,13 +83,61 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(context, Mapping):
         return {"status": "needs_input", "changes": [], "rejected": [], "warnings": ["context_must_be_object"], "method_version": METHOD_VERSION}
 
-    events, conflicted_events, event_warnings, duplicate_event_count = _index_records(context.get("events"), "event_id")
+    snapshot = context.get("wiki_snapshot")
+    if snapshot is not None:
+        validation = validate_wiki_snapshot(snapshot)
+        if validation["status"] != "ok":
+            return {
+                "status": "needs_review" if validation["status"] == "needs_review" else "needs_input",
+                "changes": [], "rejected": [], "warnings": ["wiki_snapshot_invalid", *validation["reason_codes"]],
+                "method_version": METHOD_VERSION, "lifecycle_method_version": LIFECYCLE_METHOD_VERSION,
+                "write_performed": False,
+            }
+        if "existing_wiki" in context and context["existing_wiki"] != snapshot:
+            return {"status": "needs_review", "changes": [], "rejected": [], "warnings": ["conflicting_wiki_snapshots"],
+                    "method_version": METHOD_VERSION, "lifecycle_method_version": LIFECYCLE_METHOD_VERSION,
+                    "write_performed": False}
+        expected_version = context.get("base_wiki_version", snapshot["version"])
+        if type(expected_version) is not int or expected_version < 0:
+            return {"status": "needs_input", "changes": [], "rejected": [], "warnings": ["base_wiki_version_invalid"],
+                    "method_version": METHOD_VERSION, "lifecycle_method_version": LIFECYCLE_METHOD_VERSION,
+                    "write_performed": False}
+        if expected_version != snapshot["version"]:
+            state = "stale" if expected_version < snapshot["version"] else "conflict"
+            return {"status": "needs_review", "version_state": state, "changes": [], "rejected": [],
+                    "base_wiki_version": expected_version, "current_wiki_version": snapshot["version"],
+                    "warnings": ["wiki_version_changed_before_compilation"], "method_version": METHOD_VERSION,
+                    "lifecycle_method_version": LIFECYCLE_METHOD_VERSION, "write_performed": False}
+        cutoff = context.get("history_cutoff", snapshot["history_cutoff"])
+        if cutoff != snapshot["history_cutoff"]:
+            return {"status": "needs_review", "version_state": "stale_history_cutoff", "changes": [], "rejected": [],
+                    "base_wiki_version": expected_version, "current_wiki_version": snapshot["version"],
+                    "warnings": ["history_cutoff_does_not_match_authorized_wiki_snapshot"], "method_version": METHOD_VERSION,
+                    "lifecycle_method_version": LIFECYCLE_METHOD_VERSION, "write_performed": False}
+        existing = snapshot
+    else:
+        if "base_wiki_version" in context:
+            return {"status": "needs_input", "changes": [], "rejected": [],
+                    "warnings": ["base_wiki_version_requires_authorized_wiki_snapshot"],
+                    "method_version": METHOD_VERSION, "lifecycle_method_version": LIFECYCLE_METHOD_VERSION,
+                    "write_performed": False}
+        existing = context.get("existing_wiki") if isinstance(context.get("existing_wiki"), Mapping) else {}
+        cutoff = context.get("history_cutoff")
+
+    raw_events = context.get("events")
+    event_filter_warnings: list[str] = []
+    if cutoff is not None:
+        raw_events, event_filter_warnings = filter_events_for_history_cutoff(raw_events, cutoff)
+    events, conflicted_events, event_warnings, duplicate_event_count = _index_records(raw_events, "event_id")
     sources, conflicted_sources, source_warnings, duplicate_source_count = _index_records(context.get("knowledge_sources"), "source_id")
-    existing = context.get("existing_wiki") if isinstance(context.get("existing_wiki"), Mapping) else {}
-    existing_items, _, existing_warnings, _ = _index_records(existing.get("items"), "item_id")
+    existing_items, conflicted_existing, existing_warnings, _ = _index_records(existing.get("items"), "item_id")
     authorization = context.get("authorization_context") if isinstance(context.get("authorization_context"), Mapping) else {}
-    existing_ids = set(existing_items)
-    warnings = event_warnings + source_warnings + existing_warnings
+    warnings = event_filter_warnings + event_warnings + source_warnings + existing_warnings
+    if conflicted_existing:
+        return {"status": "needs_review", "changes": [], "rejected": [],
+                "warnings": warnings + ["conflicting_existing_wiki_item_identity:" + item_id for item_id in sorted(conflicted_existing)],
+                "base_wiki_version": existing.get("version"), "method_version": METHOD_VERSION,
+                "lifecycle_method_version": LIFECYCLE_METHOD_VERSION, "write_performed": False}
     rejected: list[dict[str, Any]] = []
     changes: list[dict[str, Any]] = []
     seen_candidates: dict[str, Mapping[str, Any]] = {}
@@ -105,6 +168,8 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             reasons.append("unsupported_claim_type")
         if visibility not in VISIBILITIES:
             reasons.append("visibility_must_be_private_or_domain")
+        if snapshot is not None and visibility != snapshot.get("visibility"):
+            reasons.append("candidate_visibility_does_not_match_current_wiki")
         if any(ref in conflicted_events or ref not in events for ref in event_refs):
             reasons.append("missing_or_conflicted_learning_event_reference")
         if any(ref in conflicted_sources or ref not in sources for ref in source_refs):
@@ -211,6 +276,23 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             warnings.append(f"existing_wiki_item_already_matches:{candidate_id}:{duplicate_item}")
             continue
 
+        base_wiki_version = existing.get("version")
+        correction_target = existing_items.get(_s(candidate.get("correction_of"))) if _s(candidate.get("correction_of")) else None
+        proposal_id = make_wiki_proposal_id(
+            wiki_id=existing.get("wiki_id"), owner_id=existing.get("owner_id") or owner_id,
+            visibility=visibility, base_wiki_version=base_wiki_version,
+            candidate_id=candidate_id, claim_type=claim_type, claim_text=statement,
+            fact_key=claim_key or None, event_refs=event_refs, source_refs=source_refs,
+            correction_of=_s(candidate.get("correction_of")) or None,
+        )
+        applied_ids = existing.get("applied_proposal_ids", [])
+        if isinstance(applied_ids, list) and proposal_id in applied_ids:
+            warnings.append(f"proposal_already_applied:{candidate_id}")
+            continue
+        if any(item.get("proposal_id") == proposal_id for item in existing_items.values()):
+            warnings.append(f"proposal_identity_already_present:{candidate_id}")
+            continue
+
         conflicts = []
         if claim_key:
             for item_id, item in existing_items.items():
@@ -221,7 +303,10 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             status = "conflict_pending_review"
 
         item: dict[str, Any] = {
+            "proposal_id": proposal_id,
             "candidate_id": candidate_id,
+            "wiki_id": existing.get("wiki_id"),
+            "wiki_owner_id": existing.get("owner_id"),
             "claim_type": claim_type,
             "visibility": visibility,
             "owner_id": owner_id if visibility == "private" else None,
@@ -235,7 +320,19 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             "status": status,
             "conflicts_with_item_ids": conflicts,
             "supersedes_item_id": _s(candidate.get("correction_of")) or None,
-            "base_wiki_version": existing.get("version"),
+            "supersedes_item_version": correction_target.get("version") if correction_target else None,
+            "base_wiki_version": base_wiki_version,
+            "history_cutoff": cutoff,
+            "evidence_bindings": {
+                "learning_events": [
+                    {"event_id": ref, "version": _reference_version(events[ref], ("event_version", "version"))}
+                    for ref in event_refs if ref in events
+                ],
+                "knowledge_sources": [
+                    {"source_id": ref, "version": _reference_version(sources[ref], ("content_version", "source_version", "version"))}
+                    for ref in source_refs if ref in sources
+                ],
+            },
             "restricted_audit_event_refs": event_refs if visibility == "domain" and event_refs else [],
         }
         changes.append({"operation": "append_version", "item": item})
@@ -244,6 +341,10 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
 
     return {
         "status": "ok" if changes or not rejected else "needs_review",
+        "wiki_id": existing.get("wiki_id"),
+        "owner_id": existing.get("owner_id"),
+        "visibility": existing.get("visibility"),
+        "history_cutoff": cutoff,
         "base_wiki_version": existing.get("version"),
         "changes": changes,
         "rejected": rejected,
@@ -256,6 +357,7 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             "duplicate_candidate_count": candidate_duplicates,
         },
         "method_version": METHOD_VERSION,
+        "lifecycle_method_version": LIFECYCLE_METHOD_VERSION,
         "write_performed": False,
         "confirmation_policy": "all changes are proposals; business storage and human/domain review are separate",
     }

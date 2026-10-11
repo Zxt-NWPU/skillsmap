@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -194,6 +195,7 @@ await page.route("**/api/v1/**", async (route) => {
       vision_model: "glm-4.6v-flash",
       search_depth: "basic",
     });
+  if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(goal,null,[]));
   if (path === "/goals") return json([goal]);
   if (path === "/learner-events") return json({ items: [], next_cursor: null });
   if (path.endsWith("/learning-workspace")) return json({

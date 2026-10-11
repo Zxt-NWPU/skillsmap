@@ -16,7 +16,7 @@ import re
 from typing import Any, Callable, Mapping, Protocol
 
 
-METHOD_VERSION = "graph-independent-review-v1.0.0"
+METHOD_VERSION = "graph-independent-review-v1.1.0"
 REPORT_SCHEMA_VERSION = "skillsmap.graph-review.v1"
 REVIEW_PACKAGE_SCHEMA_VERSION = "skillsmap.graph-review-package.v1"
 _SOURCE_FIELDS = (
@@ -338,8 +338,11 @@ def review_candidate(
         ],
         "instruction": (
             "逐条核对完整节点标题/范围/深度、关系语义、必需或可选、"
-            "all/any 组与目标边界。每条支持或反证必须定位到材料正文；"
-            "来源标题或 URL 不足以证明节点范围或关系。资料不足时选择 insufficient。"
+            "all/any 组与目标边界。candidate_relation_completeness 还要检查"
+            "受影响邻域是否漏掉必要先修、加入过度先修、错误表达替代关系或重新纳入排除内容。"
+            "先修须由正文支持其必要性；概念共现、推荐顺序或有用性不能证明先修。"
+            "每条支持或反证必须定位到材料正文；来源标题或 URL 不足以证明节点范围或关系。"
+            "资料不足时选择 insufficient。"
         ),
     }
     try:
@@ -400,7 +403,7 @@ def validate_review_binding(
     """Validate the signature and exact candidate/version/material binding."""
     issues: list[str] = []
     if not isinstance(review_result, Mapping):
-        return {"status": "failed", "issues": ["review_result 必须是对象。"]}
+        return {"status": "failed", "issues": ["review_result 必须是对象。"], "binding_valid": False, "authorized_for_publication": False}
     source_snapshot, source_problem = _snapshot_materials(materials)
     expected = _make_binding(
         deepcopy(dict(candidate)) if isinstance(candidate, Mapping) else {},
@@ -446,6 +449,7 @@ def validate_review_binding(
     return {
         "status": "failed" if issues else review_result.get("status", "pending"),
         "issues": list(dict.fromkeys(issues)),
+        "binding_valid": not issues,
         "authorized_for_publication": not issues and review_result.get("status") == "passed",
     }
 
@@ -653,6 +657,55 @@ def _collect_claims(candidate, goal, base_graph):
                         "edges": [deepcopy(dict(edge)) for edge in edges]},
             "source_refs": refs, "goal_paths": [],
         })
+    # Reviewing only proposed edges cannot find a missing necessary
+    # prerequisite. Add one aggregate, candidate-bound completeness claim so
+    # the reviewer must inspect the affected neighborhood for omitted or
+    # excessive prerequisite relations and target-boundary exclusions.
+    changed_node_ids = sorted({
+        str(operation.get("value", {}).get("node_id"))
+        for operation in operations
+        if isinstance(operation, Mapping)
+        and operation.get("op") in {"add_node", "update_node"}
+        and isinstance(operation.get("value"), Mapping)
+        and operation["value"].get("kind") != "goal"
+    })
+    changed_edge_ids = sorted(changed_edge_ids)
+    changed_refs = sorted({
+        ref for claim in claims
+        if claim["claim_type"] in {
+            "node_title", "node_scope_and_depth", "graph_relation", "all_any_prerequisite_group"
+        }
+        for ref in claim.get("source_refs", [])
+    })
+    if changed_node_ids or changed_edge_ids:
+        affected_ids = set(changed_node_ids)
+        for edge in materialized.get("edges", []):
+            if not isinstance(edge, Mapping):
+                continue
+            if edge.get("edge_id") in changed_edge_ids:
+                affected_ids.update((edge.get("source_id"), edge.get("target_id")))
+        affected_edges = [
+            deepcopy(dict(edge)) for edge in materialized.get("edges", [])
+            if isinstance(edge, Mapping)
+            and (edge.get("source_id") in affected_ids or edge.get("target_id") in affected_ids)
+        ]
+        boundary = goal.get("spec", {}).get("boundary", {}) if isinstance(goal.get("spec"), Mapping) else {}
+        claims.append({
+            "claim_id": "candidate:relation_and_boundary_completeness",
+            "claim_type": "candidate_relation_completeness",
+            "content": {
+                "changed_node_ids": changed_node_ids,
+                "changed_edge_ids": changed_edge_ids,
+                "affected_relations": affected_edges,
+                "included_topics": deepcopy(boundary.get("included_topics", [])),
+                "excluded_topics": deepcopy(boundary.get("excluded_topics", [])),
+                "target_depth": deepcopy(boundary.get("target_depth")),
+            },
+            "source_refs": changed_refs,
+            "goal_paths": [
+                "spec.boundary.included_topics", "spec.boundary.excluded_topics", "spec.boundary.target_depth"
+            ],
+        })
     if not any(
         operation.get("op") in {"add_node", "update_node"}
         and isinstance(operation.get("value"), Mapping)
@@ -722,17 +775,39 @@ def _parse_decisions(raw, claims, source_snapshot):
         for citation in citations:
             if not isinstance(citation, Mapping):
                 raise ValueError("citation must be an object")
-            if set(citation) == {"source_id", "start", "end"}:
-                source_id, start, end = citation["source_id"], citation["start"], citation["end"]
+            if set(citation) in (
+                {"source_id", "start", "end"},
+                {"source_id", "start", "end", "quote"},
+                {"source_id", "quote"},
+            ):
+                source_id = citation["source_id"]
+                if source_id not in material_map or source_id not in claim.get("source_refs", []):
+                    raise ValueError("citation source is not referenced by this candidate claim")
+                body = material_map[source_id]["text"]
+                quote = citation.get("quote")
+                if set(citation) == {"source_id", "quote"}:
+                    if not isinstance(quote, str) or not quote.strip() or len(quote) > 2000:
+                        raise ValueError("exact quote citation is invalid")
+                    start = body.find(quote)
+                    if start < 0 or body.find(quote, start + 1) >= 0:
+                        raise ValueError("exact quote citation is missing or ambiguous in the source body")
+                    end = start + len(quote)
+                else:
+                    start, end = citation["start"], citation["end"]
+                    if (
+                        type(start) is not int or type(end) is not int
+                        or start < 0 or end <= start or end > len(body)
+                    ):
+                        raise ValueError("citation source or body offsets are invalid")
+                    if quote is not None and (not isinstance(quote, str) or body[start:end] != quote):
+                        raise ValueError("quote does not match the supplied source offsets")
                 if (
                     not isinstance(source_id, str) or source_id not in material_map
                     or type(start) is not int or type(end) is not int or start < 0 or end <= start
-                    or end > len(material_map[source_id]["text"])
+                    or end > len(body)
                 ):
                     raise ValueError("citation source or body offsets are invalid")
-                if source_id not in claim.get("source_refs", []):
-                    raise ValueError("citation source is not referenced by this candidate claim")
-                text = material_map[source_id]["text"][start:end]
+                text = body[start:end]
                 source_metadata = material_map[source_id]["source_ref"]
                 metadata_only = {
                     value.strip()
@@ -766,7 +841,7 @@ def _parse_decisions(raw, claims, source_snapshot):
             "goal_boundary", "goal_node_alignment", "node_removal_impact", "relation_removal_impact"
         } and not any(item["kind"] == "source_body" for item in clean_citations):
             raise ValueError("domain claim needs a source-body locator")
-        if claim.get("claim_type") in {"goal_boundary", "goal_node_alignment"} and not any(
+        if decision["decision"] != "insufficient" and claim.get("claim_type") in {"goal_boundary", "goal_node_alignment"} and not any(
             item["kind"] == "goal_input" for item in clean_citations
         ):
             raise ValueError("goal alignment needs a user-goal locator")
@@ -887,11 +962,21 @@ def _identity_problem(identity, generation_identity, reviewer):
             generated_provider, generated_model, review_provider, review_model
         )):
             return "生成者或复核者 provider/model 身份不完整，结果保持 pending。"
-        if (generated_provider.casefold(), generated_model.casefold()) == (
-            review_provider.casefold(), review_model.casefold()
+        if (_canonical_provider_id(generated_provider), generated_model.casefold()) == (
+            _canonical_provider_id(review_provider), review_model.casefold()
         ):
             return "生成者与复核者使用同一 provider/model；更换提示词不构成独立复核。"
     return None
+
+
+def _canonical_provider_id(value):
+    provider = value.strip().casefold().rstrip("/")
+    # Business routes historically use the short `glm` alias while model
+    # runtime snapshots use the GLM API hostname. Treat both as one provider
+    # so a hostname spelling difference cannot forge reviewer independence.
+    if provider == "glm" or provider == "bigmodel.cn" or provider.endswith(".bigmodel.cn"):
+        return "glm"
+    return provider
 
 
 def _key_bytes(value):

@@ -1,4 +1,4 @@
-"""Persistent loopback self-test profile using the user's configured providers."""
+"""Persistent loopback self-test profile using the WorkBuddy-only runtime."""
 from dataclasses import replace
 
 from alembic import command
@@ -12,9 +12,9 @@ from skillsmap.integrations.ai_provider import AIRuntime
 
 def self_test_settings():
     configured = Settings.environment()
-    if not (configured.ai_provider == "deepseek" and configured.ai_enabled
-            and configured.deepseek_allow_calls and configured.deepseek_api_key):
-        raise RuntimeError("Self-test requires an enabled, permitted DeepSeek configuration")
+    if not (configured.ai_provider == "workbuddy" and configured.ai_enabled
+            and configured.workbuddy_api_key):
+        raise RuntimeError("Self-test requires an enabled WorkBuddy proxy configuration")
     path = ROOT / "runtime/storage/skillsmap.self-test.db"
     path.parent.mkdir(parents=True, exist_ok=True)
     return replace(
@@ -25,7 +25,7 @@ def self_test_settings():
         enable_mock=False,
         algorithm_adapter="member_b_live",
         run_worker=True,
-        # Native DeepSeek reuses its permitted key; Tavily needs its own key.
+        # The local WorkBuddy proxy provides model and ordinary search readiness.
         graph_search_enabled=AIRuntime(configured).status()["search_ready"],
         # Preserve the configured/global budgets and lock across live profiles.
     )

@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -92,6 +93,7 @@ await page.route("**/api/v1/**", async (route) => {
   else if (path.endsWith("/view-state")) value = view;
   else if (path.endsWith("/graph-versions")) value = [];
   else if (path.endsWith("/jobs")) value = [];
+  else if (path.endsWith("/learning-advice")) value = learningAdviceFixture(goal,graph,[]);
   else if (path.endsWith("/graph")) value = graph;
   else if (path === `/goals/${goal.goal_id}`) value = goal;
   else throw new Error("Unexpected UI test request: " + path);

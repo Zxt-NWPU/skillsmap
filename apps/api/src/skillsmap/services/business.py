@@ -90,7 +90,7 @@ class BusinessService:
         )
         if working_patch_id:
             payload.update(working_base_patch_id=working_patch_id, formal_graph=formal_graph)
-        if self.settings.algorithm_mode=="member_b_live":
+        if self.settings.algorithm_mode == "member_b_live":
             from skillsmap.integrations.ai_provider import AIRuntime
             runtime=AIRuntime(self.settings)
             payload["generation_provider"]={"provider_id":runtime.provider_id,"model":runtime.text_model}
@@ -148,7 +148,7 @@ class BusinessService:
             raise ApiFailure("INVALID_GRAPH", "候选尚未通过校验")
         if patch.data["content_status"] != "mock":
             from skillsmap.services.candidate_reviews import ensure_publication
-            ensure_publication(s,patch,goal,self.review_dependencies)
+            ensure_publication(s,patch,goal,self.review_dependencies,self.settings)
         elif patch.data["validation"]["semantic"] != "passed":
             raise ApiFailure("INVALID_GRAPH", "模拟候选尚未通过校验")
         if patch.data["content_status"] == "mock" and not self.settings.enable_mock:

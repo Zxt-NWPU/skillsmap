@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 from threading import Lock
 import time
-from urllib.request import urlopen, build_opener
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps/api/src"))
@@ -46,26 +46,32 @@ class AuditedResponse:
 
 class AcceptanceAudit:
     def __init__(self, output, *, opener=urlopen, clock=time.monotonic, resume=False,
-                 model_limit=12, search_limit=2, session_minutes=20):
+                 model_limit=12, search_limit=2, session_minutes=20,
+                 proxy_base_url="http://127.0.0.1:8787/v1"):
         if type(model_limit) is not int or not 0 <= model_limit <= 1000 or type(search_limit) is not int or not 0 <= search_limit <= 2:
             raise ValueError("Acceptance ceilings must be model0..1000/search0..2; model0 explicitly removes the ceiling")
         if type(session_minutes) is not int or not 1 <= session_minutes <= 120:
             raise ValueError("Session length must be1..120 minutes")
         self.session_seconds = session_minutes * 60
         self.output, self.opener, self.clock = Path(output), opener, clock
+        self.proxy_base_url = proxy_base_url.rstrip("/")
         self.started = clock()
         self.lock = Lock()
-        self.report = dict(profile="isolated-live-acceptance", model_limit=model_limit,
+        self.report = dict(profile="isolated-live-acceptance", provider="workbuddy",
+            model="deepseek-v4.1-flash", proxy_base_url=self.proxy_base_url, model_limit=model_limit,
             search_limit=search_limit, model_calls=0, search_calls=0, requests=[],
             daily_database_accessed=False)
         if resume:
             saved = json.loads((self.output / "network-audit.json").read_text(encoding="utf-8"))
-            if saved.get("profile") != "isolated-live-acceptance" or saved.get("model_limit") != model_limit or saved.get("search_limit") != search_limit:
+            if (saved.get("profile") != "isolated-live-acceptance"
+                    or saved.get("provider") != "workbuddy"
+                    or saved.get("model") != "deepseek-v4.1-flash"
+                    or saved.get("proxy_base_url") != self.proxy_base_url
+                    or saved.get("model_limit") != model_limit or saved.get("search_limit") != search_limit):
                 raise ValueError("Cannot resume another profile")
             if not (saved["model_calls"] >= 0 and (model_limit == 0 or saved["model_calls"] <= model_limit) and 0 <= saved["search_calls"] <= search_limit):
                 raise ValueError("Invalid saved counters")
-            native = sum(r.get("provider") == "deepseek-native-search" for r in saved["requests"])
-            if len(saved["requests"]) != saved["model_calls"] + saved["search_calls"] - native:
+            if len(saved["requests"]) != saved["model_calls"] + saved["search_calls"]:
                 raise ValueError("Saved audit does not match call counts")
             self.report = saved
             self.report["resume_count"] = saved.get("resume_count", 0) + 1
@@ -81,17 +87,16 @@ class AcceptanceAudit:
             self.save()
 
     def __call__(self, request, timeout):
-        from skillsmap.integrations.ai_provider import DEEPSEEK_ENDPOINT, TAVILY_ENDPOINT, DEEPSEEK_SEARCH_ENDPOINT
         with self.lock:
             if self.clock() - self.started > self.session_seconds:
                 raise RuntimeError("Acceptance session expired")
             body = json.loads(request.data)
-            if request.full_url == DEEPSEEK_ENDPOINT and body.get("model") == "deepseek-flash":
-                fields, provider = ("model_calls",), "deepseek"
-            elif request.full_url == TAVILY_ENDPOINT and body.get("search_depth") == "basic":
-                fields, provider = ("search_calls",), "tavily-basic"
-            elif request.full_url == DEEPSEEK_SEARCH_ENDPOINT and body.get("model") == "deepseek-flash" and body.get("tools") == [dict(type="web_search_20250305", name="web_search", max_uses=1)]:
-                fields, provider = ("model_calls", "search_calls"), "deepseek-native-search"
+            chat_endpoint = self.proxy_base_url + "/chat/completions"
+            search_endpoint = self.proxy_base_url + "/search"
+            if request.full_url == chat_endpoint and body.get("model") == "deepseek-v4.1-flash":
+                fields, provider = ("model_calls",), "workbuddy-proxy"
+            elif request.full_url == search_endpoint and set(body) <= {"query", "max_results", "allowed_domains"}:
+                fields, provider = ("search_calls",), "workbuddy-search"
             else:
                 raise RuntimeError("Unexpected acceptance endpoint or model")
             for field in fields:
@@ -102,19 +107,15 @@ class AcceptanceAudit:
                 self.report[field] += 1
             item = dict(ordinal=len(self.report["requests"]) + 1, provider=provider,
                 started_at=datetime.now(timezone.utc).isoformat())
-            if provider.startswith("deepseek"):
-                item.update(model="deepseek-flash", thinking=body.get("thinking", {}).get("type"),
+            if provider == "workbuddy-proxy":
+                item.update(provider_id="workbuddy", model="deepseek-v4.1-flash",
                     reasoning_effort=body.get("reasoning_effort"), max_tokens=body.get("max_tokens"),
                     image_input=any(isinstance(m.get("content"), list) and any(p.get("type") == "image_url" for p in m["content"] if isinstance(p, dict)) for m in body.get("messages", [])))
             self.report["requests"].append(item)
             self.save()  # Reserve failed attempts too, before the network.
         issued = self.clock()
         try:
-            opener = self.opener
-            if provider == "deepseek-native-search" and opener is urlopen:
-                from skillsmap.integrations.ai_provider import NoSearchRedirect
-                opener = build_opener(NoSearchRedirect()).open
-            response = opener(request, timeout=timeout)
+            response = self.opener(request, timeout=timeout)
             self.update(item, headers_seconds=round(self.clock() - issued, 3))
             return AuditedResponse(response, self, item, issued)
         except Exception as error:
@@ -153,12 +154,13 @@ def main():
     import skillsmap.integrations.ai_provider as provider
 
     configured = Settings.environment()
-    if not (configured.ai_provider == "deepseek" and configured.ai_enabled
-            and configured.deepseek_allow_calls and configured.deepseek_api_key
+    if not (configured.ai_provider == "workbuddy" and configured.ai_enabled
+            and configured.workbuddy_api_key
             and configured.algorithm_mode == "member_b_live"):
-        raise SystemExit("DeepSeek live configuration is not ready; zero calls.")
+        raise SystemExit("WorkBuddy proxy configuration is not ready; zero calls.")
     output.mkdir(parents=True, exist_ok=args.resume)
-    audit = AcceptanceAudit(output, resume=args.resume, model_limit=args.model_limit, search_limit=args.search_limit, session_minutes=args.session_minutes)
+    audit = AcceptanceAudit(output, resume=args.resume, model_limit=args.model_limit, search_limit=args.search_limit,
+                            session_minutes=args.session_minutes, proxy_base_url=configured.workbuddy_base_url)
     search_ready = provider.AIRuntime(configured).status()["search_ready"]
     audit.report.update(search_configured=search_ready,
         graph_search_requested=configured.graph_search_enabled,
@@ -167,16 +169,14 @@ def main():
         agent_max_rounds=configured.agent_max_rounds, graph_max_attempts=configured.graph_max_attempts,
         reasoning_effort=configured.ai_reasoning_effort)
     audit.save()
-    provider.urlopen = audit  # Covers every AIRuntime, including background jobs.
-    provider.native_search_open = audit
+    provider.proxy_open = audit  # Covers WorkBuddy chat and ordinary search, including background jobs.
     settings = replace(configured,
         database_url="sqlite:///" + (output / "isolated-live.sqlite").as_posix(),
         run_worker=True, secure_cookie=False,
         origins=("http://127.0.0.1:5175",),
         graph_search_enabled=configured.graph_search_enabled and search_ready and args.search_limit > 0,
-        tavily_api_key=configured.tavily_api_key if args.search_limit > 0 else "",
-        # A no-search audit must not advertise a native search just because its model key exists.
-        search_provider=configured.search_provider if args.search_limit > 0 else "tavily",
+        # Search is independently bounded; it never changes the selected provider.
+        search_provider="workbuddy",
         ai_budget_path=str(output / "search-budget.sqlite"),
         ai_lock_path=str(output / "model.lock"),
         human_reviewer_user_id="", review_attestation_key="",

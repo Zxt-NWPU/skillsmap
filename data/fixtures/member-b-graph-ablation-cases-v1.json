@@ -1,0 +1,282 @@
+{
+  "dataset_id": "member-b-graph-single-factor-ablations-v1",
+  "dataset_version": "1.0.0",
+  "source_kind": "hand_written_simulated",
+  "seed": 17,
+  "description": "Frozen synthetic paired inputs for one-factor graph ablations. These cases measure validator/ranker behavior only and are not expert semantic labels.",
+  "cases": [
+    {
+      "case_id": "ablation-identity-scope-versioned-capability",
+      "case_family": "identity-scope-version-drift",
+      "factor_id": "identity_scope_check",
+      "candidate_pool_budget": 1,
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-ablation-identity",
+          "goal_version": 3,
+          "graph_version": 4,
+          "spec": {
+            "title": "Build a registration page",
+            "domain": "web application",
+            "purpose": "Accept member registrations",
+            "current_level": "HTML basics",
+            "boundary": {
+              "included_topics": ["registration form"],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "The page accepts a registration submission."
+            },
+            "explanation_preference": "examples"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-ablation-identity",
+          "goal_version": 3,
+          "graph_version": 4,
+          "nodes": [
+            {
+              "node_id": "goal-registration",
+              "title": "Build a registration page",
+              "description": "Registration page target",
+              "kind": "goal",
+              "scope": {"capability_id": null, "coverage": ["Build a registration page"], "depth": "application", "context": "web application"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-registration-basics",
+              "title": "Registration form",
+              "description": "Registration form basics",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-registration-form-v1", "coverage": ["registration form"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-field-validation",
+              "title": "Field validation",
+              "description": "Validate submitted field values",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-field-validation-v1", "coverage": ["field validation", "required fields"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {"edge_id": "e-goal-registration", "source_id": "goal-registration", "target_id": "n-registration-basics", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []},
+            {"edge_id": "e-registration-validation", "source_id": "n-registration-basics", "target_id": "n-field-validation", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []}
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "kind": "replan",
+        "focus_node_id": "n-field-validation",
+        "materials": []
+      },
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "update_node",
+              "value": {
+                "node_id": "n-field-validation",
+                "title": "Field validation",
+                "description": "Validate submitted field values",
+                "kind": "topic",
+                "scope": {"capability_id": "cap-field-validation-v2", "coverage": ["field validation", "required fields"], "depth": "basic", "context": "web forms"},
+                "evidence_refs": []
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {"factor_risk": "identity_scope", "action": "reject"}
+    },
+    {
+      "case_id": "ablation-target-boundary-excluded-topic",
+      "case_family": "target-boundary-exclusion",
+      "factor_id": "target_boundary_check",
+      "candidate_pool_budget": 1,
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-ablation-boundary",
+          "goal_version": 3,
+          "graph_version": 4,
+          "spec": {
+            "title": "Build a registration page",
+            "domain": "web application",
+            "purpose": "Accept member registrations",
+            "current_level": "HTML basics",
+            "boundary": {
+              "included_topics": ["registration form"],
+              "excluded_topics": ["online payment"],
+              "target_depth": "application",
+              "notes": "Payment processing is outside this goal."
+            },
+            "explanation_preference": "examples"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-ablation-boundary",
+          "goal_version": 3,
+          "graph_version": 4,
+          "nodes": [
+            {
+              "node_id": "goal-registration",
+              "title": "Build a registration page",
+              "description": "Registration page target",
+              "kind": "goal",
+              "scope": {"capability_id": null, "coverage": ["Build a registration page"], "depth": "application", "context": "web application"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-registration-basics",
+              "title": "Registration form",
+              "description": "Registration form basics",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-registration-form-v1", "coverage": ["registration form"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {"edge_id": "e-goal-registration", "source_id": "goal-registration", "target_id": "n-registration-basics", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []}
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "kind": "expand",
+        "focus_node_id": "n-registration-basics",
+        "materials": []
+      },
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "add_node",
+              "value": {
+                "node_id": "n-payment-processing",
+                "title": "Online payment processing",
+                "description": "Payment processing implementation",
+                "kind": "topic",
+                "scope": {"capability_id": "cap-online-payment-v1", "coverage": ["online payment"], "depth": "basic", "context": "web application"},
+                "evidence_refs": []
+              }
+            },
+            {
+              "op": "add_edge",
+              "value": {"edge_id": "e-registration-payment", "source_id": "n-registration-basics", "target_id": "n-payment-processing", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []}
+            }
+          ]
+        }
+      ],
+      "expected": {"factor_risk": "target_boundary", "action": "reject"}
+    },
+    {
+      "case_id": "ablation-unrelated-change-penalty-tie",
+      "case_family": "locality-penalty-isolation",
+      "factor_id": "unrelated_change_penalty",
+      "candidate_pool_budget": 2,
+      "algorithm_input": {
+        "goal": {
+          "goal_id": "goal-ablation-locality",
+          "goal_version": 3,
+          "graph_version": 4,
+          "spec": {
+            "title": "Build an HTML registration form",
+            "domain": "web application",
+            "purpose": "Accept member registrations",
+            "current_level": "HTML basics",
+            "boundary": {
+              "included_topics": ["HTML validation"],
+              "excluded_topics": [],
+              "target_depth": "application",
+              "notes": "The form validates submitted values."
+            },
+            "explanation_preference": "examples"
+          }
+        },
+        "graph": {
+          "goal_id": "goal-ablation-locality",
+          "goal_version": 3,
+          "graph_version": 4,
+          "nodes": [
+            {
+              "node_id": "goal-registration",
+              "title": "Build an HTML registration form",
+              "description": "Registration page target",
+              "kind": "goal",
+              "scope": {"capability_id": null, "coverage": ["Build an HTML registration form"], "depth": "application", "context": "web application"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-focus",
+              "title": "Registration form",
+              "description": "Registration form basics",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-registration-form-v1", "coverage": ["registration form"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-local-validation",
+              "title": "HTML validation",
+              "description": "Existing local validation note",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-html-validation-local-v1", "coverage": ["HTML validation"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            },
+            {
+              "node_id": "n-remote-validation",
+              "title": "HTML validation",
+              "description": "Existing remote validation note",
+              "kind": "topic",
+              "scope": {"capability_id": "cap-html-validation-remote-v1", "coverage": ["HTML validation"], "depth": "basic", "context": "web forms"},
+              "evidence_refs": []
+            }
+          ],
+          "edges": [
+            {"edge_id": "e-goal-registration", "source_id": "goal-registration", "target_id": "n-focus", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []},
+            {"edge_id": "e-focus-local", "source_id": "n-focus", "target_id": "n-local-validation", "relation": "composition", "requirement": "required", "prerequisite_group": null, "evidence_refs": []}
+          ],
+          "sources": [],
+          "content_status": "mock",
+          "warnings": []
+        },
+        "kind": "expand",
+        "focus_node_id": "n-focus",
+        "materials": []
+      },
+      "candidate_alternatives": [
+        {
+          "operations": [
+            {
+              "op": "update_node",
+              "value": {
+                "node_id": "n-remote-validation",
+                "title": "HTML validation",
+                "description": "Expanded validation details",
+                "kind": "topic",
+                "scope": {"capability_id": "cap-html-validation-remote-v1", "coverage": ["HTML validation"], "depth": "basic", "context": "web forms"},
+                "evidence_refs": []
+              }
+            }
+          ]
+        },
+        {
+          "operations": [
+            {
+              "op": "update_node",
+              "value": {
+                "node_id": "n-local-validation",
+                "title": "HTML validation",
+                "description": "Expanded validation details",
+                "kind": "topic",
+                "scope": {"capability_id": "cap-html-validation-local-v1", "coverage": ["HTML validation"], "depth": "basic", "context": "web forms"},
+                "evidence_refs": []
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {"factor_risk": "unrelated_change_penalty", "control_candidate_index": 1, "ablation_candidate_index": 0}
+    }
+  ]
+}

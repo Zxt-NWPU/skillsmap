@@ -5,7 +5,6 @@ import json
 from sqlalchemy import select
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure, new_id, timestamp
-from skillsmap.core.config import local_environment
 from skillsmap.models.entities import GoalConversation
 from skillsmap.services.business import BusinessService
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
@@ -78,26 +77,12 @@ class GoalConversationService:
                     "current_message": snapshot["message"], **snapshot}
         adapter = MemberBAlgorithmAdapter()
         mode = "rules"
-        if self.settings.algorithm_mode == "member_b_model":
-            from skillsmap_algorithms.graph_generation import provider as p
-            # One bounded synchronous clarification call, independent of generation budgets.
-            env = local_environment()
-            try:
-                env[p.ENV_TIMEOUT] = str(min(float(env.get(p.ENV_TIMEOUT, "8")), 8))
-                env[p.ENV_RETRIES] = "0"
-                env[p.ENV_BUDGET] = "1"
-                adapter.clarification_provider = p.provider_from_environment(env)
-                if adapter.clarification_provider is None:
-                    raise ValueError("disabled")
-                mode = "model"
-            except (ValueError, p.ModelProviderError):
-                raise ApiFailure("JOB_FAILED", "目标澄清模型配置无效；草稿保留，请检查服务器配置", 503, True) from None
-        elif self.settings.algorithm_mode == "member_b_live":
-            from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider
-            runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 8)))
+        if self.settings.algorithm_mode == "member_b_live":
+            from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider
+            runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 20)))
             runtime.require_model()
             # Clarification uses one text call; it never invokes materials/search or graph repair.
-            adapter.clarification_provider = GLMGraphProvider(runtime)
+            adapter.clarification_provider = WorkBuddyGraphProvider(runtime)
             mode = "model"
         from skillsmap_algorithms.goal_understanding.api import propose_goal_fields
         request = dict(base_conversation_version=snapshot["base_version"], conversation_version=snapshot["base_version"],
@@ -120,7 +105,7 @@ class GoalConversationService:
                     # its old complete-spec/evidence output is not a field proposal.
                     return {"suggestions": {}, "questions": answer.get("questions", [])}
                 return answer
-        proposed = propose_goal_fields(request, provider=FieldProvider() if provider else None, provider_timeout_seconds=8)
+        proposed = propose_goal_fields(request, provider=FieldProvider() if provider else None, provider_timeout_seconds=22)
         result = proposed["clarification"]
         if self.settings.algorithm_mode == "member_b_live":
             failure = adapter.clarification_provider.last_error
@@ -166,6 +151,10 @@ class GoalConversationService:
             if active and not (agent_run_id and active.id==agent_run_id and active.owner_id==owner
                                and thread.data.get('autonomous') is True):
                 raise ApiFailure("VERSION_CONFLICT","对话正在处理，请先停止再确认目标",409)
+        authorized_agent = bool(agent_run_id and any(
+            thread.data.get('autonomous') is True and (run := s.get(AgentRun, agent_run_id))
+            and run.conversation_id == thread.id and run.owner_id == owner and run.status == 'running'
+            for thread in linked))
         row = owned_conversation(s, owner, id, True)
         editable(row, body["base_conversation_version"])
         if body["spec"] != row.data["draft_spec"]:
@@ -180,6 +169,28 @@ class GoalConversationService:
             if not authorized or not ready or not complete_agent_input(body['spec']):
                 raise ApiFailure('VALIDATION_FAILED', '当前对话尚未准备好创建学习目标')
         else:
+            # New explicit corrections must be resolved against the saved draft.
+            # A manual draft save explicitly reviews the selected fields; model
+            # readiness alone is never permission to create a stale Goal.
+            states = row.data.get("field_state", {})
+            if not authorized_agent and any(value.get("status") == "needs_clarification" for value in states.values()):
+                raise ApiFailure("VALIDATION_FAILED", "目标字段仍有待澄清内容，请先采纳或明确修改后保存草稿")
+            if not authorized_agent and not row.data.get("draft_review") and len(row.data.get("turns", [])) > 1:
+                proposals = row.data["turns"][-1]["clarification"].get("field_proposals", [])
+                for item in proposals:
+                    if item.get("status") != "explicit":
+                        continue
+                    actual = leaf(body["spec"], item["field_path"].removeprefix("spec."))
+                    expected = item.get("value")
+                    operation = item.get("operation")
+                    unresolved = (
+                        (operation == "set" and actual != expected)
+                        or (operation == "clear" and actual not in (None, "", [], "unspecified"))
+                        or (operation == "add" and isinstance(expected, list) and any(x not in (actual or []) for x in expected))
+                        or (operation == "remove" and isinstance(expected, list) and any(x in (actual or []) for x in expected))
+                    )
+                    if unresolved:
+                        raise ApiFailure("VALIDATION_FAILED", "最新目标更正尚未处理，请先采纳或明确修改后保存草稿")
             result = MemberBAlgorithmAdapter().clarify({"spec": body["spec"], "message": "\n".join(t["message"] for t in row.data["turns"])})
             if not result["ready_to_confirm"]:
                 raise ApiFailure("VALIDATION_FAILED", "请补齐确认稿：" + "；".join(result["questions"]))
@@ -209,6 +220,16 @@ class GoalConversationService:
                 "draft_spec": draft, "draft_review": review, "updated_at": now}
         data["field_state"] = user_field_state(row.data["draft_spec"], draft,
             row.data.get("field_state", {}), row.version + 1, len(row.data["turns"]) - 1)
+        # Supplying an unchanged field is also an explicit user review, e.g.
+        # deliberately keeping an earlier purpose after a domain correction.
+        for name, value in body["draft_spec"].items():
+            paths = ["boundary." + key for key in value] if name == "boundary" else [name]
+            for path in paths:
+                current = leaf(draft, path)
+                data["field_state"]["spec." + path] = {
+                    **data["field_state"].get("spec." + path, {}),
+                    "status": "cleared" if current in (None,"",[],"unspecified") else "explicit",
+                    "base_conversation_version": row.version + 1}
         validate(data, "GoalConversation")
         row.data, row.version, row.updated_at = data, data["conversation_version"], now
         return deepcopy(data)

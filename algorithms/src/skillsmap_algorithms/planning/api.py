@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from copy import deepcopy
+from math import isfinite
 from typing import Any, Iterable, Mapping
 
 
-METHOD_VERSION = "planning-transparent-one-step-0.1.0"
+METHOD_VERSION = "planning-transparent-one-step-0.2.0"
 DEFAULT_WEIGHTS = {
     "goal_relevance": 0.30,
     "evidence_gap": 0.25,
@@ -129,6 +130,24 @@ def _verified_node_ids(capability_state: Any) -> set[str]:
     return result
 
 
+def _ledger_graph_version_matches(capability_state: Any, graph: Mapping[str, Any]) -> bool:
+    """Fail closed when a versioned learner ledger is paired with another graph.
+
+    Legacy caller-provided state without an explicit graph version remains
+    supported. The evidence-ledger output always carries ``graph_version``;
+    its node IDs alone are not enough to transfer verification to changed
+    scope content.
+    """
+    if not isinstance(capability_state, Mapping):
+        return True
+    ledger_version = capability_state.get("graph_version")
+    graph_version = graph.get("graph_version", graph.get("version"))
+    is_ledger = capability_state.get("state_version") == "evidence-ledger-rules-v1"
+    if not is_ledger or ledger_version is None or graph_version is None:
+        return True
+    return ledger_version == graph_version
+
+
 def _diagnostic_node_id(candidate: Mapping[str, Any], context: Mapping[str, Any], nodes: Mapping[str, Mapping[str, Any]]) -> tuple[str | None, bool]:
     direct = _text(candidate.get("node_id"))
     if direct:
@@ -223,26 +242,74 @@ def _prerequisite_gaps(
         item.update(details)
         return {"frontier": {}, "failures": [item]}
 
-    def route_budget(frontier: Mapping[str, set[str]]) -> tuple[list[dict[str, Any]], float]:
+    def route_budget(frontier: Mapping[str, set[str]]) -> tuple[list[dict[str, Any]], float, dict[str, float | None]]:
+        """Check a complete alternative route against cumulative budgets.
+
+        Each frontier node can fit by itself while the combined route exceeds
+        the remaining system-call or generated-node budget. Count shared
+        frontier nodes once, then compare the aggregate route cost.
+        """
         failures: list[dict[str, Any]] = []
-        total_minutes = 0.0
-        known_minutes = True
+        totals: dict[str, float | None] = {
+            "learning_minutes_remaining": 0.0,
+            "system_call_budget_remaining": 0.0,
+            "generated_node_budget_remaining": 0.0,
+        }
+        finite_limits = {
+            "learning_minutes_remaining": budgets.get("learning_minutes_remaining", preferences.get("max_minutes")),
+            "system_call_budget_remaining": budgets.get("system_call_budget_remaining"),
+            "generated_node_budget_remaining": budgets.get("generated_node_budget_remaining"),
+        }
+        contributing_nodes: dict[str, list[str]] = {key: [] for key in totals}
         for node_id in sorted(frontier):
             details = action_catalog.get(node_id, {})
             details = details if isinstance(details, Mapping) else {}
-            probe = {
-                "estimated_minutes": details.get("estimated_minutes"),
-                "system_calls": details.get("system_calls", 0),
-                "estimated_new_nodes": details.get("estimated_new_nodes", 0),
+            values = {
+                "learning_minutes_remaining": details.get("estimated_minutes"),
+                "system_call_budget_remaining": details.get("system_calls", 0),
+                "generated_node_budget_remaining": details.get("estimated_new_nodes", 0),
             }
-            fits, reason, minutes = _budget_fit(probe, budgets, preferences)
-            if not fits:
-                failures.append({"reason_code": reason, "node_id": node_id})
-            if minutes is None:
-                known_minutes = False
-            else:
-                total_minutes += minutes
-        return failures, total_minutes if known_minutes else float("inf")
+            for budget_key, value in values.items():
+                if (
+                    not isinstance(value, (int, float))
+                    or isinstance(value, bool)
+                    or not isfinite(float(value))
+                    or value < 0
+                ):
+                    if isinstance(finite_limits[budget_key], (int, float)):
+                        reason = "learning_cost_unknown_under_finite_budget" if budget_key == "learning_minutes_remaining" else "candidate_cost_missing_or_invalid"
+                        failures.append({"reason_code": reason, "node_id": node_id, "budget_fields": [budget_key]})
+                    if budget_key == "learning_minutes_remaining":
+                        totals[budget_key] = None
+                    continue
+                if totals[budget_key] is not None:
+                    totals[budget_key] = float(totals[budget_key]) + float(value)
+                contributing_nodes[budget_key].append(node_id)
+
+        reason_by_budget = {
+            "learning_minutes_remaining": "exceeds_user_learning_budget",
+            "system_call_budget_remaining": "exceeds_system_call_budget",
+            "generated_node_budget_remaining": "exceeds_system_node_budget",
+        }
+        for budget_key, limit in finite_limits.items():
+            total = totals[budget_key]
+            if (
+                isinstance(limit, (int, float))
+                and not isinstance(limit, bool)
+                and isfinite(float(limit))
+                and total is not None
+                and total > limit
+            ):
+                failures.append({
+                    "reason_code": reason_by_budget[budget_key],
+                    "budget_fields": [budget_key],
+                    "required": total,
+                    "available": float(limit),
+                    "node_ids": contributing_nodes[budget_key],
+                })
+        minutes = totals["learning_minutes_remaining"]
+        route_minutes = float(minutes) if minutes is not None else float("inf")
+        return failures, route_minutes, totals
 
     def edge_clauses(node_id: str) -> tuple[list[Mapping[str, Any]], dict[str, tuple[str, list[Mapping[str, Any]]]], list[dict[str, Any]]]:
         ungrouped: list[Mapping[str, Any]] = []
@@ -318,14 +385,20 @@ def _prerequisite_gaps(
             if any(source_id in nodes and source_id in verified for source_id in source_ids):
                 continue
             options = [(source_id, resolve_need(source_id, stack, group_id)) for source_id in source_ids]
-            feasible: list[tuple[tuple[float, int, str], dict[str, Any]]] = []
-            logical: list[tuple[tuple[int, float, str], dict[str, Any], list[dict[str, Any]]]] = []
+            feasible: list[tuple[tuple[float, float, float, int, str], dict[str, Any]]] = []
+            logical: list[tuple[tuple[int, int, float, str], dict[str, Any], list[dict[str, Any]]]] = []
             for source_id, option in options:
-                budget_failures, route_minutes = route_budget(option["frontier"])
-                logical_key = (len(option["failures"]), route_minutes, source_id)
+                budget_failures, route_minutes, route_costs = route_budget(option["frontier"])
+                logical_key = (len(option["failures"]), len(budget_failures), route_minutes, source_id)
                 logical.append((logical_key, option, budget_failures))
                 if not option["failures"] and not budget_failures:
-                    feasible.append(((route_minutes, len(option["frontier"]), source_id), option))
+                    feasible.append(((
+                        route_minutes,
+                        float(route_costs["system_call_budget_remaining"] or 0.0),
+                        float(route_costs["generated_node_budget_remaining"] or 0.0),
+                        len(option["frontier"]),
+                        source_id,
+                    ), option))
             if feasible:
                 feasible.sort(key=lambda item: item[0])
                 result = combine(result, feasible[0][1])
@@ -333,7 +406,10 @@ def _prerequisite_gaps(
                 logical.sort(key=lambda item: item[0])
                 _, chosen, budget_failures = logical[0]
                 if budget_failures and not chosen["failures"]:
-                    chosen = {"frontier": chosen["frontier"], "failures": budget_failures}
+                    # No complete alternative fits the current budget. Keep
+                    # the route failure explicit and do not expose a partial
+                    # OR branch as if it satisfied the prerequisite group.
+                    chosen = {"frontier": {}, "failures": budget_failures}
                 result = combine(result, chosen)
             else:
                 result["failures"].append({"reason_code": "prerequisite_alternative_missing", "node_id": node_id, "group_id": group_id})
@@ -490,9 +566,11 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(weights.get("proxy_weights"), Mapping):
         weights = weights["proxy_weights"]
     excluded = _excluded_terms(context)
-    verified = _verified_node_ids(context.get("capability_state"))
+    supplied_capability_state = context.get("capability_state")
+    version_matches = _ledger_graph_version_matches(supplied_capability_state, graph)
+    capability_state = supplied_capability_state if version_matches else {}
+    verified = _verified_node_ids(capability_state)
     node_states: dict[str, Any] = {}
-    capability_state = context.get("capability_state")
     if isinstance(capability_state, Mapping):
         states = capability_state.get("states", capability_state.get("by_node", {}))
         if isinstance(states, Mapping):
@@ -511,6 +589,8 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                 catalog[study_node_id] = study
 
     warnings = list(graph_issues)
+    if not version_matches:
+        warnings.append("learner_state_graph_version_mismatch")
     unmet, blocked, prereq_warnings = _prerequisite_gaps(
         targets, graph, nodes, verified, excluded, catalog, budgets, preferences
     )

@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import { layoutFixture, accountFixture } from "./map-performance-fixture.mjs";
@@ -115,7 +116,8 @@ try {
       if (path === "/goals") return json([goal]);
       if (path === "/learner-events")
         return json({ items: [], next_cursor: null });
-      if (path.endsWith("/graph")) return json(graph);
+      if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(goal,graph,[]));
+    if (path.endsWith("/graph")) return json(graph);
       if (path.endsWith("/view-state")) return json(view);
       if (
         path.endsWith("/patch-proposals") ||

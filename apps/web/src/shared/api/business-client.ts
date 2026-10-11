@@ -111,7 +111,8 @@ export class BusinessClient {
     signal?: AbortSignal,
   ): Promise<T> {
     let response: Response;
-    const effectiveSignal = signal ?? AbortSignal.timeout(15000);
+    const inferencePath = path.startsWith("/goal-conversations") || path.startsWith("/agent-conversations");
+    const effectiveSignal = signal ?? AbortSignal.timeout(inferencePath ? 30000 : 15000);
     try {
       response = await fetch("/api/v1" + path, {
         method,

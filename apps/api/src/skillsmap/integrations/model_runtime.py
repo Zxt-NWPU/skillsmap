@@ -2,13 +2,10 @@
 
 from copy import deepcopy
 import json
-import os
-from pathlib import Path
 
-from skillsmap.core.config import ROOT, local_environment
+from skillsmap.core.config import ROOT
 from skillsmap.core.errors import ApiFailure
 from skillsmap.core.contracts import validate
-from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 
 
 class ContractJSONProvider:
@@ -141,6 +138,10 @@ class ContractJSONProvider:
         # generation always supplies both IDs and a confirmed GoalInput.
         if not goal.get("goal_id") or not goal.get("goal_version"):
             return []
+        title = goal.get("spec", {}).get("title", "").strip().casefold()
+        if not any(n.get("kind") == "goal" and str(n.get("title", "")).strip().casefold() == title
+                   for n in value.get("nodes", []) if isinstance(n, dict)):
+            return ["goal 节点的目标标题必须明确匹配 goal.spec.title；请修正模型输出后再规范化。"]
         try:
             candidate = generate_candidate(
                 {**deepcopy(request), "graph": deepcopy(request.get("current_graph"))},
@@ -173,6 +174,14 @@ class ContractJSONProvider:
     @staticmethod
     def materialize_sources(value, request):
         """Compile explicit model-selected IDs, never infer or repair fabricated sources."""
+        if isinstance(value, dict) and isinstance(value.get('sources'), list) and value['sources'] and all(isinstance(item, str) for item in value['sources']):
+            # Some JSON models put the selected IDs under the legacy key.
+            # Resolve only explicitly named, unique catalog IDs; conflicting
+            # metadata and mixed string/object lists are still rejected.
+            if 'source_ids' in value and value['source_ids'] != value['sources']:
+                return value, ['sources IDs conflict with source_ids; choose one exact catalog selection.']
+            value = {**deepcopy(value), 'source_ids': list(value['sources'])}
+            value.pop('sources')
         if not isinstance(value, dict) or 'source_ids' not in value:
             return value, []
         catalog = ContractJSONProvider.source_catalog(request)
@@ -237,6 +246,49 @@ class ContractJSONProvider:
     def propose(self, request):
         return self._observe(lambda: self._propose(request))
 
+    @staticmethod
+    def compile_full_graph_mappings(value, request):
+        """Represent explicitly unrelated replacements as unlinked nodes.
+
+        'different' is an internal classifier result, not a public NodeMapping
+        relation. An explicit different intent, or an unsupported related
+        proposal, can only be demoted to no link after independently confirming
+        different identities and an explicit no-transfer policy. Never promote
+        equivalence/refinement or invent a relationship. Old evidence stays
+        orphaned.
+        """
+        from skillsmap_algorithms.graph_evolution.api import classify_identity
+        mappings = value.get('node_mappings', [])
+        if not isinstance(mappings, list):
+            return mappings, [], []  # public revision validation reports shape errors
+        old = {node['node_id']: node for node in (request.get('current_graph') or {}).get('nodes', [])}
+        new = {node['node_id']: node for node in value.get('nodes', [])}
+        compiled, problems, warnings, seen = [], [], [], set()
+        fields = {'old_goal_id', 'old_node_id', 'new_node_id', 'relation', 'transfer_policy'}
+        for mapping in mappings:
+            if not isinstance(mapping, dict):
+                compiled.append(deepcopy(mapping))
+                continue
+            old_id, new_id = mapping.get('old_node_id'), mapping.get('new_node_id')
+            unsupported_related = (mapping.get('relation') == 'related'
+                and isinstance(old_id, str) and isinstance(new_id, str)
+                and old_id in old and new_id in new
+                and classify_identity(old[old_id], new[new_id]) == 'different')
+            if mapping.get('relation') != 'different' and not unsupported_related:
+                compiled.append(deepcopy(mapping))
+                continue
+            if (set(mapping) != fields or not isinstance(old_id, str) or not isinstance(new_id, str)
+                    or mapping.get('old_goal_id') != request['current_graph']['goal_id']
+                    or old_id not in old or old_id in new or new_id not in new or new_id in old
+                    or mapping.get('transfer_policy') != 'no_automatic_transfer'
+                    or (old_id, new_id) in seen
+                    or classify_identity(old[old_id], new[new_id]) != 'different'):
+                problems.append('Unlinked replacement must have a distinct removed/added node, independently different scope, and no_automatic_transfer.')
+                continue
+            seen.add((old_id, new_id))
+            warnings.append('不同身份节点未建立范围映射；旧节点 ' + old_id + ' 的历史证据仍应保留，不自动迁移。')
+        return compiled, problems, warnings
+
     def _propose(self, request):
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
 
@@ -266,11 +318,29 @@ class ContractJSONProvider:
             except ApiFailure:
                 raise ApiFailure('INVALID_GRAPH', '当前地图暂时无法继续更新，已有内容已保留。', 422,
                                  stage='admission', reason='invalid_output', retryable=False) from None
-            context['size_guidance'] = ('Return nodes, edges, sources, reason, warnings, claim_checks, is_test_fixture. '
+            context['size_guidance'] = ('Return nodes, edges, sources, source_versions, node_mappings, reason, warnings, claim_checks, is_test_fixture. '
                 'Return the COMPLETE resulting graph, including unchanged nodes/edges with stable IDs. '
                 'No operations or candidate envelope. Copy supplied SourceRef exactly. Keep goal coverage. '
+                'When capability identity, coverage, depth or context changes, replace that node with a NEW ID '
+                'and remove the old node and incident edges from the resulting graph; provide an explicit NodeMapping '
+                'with no_automatic_transfer. Do not edit scope under the same ID or rename an unchanged node. '
+                'Classify mapping identity using the supplied identity rules, not similarity of titles. '
+                'Copy source_versions exactly from the input. Keep the goal node title exactly equal to goal.spec.title. '
+                'Describe what IS included; do not repeat excluded topics in node descriptions or scope. '
                 'Add a small number of useful branches; do not invent learning progress.')
-            context['output_shapes'] = self.shapes
+            context['size_guidance'] += (' Keep each description below 300 characters, reason below 500 characters, '
+                'and at most six short warning strings. Leave claim_checks empty; explain changes concisely. '
+                'Do not reproduce source paragraphs or a long analysis inside JSON fields.')
+            context['output_shapes'] = {**self.shapes, **self.revision_shapes}
+            context['mapping_identity_rules'] = (
+                'equivalent requires equal capability_id, coverage set, depth, context and compatible version markers; '
+                'refines means the new coverage is a strict SUBSET of the old coverage with compatible depth/version. '
+                'Adding coverage is not refines. related/different are checked using coverage AND context overlap. '
+                'Keep context unchanged when the learning context is unchanged; do not add prose or a new summary there. '
+                'All non-equivalent replacements must use no_automatic_transfer. '
+                'different is NOT a public mapping relation: leave those nodes unlinked and retain old evidence as orphaned. '
+                'A model may explicitly describe an internal different/no_automatic_transfer intent; the server only '
+                'compiles it to no link after checking both removed/added identities independently.')
             if getattr(type(self.provider), 'source_id_output', False):
                 context['source_catalog'] = self.source_catalog(request)
                 context['size_guidance'] += ' Return source_ids selected from source_catalog instead of copying sources metadata. Use existing source IDs unchanged; do not invent sources.'
@@ -290,14 +360,21 @@ class ContractJSONProvider:
             raw_value = deepcopy(value)
             value, source_problems = self.materialize_sources(value, request)
             if full_graph and isinstance(value, dict) and 'nodes' in value:
-                problems = source_problems or self.shape_problems(value, request)
+                # Metadata belongs to the revision protocol, not generation's
+                # nodes/edges shape. Never discard a model's explicit mapping.
+                graph_value = {key: item for key, item in value.items()
+                               if key not in {'node_mappings', 'source_versions'}}
+                problems = source_problems or self.shape_problems(graph_value, request)
+                if value.get('source_versions', request.get('source_versions', [])) != request.get('source_versions', []):
+                    problems.append('source_versions must exactly match the supplied snapshot versions')
                 if not problems:
                     from skillsmap.services.agent_workspace import graph_diff
+                    mappings, mapping_problems, mapping_warnings = self.compile_full_graph_mappings(value, request)
                     value = dict(operations=graph_diff(request.get('current_graph'), value),
                         sources=[source for source in value.get('sources', []) if source['source_id'] in {m['source_ref']['source_id'] for m in request.get('materials',[])}], source_versions=deepcopy(request.get('source_versions', [])),
-                        node_mappings=[], reason=value.get('reason','按对话完善地图'), warnings=value.get('warnings',[]),
+                        node_mappings=mappings, reason=value.get('reason','按对话完善地图'), warnings=[*value.get('warnings',[]), *mapping_warnings],
                         claim_checks=[], is_test_fixture=False)
-                    problems = self.revision_shape_problems(value, request)
+                    problems = mapping_problems or self.revision_shape_problems(value, request)
             else:
                 problems = self.revision_shape_problems(value, request)
             from skillsmap.integrations.execution_trace import check_codes
@@ -367,46 +444,9 @@ class ContractJSONProvider:
 
 
 def model_call_guard(provider,env):
-    """The generic compatibility adapter cannot bypass DeepSeek permission."""
-    from urllib.parse import urlsplit
-    config=getattr(provider,"config",None)
-    host=urlsplit(getattr(config,"endpoint","")).hostname or ""
-    is_deepseek=host.casefold().endswith("deepseek.com") or getattr(config,"model","").casefold().startswith("deepseek")
-    def guard():
-        if is_deepseek and env.get("SKILLSMAP_DEEPSEEK_ALLOW_CALLS","false").lower()!="true":
-            raise ApiFailure("JOB_FAILED","DeepSeek调用未获允许",403,stage="admission",reason="not_configured")
-    return guard
+    """Reject the retired generic direct-provider guard."""
+    raise ApiFailure("JOB_FAILED", "Generic direct model providers are disabled; use the WorkBuddy adapter", 503)
 
 
 def create_model_adapter(*, cancelled=None):
-    # Creates a new call budget for each operation, not a process-wide mutable singleton.
-    MemberBAlgorithmAdapter()  # Register the monorepo algorithm package path.
-    from skillsmap_algorithms.graph_generation.provider import ModelProviderError, provider_from_environment
-
-    try:
-        env = local_environment()
-        provider = provider_from_environment(env)
-        if provider is None:
-            raise ValueError("Model is disabled")
-        wrapped = ContractJSONProvider(provider, cancelled=cancelled,call_guard=model_call_guard(provider,env))
-        path = env.get("SKILLSMAP_SOURCE_MATERIALS_FILE")
-        materials = []
-        if path:
-            file = Path(path)
-            if file.stat().st_size > 1_048_576:
-                raise ValueError("Materials file exceeds limit")
-            materials = json.loads(file.read_text(encoding="utf-8"))
-            if not isinstance(materials, list) or len(materials) > 20:
-                raise ValueError("Expected a bounded materials list")
-            # Reuse B's source/privacy/schema validation; no URL fetch or user path input.
-            from skillsmap_algorithms.graph_generation.api import _read_materials
-            materials = _read_materials(materials)
-        if env.get("SKILLSMAP_MODEL_JSON_SCHEMA", "false") == "true":
-            provider = provider_from_environment(env, response_schemas={"generate": wrapped.generation_schema(materials)})
-            wrapped.provider = provider
-            wrapped.method_version = provider.method_version
-        return MemberBAlgorithmAdapter(generation_provider=wrapped, revision_provider=wrapped,
-                                       clarification_provider=wrapped,
-                                       materials_resolver=lambda _: deepcopy(materials))
-    except (ModelProviderError, ValueError, OSError, TypeError, KeyError):
-        raise ApiFailure("JOB_FAILED", "模型或资料配置无效，请检查服务器配置", 503) from None
+    raise ApiFailure("JOB_FAILED", "通用直连模型适配器已停用；请选择 member_b_live 使用 WorkBuddy 本地代理", 503)

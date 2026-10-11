@@ -40,6 +40,7 @@ from evaluation.core import (  # noqa: E402
     wiki_experiment_metrics,
     wiki_metrics,
 )
+from evaluation.fairness_audit import audit_extended_acceptance_report  # noqa: E402
 from evaluation.reporting import (  # noqa: E402
     aggregate_peer_experiment_reports,
     git_snapshot,
@@ -68,6 +69,7 @@ from wiki_plain_summary import plain_summary  # noqa: E402
 
 CONFIG_PATH = REPO_ROOT / "algorithms" / "configs" / "core-benchmark.json"
 INPUT_PATH = REPO_ROOT / "data" / "fixtures" / "member-b-core-benchmark-v1.json"
+HISTORICAL_EXTENDED_REPORT_PATH = REPO_ROOT / "artifacts" / "reports" / "extended-acceptance-20261009T091201Z" / "report.json"
 MEMORY_REPORT_VERSION = "member-b-memory-report-v2"
 MEMORY_CURRENT_METHOD = "scope_evidence_ledger"
 
@@ -99,13 +101,13 @@ def _timed(call: Callable[[], Any]) -> tuple[Any, float]:
     return value, round(perf_counter() - started, 8)
 
 
-def _case_check(case_id: str, passed: bool, expected: Any, observed: Any, denominator: int = 1) -> dict[str, Any]:
+def _case_check(case_id: str, passed: bool, expected: Any, observed: Any) -> dict[str, Any]:
     return {
         "case_id": case_id,
         "status": "measured_pass" if passed else "measured_fail",
         "expected": expected,
         "observed": observed,
-        "pass_rate": {"value": 1.0 if passed else 0.0, "status": "measured", "numerator": int(passed), "denominator": denominator},
+        "pass_rate": {"value": 1.0 if passed else 0.0, "status": "measured", "numerator": int(passed), "denominator": 1},
         "evidence_level": "synthetic_software_behavior_pending_expert_review",
     }
 
@@ -787,6 +789,14 @@ def _run_resource_ranking(resource_input: Mapping[str, Any]) -> dict[str, Any]:
             "simple_explicit_mapping_scope_match": {"status": "measured", "method_version": RESOURCE_MATCH_METHOD_VERSION, "items": simple, "metrics": simple_metrics, "elapsed_seconds": simple_elapsed},
         },
         "same_eligible_candidate_ids": [str(item["resource"]["resource_id"]) for item in current.get("items", []) if isinstance(item.get("resource"), Mapping)],
+        "eligibility_policy": {
+            "rule": "exclude_explicit_unreachable_before_both_methods",
+            "input_candidate_count": len(context["available_resources"]),
+            "eligible_candidate_count": len(eligible),
+            "rejected": deepcopy(current.get("rejected", [])),
+            "same_admission_for_both_methods": True,
+            "metric_denominator": "original frozen relevance labels retained, including rejected resources",
+        },
         "candidate_observations": [
             {
                 "resource_id": str(item["resource"]["resource_id"]),
@@ -1321,6 +1331,166 @@ def _memory_reported_failures(raw: Mapping[str, Any], protocol: str) -> list[dic
     return failures
 
 
+def _read_reported_isolated_ablation(raw: Mapping[str, Any], axis_id: str, *, owner: str) -> dict[str, Any]:
+    """Read an owner-declared isolated ablation without recomputing its metrics."""
+    if owner == "dialogue_2":
+        scope = raw.get("capability_scope_ablation")
+        if not isinstance(scope, Mapping):
+            return {"status": "not_run", "reason": "owner report has no capability_scope_ablation result"}
+        owner_axes = scope.get("ablations", {}) if isinstance(scope.get("ablations"), Mapping) else {}
+        if axis_id == "capability_scope":
+            required = ("coverage", "depth", "context", "identity", "explicit_mapping")
+            axis_rows = {name: owner_axes.get(name) for name in required}
+            missing = [name for name, value in axis_rows.items() if not isinstance(value, Mapping)]
+            ablation = {
+                "status": "measured" if not missing else "not_run",
+                "case_count": sum(int(value.get("case_count", 0)) for value in axis_rows.values() if isinstance(value, Mapping)),
+                "passed_case_count": sum(int(value.get("passed_case_count", 0)) for value in axis_rows.values() if isinstance(value, Mapping)),
+                "failed_case_count": sum(int(value.get("failed_case_count", 0)) for value in axis_rows.values() if isinstance(value, Mapping)),
+                "one_factor_change_only": not missing and all(value.get("one_factor_change_only") is True for value in axis_rows.values() if isinstance(value, Mapping)),
+                "axis_results": axis_rows,
+                "missing_axes": missing,
+            }
+        else:
+            ablation = owner_axes.get(axis_id)
+        pipeline = scope.get("pipeline", {}) if isinstance(scope.get("pipeline"), Mapping) else {}
+        if not isinstance(ablation, Mapping):
+            return {"status": "not_run", "reason": f"owner report has no isolated axis {axis_id}"}
+        worker = scope.get("worker_execution", {}) if isinstance(scope.get("worker_execution"), Mapping) else {}
+        valid = (
+            scope.get("status") == "completed"
+            and scope.get("isolated_worker_process") is True
+            and worker.get("return_code") == 0
+            and worker.get("retry_count") == 0
+            and ablation.get("status") == "measured"
+            and ablation.get("case_count", 0) > 0
+            and ablation.get("passed_case_count", 0) + ablation.get("failed_case_count", 0) == ablation.get("case_count")
+            and ablation.get("failed_case_count") == 0
+            and ablation.get("one_factor_change_only") is True
+        )
+        if axis_id == "capability_scope":
+            valid = valid and (
+                pipeline.get("status") == "measured"
+                and pipeline.get("all_same_graph_version") is True
+                and pipeline.get("all_consumers_received_same_ledger_and_graph_object") is True
+                and isinstance(pipeline.get("lifecycle_requirements"), Mapping)
+                and all(value is True for value in pipeline["lifecycle_requirements"].values())
+            )
+        return {
+            "status": "measured" if valid else "failed",
+            "owner": owner,
+            "source_path": "$.capability_scope_ablation.ablations.* (aggregated owner axis)" if axis_id == "capability_scope" else "$.capability_scope_ablation.ablations." + axis_id,
+            "case_count": ablation.get("case_count"),
+            "passed_case_count": ablation.get("passed_case_count"),
+            "failed_case_count": ablation.get("failed_case_count"),
+            "one_factor_change_only": ablation.get("one_factor_change_only"),
+            "worker_execution": deepcopy(dict(worker)),
+            "input_sources": deepcopy(scope.get("input_sources", {})),
+            "pipeline_status": pipeline.get("status"),
+            "axis_results": deepcopy(ablation.get("axis_results", {})),
+            "reason": None if valid else "owner result did not satisfy the isolated-run, denominator, pass, or same-snapshot checks",
+        }
+
+    if owner == "dialogue_1":
+        groups = [raw.get("isolated_ablations"), raw.get("single_factor_ablations")]
+        graph_single_factor = raw.get("single_factor_ablations")
+        graph_factor_names = {
+            "graph_identity_and_scope": "identity_scope_check",
+            "graph_goal_boundary": "target_boundary_check",
+            "graph_unrelated_change_penalty": "unrelated_change_penalty",
+        }
+        if axis_id in graph_factor_names and isinstance(graph_single_factor, Mapping):
+            factor_id = graph_factor_names[axis_id]
+            factors = graph_single_factor.get("factors", {})
+            factor = factors.get(factor_id) if isinstance(factors, Mapping) else None
+            cases = factor.get("case_results", []) if isinstance(factor, Mapping) else []
+            factor_failures = factor.get("failures", []) if isinstance(factor, Mapping) else []
+            group_failures = graph_single_factor.get("failures", [])
+            denominator = factor.get("paired_case_count") if isinstance(factor, Mapping) else None
+            failure_count = len(factor_failures) if isinstance(factor_failures, list) else None
+            paired_cases_valid = (
+                isinstance(cases, list)
+                and isinstance(denominator, int)
+                and not isinstance(denominator, bool)
+                and denominator > 0
+                and len(cases) == denominator
+                and all(
+                    isinstance(case, Mapping)
+                    and case.get("factor_id") == factor_id
+                    and bool(case.get("input_sha256"))
+                    and bool(case.get("candidate_pool_sha256"))
+                    and case.get("same_input_and_candidate_pool_across_arms") is True
+                    and case.get("budget_matched") is True
+                    and isinstance(case.get("arms"), Mapping)
+                    and isinstance(case["arms"].get("all_checks_enabled"), Mapping)
+                    and isinstance(case["arms"].get("one_factor_removed"), Mapping)
+                    and all(
+                        arm.get("external_model_requests") == 0
+                        and arm.get("search_requests") == 0
+                        and arm.get("actual_application_or_publication") is False
+                        for arm in case["arms"].values()
+                        if isinstance(arm, Mapping)
+                    )
+                    for case in cases
+                )
+            )
+            valid_graph_factor = (
+                graph_single_factor.get("ablation_version") == "graph-single-factor-isolated-v1"
+                and graph_single_factor.get("status") == "measured_pass"
+                and graph_single_factor.get("source_kind") == "hand_written_simulated"
+                and bool(graph_single_factor.get("dataset_sha256"))
+                and bool(graph_single_factor.get("ranking_config_sha256"))
+                and isinstance(graph_single_factor.get("factor_change_policy"), str)
+                and "only the named" in graph_single_factor.get("factor_change_policy", "")
+                and graph_single_factor.get("external_model_requests") == 0
+                and graph_single_factor.get("search_requests") == 0
+                and graph_single_factor.get("published_or_applied") is False
+                and isinstance(group_failures, list)
+                and not group_failures
+                and isinstance(factor, Mapping)
+                and factor.get("status") == "measured_pass"
+                and isinstance(factor_failures, list)
+                and not factor_failures
+                and paired_cases_valid
+            )
+            if isinstance(factor, Mapping):
+                return {
+                    "status": "measured" if valid_graph_factor else "failed",
+                    "owner": owner,
+                    "source_path": f"$.single_factor_ablations.factors.{factor_id}",
+                    "case_count": denominator,
+                    "passed_case_count": denominator - failure_count if isinstance(denominator, int) and isinstance(failure_count, int) else None,
+                    "failed_case_count": failure_count,
+                    "one_factor_change_only": paired_cases_valid,
+                    "reported_result": deepcopy(dict(factor)),
+                    "dataset_sha256": graph_single_factor.get("dataset_sha256"),
+                    "ranking_config_sha256": graph_single_factor.get("ranking_config_sha256"),
+                    "reason": None if valid_graph_factor else "owner graph result did not satisfy the isolated paired-pool, budget, no-call, or pass checks",
+                }
+        ablation = next((group.get(axis_id) for group in groups if isinstance(group, Mapping) and isinstance(group.get(axis_id), Mapping)), None)
+        if not isinstance(ablation, Mapping):
+            return {"status": "not_run", "reason": "owner report contains comparison probes only; isolated ablation result absent"}
+        denominator = ablation.get("case_count", ablation.get("denominator"))
+        failures = ablation.get("failed_case_count", ablation.get("failure_count"))
+        valid = (
+            ablation.get("status") in {"measured", "completed"}
+            and ablation.get("one_factor_change_only") is True
+            and isinstance(denominator, int) and denominator > 0
+            and isinstance(failures, int) and failures == 0
+        )
+        return {
+            "status": "measured" if valid else "failed",
+            "owner": owner,
+            "source_path": f"$.isolated_ablations.{axis_id}",
+            "case_count": denominator,
+            "failed_case_count": failures,
+            "one_factor_change_only": ablation.get("one_factor_change_only"),
+            "reported_result": deepcopy(dict(ablation)),
+            "reason": None if valid else "owner result lacks an isolated one-factor denominator or contains failures",
+        }
+    return {"status": "not_run", "reason": "unknown owner namespace"}
+
+
 def _invoke_owner_entrypoint(namespace: str, script_relative: str, parent_run_id: str) -> dict[str, Any]:
     """Run a peer-owned experiment CLI and retain its JSON output without rescoring it."""
     script = REPO_ROOT / script_relative
@@ -1462,10 +1632,194 @@ def _invoke_owner_entrypoint(namespace: str, script_relative: str, parent_run_id
     }
 
 
+def _invoke_configured_evaluation(name: str, entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Run a configured B-owned evaluation once and embed its unmodified report.
+
+    This wrapper validates execution/report transport only. It never recomputes
+    the owner's scores or metrics. A configured missing script, timeout, bad
+    stdout JSON, missing report, or nonzero child exit remains an explicit
+    failure in the unified report.
+    """
+    script_relative = str(entry.get("script", ""))
+    if not script_relative:
+        return {"status": "not_run", "reason": "owned evaluation entrypoint is not configured", "scoring_performed_by_aggregator": False}
+    script = REPO_ROOT / script_relative
+    if not script.is_file():
+        return {"status": "entrypoint_failed", "reason": f"configured entrypoint not present: {script_relative}", "scoring_performed_by_aggregator": False}
+    fixture = str(entry.get("fixture", ""))
+    config = str(entry.get("config", ""))
+    timeout_seconds = entry.get("timeout_seconds", 300)
+    if not fixture or not config or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0:
+        return {"status": "entrypoint_failed", "reason": "owned evaluation fixture/config/timeout is invalid", "source_entrypoint": script_relative, "scoring_performed_by_aggregator": False}
+    command = [sys.executable, str(script), "--fixture", fixture, "--config", config]
+    started = perf_counter()
+    try:
+        child_environment = os.environ.copy()
+        child_environment["PYTHONIOENCODING"] = "utf-8"
+        child_environment["PYTHONUTF8"] = "1"
+        process = subprocess.run(
+            command,
+            cwd=REPO_ROOT,
+            check=False,
+            capture_output=True,
+            env=child_environment,
+            timeout=float(timeout_seconds),
+        )
+    except subprocess.TimeoutExpired as exc:
+        return {"status": "timed_out", "reason": f"configured timeout after {timeout_seconds}s", "source_entrypoint": script_relative, "elapsed_seconds": round(perf_counter() - started, 8), "stdout_excerpt": _decode_process_output(exc.stdout or b"")[:1000], "stderr_excerpt": _decode_process_output(exc.stderr or b"")[:1000], "scoring_performed_by_aggregator": False}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"status": "entrypoint_failed", "reason": f"{type(exc).__name__}: {exc}", "source_entrypoint": script_relative, "elapsed_seconds": round(perf_counter() - started, 8), "scoring_performed_by_aggregator": False}
+    elapsed = round(perf_counter() - started, 8)
+    stdout = _decode_process_output(process.stdout or b"")
+    stderr = _decode_process_output(process.stderr or b"")
+    try:
+        summary = json.loads(stdout)
+        if not isinstance(summary, Mapping):
+            raise ValueError("stdout JSON root must be an object")
+        report_value = summary.get("report")
+        if not isinstance(report_value, str) or not report_value:
+            raise ValueError("stdout summary must name the generated report")
+        report_path = Path(report_value)
+        if not report_path.is_absolute():
+            report_path = REPO_ROOT / report_path
+        resolved_report = report_path.resolve()
+        reports_root = (REPO_ROOT / "artifacts" / "reports").resolve()
+        if reports_root not in resolved_report.parents:
+            raise ValueError("owner report path is outside artifacts/reports")
+        if not resolved_report.is_file():
+            raise ValueError("owner report file is missing")
+        raw_report = json.loads(resolved_report.read_text(encoding="utf-8"))
+        if not isinstance(raw_report, Mapping) or not isinstance(raw_report.get("cases"), list) or not isinstance(raw_report.get("methods", raw_report.get("method_versions")), Mapping):
+            raise ValueError("owner report does not contain cases and method outputs")
+    except (json.JSONDecodeError, ValueError, OSError) as exc:
+        return {"status": "invalid_report", "reason": f"{type(exc).__name__}: {exc}", "source_entrypoint": script_relative, "elapsed_seconds": elapsed, "return_code": process.returncode, "stdout_excerpt": stdout[:1000], "stderr_excerpt": stderr[:1000], "scoring_performed_by_aggregator": False}
+    report_failures = raw_report.get("failures", [])
+    declared_failures = raw_report.get("failure_count", len(report_failures) if isinstance(report_failures, list) else 1)
+    status = "executed"
+    if process.returncode != 0:
+        status = "completed_with_nonzero_exit"
+    elif declared_failures or raw_report.get("run_status") in {"failed", "measured_with_failures"}:
+        status = "completed_with_reported_failures"
+    return {
+        "status": status,
+        "source_entrypoint": script_relative.replace("\\", "/"),
+        "source_report_path": str(resolved_report.relative_to(REPO_ROOT)).replace("\\", "/"),
+        "source_report_sha256": hashlib.sha256(resolved_report.read_bytes()).hexdigest(),
+        "elapsed_seconds": elapsed,
+        "timeout_seconds": timeout_seconds,
+        "attempt_count": 1,
+        "retry_count": 0,
+        "return_code": process.returncode,
+        "stdout_summary": summary,
+        "raw_report": raw_report,
+        "reported_failures": report_failures,
+        "stdout_excerpt": stdout[:1000],
+        "stderr_excerpt": stderr[:1000],
+        "scoring_performed_by_aggregator": False,
+    }
+
+
+def _owned_evaluation_protocol_checks(name: str, invocation: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Check owner report transport and pairing invariants without recomputing scores."""
+    if invocation.get("status") != "executed":
+        return []
+    report = invocation.get("raw_report")
+    report = report if isinstance(report, Mapping) else {}
+    cases = report.get("cases") if isinstance(report.get("cases"), list) else []
+    checks: list[dict[str, Any]] = []
+
+    if name == "resource_ranking_v4":
+        expected_methods = {
+            "transparent_resource_ranker",
+            "simple_explicit_mapping_scope_match",
+            "transparent_without_scope_coverage",
+            "transparent_without_difficulty_preference",
+        }
+        case_pairing_ok = bool(cases)
+        ranking_cases = [case for case in cases if isinstance(case, Mapping) and case.get("case_role", "ranking") == "ranking"]
+        for case in cases:
+            if not isinstance(case, Mapping):
+                case_pairing_ok = False
+                continue
+            methods = case.get("methods") if isinstance(case.get("methods"), Mapping) else {}
+            pool_hashes = {str(method.get("candidate_pool_sha256")) for method in methods.values() if isinstance(method, Mapping)}
+            input_hashes = {str(method.get("input_sha256")) for method in methods.values() if isinstance(method, Mapping)}
+            candidate_ids = set(str(item) for item in case.get("eligible_candidate_ids", []))
+            output_ids = {
+                method_id: {str(item.get("resource", {}).get("resource_id")) for item in method.get("items", []) if isinstance(item, Mapping) and isinstance(item.get("resource"), Mapping)}
+                for method_id, method in methods.items() if isinstance(method, Mapping)
+            }
+            if set(methods) != expected_methods or len(pool_hashes) != 1 or len(input_hashes) != 1 or any(output_ids.get(method) != candidate_ids for method in expected_methods):
+                case_pairing_ok = False
+            if case.get("case_role", "ranking") == "ranking":
+                snapshot = case.get("input_snapshot") if isinstance(case.get("input_snapshot"), Mapping) else {}
+                top_k = snapshot.get("top_k", 0)
+                if not isinstance(top_k, int) or isinstance(top_k, bool) or len(candidate_ids) <= top_k:
+                    case_pairing_ok = False
+                for method_id in expected_methods:
+                    all_metrics = case.get("metrics") if isinstance(case.get("metrics"), Mapping) else {}
+                    views = all_metrics.get(method_id, {})
+                    views = views if isinstance(views, Mapping) else {}
+                    for view in ("raw_candidate", "eligible_pool"):
+                        view_metrics = views.get(view, {})
+                        view_metrics = view_metrics if isinstance(view_metrics, Mapping) else {}
+                        for metric in ("precision_at_k", "recall_at_k", "ndcg_at_k"):
+                            value = view_metrics.get(metric)
+                            if not isinstance(value, Mapping) or value.get("status") not in {"measured", "not_applicable"} or not isinstance(value.get("numerator"), (int, float)) or not isinstance(value.get("denominator"), (int, float)):
+                                case_pairing_ok = False
+        checks.append(_case_check(
+            "owned-resource-v4-common-pool-and-denominators",
+            len(cases) >= 8 and len(ranking_cases) >= 6 and case_pairing_ok,
+            "six multi-candidate ranking cases and separately reported boundaries; all methods consume the same admitted pool and each metric retains a denominator",
+            {"case_count": len(cases), "ranking_case_count": len(ranking_cases), "case_pairing_and_denominators_valid": case_pairing_ok},
+        ))
+        cost = report.get("cost") if isinstance(report.get("cost"), Mapping) else {}
+        offline = all(cost.get(key) == 0 for key in ("model_calls", "search_calls", "http_requests"))
+        checks.append(_case_check("owned-resource-v4-offline-cost", offline, "0 model, search, and HTTP calls", {key: cost.get(key) for key in ("model_calls", "search_calls", "http_requests")}))
+
+    elif name == "planning_ranking_v2":
+        expected_methods = {
+            "transparent_current",
+            "same_hard_constraints_goal_relevance_greedy",
+            "transparent_without_evidence_gap",
+        }
+        paired = bool(cases)
+        for case in cases:
+            if not isinstance(case, Mapping):
+                paired = False
+                continue
+            methods = case.get("methods") if isinstance(case.get("methods"), Mapping) else {}
+            inputs = {str(method.get("comparison_input_sha256")) for method in methods.values() if isinstance(method, Mapping)}
+            pools = {str(method.get("candidate_pool_sha256")) for method in methods.values() if isinstance(method, Mapping)}
+            budgets = {json.dumps(method.get("budgets"), sort_keys=True) for method in methods.values() if isinstance(method, Mapping)}
+            if set(methods) != expected_methods or len(inputs) != 1 or len(pools) != 1 or len(budgets) != 1:
+                paired = False
+            if any(
+                not (method.get("budget_selection") if isinstance(method.get("budget_selection"), Mapping) else {}).get("compliant", False)
+                for method in methods.values() if isinstance(method, Mapping)
+            ):
+                paired = False
+        checks.append(_case_check(
+            "owned-planning-v2-common-input-pool-and-budget",
+            len(cases) >= 7 and paired,
+            "current, same-hard-filtered greedy, and evidence-gap ablation share the exact input, candidate pool, and all budgets; no method exceeds budget",
+            {"case_count": len(cases), "pairing_and_budget_compliance_valid": paired},
+        ))
+        cost = report.get("cost") if isinstance(report.get("cost"), Mapping) else {}
+        offline = all(cost.get(key) == 0 for key in ("model_calls", "search_calls", "http_requests"))
+        checks.append(_case_check("owned-planning-v2-offline-cost", offline, "0 model, search, and HTTP calls", {key: cost.get(key) for key in ("model_calls", "search_calls", "http_requests")}))
+    return checks
+
+
 def run_core_benchmark() -> tuple[dict[str, Any], Path]:
     run_started = perf_counter()
     config = _read_json(CONFIG_PATH)
     inputs = _read_json(INPUT_PATH)
+    owned_evaluation_config = config.get("owned_evaluations", {})
+    owned_evaluation_results: dict[str, dict[str, Any]] = {}
+    for evaluation_name in ("resource_ranking_v4", "planning_ranking_v2"):
+        entry = owned_evaluation_config.get(evaluation_name, {}) if isinstance(owned_evaluation_config, Mapping) else {}
+        owned_evaluation_results[evaluation_name] = _invoke_configured_evaluation(evaluation_name, entry if isinstance(entry, Mapping) else {})
     fixture_validation, fixture_elapsed = _timed(lambda: _validate_fixtures(config))
     expansion = _run_expansion_comparison(inputs["planning_expansion"], config["comparison_budget"]["candidate_costs"])
     integration = _run_planning_integration()
@@ -1473,6 +1827,7 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
     planning_ablations = _run_planning_ablations(integration)
     wiki = _run_wiki_comparison(inputs["wiki"])
     resource_ranking = _run_resource_ranking(inputs["resource_ranking"])
+    historical_fairness_audit = audit_extended_acceptance_report(HISTORICAL_EXTENDED_REPORT_PATH)
 
     check_records = list(integration["checks"]) + list(wiki["checks"])
     matched_expansion = expansion["same_constraint_ranking_comparison"]
@@ -1520,7 +1875,39 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
         "ranker runs and baseline receives same eligible resource IDs in resource/ranking wrappers",
         {"eligible_ids": resource_ranking["same_eligible_candidate_ids"], "baseline_wrapper_count": len(resource_ranking["methods"]["simple_explicit_mapping_scope_match"]["items"])},
     ))
+    for evaluation_name, invocation in owned_evaluation_results.items():
+        check_records.extend(_owned_evaluation_protocol_checks(evaluation_name, invocation))
     failures = [item for item in check_records if item["status"] == "measured_fail"]
+    required_owned_statuses = {"executed"}
+    for evaluation_name, invocation in owned_evaluation_results.items():
+        raw_report = invocation.get("raw_report") if isinstance(invocation.get("raw_report"), Mapping) else {}
+        if invocation.get("status") not in required_owned_statuses:
+            failures.append({
+                "case_id": f"owned_evaluation:{evaluation_name}",
+                "status": "measured_fail",
+                "failure_class": "experiment_execution_failure",
+                "entrypoint_status": invocation.get("status"),
+                "reason": invocation.get("reason", "configured evaluation did not complete with a valid report"),
+                "return_code": invocation.get("return_code"),
+                "stdout_excerpt": invocation.get("stdout_excerpt", ""),
+                "stderr_excerpt": invocation.get("stderr_excerpt", ""),
+                "reported_failures": invocation.get("reported_failures", []),
+            })
+        elif raw_report.get("failure_count", 0) or raw_report.get("failures"):
+            failures.append({
+                "case_id": f"owned_evaluation:{evaluation_name}:reported-failures",
+                "status": "measured_fail",
+                "failure_class": "owner_evaluation_failure",
+                "reason": "owner report records one or more failed cases",
+                "reported_failures": raw_report.get("failures", []),
+            })
+    if historical_fairness_audit.get("status") == "invalid_report":
+        failures.append({
+            "case_id": "historical-extended-acceptance-report",
+            "status": "measured_fail",
+            "failure_class": "invalid_historical_evidence_report",
+            "reason": historical_fairness_audit.get("reason", historical_fairness_audit.get("goal_understanding", {}).get("issues")),
+        })
     failures.extend({
         "case_id": f"fixture-validation:{index}",
         "status": "measured_fail",
@@ -1581,47 +1968,72 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
             "scoring_performed_by_aggregator": False,
         }
     peer_probe_mappings: dict[str, dict[str, Any]] = {}
+    owner_ablation_statuses: dict[str, dict[str, Any]] = {}
     graph_runs = [run for run in peer_results.get("dialogue_1", {}).get("runs", []) if run.get("parent_run_id") == run_id]
     if graph_runs:
         graph_raw = graph_runs[0].get("raw_result", {})
+        graph_raw = graph_raw if isinstance(graph_raw, Mapping) else {}
         constrained = graph_raw.get("revision_methods", {}).get("constrained_revision", {})
         peer_probe_mappings.update({
             "graph_identity_and_scope": {"status": "reported_comparison_probe_not_isolated_ablation", "owner": "dialogue_1", "source_path": "$.revision_methods.constrained_revision.erroneous_merge_rate", "reported_value": constrained.get("erroneous_merge_rate")},
             "graph_goal_boundary": {"status": "reported_comparison_probe_not_isolated_ablation", "owner": "dialogue_1", "source_path": "$.revision_methods.constrained_revision.goal_boundary_violation_rate", "reported_value": constrained.get("goal_boundary_violation_rate")},
             "graph_unrelated_change_penalty": {"status": "reported_comparison_probe_not_isolated_ablation", "owner": "dialogue_1", "source_path": "$.revision_methods.constrained_revision.irrelevant_change_rate", "reported_value": constrained.get("irrelevant_change_rate")},
         })
+        for axis_id in ("graph_identity_and_scope", "graph_goal_boundary", "graph_unrelated_change_penalty"):
+            owner_ablation_statuses[axis_id] = _read_reported_isolated_ablation(graph_raw, axis_id, owner="dialogue_1")
     memory_runs = [run for run in peer_results.get("dialogue_2", {}).get("runs", []) if run.get("parent_run_id") == run_id]
     if memory_runs:
         memory_raw = memory_runs[0].get("raw_result", {})
+        memory_raw = memory_raw if isinstance(memory_raw, Mapping) else {}
         relevant_case_ids = [
             str(case.get("case_id")) for case in memory_raw.get("cases", [])
             if isinstance(case, Mapping) and any(term in str(case.get("case_id", "")) for term in ("cross-goal", "same-title", "helped-success"))
         ]
+        capability_scope_result = _read_reported_isolated_ablation(memory_raw, "capability_scope", owner="dialogue_2")
+        owner_ablation_statuses["capability_scope"] = capability_scope_result
         peer_probe_mappings["capability_scope"] = {
-            "status": "reported_scope_probes_not_isolated_ablation",
-            "owner": "dialogue_2",
-            "source_path": "$.cases[*].policies.scope_evidence_ledger",
-            "case_ids": relevant_case_ids,
-            "reported_summary": memory_raw.get("summary", {}).get("scope_evidence_ledger"),
+            **capability_scope_result,
+            "source_path": capability_scope_result.get("source_path", "$.capability_scope_ablation"),
+            "related_memory_case_ids": relevant_case_ids,
+            "scoring_performed_by_aggregator": False,
         }
     model_cost = {"status": "not_measured", "reason": "deterministic local modules made no model or network calls", "observed_model_or_network_calls": 0, "token_usage": None, "currency_cost": None}
     ablation_results: dict[str, Any] = {
+        "graph_identity_and_scope": owner_ablation_statuses.get("graph_identity_and_scope", {"status": "not_run"}),
+        "graph_goal_boundary": owner_ablation_statuses.get("graph_goal_boundary", {"status": "not_run"}),
+        "graph_unrelated_change_penalty": owner_ablation_statuses.get("graph_unrelated_change_penalty", {"status": "not_run"}),
+        "capability_scope": owner_ablation_statuses.get("capability_scope", {"status": "not_run", "reason": "fresh owner run did not report the isolated scope ablation"}),
         "planning_evidence_gap_weight": planning_ablations.get("evidence_gap_weight", {"status": "not_run"}),
         "wiki_citation_validation": wiki.get("ablations", {}).get("citation_validation_rule", {"status": "not_run"}),
         "wiki_conflict_rule": wiki.get("ablations", {}).get("conflict_rule", {"status": "not_run"}),
         "wiki_correction_lineage": wiki.get("ablations", {}).get("correction_lineage", {"status": "not_run"}),
     }
-    not_run_ablation_axes = [
-        {"axis_id": axis_id, "owner": owner, "status": "not_run", "reason": "an isolated one-factor ablation was not published; any related owner comparison probe is mapped separately", "related_owner_probe": peer_probe_mappings.get(axis_id, {"status": "not_reported"})}
-        for axis_id, owner in (
+    not_run_ablation_axes = []
+    for axis_id, owner in (
             ("graph_identity_and_scope", "dialogue_1"),
             ("graph_goal_boundary", "dialogue_1"),
             ("graph_unrelated_change_penalty", "dialogue_1"),
             ("capability_scope", "dialogue_2"),
-        )
-    ]
+        ):
+        status = owner_ablation_statuses.get(axis_id, {"status": "not_run", "reason": "fresh owner entrypoint did not report an isolated ablation"})
+        if status.get("status") != "measured":
+            not_run_ablation_axes.append({"axis_id": axis_id, "owner": owner, **status})
+        if status.get("status") == "failed" or (axis_id == "capability_scope" and status.get("status") == "not_run"):
+            failures.append({"case_id": f"ablation:{axis_id}", "status": "measured_fail", "failure_class": "owner_ablation_validation_failure", "reason": status.get("reason", "required capability_scope ablation was not reported")})
 
-    data_paths = [CONFIG_PATH, INPUT_PATH, *sorted((REPO_ROOT / "data" / "fixtures").glob("member-b-*-cases.json"))]
+    data_paths = [
+        CONFIG_PATH,
+        INPUT_PATH,
+        REPO_ROOT / "algorithms" / "configs" / "capability-scope-ablation.json",
+        REPO_ROOT / "data" / "fixtures" / "member-b-capability-scope-ablation-v1.json",
+        REPO_ROOT / "algorithms" / "configs" / "graph-resource-ranking-v4.json",
+        REPO_ROOT / "data" / "fixtures" / "member-b-resource-ranking-v4.json",
+        REPO_ROOT / "algorithms" / "configs" / "planning-ranking-v2.json",
+        REPO_ROOT / "data" / "fixtures" / "member-b-planning-ranking-v2.json",
+        *sorted((REPO_ROOT / "data" / "fixtures").glob("member-b-*-cases.json")),
+    ]
+    if HISTORICAL_EXTENDED_REPORT_PATH.is_file():
+        data_paths.append(HISTORICAL_EXTENDED_REPORT_PATH)
     input_hashes = {
         str(path.relative_to(REPO_ROOT)).replace("\\", "/"): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in data_paths if path.is_file()
@@ -1631,15 +2043,21 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
         REPO_ROOT / "algorithms" / "evaluation" / "core.py",
         REPO_ROOT / "algorithms" / "evaluation" / "reporting.py",
         REPO_ROOT / "algorithms" / "evaluation" / "splits.py",
+        REPO_ROOT / "algorithms" / "evaluation" / "fairness_audit.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "planning" / "api.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "wiki_compilation" / "api.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "resource_ranking" / "api.py",
+        REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "resource_ranking" / "difficulty_preference.py",
+        REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "resource_ranking" / "eligibility.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "learner_modeling" / "api.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "assessment" / "api.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "graph_evolution" / "api.py",
         REPO_ROOT / "algorithms" / "src" / "skillsmap_algorithms" / "graph_generation" / "api.py",
         REPO_ROOT / "algorithms" / "evaluation" / "run_graph_benchmark.py",
         REPO_ROOT / "algorithms" / "evaluation" / "run_memory_benchmark.py",
+        REPO_ROOT / "algorithms" / "evaluation" / "run_resource_benchmark.py",
+        REPO_ROOT / "algorithms" / "evaluation" / "run_planning_benchmark.py",
+        REPO_ROOT / "algorithms" / "evaluation" / "memory_scope_ablation_worker.py",
         REPO_ROOT / "algorithms" / "baselines" / "planning_fixed_depth.py",
         REPO_ROOT / "algorithms" / "baselines" / "planning_relevance_greedy.py",
         REPO_ROOT / "algorithms" / "baselines" / "resource_match.py",
@@ -1665,9 +2083,17 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
         for method in ("Mamba", "diffusion", "MPC_or_complex_planning")
     }
     not_run_items = []
+    if historical_fairness_audit.get("status") == "not_run":
+        not_run_items.append("historical_goal_understanding_and_graph_review_audit")
+    elif historical_fairness_audit.get("graph_candidate_review", {}).get("body_claim_review", {}).get("status") == "not_run":
+        not_run_items.append("independent_graph_body_claim_review")
     not_run_items.extend(f"conditional_research:{method}" for method in conditional_research)
-    not_run_items.extend(f"ablation:{item['axis_id']}" for item in not_run_ablation_axes)
+    not_run_items.extend(f"ablation:{item['axis_id']}" for item in not_run_ablation_axes if item.get("status") == "not_run")
+    not_run_items.extend(f"ablation_failed:{item['axis_id']}" for item in not_run_ablation_axes if item.get("status") == "failed")
     not_run_items.extend(f"owner_fixture_validation:{name}" for name in fixture_validation["not_run_fixture_names"])
+    for evaluation_name, invocation in owned_evaluation_results.items():
+        if invocation.get("status") != "executed":
+            not_run_items.append(f"owned_evaluation:{evaluation_name}:{invocation.get('status', 'not_run')}")
     for namespace, peer in peer_results.items():
         if peer["entrypoint_status"] == "not_run":
             not_run_items.append(f"{namespace}:experiment_entrypoint")
@@ -1713,6 +2139,8 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
             "planning_integration_total": round(sum(integration["elapsed_seconds"].values()), 8),
             "wiki_comparison_total": round(sum(item["elapsed_seconds"] for item in wiki["methods"].values()), 8),
             "resource_comparison_total": round(sum(item.get("elapsed_seconds", 0.0) for item in resource_ranking["methods"].values()), 8),
+            "owned_resource_ranking_v4_total": owned_evaluation_results.get("resource_ranking_v4", {}).get("elapsed_seconds"),
+            "owned_planning_ranking_v2_total": owned_evaluation_results.get("planning_ranking_v2", {}).get("elapsed_seconds"),
             "peer_entrypoints_total": round(sum(run.get("elapsed_seconds", 0.0) for peer in peer_results.values() for run in peer.get("runs", []) if run.get("parent_run_id") == run_id), 8),
         },
         "budget_policy": {
@@ -1730,11 +2158,19 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
         "planning_single_factor_ablations": planning_ablations,
         "wiki_comparison_and_ablations": wiki,
         "resource_ranking": resource_ranking,
+        "owned_evaluations": owned_evaluation_results,
+        "owned_evaluation_protocol_checks": [
+            item for item in check_records if str(item.get("case_id", "")).startswith("owned-")
+        ],
+        "resource_ranking_v4_evaluation": owned_evaluation_results.get("resource_ranking_v4"),
+        "planning_ranking_v2_evaluation": owned_evaluation_results.get("planning_ranking_v2"),
+        "historical_fairness_audit": historical_fairness_audit,
         "peer_experiment_results": peer_results,
         "invocation_policy": {"peer_entrypoint_attempts": 1, "peer_entrypoint_retries": 0, "current_invocation_status_is_authoritative_over_history": True},
         "not_run_items": not_run_items,
         "conditional_research": conditional_research,
         "not_run_ablation_axes": not_run_ablation_axes,
+        "owner_isolated_ablation_results": owner_ablation_statuses,
         "peer_probe_mappings": peer_probe_mappings,
         "ablation_results": ablation_results,
         "failures": failures,
@@ -1742,6 +2178,18 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
         "comparison_observations": comparison_observations,
         "baseline_findings": baseline_findings,
         "pending_review_count": fixture_validation["pending_expert_review_count"],
+        "evaluation_evidence_provenance": {
+            "repository_authored_synthetic_labels": fixture_validation["pending_expert_review_count"],
+            "model_generated_outputs_not_labels": {
+                "historical_goal_field_outputs": historical_fairness_audit.get("goal_understanding", {}).get("methods", {}).get("bounded_glm_full_history", {}).get("case_count", 0),
+                "historical_graph_candidates": historical_fairness_audit.get("graph_candidate_review", {}).get("candidate_count", 0),
+                "source_report": historical_fairness_audit.get("source_report_path"),
+            },
+            "independent_human_domain_labels": 0,
+            "consented_real_learning_participants": 0,
+            "model_output_used_as_its_own_ground_truth": False,
+            "learning_effect": "not_measured",
+        },
         "denominator_policy": "Every ratio includes numerator and denominator. Zero denominator is not_applicable. Synthetic outcomes are not domain correctness or learning-effect evidence.",
         "model_calls_and_cost": model_cost,
         "input_snapshot": inputs,
@@ -1751,9 +2199,20 @@ def run_core_benchmark() -> tuple[dict[str, Any], Path]:
             "Dialogue 1 and dialogue 2 current entrypoints are each invoked once; prior reports remain visible as history but cannot override a current failure.",
             "Local wall-clock time is measured for this environment; no model token cost or user learning time was measured.",
             "Resource relevance and Wiki/planning labels are synthetic and pending review; no live URL access, real resource quality, or learner outcome was measured.",
+            "Historical goal-field and graph outputs are imported as evidence references only; authored invariants and model outputs are not independent correctness labels.",
+            "The cached graph packages contain pending claim decisions; structural validation is not body-level semantic review.",
         ],
     }
     output = write_run_report(REPO_ROOT / "artifacts" / "reports", run_id, report)
+    readme = output.parent / "README.md"
+    if not readme.exists():
+        readme.write_text(
+            "# Member B core benchmark report\n\n"
+            "This run preserves owner experiment outputs and contains synthetic software-behavior measurements. "
+            "Model, expert-label, and learner-effect claims are bounded by report status fields.\n\n"
+            f"Machine report: {output.name}\n",
+            encoding="utf-8",
+        )
     return report, output
 
 
@@ -1771,6 +2230,13 @@ def main() -> int:
         "wiki_methods": {key: item["metrics"] for key, item in report["wiki_comparison_and_ablations"]["methods"].items()},
         "resource_methods": {key: item["metrics"] for key, item in report["resource_ranking"]["methods"].items()},
         "peer_status": {key: item["status"] for key, item in report["peer_experiment_results"].items()},
+        "historical_fairness_audit": {
+            "status": report["historical_fairness_audit"].get("status"),
+            "goal_methods": list(report["historical_fairness_audit"].get("goal_understanding", {}).get("methods", {})),
+            "graph_body_claim_review": report["historical_fairness_audit"].get("graph_candidate_review", {}).get("body_claim_review", {}).get("status", "not_run"),
+        },
+        "capability_scope_ablation": report["ablation_results"].get("capability_scope", {"status": "not_run"}),
+        "not_run_ablation_axes": report["not_run_ablation_axes"],
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 1 if report["failures"] or report["fixture_validation"]["failures"] else 0

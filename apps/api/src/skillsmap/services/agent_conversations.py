@@ -153,9 +153,6 @@ class AgentConversationService:
         for image in body["images"]:validate_image(image)
         now=timestamp(); status=self.runtime.status()
         mode="live" if status["text_ready"] else "offline"
-        # Selecting a blocked paid provider never grants silent model permission.
-        if self.settings.ai_provider=="deepseek" and self.settings.ai_enabled and self.settings.deepseek_api_key and not self.settings.deepseek_allow_calls:
-            self.runtime.require_model()
         public=dict(run_id=run_id,conversation_id=id,status="running",created_at=now,updated_at=now,
             error=None,job_id=None,mode=mode,model_calls=0,search_calls=0)
         history=[dict(role=m["role"],content=m["content"][:3000],context_title=m["context_title"])
@@ -186,6 +183,16 @@ class AgentConversationService:
             snapshot['learning_plan']=artifacts['learning_plan']
             snapshot['practice_questions']=[p for p in artifacts['practices'] if p['stage']=='question'][:15]
         else:snapshot.update(working_history=[],learning_plan=None,practice_questions=[],correctable_events=[])
+        if goal:
+            from skillsmap.services.learning_workspace import learning_context
+            context=learning_context(s,owner,goal.id,body['node_id'],self.settings)
+            snapshot['algorithm_learning_context']={k:deepcopy(context[k]) for k in
+                ('goal_version','graph_version','event_count','plan','resources','node_titles','warnings')}
+            snapshot['algorithm_learning_context']['capability_targets']=deepcopy(context['ledger'].get('current_graph_targets',[]))
+            snapshot['algorithm_learning_context']['working_patch_id']=working_patch_id
+            if body['node_id']:
+                from skillsmap.services.agent_evidence import suggestion
+                snapshot['formal_evidence_suggestion']=suggestion(s,owner,goal.id,body['node_id'],self.settings)
         draft_id=row.data.get('goal_conversation_id')
         draft=s.get(GoalConversation,draft_id) if draft_id else None
         snapshot['goal_draft']=deepcopy(draft.data) if draft and draft.owner_id==owner and draft.status=='draft' else None
@@ -275,14 +282,18 @@ class AgentConversationService:
                                "node_count":len((snapshot.get("graph") or {}).get("nodes",[]))},
                 read_only_tools=list(TOOLS), tool_request_schema={"tool": "read_goal | read_graph | learning_context"})
             data.update(autonomous=snapshot.get('autonomous',False),goal_draft=snapshot.get('goal_draft'),
-                        search_allowed=body['use_search'],search_tool_schema={'tool':'web_search','query':'string, 1..500 characters'})
+                        search_allowed=body['use_search'],search_tool_schema={'tool':'web_search','query':'string, 2..500 characters; use a descriptive search phrase'})
             data.update(working_patch_id=snapshot.get('working_patch_id'),working_history=snapshot.get('working_history',[]),
                         learning_plan=snapshot.get('learning_plan'),practice_questions=snapshot.get('practice_questions',[]),correctable_events=snapshot.get('correctable_events',[]))
             data['ability_observations']=snapshot.get('ability_observations',[])
             data['memories']=snapshot.get('memories',[])
+            data['algorithm_learning_context']=snapshot.get('algorithm_learning_context')
             prompt=(ROOT/"content/prompts/agent-actions.md").read_text(encoding="utf-8")
             def tool(name,query=None):
                 if name == 'web_search':return search(query)
+                if name == 'evidence_next_step':
+                    return deepcopy(snapshot.get('formal_evidence_suggestion',{
+                        'status':'needs_input','message':'先在地图中选择要检查的节点。','proposal_only':True}))
                 if name == 'read_memories':return {'memories':snapshot.get('memories',[]),'instruction':'These are user-owned unverified memories; deleted items are excluded.'}
                 if name == "read_goal":
                     return self.read_goal_state(snapshot)
@@ -293,16 +304,8 @@ class AgentConversationService:
                             "edges":graph["edges"][:120], "truncated":len(graph["nodes"])>80 or len(graph["edges"])>120}
                 if not self.db or not snapshot["goal"]:
                     return {"error":"no_goal", "instruction":"Discuss the learning goal first."}
-                if snapshot.get('autonomous'):
-                    from skillsmap.models.entities import LearnerEvent
-                    with self.db.transaction() as s:
-                        rows=list(s.scalars(select(LearnerEvent).where(LearnerEvent.owner_id==snapshot['owner']).order_by(LearnerEvent.recorded_at.desc(),LearnerEvent.id).limit(41)))
-                    return {'goal':snapshot['goal'],'events':[deepcopy(r.data) for r in rows[:40]],
-                            'truncated':len(rows)>40,'instruction':'Interpret raw records; self_report is unverified, not mastery. Recommend using actual map/sources; no rule ranking was applied.'}
-                from skillsmap.services.learning_workspace import learning_context
-                with self.db.transaction() as s:
-                    result = learning_context(s,snapshot["owner"],snapshot["goal"]["goal_id"],body["node_id"])
-                return {k:result[k] for k in ("goal_version","graph_version","event_count","plan","resources","node_titles","warnings")}
+                return deepcopy(snapshot.get('algorithm_learning_context',{
+                    'error':'learning_context_unavailable','instruction':'Do not infer mastery or invent a plan.'}))
             plan,planning_calls = plan_with_tools(self.runtime,snapshot,data,prompt,tool,trace,budget)
             calls+=planning_calls;budget.check()
             from skillsmap.services.ai_service import sanitize_answer
@@ -496,11 +499,13 @@ class AgentConversationService:
         elif kind in ("next_steps","resources"):
             if not row.goal_id:raise ApiFailure("VALIDATION_FAILED","请先选择目标")
             if snapshot.get('autonomous') and snapshot['mode']=='live':
-                action.update(title='学习建议',data={'automatic':True,'agent_recommendation':True})
+                from skillsmap.services.learning_workspace import learning_context
+                action.update(title='学习建议',data={**learning_context(s,owner,row.goal_id,action['node_id'],self.settings),
+                    'automatic':True,'agent_recommendation':True})
             else:
                 from skillsmap.services.learning_workspace import learning_context
                 action.update(title="下一步建议" if kind=="next_steps" else "节点资料",
-                    data=learning_context(s,owner,row.goal_id,action["node_id"]))
+                    data=learning_context(s,owner,row.goal_id,action["node_id"],self.settings))
         elif kind=="learning_report":
             if not row.goal_id:raise ApiFailure("VALIDATION_FAILED","请先确认学习目标，再保存学习自述")
             action.update(status="awaiting_review",title="确认学习自述",instruction=snapshot["body"]["message"],
@@ -531,7 +536,7 @@ class AgentConversationService:
             from skillsmap.services.agent_workspace import save_plan
             goal=owned_goal(s,owner,row.goal_id,True)
             check_base(goal,snapshot['goal']['goal_version'],snapshot['goal']['graph_version'])
-            action['data']['learning_plan']=save_plan(s,owner,goal,snapshot,proposal['learning_plan'],output['sources'])
+            action['data']['learning_plan']=save_plan(s,owner,goal,snapshot,proposal['learning_plan'],output['sources'],settings=self.settings)
         if proposal.get('memories'):
             from skillsmap.services.personal_memory import save
             action['data']['memories']=save(s,owner,snapshot,proposal['memories'],row.goal_id)

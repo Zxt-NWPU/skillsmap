@@ -1,0 +1,35 @@
+{
+  "material_version": "learning-pilot-python-transfer-v1.0.0",
+  "observation_schema": "learning-pilot-observation-v2",
+  "manifest_scope": "all packet files except this manifest",
+  "files": {
+    "README.md": {
+      "sha256": "649617a5cec94b7eb4523616004e562de3e2d95640d3cf85189fe76257903d2a",
+      "bytes": 1610
+    },
+    "protocol.md": {
+      "sha256": "c15fcd2008ecff14826c644d3982add41bf45bd3a713eef53f711ea8c8ed1583",
+      "bytes": 5225
+    },
+    "operator-script.md": {
+      "sha256": "96f78405a272ec31bd88b67bfd9382c3bec44a3d46cf736bf4b7b17fb3ccfd77",
+      "bytes": 2249
+    },
+    "participant-information-and-consent.md": {
+      "sha256": "c1c89a7b3991912e3e0690365a757ece6a3dce71866ef45abce9f93d87e6950e",
+      "bytes": 2689
+    },
+    "assessment-forms.md": {
+      "sha256": "7fb87d4ac3559b0d9a152966624ca75def4995da7835197d3b8131e621597a61",
+      "bytes": 1973
+    },
+    "blind-scoring-rubric.md": {
+      "sha256": "631f5a380b88dc0a4279a81aaaab9a41d2f4c4a9434cf1a822d0db006a03d91d",
+      "bytes": 2552
+    },
+    "observation-schema-v2.json": {
+      "sha256": "c669804e785aaef0dd196f4be21460ef84c1863d7935d756fa0178aff4f67ed8",
+      "bytes": 3074
+    }
+  }
+}

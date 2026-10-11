@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -111,6 +112,7 @@ async function setup(p, account) {
           : { items: all.slice(0, 2), next_cursor: "synthetic-page-2" },
       );
     }
+    if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(fixture.goal,fixture.graph,fixture.learner_events ?? []));
     if (path.endsWith("/graph"))
       return json({
         ...fixture.graph,

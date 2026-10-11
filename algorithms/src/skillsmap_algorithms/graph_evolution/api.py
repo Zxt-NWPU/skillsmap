@@ -97,7 +97,10 @@ def classify_identity(old_node: Mapping[str, Any], new_node: Mapping[str, Any]) 
         return "related" if overlap >= 0.35 else "different"
     if overlap >= 0.45:
         return "related"
-    if old_title and new_title and (old_title in new_title or new_title in old_title):
+    # A one-letter label appearing inside an unrelated title is not a scope
+    # relationship. Known aliases were canonicalized above; very short labels
+    # need actual scope overlap rather than accidental substring containment.
+    if min(len(old_title), len(new_title)) >= 3 and (old_title in new_title or new_title in old_title):
         return "related"
     return "different"
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from evaluation.run_memory_benchmark import POLICIES, evaluate_fixture
+from evaluation.run_memory_benchmark import POLICIES, evaluate_fixture, run_capability_scope_experiment
 
 
 class MemoryBenchmarkFixtureTests(unittest.TestCase):
@@ -57,6 +57,31 @@ class MemoryBenchmarkFixtureTests(unittest.TestCase):
         self.assertEqual(result["failures"], [])
         self.assertTrue(result["baseline_failures"])
         self.assertTrue(all(item["policy"] != "scope_evidence_ledger" for item in result["baseline_failures"]))
+
+    def test_scope_ablation_runs_isolated_one_factor_axes_and_preserves_positive_controls(self):
+        result = run_capability_scope_experiment()
+
+        self.assertEqual("completed", result["status"])
+        self.assertTrue(result["isolated_worker_process"])
+        self.assertEqual(0, result["model_calls"])
+        self.assertEqual(0, result["search_calls"])
+        self.assertEqual(0, result["database_calls"])
+        self.assertEqual(0, result["worker_retries"])
+        self.assertEqual({"coverage", "depth", "context", "identity", "explicit_mapping"}, set(result["ablations"]))
+        for axis, report in result["ablations"].items():
+            self.assertEqual(report["case_count"], report["passed_case_count"], axis)
+            self.assertEqual(0, report["failed_case_count"], axis)
+            self.assertTrue(report["one_factor_change_only"], axis)
+        coverage = {case["case_id"]: case for case in result["ablations"]["coverage"]["cases"]}
+        self.assertEqual("unknown", coverage["coverage-local-evidence-to-complete-target"]["observed"]["baseline_target_state"])
+        self.assertEqual("verified_independent", coverage["coverage-complete-evidence-to-local-target"]["observed"]["baseline_target_state"])
+        pipeline = result["pipeline"]
+        self.assertEqual("measured", pipeline["status"])
+        self.assertGreaterEqual(pipeline["case_count"], 13)
+        self.assertTrue(pipeline["all_same_graph_version"])
+        self.assertTrue(pipeline["all_consumers_received_same_ledger_and_graph_object"])
+        self.assertTrue(all(pipeline["lifecycle_requirements"].values()))
+        self.assertEqual("measured_pass", pipeline["stale_version_case"]["status"])
 
 
 if __name__ == "__main__":

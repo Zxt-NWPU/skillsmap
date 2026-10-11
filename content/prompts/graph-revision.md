@@ -15,6 +15,10 @@ no_automatic_transfer. A child never inherits the parent's learning state.
 A rollback changes graph structure only; learner events stay with the business
 layer.
 
+The identity classifier can also return different. This is not a public
+NodeMapping relation: unrelated replacements stay unlinked, old evidence is
+retained as orphaned history, and the new node has no inherited capability.
+
 Compare identity by meaning, scope, depth, context and tool/version. A matching
 title is not sufficient. Distinguish equivalent, parent/child refinement,
 related-but-distinct and different concepts. Respect all/any prerequisite

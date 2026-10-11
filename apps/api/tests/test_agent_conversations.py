@@ -22,8 +22,8 @@ class AgentConversationTests(unittest.TestCase):
     def test_live_agent_search_permission_does_not_force_search(self):
         from test_ai_integration import Transport, completion
         from dataclasses import replace
-        settings=replace(self.app.state.settings, ai_enabled=True, ai_provider='deepseek',
-            deepseek_api_key='synthetic', deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings, ai_enabled=True, ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',
             ai_budget_path=str(Path(self.temp.name)/'agent-search.sqlite'))
         c=self.start()
         plan=proposal()['plan'];plan['answer']='先聊聊你希望学什么。'
@@ -36,10 +36,10 @@ class AgentConversationTests(unittest.TestCase):
 
     def test_followup_reuses_owned_retrieved_links_without_another_search(self):
         from test_ai_integration import Transport, completion
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         import json
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',
-            deepseek_api_key='synthetic',deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',
             ai_budget_path=str(Path(self.temp.name)/'reuse-search.sqlite'))
         c=self.start();plan=proposal()['plan'];plan['answer']='官方列表教程 [S1]'
         transport=Transport(completion(json.dumps({'tool':'web_search','query':'Python official lists'})),
@@ -63,11 +63,11 @@ class AgentConversationTests(unittest.TestCase):
 
     def test_live_agent_search_query_and_sources_are_actual_tool_observations(self):
         from test_ai_integration import Transport, completion
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         from dataclasses import replace
         import json
-        settings=replace(self.app.state.settings, ai_enabled=True, ai_provider='deepseek',
-            deepseek_api_key='synthetic', deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings, ai_enabled=True, ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',
             ai_budget_path=str(Path(self.temp.name)/'agent-search.sqlite'))
         c=self.start();plan=proposal()['plan'];plan['answer']='列表说明 [S1]'
         query='Python official list append extend'
@@ -77,7 +77,7 @@ class AgentConversationTests(unittest.TestCase):
         response=self.send(c,'帮我查Python官方文档',use_search=True,autonomous=True)
         self.assertEqual(response.status_code,200,response.text)
         saved=response.json();self.assertEqual(saved['runs'][0]['search_calls'],1)
-        self.assertEqual(saved['runs'][0]['model_calls'],4)
+        self.assertEqual(saved['runs'][0]['model_calls'],3)
         self.assertTrue(saved['messages'][-1]['result']['sources'])
         self.assertIn(query,json.dumps(transport.requests[1][1]))
         followup=json.loads(transport.requests[2][1]['messages'][-1]['content'])
@@ -299,32 +299,32 @@ class AgentConversationTests(unittest.TestCase):
     def test_unsafe_source_is_discarded_and_dialogue_continues_without_fake_sources(self):
         import json
         from test_ai_integration import Transport, completion
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         c=self.start()
         transport=Transport(search_response([dict(type='web_search_result',url='https://example.com/a\nb')]),
             completion(json.dumps(proposal()['plan'])),completion(json.dumps(proposal()['plan'])))
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'unsafe.sqlite'))
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',ai_budget_path=str(Path(self.temp.name)/'unsafe.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c,'搜索教程',use_search=True)
         self.assertEqual(response.status_code,200,response.text)
         saved=self.get(c);self.assertEqual(saved['messages'][0]['content'],'搜索教程')
         self.assertEqual(saved['runs'][0]['status'],'completed')
-        self.assertEqual((saved['runs'][0]['model_calls'],saved['runs'][0]['search_calls']),(3,1))
+        self.assertEqual((saved['runs'][0]['model_calls'],saved['runs'][0]['search_calls']),(2,1))
         self.assertEqual(saved['messages'][-1]['result']['sources'],[])
         self.assertEqual(len(transport.requests),3)
         self.assertTrue(any(step['stage']=='search' and step['status']=='failed' for step in saved['runs'][0]['execution']['steps']))
         self.assertEqual(self.client.get('/api/v1/goals').json(),[])
 
-    def test_native_unicode_source_reply_persists_and_reloads_without_paid_retry(self):
+    def test_workbuddy_unicode_source_reply_persists_and_reloads_without_paid_retry(self):
         import json
         from test_ai_integration import Transport, completion
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         raw = "https://例子.com/中文 教程?q=学习"
         c = self.start()
         transport = Transport(search_response([dict(type='web_search_result', url=raw, title='中文教程')]),
                               completion(json.dumps(proposal()['plan'])),completion(json.dumps(proposal()['plan'])))
-        settings = replace(self.app.state.settings, ai_enabled=True, ai_provider='deepseek',
-            deepseek_api_key='synthetic', deepseek_allow_calls=True,
+        settings = replace(self.app.state.settings, ai_enabled=True, ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',
             ai_budget_path=str(Path(self.temp.name)/'unicode-budget.sqlite'))
         self.app.state.agent = AgentConversationService(settings, AIRuntime(settings, opener=transport), self.app.state.db)
         response = self.send(c, '搜索中文教程', use_search=True)
@@ -340,59 +340,59 @@ class AgentConversationTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/v1/goals').json(), [])
         self.assertEqual(self.client.get('/api/v1/learner-events').json()['items'], [])
 
-    def test_native_search_is_counted_persisted_and_never_needs_tavily(self):
+    def test_workbuddy_search_is_counted_persisted_through_local_proxy(self):
         import json
         from test_ai_integration import Transport, completion
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         c = self.start()
         transport = Transport(search_response(), completion(json.dumps(proposal()['plan'])),completion(json.dumps(proposal()['plan'])))
-        settings = replace(self.app.state.settings, ai_enabled=True, ai_provider='deepseek',
-            deepseek_api_key='synthetic', deepseek_allow_calls=True, tavily_api_key='',
+        settings = replace(self.app.state.settings, ai_enabled=True, ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',
             ai_budget_path=str(Path(self.temp.name)/'native-budget.sqlite'))
         self.app.state.agent = AgentConversationService(settings, AIRuntime(settings, opener=transport), self.app.state.db)
         response = self.send(c, '解释Python列表', use_search=True)
         self.assertEqual(response.status_code, 200, response.text)
         saved = response.json(); run = saved['runs'][0]
-        self.assertEqual((run['model_calls'],run['search_calls']), (3,1))
-        self.assertEqual(run['execution']['model_calls'], 3)
-        self.assertEqual(run['execution']['max_model_calls'], 5)
+        self.assertEqual((run['model_calls'],run['search_calls']), (2,1))
+        self.assertEqual(run['execution']['model_calls'], 2)
+        self.assertEqual(run['execution']['max_model_calls'], settings.agent_max_rounds)
         self.assertTrue(any(step['stage']=='search' and step['status']=='passed' for step in run['execution']['steps']))
         result = saved['messages'][-1]['result']
-        self.assertEqual(result['search_provider'], 'deepseek')
-        self.assertEqual(result['search_depth'], 'native')
+        self.assertEqual(result['search_provider'], 'workbuddy')
+        self.assertEqual(result['search_depth'], 'basic')
         self.assertEqual(result['sources'][0]['verification_status'], 'unverified')
         self.assertEqual(self.get(c), saved)
         self.assertEqual(self.client.get('/api/v1/goals').json(), [])
 
-    def test_native_search_failure_retains_cost_and_allows_planning(self):
+    def test_workbuddy_search_failure_retains_cost_and_allows_planning(self):
         import json
         from test_ai_integration import Transport, completion
         c=self.start();transport=Transport(completion('not an actual search'),completion(json.dumps(proposal()['plan'])),completion(json.dumps(proposal()['plan'])))
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'native.sqlite'))
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',ai_budget_path=str(Path(self.temp.name)/'native.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c,'找资料',use_search=True)
         self.assertEqual(response.status_code,200,response.text)
         saved=self.get(c);run=saved['runs'][0]
         self.assertEqual(run['status'],'completed')
-        self.assertEqual((run['model_calls'],run['search_calls']),(3,1))
+        self.assertEqual((run['model_calls'],run['search_calls']),(2,1))
         self.assertEqual(len(saved['messages']),2)
         self.assertEqual(saved['messages'][-1]['result']['sources'],[])
         self.assertEqual(len(transport.requests),3)
 
-    def test_native_search_and_image_max_rounds_stay_within_eight_call_contract(self):
+    def test_workbuddy_search_and_image_max_rounds_count_only_model_calls(self):
         from test_ai_integration import Transport, completion, PNG
-        from test_deepseek_search import search_response
+        from test_workbuddy_search import search_response
         c=self.start()
         transport=Transport(completion('图片观察'),search_response(),*[completion('{"tool":"run_shell"}') for _ in range(6)])
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',
-            deepseek_api_key='synthetic',deepseek_allow_calls=True,agent_max_rounds=6,
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',
+            workbuddy_api_key='synthetic',agent_max_rounds=6,
             ai_budget_path=str(Path(self.temp.name)/'native-budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c,'找图片资料',use_search=True,images=[dict(name='test.png',data_url=PNG)])
         self.assertEqual(response.status_code,422,response.text)
         run=self.get(c)['runs'][0]
-        self.assertEqual((run['model_calls'],run['search_calls']), (8,1))
-        self.assertEqual(run['execution']['max_model_calls'],8)
+        self.assertEqual((run['model_calls'],run['search_calls']), (7,1))
+        self.assertEqual(run['execution']['max_model_calls'],7)
         self.assertEqual(len(transport.requests),8)
 
     def test_goal_tool_distinguishes_rejected_candidate_from_unpublished_map_and_isolates_goal(self):
@@ -438,7 +438,7 @@ class AgentConversationTests(unittest.TestCase):
         from test_ai_integration import Transport,completion
         c=self.start();answer=proposal('goal_draft',instruction='我想学摄影')['plan']
         transport=Transport(completion(json.dumps({'tool':'read_goal'})),completion(json.dumps(answer)),completion(json.dumps(answer)))
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',
                          ai_budget_path=str(Path(self.temp.name)/'budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c,'我想学摄影');self.assertEqual(response.status_code,200,response.text)
@@ -454,7 +454,7 @@ class AgentConversationTests(unittest.TestCase):
         import json
         from test_ai_integration import Transport,completion
         c=self.start();transport=Transport(*[completion(json.dumps({'tool':'run_shell'}))]*4)
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',
                          ai_budget_path=str(Path(self.temp.name)/'budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c);self.assertEqual(response.status_code,422,response.text)
@@ -599,14 +599,17 @@ class AgentConversationTests(unittest.TestCase):
         self.assertEqual(response.json()['messages'][-1]['actions'][0]['status'],'awaiting_review')
         self.assertEqual(self.client.get('/api/v1/learner-events').json()['items'],[])
 
-    def test_blocked_deepseek_denies_before_model_or_search(self):
+    def test_missing_workbuddy_proxy_key_stays_offline_without_model_or_search(self):
         c=self.start()
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic-key')
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='')
         runtime=AIRuntime(settings,opener=lambda *args,**kwargs: self.fail('network forbidden'))
         self.app.state.agent=AgentConversationService(settings,runtime)
         response=self.send(c,use_search=True)
-        self.assertEqual(response.status_code,403,response.text)
-        self.assertEqual(self.get(c)['messages'],[])
+        self.assertEqual(response.status_code, 200, response.text)
+        saved=self.get(c)
+        self.assertEqual(saved['runs'][0]['mode'],'offline')
+        self.assertEqual((saved['runs'][0]['model_calls'],saved['runs'][0]['search_calls']),(0,0))
+        self.assertEqual(len(saved['messages']),2)
 
     def test_cancelled_run_rejects_late_tool_and_replay_does_not_restart(self):
         c=self.start();body=dict(base_conversation_version=1,message='目标：摄影。',node_id=None,images=[],use_search=False,explanation_preference='')
@@ -636,14 +639,14 @@ class AgentConversationTests(unittest.TestCase):
             answer=proposal()['plan'];answer['answer']='[编造资料](https://invented.test/) [S99]'
             response=io.BytesIO(json.dumps({'choices':[{'message':{'content':json.dumps(answer)},'finish_reason':'stop'}]}).encode())
             response.status=200;return response
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',
                          ai_budget_path=str(Path(self.temp.name)/'budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=opener),self.app.state.db)
         response=self.send(c)
         self.assertEqual(response.status_code,200,response.text)
         saved=response.json();self.assertEqual(saved['runs'][0]['model_calls'],2)
         self.assertNotIn('invented.test',saved['messages'][-1]['content'])
-        self.assertEqual(saved['messages'][-1]['result']['model'],'deepseek-flash')
+        self.assertEqual(saved['messages'][-1]['result']['model'],'deepseek-v4.1-flash')
         self.assertTrue(saved['messages'][-1]['result']['warnings'])
         prompt=json.loads(calls[0]['messages'][-1]['content'])
         self.assertNotIn('$ref',json.dumps(prompt['output_schema']))
@@ -653,8 +656,8 @@ class AgentConversationTests(unittest.TestCase):
         from threading import Thread,Event
         from skillsmap.integrations.ai_provider import AIRequestCancelled
         c=self.start();entered,release=Event(),Event();calls=[];errors=[]
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,
-                         tavily_api_key='synthetic',ai_budget_path=str(Path(self.temp.name)/'budget.sqlite'))
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',
+                         ai_budget_path=str(Path(self.temp.name)/'budget.sqlite'))
         def opener(request,timeout):
             calls.append(request.full_url);entered.set();release.wait(5)
             response=io.BytesIO(json.dumps({'choices':[{'message':{'content':'合成图片'},'finish_reason':'stop'}]}).encode())

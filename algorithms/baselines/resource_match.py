@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from typing import Any, Mapping
+from skillsmap_algorithms.resource_ranking.eligibility import resource_access_rejection
 
 
-METHOD_VERSION = "resource-explicit-map-scope-overlap-0.1.0"
+METHOD_VERSION = "resource-explicit-map-scope-overlap-0.2.0"
 
 
 def _list(value: Any) -> list[Any]:
@@ -26,6 +27,8 @@ def rank_resource_matches(
         if not isinstance(candidate, Mapping):
             continue
         resource = candidate.get("resource") if isinstance(candidate.get("resource"), Mapping) else candidate
+        if resource_access_rejection(resource):
+            continue
         match_context = candidate.get("match_context") if isinstance(candidate.get("match_context"), Mapping) else {}
         resource_id = str(resource.get("resource_id", ""))
         if not resource_id:

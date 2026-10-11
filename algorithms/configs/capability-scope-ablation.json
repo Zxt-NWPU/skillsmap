@@ -1,0 +1,66 @@
+{
+  "config_id": "capability-scope-ablation-v1",
+  "method_version": "capability-scope-isolated-one-factor-v1",
+  "dataset_id": "member-b-capability-scope-ablation-v1",
+  "input_path": "data/fixtures/member-b-capability-scope-ablation-v1.json",
+  "axes": [
+    "coverage",
+    "depth",
+    "context",
+    "identity",
+    "explicit_mapping"
+  ],
+  "required_comparisons": {
+    "coverage": [
+      "coverage-local-evidence-to-complete-target",
+      "coverage-complete-evidence-to-local-target"
+    ],
+    "depth": [
+      "depth-basic-evidence-to-deep-target",
+      "depth-deep-evidence-to-basic-target"
+    ],
+    "context": [
+      "context-mismatch",
+      "context-match-control"
+    ],
+    "identity": [
+      "same-title-different-capability"
+    ],
+    "explicit_mapping": [
+      "explicit-cross-goal-mapping",
+      "revoked-cross-goal-mapping"
+    ]
+  },
+  "splits": {
+    "development": [
+      "coverage-locality",
+      "coverage-complete-positive-control",
+      "depth-direction"
+    ],
+    "validation": [
+      "depth-positive-control",
+      "context-boundary",
+      "context-positive-control"
+    ],
+    "frozen_test": [
+      "same-title-identity-boundary",
+      "explicit-cross-goal-mapping"
+    ]
+  },
+  "execution_budget": {
+    "model_calls": 0,
+    "search_calls": 0,
+    "database_calls": 0,
+    "worker_processes": 1,
+    "worker_retries": 0,
+    "ledger_planner_resource_pipeline_cases": "all 13 memory fixture cases and all frozen scope cases"
+  },
+  "analysis_policy": {
+    "one_factor_at_a_time": true,
+    "same_event_identity_graph_version_and_history_cutoff_within_each_ablation_pair": true,
+    "no_public_algorithm_ablation_switch": true,
+    "synthetic_behavior_only": true,
+    "expert_labels": "deferred",
+    "learning_effect": "not_measured"
+  }
+}

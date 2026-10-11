@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type {
   AIChatImage,
+  AIStatus,
   AgentAction,
   ExecutionTrace,
   GraphPatch,
@@ -61,7 +62,7 @@ type Props = {
   onClearImage: () => void;
   visionReady: boolean;
   searchReady: boolean;
-  searchProvider?: "deepseek" | "tavily";
+  searchProvider?: AIStatus["search_provider"];
   useSearch: boolean;
   onSearch: (value: boolean) => void;
   message: string;
@@ -77,6 +78,7 @@ type Props = {
   onRefreshConversation?: () => void;
   onNewConversation?: () => void;
   onManageConversations?: () => void;
+  onEvidenceCheck?: () => void;
   conversations?: {
     conversation_id: string;
     title: string;
@@ -281,6 +283,7 @@ export default function AgentPane(p: Props) {
                 恢复半屏
               </button>
               {p.onManageConversations && <button onClick={() => menuAction(p.onManageConversations!)}><MessageSquarePlus size={16}/>管理对话</button>}
+              {p.onEvidenceCheck && <button onClick={() => menuAction(p.onEvidenceCheck!)}>范围检查</button>}
               {!p.onManageConversations && Boolean(p.conversations?.length) && (
                 <label className="agent-menu-history">
                   历史会话

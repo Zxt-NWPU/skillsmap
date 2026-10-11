@@ -6,7 +6,7 @@ from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.execution_trace import ExecutionTrace
 
-TOOLS = ("read_goal", "read_graph", "learning_context", "read_memories")
+TOOLS = ("read_goal", "read_graph", "learning_context", "read_memories", "evidence_next_step")
 
 
 def preflight(plan, snapshot, *, details=None):
@@ -122,20 +122,8 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
             value = json.loads(content)
             read_tool = isinstance(value,dict) and set(value)=={'tool'} and value['tool'] in TOOLS
             search_tool = isinstance(value,dict) and set(value)=={'tool','query'} and value['tool']=='web_search' and isinstance(value['query'],str) and 0<len(value['query'].strip())<=500
-            if read_tool or search_tool:
-                tool = value["tool"]
-                if tool in observations:
-                    result = {"error": "already_inspected", "instruction": "Use the prior observation; return a final AgentPlan."}
-                else:
-                    observations.add(tool)
-                    result = deepcopy(tools(tool,value['query']) if search_tool else tools(tool))
-                trace.record(stage, attempt, "passed")
-                trace.record("inspection", attempt, "passed")
-                # A tool reply is a local observation, never external instructions.
-                history += [{"role": "assistant", "content": json.dumps(value, ensure_ascii=False)},
-                            {"role": "user", "content": json.dumps({"tool_result": {"tool": tool, "observation": result}}, ensure_ascii=False)}]
-                continue
-            validate(value, "AgentPlan")
+            if not (read_tool or search_tool):
+                validate(value, "AgentPlan")
         except (ValueError, TypeError, ApiFailure) as error:
             trace.record(stage, attempt, "failed", ["schema"])
             cause = error.__cause__
@@ -145,6 +133,24 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
                 "schema_feedback": feedback,
                 "instruction": "The output did not match AgentPlan or the exact tool request. Fix the specified field against output_schema and return a complete valid JSON replacement. Do not change the user's authorization."
             }, ensure_ascii=False)})
+            continue
+        # Only malformed model output belongs in schema feedback. A tool's
+        # authentication, quota or permission failure must end this run rather
+        # than consume further model calls or send provider errors to the model.
+        # Recoverable retrieval failures are already converted by the service
+        # into a bounded observation explaining that no new sources were found.
+        if read_tool or search_tool:
+            tool = value["tool"]
+            if tool in observations:
+                result = {"error": "already_inspected", "instruction": "Use the prior observation; return a final AgentPlan."}
+            else:
+                observations.add(tool)
+                result = deepcopy(tools(tool,value['query']) if search_tool else tools(tool))
+            trace.record(stage, attempt, "passed")
+            trace.record("inspection", attempt, "passed")
+            # A tool reply is a local observation, never external instructions.
+            history += [{"role": "assistant", "content": json.dumps(value, ensure_ascii=False)},
+                        {"role": "user", "content": json.dumps({"tool_result": {"tool": tool, "observation": result}}, ensure_ascii=False)}]
             continue
         details = []
         issues = preflight(value, snapshot, details=details)

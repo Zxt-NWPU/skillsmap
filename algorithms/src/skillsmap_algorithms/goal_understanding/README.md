@@ -1,5 +1,7 @@
 # goal_understanding
 
+2026-10-10：字段规则版本 `goal-field-proposals-rules-v1.0.3`。范围短语可从“范围包含……”分离出标题；后续明确排除会对唯一匹配的既有纳入项给出带双轮证据的 `remove` 提案，多个匹配仍待澄清。冻结案例文件保持不变。
+
 api.clarify_goal(request, provider=None) keeps the deterministic checks for
 purpose, domain, included scope, depth, current foundations, exclusions,
 acceptance and explanation preference. Without a provider, incomplete free text
@@ -42,7 +44,7 @@ change is a main-owner decision.
 
 `api.propose_goal_fields(request, provider=None)` accepts `base_conversation_version`, `draft_spec`, raw `turns[].message`, `current_message`, and `field_state`. It returns `GoalFieldProposalResult`: `clarification` has the legacy four fields plus optional `field_proposals`, and `field_state_updates` carries the cumulative statuses for A to merge into the conversation. The old `clarify_goal` entry point is unchanged.
 
-Explicit proposals are set/clear/add/remove operations with exact evidence and a version binding. Model inference is `suggested`, has no user evidence, and cannot supply current_level. A cleared state prevents earlier turns from restoring a value. Same-turn conflict asks a question; later-turn statements replace earlier values. Questions remain capped at three. This algorithm does not persist, confirm, certify skills, or emit learning events.
+Explicit proposals are set/clear/add/remove operations with exact evidence and a version binding. Model inference is `suggested`, has no user evidence, and cannot supply current_level. A cleared state prevents earlier turns from restoring a value. Same-turn conflicts ask a question. A later explicit exclusion can remove a uniquely matched earlier included topic; the remove proposal points to both the original inclusion and later correction. Ambiguous matches are not silently applied. Questions remain capped at three. This algorithm does not persist, confirm, certify skills, or emit learning events.
 
 Evidence uses zero-based half-open Unicode code-point offsets into the raw turn message; the current message index is `len(turns)`. Browser code that uses UTF-16 offsets must translate indices before highlighting. The API owner checks the conversation version before persistence.
 

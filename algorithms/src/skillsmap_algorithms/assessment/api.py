@@ -743,7 +743,10 @@ def grade_answer(context: Mapping[str, Any]) -> AssessmentOutcome:
     AnswerRequest, optional server-only ``private_rubric``, and optional
     ``trusted_observation``. ``help_used=none_reported`` is only a user report;
     independence remains unknown unless complete trusted telemetry confirms
-    no help and an isolated check.
+    no help and an isolated check. ``passed`` means only that this answer
+    matched this check's authored coverage at its exact scope/depth/context and
+    rubric version; it is not a claim that the learner masters the surrounding
+    skill or any untested part of a broader node.
     """
     if not isinstance(context, Mapping):
         return _inconclusive_outcome({}, {}, {})

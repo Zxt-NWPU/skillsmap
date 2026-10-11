@@ -1,0 +1,53 @@
+{
+  "config_id": "member-b-resource-ranking-v3",
+  "config_version": "resource-ranking-benchmark-config-v3.0.0",
+  "dataset_path": "data/fixtures/member-b-resource-ranking-v3.json",
+  "dataset_version": "3.0.0",
+  "status": "frozen_before_first_result",
+  "top_k": 5,
+  "frozen_weights": {
+    "explicit_node_match": 0.45,
+    "scope_coverage": 0.25,
+    "title_overlap": 0.1,
+    "foundation_fit": 0.1,
+    "preferred_type_fit": 0.025,
+    "preferred_platform_fit": 0.025
+  },
+  "weights_are": "existing resource-ranking-transparent-match-0.3.0 implementation constants, checked before execution",
+  "method_ids": [
+    "transparent_resource_ranker",
+    "simple_explicit_mapping_scope_match",
+    "transparent_without_scope_coverage",
+    "transparent_without_difficulty_preference"
+  ],
+  "common_population": "same raw case, production-admitted unique pool, labels, top-k, and denominator definitions",
+  "split_policy": {
+    "development_families": ["web-css-grid", "data-sql-join"],
+    "validation_families": ["programming-python-comprehension", "productivity-spreadsheet-lookup"],
+    "holdout_families": ["mathematics-ratio-reasoning", "web-accessibility-semantics", "boundary-no-resource-candidates", "boundary-all-resources-unavailable"]
+  },
+  "metrics": ["precision_at_k", "recall_at_k", "ndcg_at_k"],
+  "budget": {
+    "model_calls": 0,
+    "search_calls": 0,
+    "http_requests": 0,
+    "retries": 0
+  },
+  "development_families": [
+    "web-css-grid",
+    "data-sql-join"
+  ],
+  "validation_families": [
+    "programming-python-comprehension",
+    "productivity-spreadsheet-lookup"
+  ],
+  "holdout_families": [
+    "mathematics-ratio-reasoning",
+    "web-accessibility-semantics"
+  ],
+  "boundary_families": [
+    "boundary-no-resource-candidates",
+    "boundary-all-resources-unavailable"
+  ],
+  "labels": "author-simulated and pending independent expert review; no learning outcomes"
+}

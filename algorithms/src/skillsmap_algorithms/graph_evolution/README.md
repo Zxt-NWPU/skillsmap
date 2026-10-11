@@ -72,8 +72,12 @@ output is a JSON object:
 ```
 
 Decision values are ``supported``, ``contradicted`` or ``insufficient``.
-Source citations use 0-based Python character offsets into the exact supplied
-body: ``{"source_id":"...","start":12,"end":35}``. Goal and base graph
+Source citations in the signed report use 0-based Python character offsets into
+the exact supplied body. A server-side model reviewer may return a unique exact
+quote locator ``{"source_id":"...","quote":"..."}``; B resolves it to those
+canonical offsets and rejects missing/repeated quote strings. Trusted internal
+callers may supply offsets directly as
+``{"source_id":"...","start":12,"end":35}``. Goal and base graph
 citations use ``{"kind":"goal_input","path":"spec.boundary.target_depth"}``
 or ``{"kind":"base_graph","path":"nodes[node-id]"}``. Title/URL-only
 citations are rejected. Node title and node scope/depth are separate claims;
@@ -91,6 +95,16 @@ timeouts and invalid reviewer JSON preserve the candidate and remain pending.
 Any content, version, base-graph or source-body change invalidates the old
 report binding. This module contains no live model/search client; no real
 reviewer or publication flow is claimed by offline tests.
+The short ``glm`` provider alias and ``*.bigmodel.cn`` model-runtime hosts are
+canonicalized before the independence comparison.
+
+Every changed node/edge also adds a
+``candidate_relation_completeness`` claim over its affected relation
+neighborhood and the included/excluded/depth boundary. This is the explicit
+check for missing necessary prerequisites, over-prerequisites, all/any or
+optional mistakes, wrong relation direction/type, and excluded content that
+re-enters the graph. It still requires actual body citations; silence in a
+source cannot establish that a prerequisite graph is complete.
 
 NodeMapping always uses no_automatic_transfer. Rollback affects the graph
 candidate only; history remains outside this module. A stale base version,
@@ -116,3 +130,5 @@ history metadata never changes semantic review status.
 `api.submit_review_decisions(package, {"decisions": [...]}, candidate=..., goal=..., base_graph=..., materials=..., server_trusted_reviewer=..., attestation_key=...)` validates the signed package against the current server snapshots, then returns the unchanged candidate paired with its report. Identity and key must never come from browser fields. Source offsets are Unicode code points; URL/title/access metadata do not substitute for body evidence. Omitted decisions remain pending, contradictory decisions fail, and rule/simulated reviewers cannot authorize publication. Malformed signatures are rejected without leaking exception details.
 
 A must persist the pair and revalidate it inside an authorized publication transaction. Do not modify the candidate's validation/warnings before checking an existing signature. A fresh binding alone does not mean the review passed.
+
+2026-10-11编译兼容：完整图保留显式映射与源版本。内部different和未经范围支持的related/no_automatic_transfer意图，只有在服务器独立判为不同身份、旧节点删除且新节点新增时才编译为无链接；不发明等价或细分，旧事件继续留在原历史。source_ids和旧sources纯ID列表只精确选择服务器来源目录，冲突/未知/重复拒绝。公开NodeMapping关系仍为equivalent/refines/related。

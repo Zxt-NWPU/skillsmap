@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
@@ -216,6 +217,7 @@ await page.route("**/*", async (route) => {
   if (path.endsWith("/view-state"))
     return json(savedView);
   if (path.startsWith("/patches/")) return json(candidate);
+  if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(goal, goal.graph_version ? graph : null));
   throw new Error("Unexpected read: " + path);
 });
 const input = () => page.getByPlaceholder("告诉我你的目标，或继续问一个问题…");

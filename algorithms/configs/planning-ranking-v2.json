@@ -1,0 +1,40 @@
+{
+  "config_id": "member-b-planning-ranking-v2",
+  "config_version": "planning-ranking-benchmark-config-v2.0.0",
+  "fixture_path": "data/fixtures/member-b-planning-ranking-v2.json",
+  "dataset_version": "2.0.0",
+  "status": "frozen_before_first_v2_run",
+  "seed": 41,
+  "ranking_methods": [
+    "transparent_current",
+    "same_hard_constraints_goal_relevance_greedy",
+    "transparent_without_evidence_gap"
+  ],
+  "frozen_weights": {
+    "goal_relevance": 0.3,
+    "evidence_gap": 0.25,
+    "checkability": 0.15,
+    "preference_fit": 0.1,
+    "normalized_cost_penalty": 0.1,
+    "scope_overshoot_penalty": 0.1
+  },
+  "shared_budgets": [
+    "learning_minutes_remaining",
+    "system_call_budget_remaining",
+    "generated_node_budget_remaining"
+  ],
+  "ablation_factor": "evidence_gap_weight",
+  "ablation_value": 0.0,
+  "metrics": ["action_target_coverage", "learning_target_coverage", "prerequisite_action_coverage", "budget_overrun_cases", "dead_end_cases", "unexecutable_reason_codes", "elapsed_seconds", "cost"],
+  "planner_method_change": "cumulative all/any alternative route budget validation, not extra search or lookahead",
+  "limits": {
+    "planner_calls_per_case_current": 1,
+    "planner_calls_per_case_ablation": 1,
+    "baseline_ranking_calls_per_case": 1,
+    "search_calls": 0,
+    "model_calls": 0,
+    "http_requests": 0,
+    "retry_count": 0
+  },
+  "label_provenance": "author-simulated; no independent expert labels or learning outcomes"
+}

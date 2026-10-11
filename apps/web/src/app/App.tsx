@@ -9,6 +9,7 @@ import { eventKey, indexEvents } from "../features/learner/event-index";
 import "../features/skill-map/map-performance.css";
 import AgentPane from "../features/tutor/AgentPane";
 import GoalConversationDialog from "../features/goals/GoalConversationDialog";
+import AgentWorkbench from "../features/tutor/AgentWorkbench";
 
 import useAIChat from "../features/tutor/use-ai-chat";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
@@ -41,6 +42,7 @@ import AccountAccess, {
 import { emptyGoal, emptySelection, workingGraph } from "../features/auth/account-workspace";
 import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
 import useRulePracticeHistory from "../features/assessment/useRulePracticeHistory";
+import EvidenceWorkspace from "../features/assessment/EvidenceWorkspace";
 import type {
   GoalInput,
   ViewState,
@@ -158,6 +160,8 @@ export default function App() {
   const separateView = atlasLayout || skin !== "water";
   const colors = themeDefinition.relations;
   const [serverOpen, setServerOpen] = useState(false);
+  const [agentWorkbenchOpen, setAgentWorkbenchOpen] = useState(false);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const account = useAccountWorkspace();
   const cloud = account.active;
   const [accountOpen, setAccountOpen] = useState(false);
@@ -270,8 +274,11 @@ export default function App() {
     const plan = learning.value?.agent_plan;
     for (const step of plan?.steps ?? []) if (step.node_id === selected.id) for (const id of step.source_ids) refs.add(id);
     const chatSources = assistant.messages.filter(m => m.contextTitle === selected.title || m.actions?.some(a => a.node_id === selected.id)).flatMap(m => m.result?.sources ?? []);
-    const sources = [...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(plan?.sources ?? []).filter(s => refs.has(s.source_id)), ...chatSources];
-    return [...new globalThis.Map(sources.filter(s => safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
+    const ranked=(learning.value?.resources ?? []).map(item=>item.resource).filter((value):value is {title:string;url:string;verification_status:string}=>
+      value!==null&&typeof value==='object'&&'title' in value&&typeof value.title==='string'&&'url' in value&&typeof value.url==='string'&&'verification_status' in value&&typeof value.verification_status==='string');
+    const sources = [...ranked, ...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(!learning.value?.agent_plan_stale?plan?.sources ?? []:[]).filter(s => refs.has(s.source_id)), ...chatSources];
+    const unavailable=new Set(sources.filter(s=>s.verification_status==='unreachable').map(s=>s.url));
+    return [...new globalThis.Map(sources.filter(s => !unavailable.has(s.url) && safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
       type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",difficulty:"",quality:""}));
   }, [cloud, selected, account.tree, learning.value, assistant.messages]);
   useEffect(() => {
@@ -373,8 +380,23 @@ export default function App() {
     },
     [learningIndex, cloud, goal.id],
   );
+  const advice = cloud ? account.tree?.advice : undefined;
+  const ledgerStates = useMemo(()=>{
+    const states=new globalThis.Map(advice?.states.map(s=>[s.node_id,s.status]) ?? []);
+    for(const row of (learning.value?.ledger?.current_graph_targets??[]) as {node_id:string;evidence_status:string}[])
+      if(typeof row.node_id==='string'&&typeof row.evidence_status==='string')states.set(row.node_id,row.evidence_status);
+    return states;
+  },[advice,learning.value]);
+  const recommendedNodeIds = advice?.actions.map(a=>a.node_id).filter((id): id is string=>!!id) ?? [];
+  const algorithmNext=learning.value?.plan?.selected_action as {target_node_id?:string}|undefined;
+  const nextSkill = cloud ? goal.skills.find(s=>s.id===(algorithmNext?.target_node_id ??
+    (!learning.value?.agent_plan_stale?learning.value?.agent_plan?.steps[0]?.node_id:null) ?? recommendedNodeIds[0])) : goal.skills.find(s=>s.kind==="detail") ?? goal.skills.find(s=>eventsFor(s).length===0);
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
+      if (cloud) {
+        const state=ledgerStates.get(node.id);
+        return state==="verified_independent" ? "checked" : state==="self_reported" ? "reported" : "new";
+      }
       const events = eventsFor(node);
       return events.some((e) => e.type === "check" && e.result)
         ? "checked"
@@ -382,7 +404,7 @@ export default function App() {
           ? "reported"
           : "new";
     },
-    [eventsFor],
+    [eventsFor, cloud, ledgerStates],
   );
   const reported = useMemo(
     () => goal.skills.filter((s) => stateFor(s) !== "new").length,
@@ -1215,16 +1237,21 @@ export default function App() {
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
+      {cloud && <button className="secondary" style={{position:"fixed",bottom:16,left:16,zIndex:40}} onClick={()=>setAgentWorkbenchOpen(true)}>行动对话</button>}
+      {agentWorkbenchOpen && cloud && <AgentWorkbench key={`${account.session?.user?.user_id}:${goal.id}`} goalId={workspace.goals.length ? goal.id : null} nodeId={workspace.goals.length ? selected.id : null}
+        onClose={()=>setAgentWorkbenchOpen(false)} onChanged={()=>void account.refresh()}/>}
+      {cloud && <button className="secondary" style={{position:"fixed",bottom:16,left:116,zIndex:40}} onClick={()=>setEvidenceOpen(true)}>记录与复用</button>}
+      {evidenceOpen && cloud && <EvidenceWorkspace key={`${account.session?.user?.user_id}:${goal.id}:${selected.id}`}
+        trees={account.trees} goalId={account.tree?.goal.goal_id??""} nodeId={selected.id}
+        scope={account.tree?.graph?.nodes.find(n=>n.node_id===selected.id)?.scope??null}
+        onClose={()=>setEvidenceOpen(false)} onChanged={()=>void account.refresh()}/>}
       {atlasLayout && (
         <GameChrome
           goal={goal}
           goals={workspace.goals}
           tab={tab}
           busy={busy}
-          next={
-            goal.skills.find((s) => s.kind === "detail") ??
-            goal.skills.find((s) => stateFor(s) === "new")
-          }
+          next={nextSkill}
           onTab={setTab}
           onGoal={switchGoal}
           onNew={() => {
@@ -1254,9 +1281,7 @@ export default function App() {
             setRightOpen(true);
           }}
           onNext={() => {
-            const next =
-              goal.skills.find((s) => s.kind === "detail") ??
-              goal.skills.find((s) => stateFor(s) === "new");
+            const next = nextSkill;
             if (next) {
               if (!rendering.economy) setShowDetails(true);
               select(next.id);
@@ -1836,6 +1861,8 @@ export default function App() {
                 goal={goal}
                 selectedId={selected.id}
                 stateFor={stateFor}
+                recommendedNodeIds={cloud ? recommendedNodeIds : undefined}
+                planningReason={advice?.summary}
                 onCorrect={correctReport}
                 canRecord={!busy && goal.id !== emptyGoal.id}
                 onReport={() => {
@@ -1983,6 +2010,7 @@ export default function App() {
                           <CircleHelp size={15} />
                           简单自查
                         </button>
+                        {cloud&&<button className="secondary" onClick={()=>setEvidenceOpen(true)}>范围检查</button>}
                       </div>
                       {eventsFor(selected).length > 0 && (
                         <small className="evidence-note">
@@ -2319,6 +2347,7 @@ export default function App() {
           }
           onNewConversation={cloud ? assistant.newConversation : undefined}
           onManageConversations={cloud ? () => {setTab("history"); setChatOpen(false);} : undefined}
+          onEvidenceCheck={cloud&&account.session?.user ? ()=>setEvidenceOpen(true) : undefined}
           conversations={cloud ? assistant.conversations : undefined}
           conversationId={assistant.conversation?.conversation_id}
           onSelectConversation={assistant.selectConversation}

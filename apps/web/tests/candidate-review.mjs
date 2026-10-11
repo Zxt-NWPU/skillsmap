@@ -1,3 +1,4 @@
+import { learningAdviceFixture } from "./learning-advice-fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -64,6 +65,7 @@ await page.route("**/api/v1/**", async (route) => {
   if (path === `/goals/${goal.goal_id}`) return json(current);
   if (path === "/learner-events")
     return json({ items: events, next_cursor: null });
+    if (path.endsWith("/learning-advice")) return json(learningAdviceFixture(current, graph, events));
   if (path.endsWith("/graph")) return json(graph);
   if (path.endsWith("/patch-proposals")) return json([candidate]);
   if (path.startsWith("/patches/")) return json(candidate);

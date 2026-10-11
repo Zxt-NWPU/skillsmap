@@ -1,10 +1,14 @@
 # apps/api/tests
 
-test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表均有、未知结构拒绝、唯一0005和原记录保持；不升级日常库。test_candidate_review_workflow.py补GLM生成身份与实际runtime型号一致性回归。
+当前模型路由回归位于 `test_ai_integration.py`、`test_workbuddy_search.py` 和 `test_workbuddy_agent_search.py`：所有合成传输只覆盖 WorkBuddy 本地代理身份与路由，不访问云服务。`test_model_runtime.py` 验证旧提供者配置被拒绝、WorkBuddy 图生成适配器和模型无关的图修复仍工作。旧 GLM/DeepSeek/Tavily 专用传输测试已随运行路径退休；历史报告和数据库中的模型标签仍可读取。
+
+以下版本记录是历史测试说明，不代表当前路由。
+
+test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表均有、未知结构拒绝、唯一0005和原记录保持；不升级日常库。test_candidate_review_workflow.py补当时GLM生成身份与实际runtime型号一致性回归。
 
 后端业务、授权与持久化测试。
 
-`test_source_urls.py`使用实际共享格式校验国际化链接、转义/参数保持和危险URL拒绝；`test_deepseek_search.py`及`test_agent_conversations.py`覆盖原生/Tavily规范化、引用/去重、中文来源HTTP保存恢复、全部非法来源在规划前停止。均为合成Transport/临时SQLite，0收费API。
+`test_source_urls.py`使用实际共享格式校验国际化链接、转义/参数保持和危险URL拒绝。原生/Tavily搜索测试属于旧路由历史，当前搜索行为由`test_workbuddy_search.py`覆盖。均为合成Transport/临时SQLite，不使用收费API。
 
 目录与命名规则以 [项目结构与命名规范](../../../docs/开发协作/项目结构与命名规范.md) 为准。
 
@@ -16,7 +20,7 @@ test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表�
 
 `test_goal_conversations.py` 的12项用例使用唯一临时SQLite文件，显式Alembic迁移后通过真实HTTP验证私有草稿、确认、恢复、幂等、越权/CSRF、并发冲突、上限及两种合成模型配置/失败/预算。根 `tests/integration/test_goal_conversation_api.py` 复用这些用例，需专用PostgreSQL URL；缺配置时跳过，不计入通过。
 
-`test_ai_integration.py` 验证 GLM 固定路由、Tavily basic 参数、搜索预算持久化、异常脱敏、图片限制、引用与 JSON 预算；一次性 SQLite HTTP 验证 Origin/CSRF、账号上下文及答疑不写学习记录。外部传输均模拟，不使用真实密钥。
+`test_ai_integration.py`验证 WorkBuddy 固定路由、普通搜索参数、搜索预算持久化、异常脱敏、图片限制、引用与JSON预算；一次性SQLite HTTP验证Origin/CSRF、账号上下文及答疑不写学习记录。外部传输均模拟，不使用真实密钥。
 
 2026-10-06增加9项整轮准入/预算/取消用例（AI专项32项），包括真实ASGI视觉/搜索在途断开，不以隐藏前端旧回复代替后端停止；搜索已经发出的计数不退款。缺文本密钥、忙碌及开始前取消不会启动搜索。范围与结果见 [验收](../../../docs/测试验收/AI请求控制与先修分组验收.md)。
 

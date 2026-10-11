@@ -32,6 +32,8 @@ type Props = {
   goal: Goal;
   selectedId: string;
   stateFor: (skill: Skill) => State;
+  recommendedNodeIds?: string[];
+  planningReason?: string;
   onSelect: (id: string) => void;
   onContinue: (id: string) => void;
   onMap: () => void;
@@ -104,13 +106,14 @@ export default function JourneyViews(p: Props) {
   const serverPlan = p.learning?.plan as
     | { selected_action?: { target_node_id?: string; kind?: string } | null }
     | undefined;
-  const next = agentWorkspace
-    ? goal.skills.find((s) => s.id === agentPlan?.steps[0]?.node_id)
+  const algorithmNext=goal.skills.find(s=>s.id===serverPlan?.selected_action?.target_node_id);
+  const next = algorithmNext ?? (agentWorkspace
+    ? goal.skills.find((s) => !p.learning?.agent_plan_stale && s.id === agentPlan?.steps[0]?.node_id)
     : p.learning
       ? goal.skills.find(
           (s) => s.id === serverPlan?.selected_action?.target_node_id,
         )
-      : routes.find((s) => p.stateFor(s) === "new");
+      : routes.find((s) => p.stateFor(s) === "new"));
   const ledgerTargets = (p.learning?.ledger.current_graph_targets ?? []) as {
     node_id: string;
     evidence_status: string;
@@ -230,6 +233,7 @@ export default function JourneyViews(p: Props) {
         ];
   return (
     <div className={`list-view journey-view journey-${view}`}>
+      {view === "route" && p.planningReason && <p className="subtle">{p.planningReason}</p>}
       <header className="journey-heading">
         <div>
           <span className="journey-eyebrow">{eyebrow}</span>
@@ -312,7 +316,7 @@ export default function JourneyViews(p: Props) {
                   </span>
                 </small>
                 <h3>
-                  {agentPlan?.steps[0]?.title ??
+                  {(algorithmNext&&algorithmNext.id!==agentPlan?.steps[0]?.node_id ? algorithmNext.title : agentPlan?.steps[0]?.title) ??
                     next?.title ??
                     (agentWorkspace
                       ? "随对话自动更新"
