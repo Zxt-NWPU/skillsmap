@@ -18,6 +18,8 @@ def _rule_learning_context(s,owner,goal_id,node_id=None,settings=None):
     result=dict(goal_id=goal_id,goal_version=goal.goal_version,graph_version=goal.graph_version,
         **{k:context[k] for k in ('history_cutoff','event_count','ledger','plan','resources','unmapped_events')},
         node_titles={n["node_id"]:n["title"] for n in graph["nodes"]},warnings=context['warnings'])
+    from skillsmap.services.learner_position import read
+    result['learner_state']=read(s,owner,goal,graph)
     validate(result,"LearningWorkspace")
     return result
 
@@ -47,5 +49,7 @@ def learning_context(s,owner,goal_id,node_id=None,settings=None):
         working_patch_id=patch_id,**{k:context[k] for k in ('history_cutoff','event_count','ledger','plan','resources','unmapped_events','warnings')},
         node_resources=links,node_titles={n['node_id']:n['title'] for n in (graph or {}).get('nodes',[])},
         agent_plan=plan,agent_plan_stale=stale,agent_practices=artifacts['practices'],agent_abilities=ability_observations(s,owner))
+    from skillsmap.services.learner_position import read
+    result['learner_state']=read(s,owner,goal,graph)
     validate(result,'LearningWorkspace')
     return result

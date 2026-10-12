@@ -187,6 +187,7 @@ class AgentConversationService:
         snapshot['ability_observations']=[]
         from skillsmap.services.personal_memory import retrieve
         snapshot['memories']=retrieve(s,owner,body['message']+' '+(node['title'] if node else '')+' '+(goal.spec['title'] if goal else ''),goal_id=goal.id if goal else None)
+        snapshot['learner_state_required']=bool(body.get('track_learner') and snapshot.get('autonomous') and snapshot['mode']=='live')
         snapshot.update(formal_graph=formal_graph,working_patch_id=working_patch_id)
         if goal:
             from skillsmap.services.agent_workspace import working_candidates,saved_artifacts
@@ -198,14 +199,22 @@ class AgentConversationService:
             artifacts=saved_artifacts(s,owner,goal.id)
             snapshot['learning_plan']=artifacts['learning_plan']
             snapshot['practice_questions']=[p for p in artifacts['practices'] if p['stage']=='question'][:15]
+            snapshot['practice_records']=artifacts['practices']
         else:snapshot.update(working_history=[],learning_plan=None,practice_questions=[],correctable_events=[])
         if goal:
             from skillsmap.services.learning_workspace import learning_context
-            from skillsmap.services.private_wiki import owned_snapshot,retrieve
+            from skillsmap.services.private_wiki import owned_snapshot,retrieve as retrieve_wiki
             _,_,wiki,wiki_sources=owned_snapshot(s,owner,goal.id)
             snapshot.update(wiki_snapshot=wiki,wiki_sources=wiki_sources,
-                wiki_context=retrieve(wiki,wiki_sources,body['message']+' '+(node['title'] if node else '')))
+                wiki_context=retrieve_wiki(wiki,wiki_sources,body['message']+' '+(node['title'] if node else '')))
             context=learning_context(s,owner,goal.id,body['node_id'],self.settings)
+            snapshot['learner_state']=context.get('learner_state')
+            from skillsmap.services.learner_position import feedback_ids
+            snapshot['learner_feedback_ids']=list(feedback_ids(s,owner,goal.id))
+            # Retrieve prerequisites and shared experience, not only lexical goal overlap.
+            foundation=retrieve(s,owner,' '.join([goal.spec['title'],goal.spec['domain'],
+                goal.spec['current_level'],*[n['title'] for n in (graph or {}).get('nodes',[]) if n['kind']=='foundation']]),limit=30,goal_id=goal.id)
+            snapshot['memories']=list({m['memory_id']:m for m in [*snapshot['memories'],*foundation]}.values())
             snapshot['algorithm_learning_context']={k:deepcopy(context[k]) for k in
                 ('goal_version','graph_version','event_count','plan','resources','node_titles','warnings')}
             snapshot['algorithm_learning_context']['capability_targets']=deepcopy(context['ledger'].get('current_graph_targets',[]))
@@ -327,6 +336,10 @@ class AgentConversationService:
                         learning_plan=snapshot.get('learning_plan'),practice_questions=snapshot.get('practice_questions',[]),correctable_events=snapshot.get('correctable_events',[]))
             data['ability_observations']=snapshot.get('ability_observations',[])
             data['memories']=snapshot.get('memories',[])
+            data['learner_state']=snapshot.get('learner_state')
+            data['learner_state_required']=snapshot.get('learner_state_required',False)
+            data['practice_records']=snapshot.get('practice_records',[])
+            data['learner_map_nodes']=[{k:n[k] for k in ('node_id','title','kind','scope')} for n in (snapshot.get('graph') or {}).get('nodes',[])[:60]]
             data['algorithm_learning_context']=snapshot.get('algorithm_learning_context')
             data['formal_evidence_suggestion']=snapshot.get('formal_evidence_suggestion')
             data['wiki_context']=snapshot.get('wiki_context',[])
@@ -359,6 +372,7 @@ class AgentConversationService:
                         cause=error.__cause__
                         return {'error':error.code,'detail':getattr(cause,'message',error.message),'path':list(getattr(cause,'absolute_path',[])),'instruction':'该批操作未写入。修正这些操作后重试；不要输出完整地图。'}
                     snapshot['graph_edits']=edits.delta()
+                    snapshot['staged_graph']=deepcopy(edits.graph)
                     return result
                 if name=='read_graph' and edits:return edits.read(query or '')
                 if name == 'web_search':return search(query)
@@ -682,6 +696,13 @@ class AgentConversationService:
             if not proposal.get('memories'):
                 from skillsmap.services.personal_memory import save
                 action['data']['memories']=save(s,owner,snapshot,[dict(content=item['quote'][:1200],quotes=[item['quote'][:1000]],tags=[tag[:80] for tag in item['coverage'][:12]],kind='ability') for item in proposal['ability_observations']],row.goal_id)
+        if proposal.get('learner_state') and row.goal_id:
+            from skillsmap.services.learner_position import save as save_position
+            goal=owned_goal(s,owner,row.goal_id,True)
+            if snapshot.get('goal'):check_base(goal,snapshot['goal']['goal_version'],snapshot['goal']['graph_version'])
+            stored_state=save_position(s,owner,goal,snapshot,proposal['learner_state'],proposal)
+            row.data={**row.data,'_learner_state':stored_state}
+            action['data']['learner_state_updated']=True
         from skillsmap.services.agent_resources import save_resources
         save_resources(s,owner,row,snapshot,action,proposal,output)
         if output.get('wiki_state') and proposal.get('apply_wiki_changes'):
@@ -701,7 +722,7 @@ class AgentConversationService:
             search_provider=self.runtime.search_provider if output["search_calls"] else None)
         message=dict(message_id=new_id(),role="assistant",content=plan["answer"],node_id=action["node_id"],
             context_title=context_node["title"] if context_node else None,created_at=now,
-            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or output.get('wiki_state')) else [action])
+            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state')) else [action])
         if output.get("execution"):
             message["execution"] = output["execution"]
         if snapshot["mode"]=="live":message["result"]=result

@@ -1,5 +1,7 @@
 # apps/web/tests
 
+`learner-position.mjs`在四主题、聊天分屏和手机验收位置与选中态独立、可展开能力概况、定位、刷新及删除记忆后即时失效；全部API拦截，无模型/搜索/日常数据写入。已纳入固定交付检查。
+
 `SKILLSMAP_TEST_SEARCH_PROVIDER=deepseek`运行`ai-assistant.mjs`可验证native状态/成本提示/来源/停止与关闭，所有API为拦截合成回复，不调用真实搜索。普通运行保留GLM/basic兼容回归；真实个人服务只读就绪证据见[原生搜索验收](../../../docs/测试验收/DeepSeek原生搜索接入验收.md)。
 
 `SKILLSMAP_TEST_SEARCH_PROVIDER=workbuddy`运行`ai-assistant.mjs`可验证 WorkBuddy/basic 搜索的来源展示、图文请求、失败与停止，以及未知搜索额度不冒充免费或 Tavily/DeepSeek 原生搜索。所有 API 为拦截合成回复，不调用 WorkBuddy、真实模型或搜索服务。

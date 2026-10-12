@@ -18,6 +18,7 @@ import { resolveThemeLayout } from "../themes/theme-types";
 import { getTheme } from "../themes/registry";
 import JourneyViews from "../features/learner/JourneyViews";
 import useLearningWorkspace from "../features/learner/useLearningWorkspace";
+import LearnerPosition from "../features/learner/LearnerPosition";
 import AccountLibrary from "../features/learner/AccountLibrary";
 import { safeSourceUrl } from "../features/graph-changes/candidate-review";
 import SelfReportDialog, {
@@ -272,12 +273,15 @@ export default function App() {
     goal.id,
     `${account.session?.user?.user_id ?? ""}:${account.restore}:${modal}`,
   );
+  const [learnerRevision, setLearnerRevision] = useState(0);
   const learning = useLearningWorkspace(
     cloud && Boolean(account.session?.user) && goal.id !== emptyGoal.id,
     goal.id,
     goal.skills.some((s) => s.id === selected.id) ? selected.id : null,
-    `${account.session?.user?.user_id ?? ""}:${goal.version}:${account.restore}:${workspace.events.length}:${assistant.conversation?.conversation_version ?? 0}`,
+    `${account.session?.user?.user_id ?? ""}:${goal.version}:${account.restore}:${workspace.events.length}:${assistant.conversation?.conversation_version ?? 0}:${learnerRevision}`,
   );
+  const learnerState = learning.value?.learner_state;
+  const currentSkill = goal.skills.find(s => s.id === learnerState?.position.node_id) ?? goal.skills.find(s => s.kind === "goal");
   const selectedResources = useMemo(() => {
     if (!cloud) return resourcesFor(selected);
     const graph = account.tree ? workingGraph(account.tree) : null;
@@ -432,15 +436,25 @@ export default function App() {
     [goal.skills, query],
   );
   const visible = useMemo(
-    () =>
-      visibleSkills(
+    () => {
+      const items = visibleSkills(
         goal.skills,
         selected,
         detailVisible,
         showDetails,
         rendering.economy,
         query,
-      ),
+      );
+      if (!query && cloud && currentSkill) {
+        const known = new Set(items.map(s => s.id));
+        let current: Skill | undefined = currentSkill;
+        while (current && !known.has(current.id)) {
+          items.push(current); known.add(current.id);
+          current = goal.skills.find(s => s.id === current?.parent);
+        }
+      }
+      return items;
+    },
     [
       goal.skills,
       selected,
@@ -448,6 +462,8 @@ export default function App() {
       showDetails,
       rendering.economy,
       query,
+      currentSkill,
+      cloud,
     ],
   );
   const visibleIds = useMemo(
@@ -563,6 +579,8 @@ export default function App() {
           skill: s,
           state: stateFor(s),
           active: s.id === selected.id,
+          currentPosition: cloud && s.id === currentSkill?.id,
+          positionKnown: Boolean(learnerState?.position.node_id),
           vertical: layout === "tree",
           density,
           arrival: arrivals[s.id],
@@ -580,6 +598,8 @@ export default function App() {
       positionFor,
       stateFor,
       selected.id,
+      currentSkill,
+      learnerState?.position.node_id,
       layout,
       editingLayout,
       density,
@@ -1538,6 +1558,13 @@ export default function App() {
               层级结构
             </button>
           </div>
+          {cloud && goal.skills.length > 0 && tab === "map" && <LearnerPosition state={learnerState} title={currentSkill?.title} busy={assistant.busy}
+            onLocate={() => { if (currentSkill) { setQuery(""); select(currentSkill.id); const point=positionFor(currentSkill); void flow.setCenter(point.x+90, point.y+70, {zoom:Math.max(.7,flow.getZoom()),duration:reduced?0:350}); } }}
+            onExplore={() => {
+              setChatOpen(true);
+              void assistant.send("结合你已经记住的基础和我的学习目标，继续了解我的实际能力、做过的任务和困难，一次问一个最关键的问题，并更新我的学习位置。");
+            }}/>
+          }
           <div className="view-options">
             {layout === "map" && <button className={`text-button map-edit-toggle ${editingLayout ? "on" : ""}`}
               aria-label={editingLayout ? "完成布局调整" : "调整节点布局"}
@@ -1864,7 +1891,7 @@ export default function App() {
               <AccountLibrary key={`${account.session.user.user_id}:${tab}`} view={tab} owner={account.session.user.user_id}
                 goalId={goal.id} revision={assistant.conversation?.conversation_version ?? 0} busy={assistant.busy}
                 onNew={() => {assistant.newConversation(); setChatOpen(true);}}
-                onChanged={() => void assistant.refreshConversation()}
+                onChanged={() => {setLearnerRevision(v => v + 1); void assistant.refreshConversation();}}
                 onOpen={thread => {
                   if (thread.goal_id && thread.goal_id !== goal.id) account.selectGoal(thread.goal_id);
                   if (!thread.goal_id) account.startNewGoal();

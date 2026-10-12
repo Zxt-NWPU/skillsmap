@@ -1,5 +1,7 @@
 # content/prompts
 
+2026-10-12：agent-actions.md要求主对话逐轮维护learner_state，按目标自然探索相关基础、经历、独立任务、困难和条件，保留未知，引用原句/实际反馈并选择真实节点。相关时一问推进，不强制问卷。复查检查遗漏和重复问题；提示词要求不等于真实语义质量已通过。
+
 2026-10-11：`agent-actions.md`支持两不同查询、沿实际页面链接读取及最终回答预留；推荐需引用实际S编号，隐藏读取额度/轮数/JSON等工程文案。`cloud-working-graph.md`统一source_ids、全部目标字段/覆盖索引、新边ID和最近修正稿。提示词要求不保证供应商每次遵守；同模型复查不是独立专家核验。
 
 This directory contains the versioned prompt resources used by the opt-in

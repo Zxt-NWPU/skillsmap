@@ -358,5 +358,15 @@
     "file": "private-wiki-forged-certification.json",
     "definition": "PrivateWikiCommandRequest",
     "expected_valid": false
+  },
+  {
+    "file": "learner-state.json",
+    "definition": "AgentLearnerState",
+    "expected_valid": true
+  },
+  {
+    "file": "learner-state-forged-mastery.json",
+    "definition": "AgentLearnerStateProposal",
+    "expected_valid": false
   }
 ]

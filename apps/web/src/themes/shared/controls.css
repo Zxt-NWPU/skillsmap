@@ -284,3 +284,22 @@
   .game-workbench button { padding: 10px; }
   .game-brand { font-size: 17px; gap: 12px; }
 }
+
+:root[data-theme] .water-theme .learner-position { position: absolute; left: 0; top: 48px; z-index: 18; pointer-events: auto; width: min(290px, 90vw); color: var(--theme-heading); }
+.learner-position > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; width: fit-content; max-width: 100%; font-size: 12px; }
+.learner-position > summary::-webkit-details-marker { display: none; }
+.learner-position summary > span { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.learner-position summary small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; color: var(--muted); font-size: 11px; }
+:root[data-theme] .water-theme .learner-position-content { margin-top: 10px; padding: 16px; border: 1px solid var(--theme-stroke); border-radius: 16px; background: var(--theme-panel); box-shadow: 0 16px 45px #0002; max-height: min(420px,55vh); overflow: auto; font-size: 13px; }
+.learner-position-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.learner-position-content p { line-height: 1.65; margin: 8px 0; }
+.learner-position-content ul { list-style: none; padding: 0; margin: 14px 0; }
+.learner-position-content li { border-top: 1px solid var(--theme-stroke); padding: 10px 0; }
+.learner-position-content li > div { display: flex; justify-content: space-between; gap: 12px; }
+.learner-position-content small,.learner-unknown { color: var(--muted); }
+.learner-position-content .learner-explore { margin-top: 8px; }
+:root[data-theme] .water-theme .position-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.5; color: var(--theme-heading); background: transparent; }
+.position-ring { position: absolute; inset: -10px; border: 1px dashed var(--theme-accent); border-radius: 50%; box-shadow: 0 0 20px color-mix(in srgb,var(--theme-accent) 24%,transparent); pointer-events: none; animation: position-orbit 16s linear infinite; }
+@keyframes position-orbit { to { transform: rotate(360deg); } }
+.map-still .position-ring,.reduced-motion .position-ring { animation: none; }
+@media (max-width:760px) { :root[data-theme] .water-theme .learner-position { top: 43px; width: min(290px,calc(100vw - 40px)); } .learner-position summary small { max-width: 110px; } }

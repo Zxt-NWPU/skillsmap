@@ -4516,6 +4516,9 @@
         },
         "apply_wiki_changes": {
           "type": "boolean"
+        },
+        "learner_state": {
+          "$ref": "#/$defs/AgentLearnerStateProposal"
         }
       },
       "required": [
@@ -4924,6 +4927,10 @@
         "background": {
           "type": "boolean",
           "description": "Persist this turn for worker execution; HTTP disconnect does not stop it."
+        },
+        "track_learner": {
+          "type": "boolean",
+          "description": "New main clients request a reviewed learner state each turn; old clients remain compatible."
         }
       },
       "required": [
@@ -5031,6 +5038,9 @@
           "items": {
             "$ref": "#/$defs/AgentNodeResource"
           }
+        },
+        "learner_state": {
+          "$ref": "#/$defs/AgentLearnerState"
         }
       },
       "required": [
@@ -8042,7 +8052,197 @@
         "total",
         "next_offset"
       ]
+    },
+    "LearnerPositionProposal": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "basis": {
+          "enum": [
+            "unknown",
+            "self_reported",
+            "practice_observed"
+          ]
+        }
+      },
+      "required": [
+        "node_id",
+        "reason",
+        "basis"
+      ],
+      "additionalProperties": false
+    },
+    "LearnerDimensionProposal": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "status": {
+          "enum": [
+            "unknown",
+            "exploring",
+            "self_reported",
+            "practice_observed"
+          ]
+        },
+        "node_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 20
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "maxItems": 6
+        },
+        "practice_question_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "label",
+        "summary",
+        "status",
+        "node_ids",
+        "quotes",
+        "practice_question_ids"
+      ],
+      "additionalProperties": false
+    },
+    "AgentLearnerStateProposal": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "position": {
+          "$ref": "#/$defs/LearnerPositionProposal"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerDimensionProposal"
+          },
+          "maxItems": 12
+        },
+        "next_question": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "summary",
+        "position",
+        "dimensions",
+        "next_question"
+      ],
+      "additionalProperties": false
+    },
+    "AgentLearnerState": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "position": {
+          "$ref": "#/$defs/LearnerPositionProposal"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LearnerDimensionProposal"
+          },
+          "maxItems": 12
+        },
+        "next_question": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "evidence_status": {
+          "const": "unverified"
+        }
+      },
+      "required": [
+        "summary",
+        "position",
+        "dimensions",
+        "next_question",
+        "goal_id",
+        "updated_at",
+        "stale",
+        "evidence_status"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.27"
+  "x-contract-version": "0.2.28"
 }

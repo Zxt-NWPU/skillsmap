@@ -1,6 +1,8 @@
 # packages/contracts/examples
 
-当前导出合成示例的contract_version为0.2.27，与生成类型一致；不包含真实账号或运行数据。
+当前导出合成示例的contract_version为0.2.28，与生成类型一致；不包含真实账号或运行数据。
+
+0.2.28增加`learner-state.json`和`learner-state-forged-mastery.json`：领域能力概况、学习位置及非法掌握声明。状态只表达未知、自述或实际练习反馈；Schema合法不证明节点、原句或题目真实存在，拥有者/版本/删除/范围由服务端检查。新主客户端可传`track_learner:true`，旧客户端保持兼容。
 
 0.2.27补齐`private-wiki-command-request.json`、`private-wiki-page.json`及非法客户端认证字段负例，manifest同步。示例均为合成正文；Schema合法不表示source_id真实存在，来源原句、内容版本、拥有者和当前版本仍由服务端验证。私有条目仅允许unverified，不能由客户端声明认证。
 

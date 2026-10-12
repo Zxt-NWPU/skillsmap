@@ -1,5 +1,7 @@
 # apps/api/tests
 
+`test_learner_position.py`含11项真实HTTP/临时SQLite与合成模型测试：未知/持久位置、跨账号与原句拒绝、实际反馈而非仅题目、记忆删改失效、增量/范围、新目标先建树、旧线程与压缩。无真实模型请求；生产库不写入。
+
 2026-10-11新增`test_messages_stream.py`：真实协议合成SSE的thinking/text/tool/citation/usage、完整结束、畸形块、取消及保护；`test_agent_source_reader.py`核对实际HTML锚点及危险链接过滤；workspace补十来源计划持久化、两不同查询、沿观察链接及收尾预算。上游/数据全部合成，不能冒充实际供应商验收；真实报告另见docs/测试验收。
 
 test_merge_migration.py在独立临时SQLite验证新0003/B0004/A旧0004/两表均有、未知结构拒绝、唯一0005和原记录保持；不升级日常库。test_candidate_review_workflow.py补GLM生成身份与实际runtime型号一致性回归。

@@ -1,5 +1,7 @@
 # apps/web/src/features/learner
 
+`LearnerPosition.tsx`展示服务器learner_state：领域当前位置、已知/未知维度、定位和继续交流入口；位置与查看节点独立，基础未知明确待了解。共享样式放themes/shared/controls.css；useLearningWorkspace仅在相同目标刷新期间保留已有概况，账号/目标切换清空。
+
 共享能力、用户自述、学习进度与个人历史。
 
 JourneyViews.tsx 提供路线、节点索引、跨目标能力档案与当前目标历史。接收已有工作区和回调，不持有第二份业务数据。能力自述/检查筛选与搜索只改变展示；历史将学习事件和结构调整按日期统一倒序，回退仍调用原预览流程。

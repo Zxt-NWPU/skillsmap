@@ -1,6 +1,6 @@
 import { getTheme } from "../../themes/registry";
 import { Handle, Position, useUpdateNodeInternals, type NodeProps, type Node } from "@xyflow/react";
-import { Check, CircleDot } from "lucide-react";
+import { Check, CircleDot, LocateFixed } from "lucide-react";
 import SkillGlyph from "../../shared/components/SkillGlyph";
 import type { Skill } from "./skill-graph";
 import { useTheme } from "../../app/ThemeProvider";
@@ -11,6 +11,8 @@ export type SkillNodeData = {
   skill: Skill;
   state: "new" | "reported" | "checked";
   active: boolean;
+  currentPosition?: boolean;
+  positionKnown?: boolean;
   vertical: boolean;
   density: "overview" | "topics" | "detail";
   arrival?: number;
@@ -40,7 +42,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
   }, [state, data.motion]);
   return (
     <div
-      className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
+      className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${data.currentPosition ? "current-position" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
       data-density={density}
       style={
         {
@@ -70,6 +72,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
             aria-pressed={active}
           >
             <span className="node-orb">
+              {data.currentPosition && <span className="position-ring" aria-hidden="true"/>}
               {pulse && <span className="state-ripple" aria-hidden="true" />}
               <span className="orb-halo" />
               <span className="orb-shine" />
@@ -90,6 +93,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
               )}
             </span>
             <strong>{skill.title}</strong>
+            {data.currentPosition && <span className="position-label"><LocateFixed size={11}/>{data.positionKnown ? "当前位置" : "起点待了解"}</span>}
             <small>
               {state === "checked"
                 ? "局部检查通过"
@@ -135,6 +139,8 @@ export default memo(SkillNode, (previous, next) => {
     a.skill === b.skill &&
     a.state === b.state &&
     a.active === b.active &&
+    a.currentPosition === b.currentPosition &&
+    a.positionKnown === b.positionKnown &&
     a.vertical === b.vertical &&
     a.density === b.density &&
     a.arrival === b.arrival &&

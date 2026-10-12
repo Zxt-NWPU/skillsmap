@@ -60,6 +60,7 @@ def main():
             ('agent-learning-browser','agent-learning.mjs',False),
             ('export-model','account-export-model.mjs',True),
             ('workspace-navigation-browser','workspace-navigation.mjs',False),
+            ('learner-position-browser','learner-position.mjs',False),
             ('bounded-agent-browser','agent-workbench.mjs',False),
             ('evidence-browser','evidence-workspace.mjs',False),
         ]:

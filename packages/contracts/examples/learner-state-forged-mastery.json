@@ -1,0 +1,13 @@
+{
+  "summary": "合成非法能力认证",
+  "position": {"node_id": null, "reason": "尚不了解", "basis": "unknown"},
+  "dimensions": [{
+    "label": "基础",
+    "summary": "客户端试图声明掌握",
+    "status": "mastered",
+    "node_ids": [],
+    "quotes": [],
+    "practice_question_ids": []
+  }],
+  "next_question": null
+}

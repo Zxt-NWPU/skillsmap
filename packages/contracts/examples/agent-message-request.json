@@ -5,5 +5,6 @@
   "images": [],
   "use_search": false,
   "explanation_preference": "举例",
-  "autonomous": true
+  "autonomous": true,
+  "track_learner": true
 }

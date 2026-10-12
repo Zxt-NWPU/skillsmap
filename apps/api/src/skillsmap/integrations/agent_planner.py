@@ -20,6 +20,14 @@ def preflight(plan, snapshot, *, details=None):
                 item["actual"] = actual
             details.append(item)
     goal, graph = snapshot["goal"], snapshot.get("graph")
+    learner = action.get('learner_state')
+    if snapshot.get('learner_state_required') and not learner:
+        issues.append('schema')
+        explain('action.learner_state','Return a complete learner state every turn: adapt relevant dimensions, preserve unknowns, choose a real node or null, and ask one useful natural question. Do not invent skills or practice evidence.')
+    if learner:
+        from skillsmap.services.learner_position import validate_proposal
+        for path,requirement in validate_proposal(learner,snapshot,action):
+            issues.append('learning_scope');explain(path,requirement)
     if action.get('apply_wiki_changes') and not snapshot.get('wiki_edits'):
         issues.append('schema')
         explain('action.apply_wiki_changes','Use true only after a successful edit_wiki tool result and review of the source quotes.')

@@ -446,6 +446,7 @@ export default function useAIChat(p: {
             autonomous: true,
             images: attached ? [attached] : [],
             background: true,
+            track_learner: true,
             use_search: searchThisTurn,
             explanation_preference: p.style.slice(0, 500),
           },

@@ -1,5 +1,7 @@
 # docs/架构设计/decisions
 
+- [0044 学习位置与持续能力探索](0044-grounded-learner-position.md)：Agent动态维度、原句/实际反馈、记忆/范围失效、位置与选择独立，0009不变。
+
 - [0030 DeepSeek原生搜索](0030-deepseek-native-search.md)：Messages协议、结构化来源、付费双计数、取消与兼容边界。
 
 - [0027 范围检查与证据复用](0027-scoped-checks-and-evidence-transfer.md)

@@ -1,4 +1,6 @@
-当前版本v0.2.26，2026-10-12。合并A0.2.24/B0.2.25；新增GraphCommand命令族、GraphCommandRequest/Result/ModelOutput和GoalDeleteRequest，Goal状态支持deleted、Agent动作支持edit_graph。单图最多1,000节点/1,000关系，每批100命令，累计补丁4,000操作；类型/OpenAPI/合成示例同步。共享长链循环校验改迭代，22契约测试通过。模型只输出命令，完整结构由后端编译。正式证据与独立发布保护保持；旧格式/记录不重写。以下旧版本均为历史。
+当前版本v0.2.28，2026-10-12。增加AgentLearnerStateProposal/AgentLearnerState及位置/维度协议，AgentMessageRequest可传track_learner，主客户端请求逐轮更新，旧客户端兼容。LearningWorkspace返回领域能力概况，依据仅unknown/self_reported/practice_observed，evidence_status固定unverified；节点、原句、实际反馈、删除/更正和版本由服务器检查。类型/OpenAPI/请求与正负合成示例同步，数据库0009不变。
+
+历史版本v0.2.26，2026-10-12。合并A0.2.24/B0.2.25；新增GraphCommand命令族、GraphCommandRequest/Result/ModelOutput和GoalDeleteRequest，Goal状态支持deleted、Agent动作支持edit_graph。单图最多1,000节点/1,000关系，每批100命令，累计补丁4,000操作；类型/OpenAPI/合成示例同步。共享长链循环校验改迭代，22契约测试通过。模型只输出命令，完整结构由后端编译。正式证据与独立发布保护保持；旧格式/记录不重写。以下旧版本均为历史。
 
 当前共享版本0.2.27：增加PrivateWikiCommands/PrivateWikiPage及Agent复查后的apply_wiki_changes，私有工作知识始终unverified。可信迁移证明是内部服务器侧载，浏览器不能提交；旧协议字段保留兼容。
 

@@ -1,0 +1,39 @@
+{
+  "goal_id": "synthetic-photography-goal",
+  "summary": "有拍摄经历，快门的独立操作情况还需了解。",
+  "position": {
+    "node_id": "synthetic-shutter-node",
+    "reason": "从快门控制练习继续。",
+    "basis": "self_reported"
+  },
+  "dimensions": [
+    {
+      "label": "实际经历",
+      "summary": "用相机拍过照片。",
+      "status": "self_reported",
+      "node_ids": ["synthetic-shutter-node"],
+      "quotes": ["我用相机拍过照片，但不会控制快门"],
+      "practice_question_ids": []
+    },
+    {
+      "label": "独立操作",
+      "summary": "需要了解是否独立调整过快门。",
+      "status": "exploring",
+      "node_ids": ["synthetic-shutter-node"],
+      "quotes": [],
+      "practice_question_ids": []
+    },
+    {
+      "label": "条件与时间",
+      "summary": "设备和可用时间尚未了解。",
+      "status": "unknown",
+      "node_ids": [],
+      "quotes": [],
+      "practice_question_ids": []
+    }
+  ],
+  "next_question": "上一次拍照时，你自己调整过快门吗？",
+  "updated_at": "2026-10-12T00:00:00Z",
+  "stale": false,
+  "evidence_status": "unverified"
+}

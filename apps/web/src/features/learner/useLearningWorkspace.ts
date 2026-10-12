@@ -13,7 +13,7 @@ export default function useLearningWorkspace(
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    setValue(null);
+    setValue(previous => enabled && previous?.goal_id === goalId ? previous : null);
     setError("");
     if (enabled)
       void new BusinessClient()
