@@ -297,7 +297,7 @@ try {
   await run("模拟答疑支持自定义讲解偏好", async () => {
     if (!(await page.locator(".agent-pane").isVisible()))
       await page
-        .getByRole("button", { name: "与 AI 一起规划", exact: true })
+        .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
         .click();
     await page.getByLabel("对话选项", {exact:true}).click();
     await page.locator(".agent-preferences summary").click();

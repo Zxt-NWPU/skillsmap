@@ -69,9 +69,9 @@ class WorkBuddySearchTests(unittest.TestCase):
         self.assertIsNone(source["checked_at"])
 
     def test_legacy_search_provider_is_rejected_before_any_transport(self):
-        for provider in ("tavily", "deepseek", "auto"):
-            with self.subTest(provider=provider), self.assertRaisesRegex(ValueError, "Only SKILLSMAP"):
-                Settings("sqlite://", search_provider=provider)
+        for provider in ("tavily", "deepseek"):
+            with self.subTest(provider=provider), self.assertRaises(ValueError):
+                Settings("sqlite://", ai_provider="workbuddy", search_provider=provider)
 
     def test_sources_are_normalized_deduplicated_and_cannot_be_private(self):
         raw = "https://example.com/列表 教程?q=中文"

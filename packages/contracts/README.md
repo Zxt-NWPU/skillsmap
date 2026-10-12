@@ -1,12 +1,10 @@
-2026-10-11共享契约0.2.25：新增EvidenceNextStep只读建议及EvidenceNextStepStartRequest显式执行请求。执行绑定目标/图版本、节点和当前模板指纹；范围从服务器节点读取，复用FormalCheckRecord及既有作答/审核流程。新增字段、OpenAPI、生成类型及合法/伪造信任字段样例同步，无数据库迁移。主学习工作台和Agent读取B账本、规划、资源排序，读取不调用模型。以下版本记录保留为历史。
+当前版本v0.2.26，2026-10-12。合并A0.2.24/B0.2.25；新增GraphCommand命令族、GraphCommandRequest/Result/ModelOutput和GoalDeleteRequest，Goal状态支持deleted、Agent动作支持edit_graph。单图最多1,000节点/1,000关系，每批100命令，累计补丁4,000操作；类型/OpenAPI/合成示例同步。共享长链循环校验改迭代，22契约测试通过。模型只输出命令，完整结构由后端编译。正式证据与独立发布保护保持；旧格式/记录不重写。以下旧版本均为历史。
 
-当前搜索接入更新：2026-10-10共享契约0.2.24，AIStatus/AIChatResponse 的 search_provider 新增 workbuddy；WorkBuddy 桌面网页搜索使用 basic，搜索本身不计模型调用，无法确认的搜索额度返回 null，不能理解为免费或零消耗。新增合成 WorkBuddy 搜索回复样例；仅字段兼容变化，无数据库迁移。下面状态保留为历史。
+当前共享版本0.2.27：增加PrivateWikiCommands/PrivateWikiPage及Agent复查后的apply_wiki_changes，私有工作知识始终unverified。可信迁移证明是内部服务器侧载，浏览器不能提交；旧协议字段保留兼容。
 
-2026-10-10共享契约0.2.23，新增workbuddy提供者和deepseek-v4.1-flash图文型号，保留旧历史型号。
+当前版本v0.2.24，2026-10-11。AIChatResponse与AgentLearningPlan.sources统一最多10条，citation_id为S1–S10；ExecutionStep.attempt最多8，父Agent最大模型计数13（最多6规划+2收尾+2摘要+1图片+2原生搜索）、search_calls最多2。实际调用按发出计数，不强制耗满。输出字段延续0.2.23完整2000000字符，服务总正文/推理2MB保护更严格；迁移0007不变。Schema/OpenAPI/TS/导出元数据同步，新增全合成ai-chat-research-response.json，旧样例兼容。未知来源、拥有者/版本/原句审查保留，自我复查不代替独立审核。以下旧版本均为历史。
 
-2026-10-10合并更新：本地main已快进到A提交`e1c3a22`，B及三个对话的未提交成果已合并保留；共享契约`0.2.22`、新迁移`0008`。日常数据库尚未执行0008，真实API调用和人工质量验收未在本轮追加。以下较早版本和实测次数均为历史记录。
-
-当前版本v0.2.21，2026-10-10。新增ExecutionTrace第三方实际返回推理与UserMemory记忆/检索/删除、会话目录管理；0007持久化个人记忆，旧记录保留。历史：v0.2.20。新增原句能力线索proposal/record及LearningWorkspace.agent_abilities，默认unverified，禁止mastered/verified；ExecutionTrace计数上限10兼容子图+复查安排预算。无新迁移。历史：v0.2.19。AgentActionProposal增加ready_to_start、pause_creation、record_learning及rollback_request_quote，支持Agent决定开始/暂停、学习陈述与自然回退；Schema/OpenAPI/生成TS/示例同步，无新迁移。v0.2.16新增native搜索深度、可选search_provider和search执行阶段；原生搜索同时占模型/搜索预算，Agent图文最大8请求，旧basic回复兼容。此前v0.2.14新增有界Agent会话/运行/单行动、只读LearningWorkspace、人工审核包/决定提交，以及DeepSeek型号兼容；CandidateReviewSummary区分绑定与发布授权，账号导出1.0/1.1仍保留。此前0.2.13随142579f推送，本轮新增未提交/推送。
+历史版本v0.2.22，2026-10-11。新增后台消息202、历史/目录/记忆分页与压缩元信息、节点资料、进度SSE、分布局视图；原数组/同步请求和旧单布局兼容，迁移0007不变。下方0.2.21为历史。新增ExecutionTrace第三方实际返回推理与UserMemory记忆/检索/删除、会话目录管理；0007持久化个人记忆，旧记录保留。历史：v0.2.20。新增原句能力线索proposal/record及LearningWorkspace.agent_abilities，默认unverified，禁止mastered/verified；ExecutionTrace计数上限10兼容子图+复查安排预算。无新迁移。历史：v0.2.19。AgentActionProposal增加ready_to_start、pause_creation、record_learning及rollback_request_quote，支持Agent决定开始/暂停、学习陈述与自然回退；Schema/OpenAPI/生成TS/示例同步，无新迁移。v0.2.16新增native搜索深度、可选search_provider和search执行阶段；原生搜索同时占模型/搜索预算，Agent图文最大8请求，旧basic回复兼容。此前v0.2.14新增有界Agent会话/运行/单行动、只读LearningWorkspace、人工审核包/决定提交，以及DeepSeek型号兼容；CandidateReviewSummary区分绑定与发布授权，账号导出1.0/1.1仍保留。此前0.2.13随142579f推送，本轮新增未提交/推送。
 
 版本v0.2.14（2026-10-09，本地未提交）：新增受控Agent行动/持久会话、学习建议与人工复核请求；绑定有效和发布授权分别返回。旧字段兼容，TypeScript由Schema生成。
 
@@ -57,4 +55,8 @@ v0.2.18：AgentActionProposal新增可选ready_to_start、pause_creation、recor
 
 v0.2.19新增AgentLearningPlanProposal/AgentLearningPlan、AgentPracticeProposal/AgentPracticeRecord；LearningWorkspace可恢复Agent计划、练习、工作patch及stale状态（正式版本0允许）。AgentActionProposal可选learning_plan/practice/target_working_patch_id/supersedes_event_id/correction_request_quote，kind增加practice。工作历史ID不冒用正式版本；AI反馈independence只允许unknown/assisted，不能自授可信掌握。旧样例兼容，0006不变。
 
-当前以v0.2.21为准：AgentMemoryProposal/AgentMemory/MemoryDeleteRequest及ConversationSummary/ConversationManageRequest；可选ExecutionStep.reasoning_text（65536字符）/reasoning_truncated，AIChatResponse.execution；SkillGraph工作图版本0必须带working_patch_id，正式版本仍为正数。迁移0007是业务存储变化，schema/生成TS/OpenAPI/示例同步。
+历史v0.2.21：AgentMemoryProposal/AgentMemory/MemoryDeleteRequest及ConversationSummary/ConversationManageRequest；当时可选ExecutionStep.reasoning_text（65536字符）/reasoning_truncated，AIChatResponse.execution；SkillGraph工作图版本0必须带working_patch_id，正式版本仍为正数。迁移0007是业务存储变化；当前字段上限见下方0.2.23。
+
+历史协议0.2.23：AIChatResponse.answer、AgentPlan.answer、AgentMessage.content和ExecutionStep.reasoning_text放宽至2000000字符，服务层以2MB总正文/思考预算保护。正常思考完整保存，reasoning_truncated保留为兼容字段，新输出false。元数据、OpenAPI、TS与导出示例同步；迁移0007不变。
+
+2026-10-12工作区：Web0.13.0/共享契约0.2.26/迁移0008。增量地图、领域归档与历史恢复见`docs/测试验收/增量地图与B合并验收.md`；B采纳边界单独记录。当前未提交/推送。

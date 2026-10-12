@@ -38,7 +38,12 @@ class ExecutionTrace:
 
     def reasoning(self,text):
         if not isinstance(text,str) or not text.strip() or not self.steps:return
-        self.steps[-1]={**self.steps[-1],'reasoning_text':text[:65536],'reasoning_truncated':len(text)>65536}
+        if len(text.encode('utf-8'))>2_000_000:
+            from skillsmap.core.errors import ApiFailure
+            raise ApiFailure('JOB_FAILED','这轮内容过大，暂时无法保存。已有内容已保留。',502,
+                             stage='text',reason='invalid_output')
+        if self.steps[-1].get('reasoning_text')==text:return
+        self.steps[-1]={**self.steps[-1],'reasoning_text':text,'reasoning_truncated':False}
         if self.on_step:self.on_step(self.public())
 
     def public(self, model_calls=0):

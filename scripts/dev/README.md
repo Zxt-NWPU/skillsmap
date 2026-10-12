@@ -24,3 +24,5 @@ generate_contract_types.py同时从Schema x-contract-version生成CONTRACT_VERSI
 check_live_clarification.py：必须显式SKILLSMAP_LIVE_CLARIFICATION_TEST=1，只允许一次GLM文本请求，禁止搜索；凭据由正常Settings加载，独立临时SQLite/显式迁移/自动清理，不访问日常学习内容。只有模型输出实际通过且无规则回退才退出0；运行报告不含原始响应、cookie、CSRF或配置。本次规则回退退出1是未通过，不要自动重试消耗额度。
 
 `run_experience.py`：loopback8000独立持久离线API工厂；固定新体验库、直接Settings，mock worker、AI/搜索关闭，不读取私有配置或改日常库。`create_experience_account.py`：仅在严格匹配该服务时注册新空账号/再次登录验证，凭据放忽略的runtime；已有交付文件时拒绝覆盖。见[指南](../../docs/部署运维/空白账号体验与剩余任务.md)。
+
+- `run_api_tests.py`：隔离合成API回归，`--fast-passwords`仅修改测试进程的合成账号哈希，空测试集拒绝通过。

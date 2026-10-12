@@ -25,7 +25,7 @@ class Database:
 
             @event.listens_for(self.engine, "begin")
             def begin(connection):
-                connection.exec_driver_sql("BEGIN IMMEDIATE")
+                connection.exec_driver_sql("BEGIN" if connection.get_execution_options().get('read_only') else "BEGIN IMMEDIATE")
 
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
@@ -38,9 +38,16 @@ class Database:
     def close(self):
         self.engine.dispose()
 
+    @contextmanager
+    def read(self):
+        # Progress subscriptions must not acquire SQLite's reserved writer lock.
+        with self.engine.connect().execution_options(read_only=True) as connection:
+            with self.sessions(bind=connection) as session:
+                with session.begin():yield session
+
 
 def owned_goal(session, owner, goal_id, lock=False):
-    query = select(Goal).where(Goal.id == goal_id, Goal.owner_id == owner)
+    query = select(Goal).where(Goal.id == goal_id, Goal.owner_id == owner, Goal.status != 'deleted')
     if lock:
         query = query.with_for_update()
     goal = session.scalar(query)

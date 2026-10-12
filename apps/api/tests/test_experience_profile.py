@@ -30,10 +30,10 @@ class ExperienceProfileTests(unittest.TestCase):
                     self.assertFalse(status["search_calls_allowed"])
                     self.assertEqual(client.get("/api/v1/health").status_code, 200)
                     with app.state.db.engine.connect() as connection:
-                        self.assertEqual(connection.scalar(text("SELECT version_num FROM alembic_version")), "0008")
+                        self.assertEqual(connection.scalar(text("SELECT version_num FROM alembic_version")), "0009")
                     self.assertTrue(app.state.settings.run_worker)
                     self.assertEqual(app.state.settings.algorithm_mode, "mock")
                     self.assertFalse(app.state.settings.ai_enabled)
-                    self.assertFalse(hasattr(app.state.settings, "deepseek_api_key"))
-                    self.assertFalse(hasattr(app.state.settings, "glm_api_key"))
+                    self.assertEqual(app.state.settings.deepseek_api_key, "")
+                    self.assertEqual(app.state.settings.glm_api_key, "")
             self.assertEqual(daily.read_bytes(), b"Daily database must stay unchanged")

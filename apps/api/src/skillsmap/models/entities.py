@@ -221,3 +221,22 @@ class CapabilityTransfer(Base):
     status: Mapped[str] = mapped_column(String(32), default="active")
     data: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class WikiDocument(Base):
+    __tablename__ = 'wiki_documents'
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey('users.id'), index=True)
+    goal_id: Mapped[str] = mapped_column(String(160), ForeignKey('goals.id'), unique=True)
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class WikiRevision(Base):
+    __tablename__ = 'wiki_revisions'
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(160), ForeignKey('wiki_documents.id'), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64))

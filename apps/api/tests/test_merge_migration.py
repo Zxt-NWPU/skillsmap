@@ -66,7 +66,7 @@ class MergeMigrationTests(unittest.TestCase):
                    for model in (User, Goal, Patch, LearnerEvent, CandidateReviewRecord, RulePractice)
                    if model.__tablename__ in inspect(c).get_table_names()}
             command.upgrade(self.config(c), 'head')
-            self.assertEqual(c.execute(text('SELECT version_num FROM alembic_version')).scalar_one(), '0008')
+            self.assertEqual(c.execute(text('SELECT version_num FROM alembic_version')).scalar_one(), '0009')
             self.assertTrue({'rule_practices', 'candidate_reviews'} <= set(inspect(c).get_table_names()))
             for model in (User, Goal, Patch, LearnerEvent, CandidateReviewRecord, RulePractice):
                 name = model.__tablename__
@@ -100,4 +100,4 @@ class MergeMigrationTests(unittest.TestCase):
     def test_unique_head(self):
         with self.engine.connect() as c:
             scripts = ScriptDirectory.from_config(self.config(c))
-            self.assertEqual(scripts.get_heads(), ['0008'])
+            self.assertEqual(scripts.get_heads(), ['0009'])

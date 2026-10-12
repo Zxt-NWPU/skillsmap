@@ -308,5 +308,40 @@
     "file": "evidence-next-step-forged-trust.json",
     "definition": "EvidenceNextStepStartRequest",
     "expected_valid": false
+  },
+  {
+    "file": "memory-page.json",
+    "definition": "MemoryPage",
+    "expected_valid": true
+  },
+  {
+    "file": "conversation-page.json",
+    "definition": "ConversationPage",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-message-page.json",
+    "definition": "AgentMessagePage",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-node-resource.json",
+    "definition": "AgentNodeResource",
+    "expected_valid": true
+  },
+  {
+    "file": "view-layouts.json",
+    "definition": "ViewState",
+    "expected_valid": true
+  },
+  {
+    "file": "ai-chat-research-response.json",
+    "definition": "AIChatResponse",
+    "expected_valid": true
+  },
+  {
+    "file": "graph-command-request.json",
+    "definition": "GraphCommandRequest",
+    "expected_valid": true
   }
 ]

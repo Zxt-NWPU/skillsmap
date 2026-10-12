@@ -119,7 +119,7 @@ class PersonalMemoryTests(unittest.TestCase):
         first['choices'][0]['message']['reasoning_content']='先理解学习边界。'
         second['choices'][0]['message']['reasoning_content']='复查示例是否准确。'
         transport=Transport(first,second)
-        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',ai_budget_path=str(Path(self.temp.name)/'reasoning.sqlite'))
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'reasoning.sqlite'))
         self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
         response=self.send(c,'讲个例子',autonomous=True)
         self.assertEqual(response.status_code,200,response.text)

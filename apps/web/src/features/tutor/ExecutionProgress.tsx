@@ -2,6 +2,7 @@ import type { ExecutionTrace } from "../../../../../packages/contracts/api/contr
 import { ChevronDown } from "lucide-react";
 
 const stages = {
+  compression: "整理上下文",
   search: "联网查资料",
   planning: "规划行动",
   inspection: "读取当前状态",
@@ -44,6 +45,7 @@ export default function ExecutionProgress({
       : stages[step.stage];
   if (compact) {
     const activity = {
+      compression: "整理上下文",
       search: "查找学习资料",
       planning: "整理学习思路",
       inspection: "了解当前进度",
@@ -81,7 +83,6 @@ export default function ExecutionProgress({
                   <p>{step.reasoning_text}</p>
                   {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
                 </div>}
-                {active && step.status === "running" && !step.reasoning_text && <small>等待本轮回复 · 思考内容会在返回后显示</small>}
               </span>
             </li>
           ))}

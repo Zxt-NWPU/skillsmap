@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from skillsmap.core.config import Settings
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
-from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider, AIRequestCancelled
+from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, AIRequestCancelled
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.integrations.model_runtime import ContractJSONProvider
 from skillsmap.integrations.execution_trace import ExecutionTrace
@@ -31,7 +31,7 @@ class AgentReasoningTests(unittest.TestCase):
         with self.assertRaises(ApiFailure) as raised:wrapped.propose(request)
         self.assertEqual(raised.exception.code,'INVALID_GRAPH');self.assertEqual(provider.calls,0)
 
-    def test_each_returned_reasoning_round_is_preserved_and_large_text_is_marked(self):
+    def test_each_returned_reasoning_round_and_long_text_are_preserved(self):
         first=self.plan('answer');second=self.plan('answer')
         responses=[completion(json.dumps(v)) for v in (first,second)]
         for response,text in zip(responses,['第一轮真实返回的推理','第二轮真实返回的复查']):
@@ -41,8 +41,8 @@ class AgentReasoningTests(unittest.TestCase):
             plan_with_tools(runtime,self.snapshot(),{},'test',lambda name:{},trace,budget)
         self.assertEqual([s.get('reasoning_text') for s in trace.steps],['第一轮真实返回的推理','第二轮真实返回的复查'])
         trace.reasoning('x'*65537)
-        self.assertEqual(len(trace.steps[-1]['reasoning_text']),65536)
-        self.assertTrue(trace.steps[-1]['reasoning_truncated'])
+        self.assertEqual(len(trace.steps[-1]['reasoning_text']),65537)
+        self.assertFalse(trace.steps[-1]['reasoning_truncated'])
         validate(trace.public(2),'ExecutionTrace')
 
     def test_full_graph_revision_of_zero_version_working_map_passes_and_keeps_stable_ids(self):
@@ -67,10 +67,13 @@ class AgentReasoningTests(unittest.TestCase):
         self.assertEqual([s['status'] for s in wrapped.trace.steps],['passed','passed'])
 
     def setUp(self):
+        from unittest.mock import patch
+        legacy=patch('skillsmap.integrations.ai_provider.GLMGraphProvider.incremental_output',False)
+        legacy.start();self.addCleanup(legacy.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.settings = Settings("sqlite://", run_worker=False, ai_enabled=True, graph_max_attempts=4, agent_max_rounds=4,
-            ai_provider="workbuddy", workbuddy_api_key="synthetic-only",
+            ai_provider="deepseek", deepseek_api_key="synthetic-only", deepseek_allow_calls=True,
             ai_budget_path=str(Path(self.temp.name) / "budget.sqlite"))
 
     def test_unsupported_ui_preference_quote_gets_specific_repair_without_losing_goal_memory(self):
@@ -127,6 +130,11 @@ class AgentReasoningTests(unittest.TestCase):
         self.assertEqual(len(provider.requests), 2)
         self.assertTrue(provider.requests[1]['self_review'])
         self.assertEqual(provider.requests[0]['source_catalog']['synthetic-source'], actual['sources'][0])
+        output_schema=provider.requests[0]['output_schema']
+        self.assertIn('source_ids',output_schema['required'])
+        self.assertNotIn('sources',output_schema['properties'])
+        self.assertEqual(provider.requests[1]['previous_draft']['source_ids'],['synthetic-source'])
+        self.assertNotIn('sources',provider.requests[1]['previous_draft'])
         self.assertEqual(request, original)
         self.assertIn('source_ids', result)
 
@@ -242,7 +250,7 @@ class AgentReasoningTests(unittest.TestCase):
         for first,expected in ((completion("not json"),3),({"unexpected_envelope":True},1),(HTTPError("synthetic",429,"private",{},None),1),(TimeoutError(),1)):
             with self.subTest(first=type(first).__name__):
                 transport=Transport(first,completion(json.dumps(good)),completion(json.dumps(good)))
-                wrapped=ContractJSONProvider(WorkBuddyGraphProvider(AIRuntime(self.settings,opener=transport)),max_attempts=4)
+                wrapped=ContractJSONProvider(GLMGraphProvider(AIRuntime(self.settings,opener=transport)),max_attempts=4)
                 try:wrapped.generate(self.request())
                 except ApiFailure:self.assertEqual(expected,1)
                 self.assertEqual(len(transport.requests),expected)
@@ -262,7 +270,7 @@ class AgentReasoningTests(unittest.TestCase):
 
     def run_planner(self, values, snapshot=None, tool=None):
         transport=Transport(*[completion(json.dumps(value)) for value in values])
-        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds)
+        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)
         with runtime.operation(model_calls=trace.limit,search_calls=0) as budget:
             plan,calls=plan_with_tools(runtime,snapshot or self.snapshot(),{},"合成指令",tool or (lambda name:{"source":"synthetic-state"}),trace,budget)
         return plan,calls,trace,transport
@@ -287,8 +295,23 @@ class AgentReasoningTests(unittest.TestCase):
 
     def test_unknown_executable_tool_exhausts_budget_without_execution(self):
         invoked=[]
-        with self.assertRaises(ApiFailure):self.run_planner([{"tool":"run_shell"}]*4,tool=lambda name:invoked.append(name))
+        with self.assertRaises(ApiFailure):self.run_planner([{"tool":"run_shell"}]*6,tool=lambda name:invoked.append(name))
         self.assertEqual(invoked,[])
+
+    def test_tool_rounds_leave_two_distinct_calls_for_answer_and_review(self):
+        tools=['read_goal','read_graph','learning_context','read_memories'];invoked=[]
+        values=[{'tool':name} for name in tools]+[self.plan('answer'),self.plan('answer')]
+        plan,calls,trace,transport=self.run_planner(values,tool=lambda name:invoked.append(name) or {})
+        self.assertEqual(invoked,tools);self.assertEqual(calls,6)
+        self.assertEqual(plan['action']['kind'],'answer')
+        self.assertEqual(trace.steps[-1]['stage'],'review')
+        self.assertIn('本轮工具观察已经结束',transport.requests[4][1]['messages'][-1]['content'])
+
+    def test_reserved_finish_rounds_do_not_open_more_tools_or_skip_review(self):
+        invoked=[];tools=['read_goal','read_graph','learning_context','read_memories']
+        values=[{'tool':name} for name in tools]+[{'tool':'search_history','query':'more'},self.plan('answer')]
+        with self.assertRaises(ApiFailure):self.run_planner(values,tool=lambda name:invoked.append(name) or {})
+        self.assertEqual(invoked,tools)
 
     def test_live_agent_rollback_uses_current_quote_and_real_history(self):
         from skillsmap.integrations.agent_planner import preflight
@@ -316,7 +339,8 @@ class AgentReasoningTests(unittest.TestCase):
     def test_simple_answer_is_reviewed_and_reasoning_is_separate_from_answer_and_usage(self):
         plan,calls,trace,transport=self.run_planner([self.plan("answer"),self.plan("answer")])
         self.assertEqual(calls,2);body=transport.requests[0][1]
-        self.assertEqual(body["reasoning_effort"],"high");self.assertNotIn("thinking",body)
+        self.assertEqual(body["thinking"],{"type":"enabled"})
+        self.assertEqual(body["reasoning_effort"],"high");self.assertNotIn("temperature",body)
         self.assertEqual(transport.requests[0][2],90)
         value=completion("安全回答");value["choices"][0]["message"]["reasoning_content"]="private-thinking"
         content,usage=AIRuntime(self.settings,opener=Transport(value)).chat([],reasoning=True)
@@ -328,9 +352,8 @@ class AgentReasoningTests(unittest.TestCase):
         result,calls,trace,transport=self.run_planner([first,final])
         self.assertEqual(result['answer'],final['answer']);self.assertEqual(calls,2)
         self.assertTrue(any(s['stage']=='review' for s in trace.steps))
-        self.assertEqual(transport.requests[1][1]['reasoning_effort'],'high')
-        self.assertNotIn('thinking',transport.requests[1][1])
-        self.assertIn('复查角色',transport.requests[1][1]['messages'][-2]['content'])
+        self.assertEqual(transport.requests[1][1]['thinking'],{'type':'enabled'})
+        self.assertTrue(any('复查角色' in m.get('content','') for m in transport.requests[1][1]['messages'] if m['role']=='system'))
 
     def test_configuration_is_bounded_and_live_adapter_uses_same_budget(self):
         adapter=create_adapter("member_b_live",enable_mock=False,settings=self.settings)
@@ -344,10 +367,9 @@ class AgentReasoningTests(unittest.TestCase):
         response=completion("{}")
         response["choices"][0]["message"]["reasoning_content"]="private-thinking"
         transport=Transport(response)
-        cloud=WorkBuddyGraphProvider(AIRuntime(self.settings,opener=transport))
+        cloud=GLMGraphProvider(AIRuntime(self.settings,opener=transport))
         self.assertEqual(cloud.generate({}),{})
         body=transport.requests[0][1]
-        self.assertEqual(body["max_tokens"],16384)
-        self.assertEqual(body["reasoning_effort"],"high")
-        self.assertNotIn("thinking",body)
+        self.assertNotIn('max_tokens',body)
+        self.assertEqual(body["thinking"],{"type":"enabled"})
         self.assertNotIn("private-thinking",json.dumps(cloud.last_error))

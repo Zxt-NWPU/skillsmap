@@ -380,6 +380,13 @@ export default function useAccountWorkspace() {
         clear();
         changeMode(false);
       }),
+    deleteGoal: (id: string) => run(async () => {
+      const target=treesRef.current.find(t => t.goal.goal_id===id);
+      if (!target) throw new Error("领域已更新，请刷新后重试");
+      await api.write(`/goals/${id}`,{base_goal_version:target.goal.goal_version},"DELETE");
+      if (selected.current===id) {selected.current="";rememberGoal("");}
+      await load();
+    }),
     refresh: () =>
       run(async () => {
         await connect();

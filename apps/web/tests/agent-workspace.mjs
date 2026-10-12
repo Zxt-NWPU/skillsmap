@@ -39,6 +39,7 @@ const execution = {
 };
 let hasGoal = true,
   blocked = false;
+let backgroundPaused=false;
 let savedView = {view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 let delayView = false, releaseView, conflictView = false;
 let activeMapJob = null;
@@ -69,6 +70,8 @@ const make = (id, goalId = goal.goal_id) => ({
 let conversations = [
   {
     ...make("saved-agent"),
+    history_before:'synthetic-old-boundary',message_count:202,
+    context_compaction:{summarized_messages:180,basis:'extractive',updated_at:stamp},
     messages: [
       {
         message_id: "user-one",
@@ -154,6 +157,13 @@ await page.route("**/*", async (route) => {
       const c = conversations.find((c) => path.includes(c.conversation_id));
       assert(c);
       assert.equal(body.base_conversation_version, c.conversation_version);
+      assert.equal(body.background,true);
+      if(backgroundPaused){
+        c.conversation_version++;
+        c.messages.push({message_id:'queued-user',role:'user',content:body.message,node_id:body.node_id,context_title:null,created_at:stamp,actions:[]});
+        c.runs.push({run_id:'queued-run',conversation_id:c.conversation_id,status:'running',created_at:stamp,updated_at:stamp,error:null,job_id:null,mode:'offline',model_calls:0,search_calls:0});
+        return route.fulfill({status:202,contentType:'application/json',body:JSON.stringify(c)});
+      }
       c.conversation_version += 2;
       c.messages.push(
         {
@@ -252,6 +262,11 @@ await page.route("**/*", async (route) => {
           : c.goal_id === parsed.searchParams.get("goal_id"),
       ),
     );
+  if (path.startsWith('/agent-runs/') && path.endsWith('/events')) {
+    const run=conversations.flatMap(c=>c.runs).find(r=>path.includes(r.run_id));
+    assert(run);return route.fulfill({status:200,contentType:'text/event-stream',body:`id: synthetic\nevent: progress\ndata: ${JSON.stringify(run)}\n\n`});
+  }
+  if (path.startsWith('/agent-conversations/') && path.endsWith('/messages'))return json({items:[{message_id:'old-user',role:'user',content:'合成旧原话：零基础，不要机器学习',node_id:null,context_title:null,created_at:stamp,actions:[]}],next_cursor:null,total:202});
   if (path.startsWith("/agent-conversations/"))
     return json(conversations.find((c) => path.endsWith(c.conversation_id)));
   if (path.endsWith("/graph")) return json(graph);
@@ -316,6 +331,10 @@ try {
   await openAgent();
   await page.getByRole("heading", { name: "已保存的对话" }).waitFor();
   assert.equal(await page.locator(".chat-bubble.user strong").count(), 0);
+  assert.equal(await page.getByText('等待本轮回复 · 思考内容会在返回后显示').count(),0);
+  for (const style of await page.locator('.chat-bubble.assistant').evaluateAll(items=>items.map(el=>({background:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderTopWidth})))) {
+    assert.equal(style.background,'rgba(0, 0, 0, 0)');assert.equal(style.border,'0px');
+  }
   assert.equal(writes.length, 0);
   pass("登录刷新恢复会话与Markdown，用户原文不改写，读取不触发工具");
   const fitted = () => page.waitForFunction(() => {
@@ -430,6 +449,9 @@ try {
   assert.deepEqual(savedView,persisted,'Reload must not overwrite a saved view');
   pass('自动视图串行保存最新选择，空闲不重复写入，版本冲突自动恢复且刷新不产生新版本');
   await button('关闭 AI 对话').click();
+  assert.equal(await page.getByRole('button',{name:'调整节点布局',exact:true}).count(),0,'Hierarchy must be fixed');
+  await button('探索地图').click();
+  for(let i=0;i<50&&savedView.layout!=='map';i++)await page.waitForTimeout(50);
   await button('调整节点布局').click();
   const draggedNode = page.locator('.react-flow__node[data-id="foundation"]');
   const beforeDrag = await draggedNode.boundingBox();
@@ -447,11 +469,15 @@ try {
   assert.deepEqual(savedView,dragPersisted);
   const restoredDrag=await draggedNode.boundingBox();
   assert(Math.abs(restoredDrag.x-afterDrag.x)<3 && Math.abs(restoredDrag.y-afterDrag.y)<3, 'Dragged layout did not restore');
+  await button('层级结构').click();
+  for(let i=0;i<50&&savedView.layout!=='tree';i++)await page.waitForTimeout(50);
+  assert.equal(savedView.layout,'tree');assert.deepEqual(savedView.positions,[],'Manual map coordinates must not affect fixed hierarchy');
+  assert.equal(await page.getByRole('button',{name:'调整节点布局',exact:true}).count(),0);
   await button('探索地图').click();
   for(let i=0;i<50&&savedView.layout!=='map';i++) await page.waitForTimeout(50);
-  assert.equal(savedView.layout,'map');assert.deepEqual(savedView.positions,[],'Tree coordinates must not contaminate the atlas layout');
+  assert.deepEqual(savedView.positions,dragPersisted.positions,'Switching back lost manual map coordinates');
   await openAgent();
-  pass('编辑开关允许拖动节点，自动保存且刷新恢复，切换布局不误套用坐标');
+  pass('探索地图可拖动、自动保存/恢复；层级固定且两种布局的坐标互不污染');
   await page
     .locator(".agent-action-card")
     .getByRole("button", { name: "查看", exact: true })
@@ -513,6 +539,24 @@ try {
   );
   assert.equal(restored.runs[0].status, "cancelled");
   pass("恢复到处理中会话时可主动停止，不重复发起推理");
+  await button('查看更早的对话').click();
+  await page.getByText('合成旧原话：零基础，不要机器学习',{exact:true}).waitFor();
+  assert.equal(await button('查看更早的对话').count(),0);
+  await page.getByText('上下文已整理，原始对话已保留',{exact:true}).waitFor();
+  pass('原始历史按需加载，压缩状态可见且不重复消息');
+  backgroundPaused=true;
+  await input().fill('合成持久后台');await button('发送问题').click();
+  await button('停止').waitFor();assert.equal(await input().inputValue(),'');
+  const queued=conversations.find(c=>c.runs.some(r=>r.run_id==='queued-run'));
+  const beforeReloadMessages=writes.filter(w=>w.path.endsWith('/messages')).length;
+  await button('关闭 AI 对话').click();await page.reload();await openAgent();
+  await page.getByText('合成持久后台',{exact:true}).waitFor();await button('停止').waitFor();
+  queued.runs.find(r=>r.run_id==='queued-run').status='completed';queued.conversation_version++;
+  queued.messages.push({message_id:'queued-answer',role:'assistant',content:'合成后台完成',node_id:null,context_title:null,created_at:stamp,actions:[]});
+  await page.getByText('合成后台完成',{exact:true}).waitFor();
+  assert.equal(writes.filter(w=>w.path.endsWith('/messages')).length,beforeReloadMessages);
+  backgroundPaused=false;
+  pass('202接收后刷新仍恢复后台任务，完成只读取结果、不重复发消息');
   activeMapJob = {job_id:'ux-running-job',goal_id:goal.goal_id,status:'running',automatic:true,execution,result_patch_id:null,error:null,warnings:[]};
   restored.messages[1].actions = [{...restored.messages[1].actions[0],job_id:activeMapJob.job_id,patch_id:null,status:'queued',data:{automatic:true,execution,job_status:'running'}}];
   await page.reload();
@@ -529,7 +573,7 @@ try {
   restored.messages[1].actions[0].data={automatic:true,execution,job_error:activeMapJob.error};
   await page.waitForTimeout(1200);await button('关闭 AI 对话').click();
   await openAgent();
-  await page.getByText('这次暂时没能完成，已有内容已保留。可以稍后再试。',{exact:true}).waitFor();
+  await page.getByText('地图更新尚未完成，现有节点已保留。稍后可以继续。',{exact:true}).waitFor();
   assert(!/INVALID_GRAPH|DEVELOPER_ONLY/.test(await page.locator('body').innerText()));
   assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
   await button('关闭 AI 对话').click();

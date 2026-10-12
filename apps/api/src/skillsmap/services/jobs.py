@@ -350,10 +350,17 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
     return True
 
 
-def worker_loop(db, stop, settings=None, review_dependencies=None):
+def worker_loop(db, stop, settings=None, review_dependencies=None,agent_service=None):
+    if agent_service is None:
+        from skillsmap.services.agent_conversations import AgentConversationService
+        from skillsmap.core.config import Settings
+        agent_service=AgentConversationService(settings or Settings.environment(),db=db)
     while not stop.is_set():
         try:
-            worked = run_once(db, settings=settings, review_dependencies=review_dependencies)
+            from skillsmap.services.agent_tasks import run_once as run_agent
+            worked=run_agent(db,agent_service,stop)
+            if not stop.is_set() and (settings is None or settings.algorithm_mode!='not_configured'):
+                worked = run_once(db, settings=settings, review_dependencies=review_dependencies) or worked
         except Exception as error:
             logging.getLogger(__name__).warning(
                 "Worker step failed (%s)", type(error).__name__

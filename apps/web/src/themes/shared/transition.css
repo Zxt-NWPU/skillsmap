@@ -78,10 +78,10 @@
   }
 }
 /* One anchor across all skins; the atlas header already supplies its game position. */
-:root[data-theme] .app .theme-switcher {
+:root[data-theme] .app > .theme-switcher {
   position: fixed;
   top: 31px;
-  right: 154px;
+  right: 202px;
   width: 158px;
   justify-content: flex-end;
   z-index: 70;
@@ -94,11 +94,11 @@
   color: var(--theme-text);
 }
 @media (max-width: 760px) {
-  :root[data-theme] .app .theme-switcher {
+  :root[data-theme] .app > .theme-switcher {
     top: 93px;
     right: 17px;
   }
-  :root[data-theme] .app .theme-switcher > span {
+  :root[data-theme] .app > .theme-switcher > span {
     display: none;
   }
 }

@@ -1,5 +1,7 @@
 # content/prompts
 
+2026-10-11：`agent-actions.md`支持两不同查询、沿实际页面链接读取及最终回答预留；推荐需引用实际S编号，隐藏读取额度/轮数/JSON等工程文案。`cloud-working-graph.md`统一source_ids、全部目标字段/覆盖索引、新边ID和最近修正稿。提示词要求不保证供应商每次遵守；同模型复查不是独立专家核验。
+
 This directory contains the versioned prompt resources used by the opt-in
 member B JSON provider:
 
@@ -28,3 +30,5 @@ agent-learning-plan.md在自动地图完成后生成有界AgentLearningPlanPropo
 2026-10-10 v0.12.8 / 契约0.2.20：渐进目标起点、原话能力线索、实际规划/教学复查、收起继续执行和来源/布局修正；详见docs/测试验收/渐进Agent与后台对话验收.md与ADR0035。本轮仅合成验证，0真实模型/搜索，迁移0006不变。
 
 2026-10-10充值后：默认UI讲解偏好不是用户原句；记忆优先记录到独立持久库，旧能力字段兼容保留。检索复用真实历史来源，标题/链接不当网页正文；代码使用围栏，用户指定官网时使用site限定。具体schema/原句反馈让模型定位问题后再修正，详见充值后主流程实测。
+
+2026-10-11 Web0.12.12 / 契约0.2.23：主文字真实SSE推理增量、供应商默认输出额度及完整保存、助手无外框和主题轻渐变。云图以cloud-working-graph.md/output_schema统一source_ids与复查格式，保留来源/版本/权限保护。实际16模型尝试/2原生搜索HTTP，余额拒绝后停止，最终建图与中文全文仍待复测；详见docs/测试验收/流式推理与地图失败排查验收.md和ADR0040，不自动提交推送。

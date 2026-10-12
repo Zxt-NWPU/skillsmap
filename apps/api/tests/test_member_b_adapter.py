@@ -1,6 +1,7 @@
 """Adapter boundary tests using synthetic snapshots, never live user data."""
 
 import copy
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -307,17 +308,15 @@ class AdapterTests(unittest.TestCase):
                 create_adapter(mode, enable_mock=False)
 
     def test_environment_offline_mode_and_fail_closed(self):
-        with patch("skillsmap.core.config.local_environment", return_value={
-                "SKILLSMAP_ENV": "development", "SKILLSMAP_ENABLE_MOCK": "false",
-                "SKILLSMAP_ALGORITHM_ADAPTER": "member_b_offline"}):
+        with patch.dict(os.environ, {"SKILLSMAP_ENV": "development", "SKILLSMAP_ENABLE_MOCK": "false",
+                                     "SKILLSMAP_ALGORITHM_ADAPTER": "member_b_offline"}):
             self.assertEqual(Settings.environment().algorithm_mode, "member_b_offline")
         with self.assertRaises(ValueError):
             Settings("sqlite://", algorithm_adapter="typo")
-        with patch("skillsmap.core.config.local_environment", return_value={
-                "SKILLSMAP_ENV": "production", "SKILLSMAP_ENABLE_MOCK": "false",
-                "SKILLSMAP_DATABASE_URL": "postgresql://example.invalid/synthetic",
-                "SKILLSMAP_ORIGINS": "https://example.test",
-                "SKILLSMAP_ALGORITHM_ADAPTER": "member_b_offline"}):
+        with patch.dict(os.environ, {"SKILLSMAP_ENV": "production", "SKILLSMAP_ENABLE_MOCK": "false",
+                                     "SKILLSMAP_DATABASE_URL": "postgresql://example.invalid/synthetic",
+                                     "SKILLSMAP_ORIGINS": "https://example.test",
+                                     "SKILLSMAP_ALGORITHM_ADAPTER": "member_b_offline"}):
             with self.assertRaises(RuntimeError):
                 Settings.environment()
 

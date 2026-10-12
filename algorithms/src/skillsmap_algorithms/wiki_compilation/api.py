@@ -17,7 +17,7 @@ from .lifecycle import (
 )
 
 
-METHOD_VERSION = "wiki-deterministic-compiler-0.2.0"
+METHOD_VERSION = "wiki-deterministic-compiler-0.2.1"
 CLAIM_TYPES = {"event_summary", "source_fact", "error_hypothesis", "correction"}
 VISIBILITIES = {"private", "domain"}
 
@@ -221,11 +221,23 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
                 or sources[ref].get("is_current") is not True
                 or sources[ref].get("verification_status") == "unreachable"
             ]
-            if unsupported:
+            working_source = (visibility == 'private'
+                and authorization.get('allow_private_working_sources') is True
+                and isinstance(candidate.get('source_quotes'), Mapping)
+                and all(sources[ref].get('is_current') is True
+                    and sources[ref].get('content_basis') == 'page_excerpt'
+                    and sources[ref].get('verification_status') != 'unreachable'
+                    and isinstance(sources[ref].get('text'), str)
+                    and _s(sources[ref].get('content_version'))
+                    and _s(candidate.get('source_quotes', {}).get(ref))
+                    and candidate['source_quotes'][ref] in sources[ref].get('text', '') for ref in source_refs))
+            if unsupported and not working_source:
                 rejected.append({"candidate_id": candidate_id, "reason_codes": ["knowledge_source_not_reviewed_for_claim_or_not_current"], "source_ids": unsupported})
                 continue
             evidence_source_refs = source_refs
-            evidence_status = "reviewed_source_support_recorded"
+            evidence_status = "source_excerpt_unverified" if unsupported else "reviewed_source_support_recorded"
+            if unsupported:
+                status = 'working_draft'
         elif claim_type == "error_hypothesis":
             if not statement or not event_refs:
                 rejected.append({"candidate_id": candidate_id, "reason_codes": ["error_hypothesis_requires_event_and_explicit_text"]})
@@ -335,6 +347,8 @@ def compile_wiki(context: Mapping[str, Any]) -> dict[str, Any]:
             },
             "restricted_audit_event_refs": event_refs if visibility == "domain" and event_refs else [],
         }
+        if evidence_status == 'source_excerpt_unverified':
+            item['source_quotes'] = {ref:candidate['source_quotes'][ref] for ref in source_refs}
         changes.append({"operation": "append_version", "item": item})
         if claim_key:
             batch_claims[claim_key] = (statement, candidate_id, len(changes) - 1)

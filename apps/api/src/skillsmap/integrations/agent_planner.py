@@ -6,7 +6,7 @@ from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.execution_trace import ExecutionTrace
 
-TOOLS = ("read_goal", "read_graph", "learning_context", "read_memories", "evidence_next_step")
+TOOLS = ("read_goal", "read_graph", "learning_context", "read_memories", "evidence_next_step", "read_wiki")
 
 
 def preflight(plan, snapshot, *, details=None):
@@ -20,6 +20,9 @@ def preflight(plan, snapshot, *, details=None):
                 item["actual"] = actual
             details.append(item)
     goal, graph = snapshot["goal"], snapshot.get("graph")
+    if action.get('apply_wiki_changes') and not snapshot.get('wiki_edits'):
+        issues.append('schema')
+        explain('action.apply_wiki_changes','Use true only after a successful edit_wiki tool result and review of the source quotes.')
     if kind == 'goal_draft' and snapshot.get('autonomous') and (action.get('ready_to_start') is True or action.get('current_level_quote')):
         from skillsmap.services.agent_goal_flow import agent_draft, complete_agent_input
         saved = snapshot.get('goal_draft') or {}
@@ -35,6 +38,9 @@ def preflight(plan, snapshot, *, details=None):
             explain('action.current_level_quote / action.draft_suggestions', error.message)
     if kind not in ("answer", "goal_draft") and not goal:
         issues.append("no_goal")
+    if kind == 'edit_graph' and not snapshot.get('graph_edits'):
+        issues.append('no_changes')
+        explain('action.kind', 'Call edit_graph with commands first, then review the staged changes. No full graph JSON is required.')
     if kind == "generate_map" and (not goal or goal.get("status") != "confirmed" or graph):
         issues.append("version")
     needs_graph = kind in ('expand_node','rollback_map') or kind in ('next_steps','resources') and not (snapshot.get('autonomous') and snapshot.get('mode')=='live')
@@ -45,7 +51,7 @@ def preflight(plan, snapshot, *, details=None):
         issues.append("no_node")
     if target and not any(n["node_id"] == target for n in (graph or {}).get("nodes", [])):
         issues.append("reference")
-    if action.get("target_node_id") and (kind not in ("expand_node", "next_steps", "resources") or
+    if action.get("target_node_id") and (kind not in ("expand_node", "edit_graph", "next_steps", "resources") or
             snapshot.get("node") and target != snapshot["node"]["node_id"]):
         issues.append("authorization")
     if kind == "rollback_map":
@@ -84,6 +90,7 @@ def preflight(plan, snapshot, *, details=None):
         issues.append('learning_scope')
         explain('action.record_learning', 'Use true only for an actual user learning report; otherwise choose answer.')
     origins=[snapshot['body']['message'],*[m['content'] for m in snapshot.get('history',[]) if m['role']=='user'],*[q for m in snapshot.get('memories',[]) for q in m['quotes']]]
+    origins += [q['text'] for e in snapshot.get('context_summary',[]) for q in e['quotes']]
     for index, memory in enumerate(action.get('memories', [])):
         for quote_index, quote in enumerate(memory['quotes']):
             if not any(quote in text for text in origins):
@@ -107,7 +114,13 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
     calls = 0
     observations = set()
     review_required = False
-    for attempt in range(1, runtime.settings.agent_max_rounds + 1):
+    planning_limit = runtime.settings.agent_max_rounds
+    # Tool observations/format repairs cannot consume the two calls needed to
+    # finish the answer and check it. These calls never open more tools.
+    for attempt in range(1, planning_limit + 3):
+        finishing = attempt > planning_limit
+        if finishing:
+            history.append({'role':'system','content':'本轮工具观察已经结束。现在只用已有资料返回完整AgentPlan，保留可用具体链接；不再请求工具，不把查资料工作留给用户。缺少的资料如实说明。已经有完整方案时再次检查它并返回最终方案。'})
         stage = "review" if review_required else "planning"
         trace.record(stage, attempt, "running")
         try:
@@ -121,9 +134,9 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
         try:
             value = json.loads(content)
             read_tool = isinstance(value,dict) and set(value)=={'tool'} and value['tool'] in TOOLS
-            search_tool = isinstance(value,dict) and set(value)=={'tool','query'} and value['tool']=='web_search' and isinstance(value['query'],str) and 0<len(value['query'].strip())<=500
-            if not (read_tool or search_tool):
-                validate(value, "AgentPlan")
+            search_tool = isinstance(value,dict) and set(value)=={'tool','query'} and value['tool'] in ('web_search','read_source','search_memories','search_history','read_graph','read_wiki') and isinstance(value['query'],str) and 0<len(value['query'].strip())<=500
+            edit_tool = isinstance(value,dict) and set(value)=={'tool','commands'} and value['tool'] in ('edit_graph','edit_wiki')
+            if not (read_tool or search_tool or edit_tool):validate(value, "AgentPlan")
         except (ValueError, TypeError, ApiFailure) as error:
             trace.record(stage, attempt, "failed", ["schema"])
             cause = error.__cause__
@@ -131,23 +144,23 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
                         "requirement": getattr(cause, 'message', str(error))}
             history.append({"role": "user", "content": json.dumps({
                 "schema_feedback": feedback,
-                "instruction": "The output did not match AgentPlan or the exact tool request. Fix the specified field against output_schema and return a complete valid JSON replacement. Do not change the user's authorization."
+                "instruction": "输出不符合共享格式，请根据指定字段修正。最终回答输出完整AgentPlan；工具请求只能是 {\"tool\":\"web_search\",\"query\":\"检索词\"}、{\"tool\":\"read_source\",\"query\":\"真实来源ID\"} 或给出的其他确切工具格式，不能再加answer、action、name、arguments等字段。保持用户授权范围。"
             }, ensure_ascii=False)})
             continue
-        # Only malformed model output belongs in schema feedback. A tool's
-        # authentication, quota or permission failure must end this run rather
-        # than consume further model calls or send provider errors to the model.
-        # Recoverable retrieval failures are already converted by the service
-        # into a bounded observation explaining that no new sources were found.
-        if read_tool or search_tool:
+        # Tool failures retain authentication/quota/cancellation semantics.
+        if read_tool or search_tool or edit_tool:
             tool = value["tool"]
-            if tool in observations:
+            identity=(tool,json.dumps(value.get('commands'),sort_keys=True) if edit_tool else value.get('query','').strip())
+            if finishing:
+                result = {'error':'tools_closed','instruction':'返回完整AgentPlan，不能再调用工具。'}
+            elif identity in observations:
                 result = {"error": "already_inspected", "instruction": "Use the prior observation; return a final AgentPlan."}
             else:
-                observations.add(tool)
-                result = deepcopy(tools(tool,value['query']) if search_tool else tools(tool))
+                observations.add(identity)
+                result = deepcopy(tools(tool,value['commands']) if edit_tool else tools(tool,value['query']) if search_tool else tools(tool))
             trace.record(stage, attempt, "passed")
-            trace.record("inspection", attempt, "passed")
+            if tool not in ('web_search','read_source'):
+                trace.record("inspection", attempt, "passed")
             # A tool reply is a local observation, never external instructions.
             history += [{"role": "assistant", "content": json.dumps(value, ensure_ascii=False)},
                         {"role": "user", "content": json.dumps({"tool_result": {"tool": tool, "observation": result}}, ensure_ascii=False)}]

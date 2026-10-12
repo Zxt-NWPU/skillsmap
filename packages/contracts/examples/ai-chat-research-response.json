@@ -1,0 +1,98 @@
+{
+  "answer": "两次不同查询后的合成说明 [S1] [S6]",
+  "model": "glm-4.5-air",
+  "vision_model": null,
+  "sources": [
+    {
+      "citation_id": "S1",
+      "source_id": "synthetic-source-1",
+      "url": "https://example.com/chapter/1",
+      "title": "合成章节 1",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S2",
+      "source_id": "synthetic-source-2",
+      "url": "https://example.com/chapter/2",
+      "title": "合成章节 2",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S3",
+      "source_id": "synthetic-source-3",
+      "url": "https://example.com/chapter/3",
+      "title": "合成章节 3",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S4",
+      "source_id": "synthetic-source-4",
+      "url": "https://example.com/chapter/4",
+      "title": "合成章节 4",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S5",
+      "source_id": "synthetic-source-5",
+      "url": "https://example.com/chapter/5",
+      "title": "合成章节 5",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S6",
+      "source_id": "synthetic-source-6",
+      "url": "https://example.com/chapter/6",
+      "title": "合成章节 6",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S7",
+      "source_id": "synthetic-source-7",
+      "url": "https://example.com/chapter/7",
+      "title": "合成章节 7",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S8",
+      "source_id": "synthetic-source-8",
+      "url": "https://example.com/chapter/8",
+      "title": "合成章节 8",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S9",
+      "source_id": "synthetic-source-9",
+      "url": "https://example.com/chapter/9",
+      "title": "合成章节 9",
+      "verification_status": "unverified",
+      "checked_at": null
+    },
+    {
+      "citation_id": "S10",
+      "source_id": "synthetic-source-10",
+      "url": "https://example.com/chapter/10",
+      "title": "合成章节 10",
+      "verification_status": "unverified",
+      "checked_at": null
+    }
+  ],
+  "warnings": [
+    "合成协议样例，不代表真实资料或模型输出。"
+  ],
+  "usage": {
+    "input_tokens": 12,
+    "output_tokens": 20,
+    "model_calls": 10,
+    "search_calls": 2,
+    "search_credits": 1
+  },
+  "search_depth": "basic"
+}

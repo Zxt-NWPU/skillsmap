@@ -1,5 +1,7 @@
 # Wiki compilation and lifecycle proposals
 
+2026-10-12：编译器0.2.1增加仅服务器授权的私有工作来源分支，要求实际page_excerpt、内容版本及连续原句；状态working_draft/source_excerpt_unverified，领域公开和正式分支仍保留原审核条件。内容变化暂停，不认证知识或能力。A持久化与事务位于API private_wiki服务。
+
 All functions in this package are offline pure functions. They return proposals
 and validation results only. They do not authenticate, write, publish, restore,
 or grant permissions.

@@ -17,3 +17,7 @@ check_delivery.py --postgres显式要求本机专用_tests数据库，固定执�
 固定`--browser`另包含`agent-autonomous.mjs`，所有请求为拦截夹具；无需付费key或真实搜索。
 
 --browser加入agent-learning.mjs，自动路线/题目反馈/局部变更与手机均为完全拦截检查，不额外授权真实AI请求。
+
+新增.github/workflows/offline-quality.yml在main推送或手动触发固定--browser检查，不传入供应商key、日常数据库或部署凭据；首次GitHub运行尚未验证。
+
+- Web0.13固定检查保留默认认证，API合成套件最多600秒，其余300秒；新增简化导航验收替换隐藏导出的主界面验收。旧失败报告保留。

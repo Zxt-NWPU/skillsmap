@@ -19,7 +19,7 @@ SNAPSHOT_KEYS = {"wiki_id", "owner_id", "visibility", "version", "history_cutoff
 _OPTIONAL_SNAPSHOT_KEYS = {"applied_proposal_ids"}
 _PRIVATE = "private"
 _DOMAIN = "domain"
-_ACTIVE_STATUSES = {"proposed", "pending_human_review", "conflict_pending_review", "published", "active"}
+_ACTIVE_STATUSES = {"proposed", "pending_human_review", "conflict_pending_review", "published", "active", "working_draft"}
 _RESTORABLE_STATUSES = {"paused", "suspended", "withdrawn", "retired", "invalidated"}
 _CLAIM_TYPES = {"event_summary", "source_fact", "error_hypothesis", "correction"}
 _EXPLICIT_INVALID_SOURCE_STATUSES = {"revoked", "invalid", "withdrawn", "expired"}
@@ -424,6 +424,7 @@ def propose_wiki_invalidation_updates(
                 elif source.get("is_current") is not True and status not in {"active", "current"}:
                     unknown_state.append("source_current_state:" + ref)
                 if (item.get("claim_type") == "source_fact"
+                    and not (item.get('visibility') == 'private' and item.get('evidence_status') == 'source_excerpt_unverified')
                     and (source.get("review_status") != "human_reviewed"
                          or not isinstance(source.get("reviewed_claim_ids"), list)
                          or item.get("candidate_id") not in source["reviewed_claim_ids"])):
@@ -583,7 +584,9 @@ def propose_wiki_restore(
             return _make_result("needs_review", ["restore_source_access_unavailable_content_not_determined"], reference_id=ref)
         if source.get("is_current") is not True and source.get("status") not in {"active", "current"}:
             return _make_result("needs_input", ["restore_source_current_state_unknown"], reference_id=ref)
-        if item.get("claim_type") == "source_fact" and (
+        if item.get("claim_type") == "source_fact" and not (
+            item.get('visibility') == 'private' and item.get('evidence_status') == 'source_excerpt_unverified'
+        ) and (
             source.get("review_status") != "human_reviewed"
             or not isinstance(source.get("reviewed_claim_ids"), list)
             or item.get("candidate_id") not in source["reviewed_claim_ids"]

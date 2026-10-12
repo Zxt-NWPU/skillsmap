@@ -1147,19 +1147,24 @@ def _has_cycle(nodes: set[str], edges: list[Mapping[str, Any]]) -> bool:
     visiting: set[str] = set()
     done: set[str] = set()
 
-    def visit(node: str) -> bool:
-        if node in visiting:
-            return True
-        if node in done:
-            return False
-        visiting.add(node)
-        if any(visit(target) for target in adjacency.get(node, [])):
-            return True
-        visiting.remove(node)
-        done.add(node)
-        return False
-
-    return any(visit(node) for node in nodes)
+    for start in nodes:
+        if start in done:
+            continue
+        visiting.add(start)
+        stack = [(start, iter(adjacency.get(start, [])))]
+        while stack:
+            node, targets = stack[-1]
+            target = next(targets, None)
+            if target is None:
+                stack.pop()
+                visiting.remove(node)
+                done.add(node)
+            elif target in visiting:
+                return True
+            elif target not in done:
+                visiting.add(target)
+                stack.append((target, iter(adjacency.get(target, []))))
+    return False
 
 
 def _check_mappings(base, graph, candidate, goal, removed, failed, pending):

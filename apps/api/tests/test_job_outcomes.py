@@ -98,15 +98,13 @@ class JobOutcomeCases:
         self.assertEqual(len(transport.calls),5)  # one explicit search, four models
         self.assertEqual(self.read('/goals/'+self.goal["goal_id"])["graph_version"],0)
 
-    def test_queued_job_rejects_mismatched_workbuddy_runtime_identity(self):
+    def test_provider_switch_does_not_execute_previously_queued_job(self):
+        from dataclasses import replace
         queued = self.queue()
-        from skillsmap.models.entities import Job
-        with self.app.state.db.transaction() as session:
-            row = session.get(Job, queued['job_id'])
-            row.payload = {**row.payload, 'generation_provider': {'provider_id': 'workbuddy', 'model': 'unexpected-model'}}
-        adapter = create_adapter('member_b_live', enable_mock=False, settings=self.settings)
+        other = replace(self.settings, ai_provider='deepseek', deepseek_api_key='synthetic', deepseek_allow_calls=True)
+        adapter = create_adapter('member_b_live', enable_mock=False, settings=other)
         with mock_patch.object(adapter, 'propose', side_effect=AssertionError('No provider call allowed')) as inference:
-            self.assertTrue(run_once(self.app.state.db, adapter=adapter, settings=self.settings))
+            self.assertTrue(run_once(self.app.state.db, adapter=adapter, settings=other))
         inference.assert_not_called()
         result = self.read('/jobs/' + queued['job_id'])
         self.assertEqual(result['status'], 'failed')
@@ -115,8 +113,8 @@ class JobOutcomeCases:
 
     def initialize(self, database_url, directory, *, create_tables=False):
         self.settings = Settings(database_url, run_worker=False, graph_max_attempts=4, agent_max_rounds=4,
-            algorithm_adapter='member_b_live', ai_enabled=True, workbuddy_api_key='synthetic-secret',
-            graph_search_enabled=True,
+            algorithm_adapter='member_b_live', ai_enabled=True, glm_api_key='synthetic-secret',
+            tavily_api_key='synthetic-search', graph_search_enabled=True,
             ai_budget_path=str(Path(directory)/'budget.sqlite'))
         self.app = create_app(self.settings)
         self.addCleanup(self.app.state.db.engine.dispose)
@@ -262,6 +260,9 @@ class JobOutcomeCases:
 
 class JobOutcomeTests(JobOutcomeCases, unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        legacy=patch('skillsmap.integrations.ai_provider.GLMGraphProvider.incremental_output',False)
+        legacy.start();self.addCleanup(legacy.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.initialize('sqlite:///' + str(Path(directory.name)/'jobs.sqlite'), directory.name, create_tables=True)

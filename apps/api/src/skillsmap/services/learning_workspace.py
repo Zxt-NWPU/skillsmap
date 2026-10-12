@@ -36,15 +36,16 @@ def learning_context(s,owner,goal_id,node_id=None,settings=None):
     artifacts=saved_artifacts(s,owner,goal_id)
     rows=list(s.scalars(select(LearnerEvent).where(LearnerEvent.owner_id==owner,LearnerEvent.goal_id==goal_id).order_by(LearnerEvent.recorded_at.desc(),LearnerEvent.id).limit(41)))
     plan=artifacts['learning_plan']
+    from skillsmap.services.agent_resources import node_resources
+    links=node_resources(threads,graph,node_id)
     stale=bool(plan and (plan['goal_version']!=goal.goal_version or plan['graph_version']!=goal.graph_version or
         plan['working_patch_id']!=patch_id or plan['event_refs']!=[row.id for row in rows[:40]]))
     from skillsmap.services.learning_algorithm_context import algorithm_context
     context=algorithm_context(s,owner,goal,graph,settings,working_patch_id=patch_id,
                               node_id=node_id,saved_plan=plan if not stale else None)
     result=dict(goal_id=goal_id,goal_version=goal.goal_version,graph_version=goal.graph_version,
-        working_patch_id=patch_id,**{k:context[k] for k in ('history_cutoff','event_count','ledger','plan','resources','unmapped_events')},
-        node_titles={n['node_id']:n['title'] for n in (graph or {}).get('nodes',[])},
-        warnings=context['warnings']+['AI学习安排与能力证据分别保留。'],
+        working_patch_id=patch_id,**{k:context[k] for k in ('history_cutoff','event_count','ledger','plan','resources','unmapped_events','warnings')},
+        node_resources=links,node_titles={n['node_id']:n['title'] for n in (graph or {}).get('nodes',[])},
         agent_plan=plan,agent_plan_stale=stale,agent_practices=artifacts['practices'],agent_abilities=ability_observations(s,owner))
     validate(result,'LearningWorkspace')
     return result

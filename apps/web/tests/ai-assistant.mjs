@@ -112,7 +112,7 @@ await page.route("**/api/v1/**", async (route) => {
 const open = async () => {
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
 };
 const input = () => page.getByRole("textbox", { name: "向 AI 提问" });
@@ -151,15 +151,15 @@ try {
   const before = await page.evaluate(() =>
     localStorage.getItem("skillsmap.prototype.v1"),
   );
-  // Settings must reflect configured AI before the chat pane has ever been opened.
+  // Display settings contain only presentation controls; provider readiness stays out of this dialog.
   await page.waitForFunction(() =>
     document
       .querySelector(".prototype-indicator")
       ?.textContent?.includes("AI 答疑"),
   );
-  await page.getByRole("button", { name: "学习者设置", exact: true }).click();
-  assert.match(await page.getByRole("dialog").innerText(), /图文答疑已启用/);
-  assert(!/真实答疑.*未接入/.test(await page.getByRole("dialog").innerText()));
+  await page.getByRole("button", { name: "显示设置", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("地图效果").waitFor();
+  assert(!/DeepSeek|WorkBuddy|GLM|学习者档案|当前能力/.test(await page.getByRole("dialog").innerText()));
   await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
   await open();
   await page.getByLabel("上传学习图片").waitFor({state:"attached"});

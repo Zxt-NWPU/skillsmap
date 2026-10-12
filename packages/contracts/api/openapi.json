@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "SkillsMap business API review draft",
-    "version": "0.2.25",
-    "description": "账号目标澄清会话、确认与业务持久化已实现；检查及旧目标单次澄清接口仍按 planned 标注。模型建议须用户确认，候选树仍需资料与独立复核。"
+    "title": "学有所程 / Zhituvia business API",
+    "version": "0.2.27",
+    "description": "持久Agent对话、增量地图命令、记忆与领域归档。模型自查后的工作地图可自动更新；正式发布和可信能力仍需服务端独立证据。"
   },
   "servers": [
     {
@@ -405,6 +405,42 @@
       },
       "EvidenceNextStepStartRequest": {
         "$ref": "../schemas/skillsmap.schema.json#/$defs/EvidenceNextStepStartRequest"
+      },
+      "GraphCommand": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommand"
+      },
+      "GraphCommands": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommands"
+      },
+      "GraphCommandRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommandRequest"
+      },
+      "GraphCommandResult": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommandResult"
+      },
+      "GoalDeleteRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalDeleteRequest"
+      },
+      "PrivateWikiSourceQuote": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiSourceQuote"
+      },
+      "PrivateWikiCommand": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiCommand"
+      },
+      "PrivateWikiCommands": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiCommands"
+      },
+      "PrivateWikiCommandRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiCommandRequest"
+      },
+      "PrivateWikiSource": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiSource"
+      },
+      "PrivateWikiEntry": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiEntry"
+      },
+      "PrivateWikiPage": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiPage"
       }
     }
   },
@@ -811,6 +847,65 @@
           }
         },
         "x-implementation-status": "implemented"
+      },
+      "delete": {
+        "operationId": "deleteGoalDomain",
+        "summary": "归档领域，保留记忆与学习记录",
+        "x-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "操作完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突"
+          },
+          "422": {
+            "description": "结构或载荷无效"
+          }
+        }
       }
     },
     "/goals/{goal_id}/clarifications": {
@@ -2148,7 +2243,7 @@
     "/checks": {
       "post": {
         "operationId": "post_checks",
-        "description": "Existing owner-bound scoped check creation; the Agent suggestion executor adds proposal and release/version revalidation.",
+        "description": "待实现",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -2254,7 +2349,7 @@
             }
           }
         },
-        "x-implementation-status": "implemented"
+        "x-implementation-status": "planned"
       },
       "get": {
         "operationId": "get_checks",
@@ -3327,7 +3422,7 @@
         "operationId": "post_ai_chat",
         "x-implementation-status": "implemented",
         "x-idempotency-exempt": true,
-        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 与 WorkBuddy 网页搜索采用 basic；DeepSeek 官方搜索采用 native，每轮至多一次。WorkBuddy 搜索使用独立桌面搜索工具，搜索本身不增加模型调用数，未知搜索额度返回 null，不宣称免费。整轮单进程准入在搜索前执行；忙碌429不扣搜索计数。答疑客户端断开后不启动后续外部调用；已发出的调用不能保证撤销，不自动退款。",
+        "description": "需有效会话（含访客）、Origin 和 CSRF；账号上下文必须归属会话用户。无持久化写入，不自动重试。图片只作视觉识别；答案不更新能力或图。Tavily 严格 basic，每轮至多一次。 整轮单进程准入在搜索前执行；忙碌429不扣搜索计数。答疑客户端断开后不启动后续外部调用；已发出的调用不能保证撤销，不自动退款。",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -4863,6 +4958,16 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "Durable turn queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentConversation"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -4902,6 +5007,75 @@
             }
           }
         ]
+      },
+      "get": {
+        "operationId": "get_agent_conversation_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned original message page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMessagePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Owned history validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned history validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Owned history validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/agent-runs/{run_id}/stop": {
@@ -5031,7 +5205,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Owned B ledger/planning/ranking plus saved Agent artifacts; no model calls on reads.",
+            "description": "Authorized local rule projection",
             "content": {
               "application/json": {
                 "schema": {
@@ -5537,7 +5711,18 @@
                   "type": "array",
                   "items": {
                     "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMemory"
-                  }
+                  },
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentMemory"
+                      }
+                    },
+                    {
+                      "$ref": "../schemas/skillsmap.schema.json#/$defs/MemoryPage"
+                    }
+                  ]
                 }
               }
             }
@@ -5626,6 +5811,27 @@
             "name": "tag",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paged",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
             }
           }
         ],
@@ -5768,7 +5974,18 @@
                   "type": "array",
                   "items": {
                     "$ref": "../schemas/skillsmap.schema.json#/$defs/ConversationSummary"
-                  }
+                  },
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../schemas/skillsmap.schema.json#/$defs/ConversationSummary"
+                      }
+                    },
+                    {
+                      "$ref": "../schemas/skillsmap.schema.json#/$defs/ConversationPage"
+                    }
+                  ]
                 }
               }
             }
@@ -5844,7 +6061,50 @@
             }
           }
         },
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paged",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "goal_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "operationId": "conversation_catalog",
         "description": "已实现；个人账号隔离，写入采用CSRF、幂等与版本检查。"
       }
@@ -7332,6 +7592,287 @@
               "application/json": {
                 "schema": {
                   "$ref": "../schemas/skillsmap.schema.json#/$defs/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-runs/{run_id}/events": {
+      "get": {
+        "operationId": "get_agent_run_events",
+        "summary": "Reconnectable persisted Agent progress; no inference on read",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE progress events contain AgentRun snapshots; ID is the snapshot digest. Replay includes persisted execution steps, not provider token streaming.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Owned run not found"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/graph-commands": {
+      "post": {
+        "operationId": "applyGraphCommands",
+        "summary": "原子应用本轮增量图命令",
+        "x-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommandRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "操作完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommandResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突"
+          },
+          "422": {
+            "description": "结构或载荷无效"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/restore": {
+      "post": {
+        "operationId": "restoreGoalDomain",
+        "summary": "恢复已归档领域；旧版本不得自动重用",
+        "x-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "操作完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalSpec"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突"
+          },
+          "422": {
+            "description": "结构或载荷无效"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/wiki": {
+      "get": {
+        "operationId": "getPrivateWiki",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private, unverified working knowledge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/wiki/commands": {
+      "post": {
+        "operationId": "editPrivateWiki",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiCommandRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private, unverified working knowledge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiPage"
                 }
               }
             }

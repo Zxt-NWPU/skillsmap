@@ -42,7 +42,9 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
     aligned_ids={e['event_id'] for e in events}
     unmapped = {e['event_id'] for e in originals if e['event_id'] not in aligned_ids}
     formal = not working_patch_id and graph.get('graph_version', 0) > 0
-    trusted = trusted_ids(s, owner, events, settings) if formal else set()
+    trusted = trusted_ids(s, owner, originals, settings) if formal else set()
+    superseded={e.get('supersedes_event_id') for e in originals}
+    events=[e for e in events if e['event_id'] not in superseded]
     origins, warnings = {}, []
     if formal:
         links, transfer_warnings = active_inputs(s, owner, goal, graph)
@@ -55,8 +57,8 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
                 ).order_by(LearnerEvent.recorded_at, LearnerEvent.id).limit(10001)))
                 if len(source_rows) > 10000:
                     raise ApiFailure('VALIDATION_FAILED', '来源记录过多，不能截断复用')
-                by_goal[link.source_goal_id] = [deepcopy(r.data) for r in source_rows
-                    if r.data['scope']['coverage'] and r.data['scope']['context'].strip()]
+                # Corrections with an empty/new scope must still retire old evidence.
+                by_goal[link.source_goal_id] = [deepcopy(r.data) for r in source_rows]
             source_events = by_goal[link.source_goal_id]
             target_id = link.data['target_node_id']
             mapped, checked, refs = project_events(source_events, transfer_id=link.id,
@@ -75,6 +77,8 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
         server_trusted_event_ids=trusted,
         server_trusted_event_order={e['event_id']: i for i, e in enumerate(events)},
         server_scope_map={'node_to_capability': local_ids})
+    from skillsmap.services.transfer_proofs import construct
+    result['server_transfer_proofs'] = construct(s,owner,goal,graph,ledger,now,settings) if formal else []
     unmapped.update(ledger.get('unmapped_event_refs', []))
     plan = plan_next_actions(dict(goal=goal_payload(goal), graph=graph, capability_state=ledger,
                                  history_cursor=now, budgets={'max_actions': 5}))

@@ -161,7 +161,8 @@
           "enum": [
             "draft",
             "confirmed",
-            "archived"
+            "archived",
+            "deleted"
           ]
         },
         "confirmed_at": {
@@ -1284,7 +1285,7 @@
           "items": {
             "$ref": "#/$defs/PatchOperation"
           },
-          "maxItems": 1000,
+          "maxItems": 4000,
           "minItems": 1
         },
         "sources": {
@@ -2039,6 +2040,18 @@
               "type": "null"
             }
           ]
+        },
+        "layouts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "map": {
+              "$ref": "#/$defs/LayoutView"
+            },
+            "tree": {
+              "$ref": "#/$defs/LayoutView"
+            }
+          }
         }
       },
       "required": [
@@ -2354,7 +2367,7 @@
           "items": {
             "$ref": "#/$defs/PatchOperation"
           },
-          "maxItems": 1000,
+          "maxItems": 4000,
           "minItems": 1
         },
         "sources": {
@@ -3059,7 +3072,8 @@
         "search_depth": {
           "enum": [
             "basic",
-            "native"
+            "native",
+            "standard"
           ]
         },
         "provider": {
@@ -3285,7 +3299,7 @@
         },
         "citation_id": {
           "type": "string",
-          "pattern": "^S[1-5]$"
+          "pattern": "^S(?:[1-9]|10)$"
         }
       },
       "required": [
@@ -3326,12 +3340,12 @@
         "model_calls": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 8
+          "maximum": 13
         },
         "search_calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 2
         },
         "search_credits": {
           "description": "Tavily 的实际搜索 credit；其他提供者未返回可确认的计费额度时为 null，不能将 null 当作免费或零消耗。",
@@ -3360,7 +3374,7 @@
       "properties": {
         "answer": {
           "type": "string",
-          "maxLength": 30000,
+          "maxLength": 2000000,
           "minLength": 1
         },
         "model": {
@@ -3377,8 +3391,7 @@
               "enum": [
                 "glm-4.6v-flash",
                 "glm-4.6v",
-                "deepseek-flash",
-                "deepseek-v4.1-flash"
+                "deepseek-flash"
               ]
             },
             {
@@ -3391,7 +3404,7 @@
           "items": {
             "$ref": "#/$defs/AIChatSource"
           },
-          "maxItems": 5
+          "maxItems": 10
         },
         "warnings": {
           "type": "array",
@@ -3415,6 +3428,9 @@
             },
             {
               "type": "null"
+            },
+            {
+              "const": "standard"
             }
           ]
         },
@@ -3423,12 +3439,14 @@
             {
               "enum": [
                 "tavily",
-                "deepseek",
-                "workbuddy"
+                "deepseek"
               ]
             },
             {
               "type": "null"
+            },
+            {
+              "const": "workbuddy"
             }
           ]
         },
@@ -4414,7 +4432,8 @@
             "next_steps",
             "resources",
             "learning_report",
-            "practice"
+            "practice",
+            "edit_graph"
           ]
         },
         "instruction": {
@@ -4494,6 +4513,9 @@
           "items": {
             "$ref": "#/$defs/AgentMemoryProposal"
           }
+        },
+        "apply_wiki_changes": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4508,7 +4530,7 @@
       "properties": {
         "answer": {
           "type": "string",
-          "maxLength": 20000
+          "maxLength": 2000000
         },
         "action": {
           "$ref": "#/$defs/AgentActionProposal"
@@ -4537,7 +4559,8 @@
             "next_steps",
             "resources",
             "learning_report",
-            "practice"
+            "practice",
+            "edit_graph"
           ]
         },
         "status": {
@@ -4619,7 +4642,7 @@
         },
         "content": {
           "type": "string",
-          "maxLength": 20000
+          "maxLength": 2000000
         },
         "node_id": {
           "type": [
@@ -4714,12 +4737,12 @@
         "model_calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8
+          "maximum": 13
         },
         "search_calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 2
         },
         "execution": {
           "$ref": "#/$defs/ExecutionTrace"
@@ -4792,6 +4815,42 @@
         },
         "archived": {
           "type": "boolean"
+        },
+        "history_before": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "message_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context_compaction": {
+          "type": "object",
+          "properties": {
+            "summarized_messages": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "basis": {
+              "enum": [
+                "model",
+                "extractive"
+              ]
+            },
+            "updated_at": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "summarized_messages",
+            "basis",
+            "updated_at"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -4861,6 +4920,10 @@
         "autonomous": {
           "type": "boolean",
           "description": "对话委托模式；主界面为true，缺省保留历史人工流程。"
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Persist this turn for worker execution; HTTP disconnect does not stop it."
         }
       },
       "required": [
@@ -4961,6 +5024,12 @@
           "maxItems": 80,
           "items": {
             "$ref": "#/$defs/AgentAbilityObservation"
+          }
+        },
+        "node_resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentNodeResource"
           }
         }
       },
@@ -5154,13 +5223,14 @@
             "inspection",
             "review",
             "generation",
-            "search"
+            "search",
+            "compression"
           ]
         },
         "attempt": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 6
+          "maximum": 8
         },
         "status": {
           "enum": [
@@ -5195,7 +5265,7 @@
         },
         "reasoning_text": {
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 2000000
         },
         "reasoning_truncated": {
           "type": "boolean"
@@ -5219,12 +5289,12 @@
         "max_model_calls": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 10
+          "maximum": 13
         },
         "model_calls": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 13
         },
         "steps": {
           "type": "array",
@@ -5422,7 +5492,7 @@
           "items": {
             "$ref": "#/$defs/AIChatSource"
           },
-          "maxItems": 5
+          "maxItems": 10
         },
         "basis": {
           "const": "agent"
@@ -7166,7 +7236,813 @@
         "proposal_token"
       ],
       "additionalProperties": false
+    },
+    "MemoryPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentMemory"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "ConversationPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConversationSummary"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "AgentMessagePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentMessage"
+          },
+          "maxItems": 120
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "AgentNodeResource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "content_basis": {
+          "enum": [
+            "link_metadata",
+            "page_excerpt"
+          ]
+        },
+        "read_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "node_id",
+        "source",
+        "content_basis",
+        "read_at"
+      ]
+    },
+    "LayoutView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "node_id",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "zoom": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 5
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "zoom"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "positions",
+        "viewport"
+      ]
+    },
+    "GraphCommand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "add_node"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "kind": {
+              "enum": [
+                "foundation",
+                "topic",
+                "application",
+                "detail"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/Scope"
+            },
+            "source_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "maxItems": 20,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "op",
+            "title",
+            "description",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "update_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "source_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "maxItems": 20,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "remove_node"
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "add_edge"
+            },
+            "source_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "relation": {
+              "enum": [
+                "prerequisite",
+                "composition",
+                "application"
+              ]
+            },
+            "requirement": {
+              "enum": [
+                "required",
+                "optional"
+              ]
+            },
+            "prerequisite_group": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PrerequisiteGroup"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "maxItems": 20,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "op",
+            "source_id",
+            "target_id",
+            "relation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "remove_edge"
+            },
+            "edge_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "op",
+            "edge_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "GraphCommands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GraphCommand"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "GraphCommandRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "working_patch_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "commands": {
+          "$ref": "#/$defs/GraphCommands"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "working_patch_id",
+        "commands",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "GraphCommandResult": {
+      "type": "object",
+      "properties": {
+        "patch_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "node_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "edge_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "patch_id",
+        "job_id",
+        "node_count",
+        "edge_count"
+      ],
+      "additionalProperties": false
+    },
+    "GoalDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "base_goal_version"
+      ],
+      "additionalProperties": false
+    },
+    "GraphCommandModelOutput": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "$ref": "#/$defs/GraphCommands"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "commands",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "PrivateWikiSourceQuote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "source_id",
+        "quote"
+      ]
+    },
+    "PrivateWikiCommand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "note"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
+            },
+            "fact_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "source_quotes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PrivateWikiSourceQuote"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "title",
+            "text",
+            "fact_key",
+            "source_quotes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "correct"
+            },
+            "item_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "base_item_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
+            },
+            "fact_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "source_quotes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PrivateWikiSourceQuote"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "item_id",
+            "base_item_version",
+            "title",
+            "text",
+            "fact_key",
+            "source_quotes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "withdraw",
+                "restore"
+              ]
+            },
+            "item_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "base_item_version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "op",
+            "item_id",
+            "base_item_version"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "reconcile"
+            }
+          },
+          "required": [
+            "op"
+          ]
+        }
+      ]
+    },
+    "PrivateWikiCommands": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/PrivateWikiCommand"
+      }
+    },
+    "PrivateWikiCommandRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "base_wiki_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "commands": {
+          "$ref": "#/$defs/PrivateWikiCommands"
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "base_wiki_version",
+        "commands"
+      ]
+    },
+    "PrivateWikiSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "content_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "source_id",
+        "url",
+        "title",
+        "quote",
+        "content_version"
+      ]
+    },
+    "PrivateWikiEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "fact_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "enum": [
+            "working_draft",
+            "conflict_pending_review",
+            "superseded",
+            "paused",
+            "withdrawn"
+          ]
+        },
+        "knowledge_status": {
+          "const": "unverified"
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/PrivateWikiSource"
+          }
+        },
+        "supersedes_item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "item_id",
+        "version",
+        "title",
+        "text",
+        "fact_key",
+        "status",
+        "knowledge_status",
+        "sources",
+        "supersedes_item_id",
+        "updated_at"
+      ]
+    },
+    "PrivateWikiPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "wiki_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/PrivateWikiEntry"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "goal_id",
+        "wiki_version",
+        "items",
+        "total",
+        "next_offset"
+      ]
     }
   },
-  "x-contract-version": "0.2.25"
+  "x-contract-version": "0.2.27"
 }

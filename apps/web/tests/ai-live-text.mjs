@@ -54,7 +54,7 @@ try {
   );
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   const search = page.getByRole("checkbox", { name: "联网查资料" });
   await search.waitFor();

@@ -51,6 +51,7 @@ export default function useThemeView(
   goalId: string,
   theme: Theme,
   enabled = true,
+  layout: "map" | "tree" = "map",
 ) {
   const [views, setViews] = useState<Record<string, View>>(readViews);
   useEffect(() => {
@@ -61,7 +62,7 @@ export default function useThemeView(
       /* No learning data is written by this preference store. */
     }
   }, [views, enabled]);
-  const key = `${theme}:${goalId}`;
+  const key = layout === "map" ? `${theme}:${goalId}` : `${theme}:${goalId}:tree`;
   return {
     view: views[key] ?? {},
     updateView: (patch: View) => {

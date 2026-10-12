@@ -320,6 +320,18 @@ class GraphEvolutionTests(unittest.TestCase):
         ])
         self.assertEqual(validate_revision(base, optional_group, context(base)["goal"])["semantic"], "failed")
 
+    def test_capacity_length_composition_chain_and_back_edge(self):
+        base=graph()
+        ids=['n-goal','n-form','n-detail']+[f'n-chain-{i}' for i in range(997)]
+        operations=[{'op':'add_node','value':node(id,'知识点'+id)} for id in ids[3:]]
+        operations += [{'op':'add_edge','value':edge(f'e-chain-{i}',ids[i],ids[i+1])} for i in range(1,999)]
+        candidate=candidate_shell(base,operations)
+        report=validate_revision(base,candidate,context(base)['goal'])
+        self.assertEqual(report['structural'],'passed')
+        candidate['operations'].append({'op':'add_edge','value':edge('e-cycle',ids[-1],ids[0])})
+        report=validate_revision(base,candidate,context(base)['goal'])
+        self.assertTrue(report['structural']=='failed' or report['semantic']=='failed')
+
     def test_excluded_topic_and_required_goal_coverage_are_hard_constraints(self):
         base = graph()
         excluded = candidate_shell(base, [

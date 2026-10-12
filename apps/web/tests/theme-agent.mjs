@@ -86,7 +86,7 @@ try {
   results.push("四主题切换按钮固定同一位置、图和学习记录不变");
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   await page.locator(".agent-pane").waitFor();
   await page.waitForTimeout(400);
@@ -116,7 +116,7 @@ try {
   await page.locator(".react-flow__node").first().waitFor();
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   assert(
     Math.abs(
@@ -126,7 +126,7 @@ try {
   await page.getByRole("button", { name: "关闭 AI 对话", exact: true }).click();
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   assert(
     Math.abs(

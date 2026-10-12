@@ -178,7 +178,7 @@ try {
   assert.equal(await page.locator("html").getAttribute("data-theme"), "water");
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   await page.locator(".agent-pane").waitFor();
   let split;

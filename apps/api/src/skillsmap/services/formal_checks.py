@@ -168,6 +168,7 @@ def review(s, reviewer, id, body, settings):
 
 def trusted_ids(s, owner, events, settings):
     by_id = {e["event_id"]: e for e in events}
+    superseded = {e.get('supersedes_event_id') for e in events}
     result = set()
     if not settings or not settings.human_review_key:
         return result
@@ -180,13 +181,22 @@ def trusted_ids(s, owner, events, settings):
         binding = attestation["binding"]
         try:
             dependencies_for(s, binding["reviewer_id"], settings)
+            goal, node = node_snapshot(s, owner, row.goal_id, row.data['node_id'])
+            check_base(goal, row.data['goal_version'], row.data['graph_version'])
+            event_id = binding['event']['event_id']
             if (binding["reviewer_id"] != row.observer_id or binding["reviewer_id"] == owner
+                or event_id in superseded or row.data['node_scope'] != node['scope']
+                or row.data['event_ids'][-1] != event_id
+                or binding['event']['goal_id'] != goal.id or binding['event']['node_id'] != node['node_id']
+                or binding['event']['scope'] != node['scope']
+                or binding['event']['assessment'] != row.data['outcome']
+                or binding['rubric_version'] != row.data['public_template']['rubric_version']
                 or binding["event"] != by_id.get(binding["event"]["event_id"])
                 or binding["answer"] != row.data["answer"] or binding["question"] != row.data["public_template"]
                 or binding.get("review_materials") != row.data.get("review_materials")):
                 continue
             if hmac.compare_digest(attestation["signature"], signature(binding, settings)):
                 result.add(binding["event"]["event_id"])
-        except (ApiFailure, KeyError, TypeError):
+        except (ApiFailure, KeyError, TypeError, IndexError):
             continue
     return result

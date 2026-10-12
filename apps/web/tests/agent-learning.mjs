@@ -306,28 +306,17 @@ try {
   await input().fill("下一轮的草稿");
   await page.getByLabel("关闭 AI 对话",{exact:true}).click();
   await page.waitForTimeout(1000);
-  await page.getByRole("button",{name:"与 AI 一起规划",exact:true}).click();
+  await page.getByRole("button",{name:"与 AI 一起规划",exact:true}).first().click();
   await page.getByText("先整理名单，再练习读写文件。",{exact:true}).first().waitFor();
   assert.equal(await input().inputValue(),"下一轮的草稿",'Completion preserves the next draft');
   await input().fill("");
-  await page
-    .getByRole("button", { name: "学习路线", exact: true })
-    .first()
-    .click();
-  await page.locator(".journey-agent-plan").waitFor();
-  assert.equal(
-    await page
-      .locator(".journey-agent-plan")
-      .getByText("Agent安排的名单练习", { exact: true })
-      .count(),
-    1,
-  );
-  assert.equal(await page.getByText("规则建议", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", {name:"学习路线",exact:true}).count(),0);
+  await page.getByText("更新学习安排",{exact:true}).first().waitFor();
   for (const theme of ["game", "water", "galaxy", "cosmos"]) {
     await page.getByLabel("界面主题").selectOption(theme);
     await page.waitForTimeout(800);
-    await page.locator(".journey-agent-plan").waitFor();
-    await page.screenshot({ path: `${out}/route-${theme}.png` });
+    await page.getByText("先整理名单，再练习读写文件。",{exact:true}).first().waitFor();
+    await page.screenshot({path:`${out}/plan-chat-${theme}.png`});
   }
   await page.getByRole('button',{name:'个人记忆',exact:true}).first().click();
   await page.locator('.memory-entry').getByText('循环还需要加强',{exact:true}).waitFor();
@@ -394,11 +383,8 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("关闭 AI 对话", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "学习路线", exact: true })
-    .first()
-    .click();
-  await page.locator(".journey-agent-plan").waitFor();
+  await page.getByRole("button",{name:"对话管理",exact:true}).first().click();
+  await page.locator(".conversation-library").waitFor();
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
@@ -423,7 +409,7 @@ try {
     ),
   );
   console.log(
-    "PASS 12 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent route/four themes, draft context, open practice/history, reload, round-only rollback changes, mobile; 0 real model/search",
+    "PASS 12 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent plan in chat/four themes, draft context, open practice/history, reload, round-only rollback changes, mobile; 0 real model/search",
   );
 } finally {
   await browser.close();

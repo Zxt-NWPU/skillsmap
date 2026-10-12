@@ -13,7 +13,7 @@ const stateLabel = {
   completed: "已完成",
   awaiting_review: "待审查",
   queued: "生成中",
-  failed: "失败",
+  failed: "待继续",
   cancelled: "已停止",
   rejected: "已否决",
 };
@@ -63,7 +63,7 @@ export default function AgentActionCard({
   )
     return <RoundChanges action={a} patch={patch} />;
   return (
-    <section className="agent-action-card" aria-label={a.title}>
+    <section className="agent-action-card" data-status={a.status} aria-label={a.title}>
       <header>
         <strong>{a.title}</strong>
         <small>
@@ -84,7 +84,8 @@ export default function AgentActionCard({
       />}
       {a.status === "failed" && (
           <p className="agent-action-error">
-            {publicRequestMessage((a.data.job_error as { message?: string } | null)?.message ?? "地图更新暂未完成", true)}
+            {publicRequestMessage((a.data.job_error as { message?: string } | null)?.message ?? "这轮处理暂未完成", true,
+              a.job_id ? "地图更新尚未完成，现有节点已保留。稍后可以继续。" : undefined)}
           </p>
         )}
       {(a.status === "awaiting_review" ? questions.slice(0, 3) : []).map(

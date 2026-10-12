@@ -9,6 +9,17 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_capacity_chain_is_valid_but_cycle_and_overflow_are_rejected(self):
+        graph=fixture('normal-graph');template=copy.deepcopy(graph['nodes'][0])
+        graph['nodes']=[dict(copy.deepcopy(template),node_id=f'chain-{i}') for i in range(1000)]
+        edge=copy.deepcopy(graph['edges'][0]);edge.update(relation='composition',requirement='required',prerequisite_group=None)
+        graph['edges']=[dict(copy.deepcopy(edge),edge_id=f'edge-{i}',source_id=f'chain-{i}',target_id=f'chain-{i+1}') for i in range(999)]
+        validate_graph(graph)
+        graph['edges'].append(dict(copy.deepcopy(edge),edge_id='cycle',source_id='chain-999',target_id='chain-0'))
+        with self.assertRaises(ValueError):validate_graph(graph)
+        graph['edges'].pop();graph['nodes'].append(dict(copy.deepcopy(template),node_id='overflow'))
+        with self.assertRaises(ValidationError):validate_graph(graph)
+
     def test_zero_version_requires_working_marker_and_reasoning_is_an_optional_bounded_field(self):
         graph=fixture('normal-graph');graph['graph_version']=0
         with self.assertRaises(ValidationError):validate_graph(graph)
@@ -27,7 +38,9 @@ class ContractTests(unittest.TestCase):
     def test_execution_facts_accept_bounded_iterations_and_reject_private_reasoning(self):
         trace=fixture('execution-trace');validate(trace,'ExecutionTrace')
         with self.assertRaises(ValidationError):validate({**trace,'reasoning_content':'private'},'ExecutionTrace')
-        with self.assertRaises(ValidationError):validate({**trace,'model_calls':11},'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**trace,'model_calls':14},'ExecutionTrace')
+        validate({**trace,'model_calls':13,'max_model_calls':13,'steps':[{**trace['steps'][0],'attempt':8}]},'ExecutionTrace')
+        with self.assertRaises(ValidationError):validate({**trace,'steps':[{**trace['steps'][0],'attempt':9}]},'ExecutionTrace')
         with self.assertRaises(ValidationError):validate({**trace,'steps':[{**trace['steps'][0],'codes':['raw-private-message']}]},'ExecutionTrace')
         response=fixture('ai-chat-response');response['usage']['model_calls']=5;validate(response,'AIChatResponse')
     def test_native_search_response_preserves_legacy_basic_and_counts_paid_search(self):

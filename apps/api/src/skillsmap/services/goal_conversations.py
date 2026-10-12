@@ -77,12 +77,21 @@ class GoalConversationService:
                     "current_message": snapshot["message"], **snapshot}
         adapter = MemberBAlgorithmAdapter()
         mode = "rules"
+        if self.settings.algorithm_mode=='member_b_model':
+            from skillsmap.integrations.legacy_model_provider import provider_from_environment,ENV_TIMEOUT,ENV_RETRIES,ENV_BUDGET
+            from skillsmap.core.config import local_environment
+            from skillsmap.integrations.model_runtime import ContractJSONProvider,model_call_guard
+            env={**local_environment(),ENV_TIMEOUT:'8',ENV_RETRIES:'0',ENV_BUDGET:'1'}
+            provider=provider_from_environment(env)
+            if provider:
+                adapter.clarification_provider=ContractJSONProvider(provider,call_guard=model_call_guard(provider,env))
+                mode='model'
         if self.settings.algorithm_mode == "member_b_live":
-            from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider
-            runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 20)))
+            from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider, GLMGraphProvider
+            runtime = AIRuntime(replace(self.settings, ai_timeout_seconds=min(self.settings.ai_timeout_seconds, 20 if self.settings.ai_provider=="workbuddy" else 8)))
             runtime.require_model()
             # Clarification uses one text call; it never invokes materials/search or graph repair.
-            adapter.clarification_provider = WorkBuddyGraphProvider(runtime)
+            adapter.clarification_provider = (WorkBuddyGraphProvider(runtime) if runtime.provider_id=='workbuddy' else GLMGraphProvider(runtime))
             mode = "model"
         from skillsmap_algorithms.goal_understanding.api import propose_goal_fields
         request = dict(base_conversation_version=snapshot["base_version"], conversation_version=snapshot["base_version"],
@@ -105,7 +114,7 @@ class GoalConversationService:
                     # its old complete-spec/evidence output is not a field proposal.
                     return {"suggestions": {}, "questions": answer.get("questions", [])}
                 return answer
-        proposed = propose_goal_fields(request, provider=FieldProvider() if provider else None, provider_timeout_seconds=22)
+        proposed = propose_goal_fields(request, provider=FieldProvider() if provider else None, provider_timeout_seconds=22 if self.settings.ai_provider=="workbuddy" else 8)
         result = proposed["clarification"]
         if self.settings.algorithm_mode == "member_b_live":
             failure = adapter.clarification_provider.last_error

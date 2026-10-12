@@ -9,7 +9,7 @@
   z-index: 40;
   border: 1px solid var(--theme-stroke);
   border-radius: 10px;
-  background: var(--theme-panel);
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--theme-accent) 6%, transparent), transparent 60%), var(--theme-panel);
   color: var(--theme-text);
   box-shadow: -15px 0 50px #0002;
   backdrop-filter: blur(20px);
@@ -25,7 +25,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--theme-stroke);
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-stroke) 65%, transparent);
   padding: 18px 22px;
 }
 .agent-header > div {
@@ -218,9 +218,10 @@
   gap: 8px;
   margin: 10px 22px 20px;
   padding: 14px;
-  background: var(--theme-input);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--theme-accent) 5%, transparent), transparent 55%), var(--theme-input);
   border: 1px solid var(--theme-stroke);
-  border-radius: 8px;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #00000010, inset 0 1px 0 color-mix(in srgb, var(--theme-heading) 5%, transparent);
 }
 :root[data-theme] .agent-pane .agent-composer textarea {
   flex: none;
@@ -234,6 +235,14 @@
   border: 0;
   resize: none;
   overflow-y: auto;
+}
+:root[data-theme] .agent-pane .agent-composer:focus-within {
+  border-color: color-mix(in srgb, var(--theme-accent) 70%, var(--theme-stroke));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 12%, transparent), 0 6px 24px #00000010;
+}
+:root[data-theme] .agent-pane .agent-composer textarea:focus-visible {
+  outline: 0;
+  box-shadow: none;
 }
 
 .agent-composer {
@@ -391,7 +400,7 @@
   display: none;
 }
 .game-header-actions > .game-agent-toggle {
-  display: none;
+  display: grid;
 }
 :root[data-theme] .water-theme.agent-open .agent-launcher {
   display: flex;
@@ -452,20 +461,18 @@
 /* Conversation surfaces are shared by all themes; game uses brighter reading tokens. */
 :root[data-theme] .agent-pane .chat-bubble {
   color: var(--agent-copy, var(--theme-text));
-  background: var(
-    --agent-assistant-bg,
-    color-mix(in srgb, var(--theme-input) 70%, var(--theme-panel))
-  );
-  border: 1px solid color-mix(in srgb, var(--theme-stroke) 65%, transparent);
-  border-radius: 12px;
-  padding: 18px 20px;
-  margin: 0 clamp(0px, 2vw, 28px) 20px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 2px 20px;
+  margin: 0 0 20px;
 }
 :root[data-theme] .agent-pane .chat-bubble.user {
-  background: var(
+  background: linear-gradient(135deg, color-mix(in srgb, var(--theme-accent) 8%, transparent), transparent), var(
     --agent-user-bg,
     color-mix(in srgb, var(--theme-accent) 14%, var(--theme-panel))
   );
+  border: 1px solid;
   border-color: color-mix(
     in srgb,
     var(--theme-accent) 27%,
@@ -692,11 +699,43 @@ details[open] > summary > .agent-fold-glyph {
 /* Provider reasoning is distinct from tool outcomes. */
 .agent-pane .agent-round-reasoning {margin:10px 0 0;color:var(--agent-copy,var(--theme-text));}
 .agent-pane .agent-round-reasoning > summary {font-size:12px;color:var(--agent-secondary,var(--muted));}
-.agent-pane .agent-round-reasoning p {white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8;max-height:400px;overflow:auto;margin:10px 0;padding:12px;border-left:2px solid var(--theme-stroke);}
+.agent-pane .agent-round-reasoning p {white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.85;max-height:400px;overflow:auto;margin:10px 0;padding:2px 12px;border-left:1px solid var(--theme-stroke);}
 .agent-pane .agent-activity .agent-round-reasoning p {font-size:14px;color:var(--agent-copy,var(--theme-text));scrollbar-width:thin;}
 .agent-pane .assistant-error {display:flex;align-items:flex-start;gap:12px;}
 .agent-pane .assistant-error > span {flex:1;}
 .agent-pane .assistant-error > button {flex:none;}
+
+/* Content remains open; only interactive items receive a restrained surface. */
+:root[data-theme] .agent-pane .agent-welcome button {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--theme-accent) 7%, transparent), transparent);
+  border-color: color-mix(in srgb, var(--theme-stroke) 65%, transparent);
+  border-radius: 10px;
+  transition: border-color 160ms, transform 160ms;
+}
+:root[data-theme] .agent-pane .agent-welcome button:hover {
+  border-color: var(--theme-accent);
+  transform: translateX(3px);
+}
+:root[data-theme] .agent-pane :is(.agent-action-card, .agent-round-changes) {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--theme-accent) 4%, transparent), transparent);
+  border: 1px solid color-mix(in srgb, var(--theme-stroke) 65%, transparent);
+  border-radius: 10px;
+}
+:root[data-theme] .agent-pane .chat-bubble.assistant {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+:root[data-theme] .agent-pane .agent-action-card[data-status="failed"] {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--theme-stroke);
+  border-radius: 0;
+  padding: 4px 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] .agent-pane .agent-welcome button {transition:none;transform:none;}
+}
 .agent-attachment-menu {position:relative;}
 .agent-attachment-menu > summary {cursor:pointer;list-style:none;display:grid;place-items:center;width:32px;height:32px;color:var(--theme-accent);border-radius:7px;}
 .agent-attachment-menu > summary::-webkit-details-marker {display:none;}
@@ -714,3 +753,5 @@ details[open] > summary > .agent-fold-glyph {
 :root[data-theme] .account-status-stack :is(.account-feedback,.account-task-outcome) {position:static;max-width:100%;max-height:none;margin:0;}
 @media(min-width:761px){:root[data-theme] .agent-open .account-status-stack{max-width:calc(100% - var(--agent-width) - 70px);}}
 @media(max-width:760px){:root[data-theme] .account-status-stack{left:15px;width:calc(100% - 30px);bottom:138px;}}
+.agent-context-note { display:block; color:var(--text-muted); font-size:12px; margin:0 0 12px; }
+.agent-history-load { display:block; margin:0 auto 12px; }

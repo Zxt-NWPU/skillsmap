@@ -1,0 +1,35 @@
+{
+  "view_version": 1,
+  "layout": "map",
+  "positions": [],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 0.65
+  },
+  "focused_node_id": null,
+  "layouts": {
+    "map": {
+      "positions": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 0.65
+      }
+    },
+    "tree": {
+      "positions": [
+        {
+          "node_id": "node-basic",
+          "x": 100,
+          "y": 200
+        }
+      ],
+      "viewport": {
+        "x": 10,
+        "y": 20,
+        "zoom": 0.8
+      }
+    }
+  }
+}

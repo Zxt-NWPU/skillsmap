@@ -214,7 +214,7 @@ try {
   await page.goto(url);
   await page.locator(".react-flow__node").first().waitFor();
   if (!(await page.locator(".agent-pane").isVisible()))
-    await button("与 AI 一起规划").click();
+    await button("与 AI 一起规划").first().click();
   assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(),0);
   await input().fill("私人输入不得出现在诊断复制");
   await button("发送问题").click();
@@ -239,7 +239,7 @@ try {
   pass("等待时间与主动停止；保留输入，隐藏工程计费说明");
   statusFailure = true;
   await button("关闭 AI 对话").click();
-  await button("与 AI 一起规划").click();
+  await button("与 AI 一起规划").first().click();
   await page
     .getByText("无法读取服务状态，输入已保留。", { exact: false })
     .waitFor();

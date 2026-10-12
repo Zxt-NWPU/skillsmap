@@ -160,7 +160,7 @@ class AgentAlgorithmBridgeTests(unittest.TestCase):
 
     def test_main_agent_reads_b_plan_and_formal_suggestion_without_executing_check(self):
         g,n=self.released()
-        settings=replace(self.settings,ai_enabled=True,workbuddy_api_key='synthetic-only',
+        settings=replace(self.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic-only',deepseek_allow_calls=True,
             ai_budget_path=str(Path(self.temp.name)/'bridge-budget.sqlite'),
             ai_lock_path=str(Path(self.temp.name)/'bridge.lock'))
         app=create_app(settings);self.addCleanup(app.state.db.close)

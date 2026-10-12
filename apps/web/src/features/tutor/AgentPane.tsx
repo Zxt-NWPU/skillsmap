@@ -1,3 +1,4 @@
+import type { AIStatus } from "../../../../../packages/contracts/api/contracts";
 import {
   lazy,
   Suspense,
@@ -26,7 +27,7 @@ import {
 } from "lucide-react";
 import type {
   AIChatImage,
-  AIStatus,
+  AIChatSource,
   AgentAction,
   ExecutionTrace,
   GraphPatch,
@@ -40,11 +41,20 @@ import { BRAND } from "../../shared/lib/brand";
 import "./assistant.css";
 import type { RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
 const MarkdownAnswer = lazy(() => import("./MarkdownAnswer"));
+function displayedSources(text: string, sources: AIChatSource[]) {
+  const ids = new Set([...text.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]));
+  const cited = sources.filter((s) => ids.has(s.citation_id));
+  return cited.length ? cited : sources;
+}
 type Props = {
   title: string;
   style: string;
   setStyle: (value: string) => void;
   messages: AssistantMessage[];
+  hasHistory?: boolean;
+  historyLoading?: boolean;
+  contextCompacted?: boolean;
+  onLoadHistory?: () => Promise<void>;
   patches?: GraphPatch[];
   mode: "live" | "mock" | "unavailable";
   model?: string;
@@ -365,6 +375,11 @@ export default function AgentPane(p: Props) {
           setShowLatest(!pinned.current);
         }}
       >
+        {p.hasHistory && <button className="text-button agent-history-load" disabled={p.historyLoading} onClick={async()=>{
+          pinned.current=false;const height=scroll.current?.scrollHeight ?? 0;
+          await p.onLoadHistory?.();requestAnimationFrame(()=>{if(scroll.current)scroll.current.scrollTop+=scroll.current.scrollHeight-height;});
+        }}>{p.historyLoading ? "正在读取…" : "查看更早的对话"}</button>}
+        {p.contextCompacted && <small className="agent-context-note">上下文已整理，原始对话已保留</small>}
         {!p.messages.length ? (
           <div className="agent-welcome">
             <Sparkles size={34} />
@@ -385,7 +400,7 @@ export default function AgentPane(p: Props) {
             <article
               className={`chat-bubble ${m.role}`}
               aria-label={m.role === "user" ? "用户消息" : "助手回复"}
-              key={i}
+              key={m.id ?? i}
             >
               {m.mock && (
                 <small className="assistant-image-name">演示回复</small>
@@ -402,7 +417,7 @@ export default function AgentPane(p: Props) {
               )}
               {m.role === "assistant" ? (
                 <Suspense fallback={<p>{m.text}</p>}>
-                  <MarkdownAnswer text={m.text} />
+                  <MarkdownAnswer text={m.text} sources={m.result?.sources} />
                 </Suspense>
               ) : (
                 <p>{m.text}</p>
@@ -414,8 +429,8 @@ export default function AgentPane(p: Props) {
                       className="assistant-sources"
                       aria-label="本次搜索资料来源"
                     >
-                      <summary>参考资料 · {m.result.sources.length}</summary>
-                      {m.result.sources.map((source) => (
+                      <summary>参考资料 · {displayedSources(m.text, m.result.sources).length}</summary>
+                      {displayedSources(m.text, m.result.sources).map((source) => (
                         <a
                           key={source.citation_id}
                           href={source.url}
@@ -441,8 +456,8 @@ export default function AgentPane(p: Props) {
                 </>
               )}
               <ExecutionProgress value={mergeExecutionTraces(m.execution,
-                ...(m.actions ?? []).map(a => a.data.execution as ExecutionTrace | undefined),
-                m.actions?.some(a => a.job_id === p.executionJobId && a.status === "queued") ? p.execution : undefined)}
+                ...(m.actions ?? []).map(a => a.job_id === p.executionJobId && a.status === "queued" && p.execution
+                  ? p.execution : a.data.execution as ExecutionTrace | undefined))}
                 active={m.actions?.some(a => a.status === "queued")} compact />
               {m.actions?.map((a) => (
                 <AgentActionCard

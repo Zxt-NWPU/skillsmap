@@ -1,6 +1,11 @@
 /* All skins, including nested dialogs and the advanced account workspace. */
+:root[data-theme] .water-theme :is(.memory-entry, .conversation-entry, .resource-card, .info-box) {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--theme-accent) 5%, transparent), transparent 70%), color-mix(in srgb, var(--theme-input) 80%, transparent);
+  border-color: color-mix(in srgb, var(--theme-stroke) 75%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--theme-heading) 4%, transparent), 0 4px 18px #00000008;
+}
 :root[data-theme] :is(.water-theme, .server-workspace) .info-box {
-  background: var(--theme-input);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--theme-accent) 5%, transparent), transparent 70%), var(--theme-input);
   color: var(--theme-text);
   border-color: var(--theme-stroke);
 }
@@ -240,4 +245,42 @@
 .journey-prerequisite-group {
   display: block;
   margin-top: 4px;
+}
+
+/* Main workspace refinements across all four themes. */
+:root[data-theme] .water-theme .game-workbench {
+  background: transparent; border: 0; border-bottom: 1px solid var(--theme-stroke); border-radius: 0; gap: 12px;
+}
+:root[data-theme] .water-theme .game-workbench button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
+:root[data-theme] .water-theme .game-workbench button.active { background: transparent; border-bottom-color: var(--theme-accent); color: var(--theme-heading); }
+:root[data-theme] .water-theme .game-header-actions button { border-radius: 50%; background: transparent; transition: color 160ms, background 160ms; }
+:root[data-theme] .water-theme .game-header-actions button:hover { background: var(--theme-soft); }
+.atlas-domain-row { position: relative; display: flex; align-items: center; min-width: 0; }
+.atlas-domain-row > button:first-child { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 10px; margin: 6px 0; text-align: left; border: 1px solid transparent; }
+:root[data-theme] .water-theme .atlas-domains .atlas-domain-row > button:first-child { flex: 1; min-width: 0; padding-right: 35px; background: transparent; border-color: transparent; border-left: 2px solid transparent; }
+:root[data-theme] .water-theme .atlas-domains .atlas-domain-row > button.active { border-left-color: var(--theme-accent); background: linear-gradient(90deg, var(--theme-soft), transparent); }
+:root[data-theme] .water-theme .atlas-domains .domain-delete { position: absolute; right: 5px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); opacity: 0; transition: opacity 150ms, color 150ms; }
+.atlas-domain-row:hover .domain-delete, .atlas-domain-row:focus-within .domain-delete { opacity: 1 !important; }
+:root[data-theme] .water-theme .atlas-domains .domain-delete:hover { color: var(--theme-heading); }
+:root[data-theme] .water-theme :is(.atlas-journey,.resource-card,.memory-entry,.conversation-entry) { border-radius: 12px; background: linear-gradient(120deg, color-mix(in srgb,var(--theme-accent) 5%,transparent), transparent 75%); box-shadow: none; }
+:root[data-theme] .water-theme .expansion-card { border-radius: 12px; border: 1px solid var(--theme-stroke); background: linear-gradient(140deg,color-mix(in srgb,var(--theme-accent) 4%,transparent),transparent); box-shadow: none; }
+:root[data-theme] .water-theme .expansion-card .card-caustic { opacity: .18; }
+:root[data-theme] .water-theme .detail-panel .text-button { background: transparent; border-color: transparent; }
+:root[data-theme] .water-theme .learning-buttons button { border-radius: 8px; background: color-mix(in srgb,var(--theme-accent) 5%,transparent); }
+
+:root[data-theme] .water-theme :is(.memory-entry,.conversation-entry) { border-color: transparent; border-bottom: 1px solid var(--theme-stroke); }
+:root[data-theme] .water-theme :is(.memory-tags span,.conversation-tags span,.node-resource-type,.agent-action-card header small) { background: transparent; border-color: transparent; color: var(--muted); }
+:root[data-theme] .water-theme .filter-chips button { background: transparent; border-color: transparent; border-radius: 0; border-bottom: 1px solid transparent; }
+:root[data-theme] .water-theme .filter-chips button.active { background: transparent; color: var(--theme-heading); border-bottom-color: var(--theme-accent); }
+:root[data-theme] .water-theme .agent-action-card { background: linear-gradient(90deg,color-mix(in srgb,var(--theme-accent) 4%,transparent),transparent); border-width: 0 0 0 2px; border-radius: 0; }
+:root[data-theme] .water-theme[data-layout="tree"] .skill-node { animation: none; }
+:root[data-theme] .water-theme[data-layout="tree"] .node-orb { animation: none; }
+:root[data-theme] .water-theme[data-layout="tree"] .skill-button { border-radius: 14px; background: linear-gradient(140deg,color-mix(in srgb,var(--theme-panel) 74%,transparent),color-mix(in srgb,var(--theme-accent) 4%,transparent)); border: 1px solid var(--theme-stroke); padding: 14px 10px; }
+:root[data-theme] .water-theme[data-layout="tree"] .skill-button strong { color: var(--theme-heading); font-size: 14px; line-height: 1.5; }
+:root[data-theme] .water-theme[data-layout="tree"] .skill-button small { background: transparent; color: var(--muted); }
+@media (hover: none) { :root[data-theme] .water-theme .atlas-domains .domain-delete { opacity: 1; } }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .game-workbench button span { display: none; }
+  .game-workbench button { padding: 10px; }
+  .game-brand { font-size: 17px; gap: 12px; }
 }

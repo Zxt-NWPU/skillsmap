@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "memory_id": "memory-example",
+      "memory_version": 1,
+      "status": "active",
+      "content": "会写Python循环，想用可运行的例子学习。",
+      "tags": [
+        "Python",
+        "讲解偏好"
+      ],
+      "kind": "preference",
+      "quotes": [
+        "我会写Python循环，最好用能跑的例子讲。"
+      ],
+      "evidence_status": "unverified",
+      "conversation_id": null,
+      "goal_id": null,
+      "created_at": "2026-10-10T00:00:00Z",
+      "updated_at": "2026-10-10T00:00:00Z",
+      "origin": "agent"
+    }
+  ],
+  "next_cursor": null,
+  "total": 1,
+  "tags": [
+    "合成"
+  ]
+}

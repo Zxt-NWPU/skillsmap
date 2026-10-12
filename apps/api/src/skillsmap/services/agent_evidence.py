@@ -110,7 +110,8 @@ def proposal(s, owner, goal_id, node_id, settings):
             graph_version=goal.graph_version,state_version=ledger.get('state_version','evidence-ledger-rules-v1'),
             history_cutoff=context['history_cutoff'],current_graph_targets=targets),
         formal_checks=checks,pending_work=pending,
-        execution_conditions={'can_start_formal_check':goal.status=='confirmed'}))
+        execution_conditions={'can_start_formal_check':goal.status=='confirmed'}),
+        server_transfer_proofs=context.get('server_transfer_proofs') or None)
     return raw, rows
 
 

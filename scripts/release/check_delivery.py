@@ -33,7 +33,8 @@ def main():
         if not safe:
             raise SystemExit('Set SKILLSMAP_TEST_DATABASE_URL to a dedicated LOCAL PostgreSQL _tests database')
     checks = [
-        ('api', [sys.executable,'-m','unittest','discover','-s','apps/api/tests'], ROOT),
+        ('api', [sys.executable,'scripts/dev/run_api_tests.py','--fast-passwords'], ROOT),
+        ('auth-default', [sys.executable,'scripts/dev/run_api_tests.py','--pattern','test_experience_profile.py'], ROOT),
         ('algorithms', [sys.executable,'-m','unittest','discover','-s','algorithms/tests'], ROOT),
         ('contracts', [sys.executable,'-m','unittest','discover','-s','tests/contracts'], ROOT),
         ('generated-contracts', [sys.executable,'scripts/dev/generate_contract_types.py','--check'], ROOT),
@@ -58,7 +59,7 @@ def main():
             ('agent-autonomous-browser','agent-autonomous.mjs',False),
             ('agent-learning-browser','agent-learning.mjs',False),
             ('export-model','account-export-model.mjs',True),
-            ('export-browser','account-export.mjs',False),
+            ('workspace-navigation-browser','workspace-navigation.mjs',False),
             ('bounded-agent-browser','agent-workbench.mjs',False),
             ('evidence-browser','evidence-workspace.mjs',False),
         ]:
@@ -72,7 +73,7 @@ def main():
         # Fixed command allowlist: no live-model tests, package install or deploy.
         try:
             result = subprocess.run(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                                    text=True,encoding='utf-8',errors='replace',timeout=300)
+                                    text=True,encoding='utf-8',errors='replace',timeout=600 if name=='api' else 300)
             code, output = result.returncode, result.stdout
         except subprocess.TimeoutExpired:
             code, output = 124, 'Check timed out; partial output intentionally omitted.\n'

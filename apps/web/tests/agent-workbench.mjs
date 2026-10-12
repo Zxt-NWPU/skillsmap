@@ -41,13 +41,13 @@ await page.route("**/*",async route=>{
 try{
  await page.goto(url);await page.locator('.app[data-storage="account"]').waitFor();
  const button=name=>page.getByRole("button",{name,exact:true});
- await button("行动对话").click();await button("当前目标新对话").click();
+ await page.getByRole('button',{name:'账号空间',exact:true}).click();await page.locator('.advanced-tools summary').click();await button("行动对话").click();await button("当前目标新对话").click();
  await page.getByRole("textbox",{name:"行动要求"}).fill("细分当前节点");await button("提出行动").click();
  await button("确认执行").waitFor();assert.equal(writes.filter(x=>x.path.endsWith("/actions")).length,0);
  await button("取消行动").click();await button("提出行动").waitFor();assert.equal(c.last_job_id,null);
  await page.getByRole("textbox",{name:"行动要求"}).fill("细分Python");await button("提出行动").click();await button("确认执行").click();
  await page.getByText("任务：queued",{exact:true}).waitFor();assert.equal(c.last_job_id,"job-test");
- await page.keyboard.press("Escape");await button("行动对话").click();await page.getByText("任务：queued",{exact:true}).waitFor();
+ await page.keyboard.press("Escape");await page.getByRole('button',{name:'账号空间',exact:true}).click();await page.locator('.advanced-tools summary').click();await button("行动对话").click();await page.getByText("任务：queued",{exact:true}).waitFor();
  c.job={...c.job,status:'succeeded',result_patch_id:'patch-test'};
  c.patch={...proposal,patch_id:'patch-test',goal_id:goal.goal_id,base_goal_version:goal.goal_version,base_graph_version:goal.graph_version,content_status:'sourced',status:'proposed',warnings:['合成来源限制提示'],
    review_summary:{patch_id:'patch-test',status:'passed',binding_valid:true,authorized_for_publication:true,checked_at:c.updated_at,reviewer_kind:'human',reviewer_configured:true,checks:{passed:1,pending:0,failed:0}}};

@@ -21,6 +21,7 @@ const results = [],
 let current = structuredClone(goal),
   candidate = structuredClone(patch);
 const saved = JSON.stringify({ graph, events });
+let savedView={view_version:0,layout:"map",positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 const out = "../../artifacts/reports/candidate-review-20261006";
 await mkdir(out, { recursive: true });
 page.on("pageerror", (error) => errors.push(error.message));
@@ -31,6 +32,12 @@ await page.route("**/api/v1/**", async (route) => {
   const request = route.request(),
     path = new URL(request.url()).pathname.replace("/api/v1", "");
   const json = (value, status = 200) => route.fulfill({ json: value, status });
+  if (request.method() !== "GET" && path.endsWith("/view-state")) {
+    const body=request.postDataJSON();
+    assert.equal(body.base_view_version,savedView.view_version);
+    savedView={...body.state,view_version:savedView.view_version+1};
+    return json(savedView);
+  }
   if (request.method() !== "GET") {
     writes.push({
       path,
@@ -81,14 +88,7 @@ await page.route("**/api/v1/**", async (route) => {
         reason: "合成基准",
       },
     ]);
-  if (path.endsWith("/view-state"))
-    return json({
-      view_version: 0,
-      layout: "map",
-      positions: [],
-      viewport: { x: 0, y: 0, zoom: 0.65 },
-      focused_node_id: null,
-    });
+  if (path.endsWith("/view-state")) return json(savedView);
   throw new Error("Unexpected read: " + path);
 });
 const modal = () =>

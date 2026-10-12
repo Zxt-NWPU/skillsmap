@@ -1,0 +1,12 @@
+{
+  "node_id": "node-basic",
+  "source": {
+    "source_id": "tavily-synthetic",
+    "url": "https://example.com/reference",
+    "title": "合成资料",
+    "verification_status": "unverified",
+    "checked_at": null
+  },
+  "content_basis": "page_excerpt",
+  "read_at": "2026-10-11T00:00:00Z"
+}

@@ -48,16 +48,21 @@ def validate_graph(graph):
         visiting = set()
         done = set()
 
-        def visit(n):
-            if n in visiting:
-                raise ValueError("unconditional " + relation + " cycle")
-            if n in done:
-                return
-            visiting.add(n)
-            for target in adjacency[n]:
-                visit(target)
-            visiting.remove(n)
-            done.add(n)
-
-        for n in nodes:
-            visit(n)
+        # A valid 1,000-node chain must not depend on Python's recursion limit.
+        for start in nodes:
+            if start in done:
+                continue
+            visiting.add(start)
+            stack = [(start, iter(adjacency[start]))]
+            while stack:
+                node, targets = stack[-1]
+                target = next(targets, None)
+                if target is None:
+                    stack.pop()
+                    visiting.remove(node)
+                    done.add(node)
+                elif target in visiting:
+                    raise ValueError("unconditional " + relation + " cycle")
+                elif target not in done:
+                    visiting.add(target)
+                    stack.append((target, iter(adjacency[target])))

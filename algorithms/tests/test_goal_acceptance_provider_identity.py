@@ -88,16 +88,17 @@ class GoalAcceptanceProviderIdentityTests(unittest.TestCase):
         self.assertTrue(request_identity["identity_matches_runtime"])
         self.assertEqual(request["endpoint"], "http://127.0.0.1:8787/v1/chat/completions")
 
-    def test_legacy_network_provider_configurations_are_rejected(self):
-        for changes in ({"ai_provider": "glm"}, {"ai_provider": "deepseek"},
-                        {"search_provider": "tavily"}, {"search_provider": "deepseek"}):
-            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "Only SKILLSMAP"):
-                runner.Settings("sqlite:///:memory:", **changes)
+    def test_workbuddy_acceptance_rejects_native_identity_and_mismatched_search(self):
+        for provider in ('glm','deepseek'):
+            runtime=runner.AIRuntime(runner.Settings('sqlite:///:memory:',ai_provider=provider))
+            with self.assertRaises(ValueError):runner.runtime_identity(runtime)
+        for provider in ('tavily','deepseek'):
+            with self.assertRaises(ValueError):runner.Settings('sqlite:///:memory:',ai_provider='workbuddy',search_provider=provider)
 
     def test_unexpected_model_or_endpoint_identity_is_detected(self):
         _report, _request_identity, request = self.run_synthetic_request()
         settings = runner.Settings("sqlite:///:memory:", ai_enabled=True,
-            algorithm_adapter="member_b_live", workbuddy_api_key="synthetic")
+            algorithm_adapter="member_b_live", ai_provider="workbuddy", workbuddy_api_key="synthetic")
         runtime = runner.AIRuntime(settings)
         payload = deepcopy(request["payload"])
         payload["model"] = "glm-4.5-air"

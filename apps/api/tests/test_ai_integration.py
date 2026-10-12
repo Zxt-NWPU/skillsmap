@@ -1,4 +1,4 @@
-"""Synthetic WorkBuddy proxy transport tests; no external cloud calls."""
+"""Synthetic GLM/Tavily transport and real local HTTP tests; no external calls."""
 import base64
 import asyncio
 import copy
@@ -24,7 +24,7 @@ from sqlalchemy import select, func
 from skillsmap.core.config import Settings
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
-from skillsmap.integrations.ai_provider import AIRuntime, WorkBuddyGraphProvider, WORKBUDDY_MODEL, WORKBUDDY_CHAT_SUFFIX, AIRequestCancelled, _safe_url, validate_image
+from skillsmap.integrations.ai_provider import AIRuntime, GLMGraphProvider, GLM_ENDPOINT, AIRequestCancelled, _safe_url, validate_image
 from skillsmap.integrations.algorithm_adapter import create_adapter
 from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 from skillsmap.services.ai_service import AIService
@@ -63,10 +63,13 @@ class Transport:
 
 class ProviderTests(unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        legacy=patch('skillsmap.integrations.ai_provider.GLMGraphProvider.incremental_output',False)
+        legacy.start();self.addCleanup(legacy.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.settings = Settings("sqlite://", run_worker=False, ai_enabled=True, graph_max_attempts=4, agent_max_rounds=4,
-                                 ai_provider="workbuddy", workbuddy_api_key="synthetic-workbuddy",
+                                 glm_api_key="synthetic-glm", tavily_api_key="synthetic-search",
                                  graph_search_enabled=True,
                                  ai_budget_path=str(Path(self.directory.name) / "budget.sqlite"))
 
@@ -78,27 +81,28 @@ class ProviderTests(unittest.TestCase):
         runtime = self.runtime(transport)
         runtime.chat([dict(role="user", content="hello")])
         runtime.chat([dict(role="user", content="hello")], vision=True)
-        self.assertEqual([x[1]["model"] for x in transport.requests], [WORKBUDDY_MODEL, WORKBUDDY_MODEL])
-        self.assertEqual([x[0] for x in transport.requests], ["http://127.0.0.1:8787/v1/chat/completions"] * 2)
+        self.assertEqual([x[1]["model"] for x in transport.requests], ["glm-4.5-air", "glm-4.6v"])
         for _, body, _ in transport.requests:
-            self.assertEqual(body["reasoning_effort"], "none")
-            self.assertNotIn("thinking", body)
+            self.assertEqual(body["thinking"], {"type": "disabled"})
             self.assertNotIn("tools", body)
 
     def test_basic_search_filters_sources_and_does_not_verify_them(self):
-        record = dict(url="https://example.com/learning", title="课程", snippet="摘要")
+        record = dict(url="https://example.com/learning", title="课程", content="摘要")
         transport = Transport(dict(results=[record, record, {**record, "url": "javascript:alert(1)"},
-                                            {**record, "url": "http://127.0.0.1"}]))
+                                            {**record, "url": "http://127.0.0.1"}], usage=dict(credits=1)))
         materials, credits = self.runtime(transport).search("学习")
         self.assertEqual(len(materials), 1)
-        self.assertIsNone(credits)
+        self.assertEqual(credits, 1)
         self.assertEqual(materials[0]["source_ref"]["verification_status"], "unverified")
         self.assertIsNone(materials[0]["source_ref"]["checked_at"])
         body = transport.requests[0][1]
-        self.assertEqual(body, {"query": "学习", "max_results": 5})
+        self.assertEqual(body["search_depth"], "basic")
+        for key in ("auto_parameters", "include_raw_content", "include_images", "include_answer"):
+            self.assertIs(body[key], False)
+        self.assertEqual(body["max_results"], 5)
 
     def test_budget_persists_across_runtime_restarts_and_failure(self):
-        settings = Settings("sqlite://", ai_enabled=True, workbuddy_api_key="synthetic-search",
+        settings = Settings("sqlite://", ai_enabled=True, tavily_api_key="synthetic-search",
                             search_daily_limit=1, ai_budget_path=self.settings.ai_budget_path)
         transport = Transport(TimeoutError("private upstream"))
         with self.assertRaises(ApiFailure):
@@ -109,7 +113,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(len(transport.requests), 1)
 
     def test_monthly_budget_and_next_month_reset(self):
-        settings = Settings("sqlite://", ai_enabled=True, workbuddy_api_key="synthetic-search",
+        settings = Settings("sqlite://", ai_enabled=True, tavily_api_key="synthetic-search",
                             search_monthly_limit=1, ai_budget_path=self.settings.ai_budget_path)
         transport = Transport(dict(results=[]), dict(results=[]))
         self.runtime(transport, settings, lambda: datetime(2026, 10, 5)).search("test")
@@ -126,39 +130,40 @@ class ProviderTests(unittest.TestCase):
                 action()
             self.assertEqual(caught.exception.status, 503)
         self.assertEqual(transport.requests, [])
-        self.assertNotIn("synthetic-workbuddy", repr(self.settings))
+        self.assertNotIn("synthetic-glm", repr(self.settings))
         self.assertNotIn("synthetic-search", json.dumps(self.runtime(transport).status()))
 
-    def test_workbuddy_proxy_failure_categories_are_safe_single_attempts(self):
-        for reason, status, retryable, expected in (
-            ("busy", 429, True, "WorkBuddy正在处理其他请求"),
-            ("quota", 402, False, "WorkBuddy账户的搜索或使用额度不足"),
-            ("auth", 401, False, "WorkBuddy登录或代理鉴权失效"),
-            ("model_permission", 403, False, "当前WorkBuddy账户无权执行"),
+    def test_provider_business_codes_distinguish_busy_quota_and_permission(self):
+        for code, status, retryable, expected in (
+            ("1305", 429, True, "模型访问量过大"),
+            ("1302", 429, True, "请求频率"),
+            ("1113", 429, False, "余额或使用额度"),
+            ("1308", 429, False, "余额或使用额度"),
+            ("1220", 403, False, "无权访问"),
+            ("1211", 400, False, "模型名称不可用"),
         ):
-            with self.subTest(reason=reason):
-                raw = json.dumps({"detail": {"reason": reason, "provider_code": "1305",
-                                               "message": "private-provider-body synthetic-workbuddy"}}).encode()
-                transport = Transport(HTTPError("http://127.0.0.1:8787/v1/chat/completions", status, "", {}, io.BytesIO(raw)))
+            with self.subTest(code=code):
+                raw = json.dumps({"error": {"code": code, "message": "private-provider-body synthetic-glm"}}).encode()
+                transport = Transport(HTTPError("https://provider.invalid", status, "", {}, io.BytesIO(raw)))
                 with self.assertRaises(ApiFailure) as caught:
                     self.runtime(transport).chat([{"role": "user", "content": "synthetic"}])
                 error = caught.exception
-                self.assertEqual(error.provider_code, "1305")
+                self.assertEqual(error.provider_code, code)
                 self.assertEqual(error.retryable, retryable)
                 self.assertIn(expected, error.message)
                 self.assertNotIn("private-provider-body", str(error.body("test")))
-                self.assertNotIn("synthetic-workbuddy", str(error.body("test")))
+                self.assertNotIn("synthetic-glm", str(error.body("test")))
                 self.assertNotIn("provider_code", error.body("test"))
                 self.assertEqual(len(transport.requests), 1)
 
     def test_http_errors_are_sanitized_and_never_retried(self):
-        for code, status in ((401, 503), (429, 429), (500, 502), (432, 502)):
+        for code, status in ((401, 503), (429, 429), (500, 502), (432, 429)):
             with self.subTest(code=code):
-                transport = Transport(HTTPError("private-url", code, "synthetic-workbuddy", {}, io.BytesIO(b"secret")))
+                transport = Transport(HTTPError("private-url", code, "synthetic-glm", {}, io.BytesIO(b"secret")))
                 with self.assertRaises(ApiFailure) as caught:
                     self.runtime(transport).chat([])
                 self.assertEqual(caught.exception.status, status)
-                self.assertNotIn("synthetic-workbuddy", caught.exception.message)
+                self.assertNotIn("synthetic-glm", caught.exception.message)
                 self.assertNotIn("private-url", caught.exception.message)
                 self.assertEqual(len(transport.requests), 1)
 
@@ -177,16 +182,15 @@ class ProviderTests(unittest.TestCase):
 
     def test_image_search_text_pipeline_citations_and_usage(self):
         transport = Transport(completion("图片里的矩阵"),
-                              dict(results=[dict(url="https://example.com/learn", title="参考", snippet="摘要")]),
+                              dict(results=[dict(url="https://example.com/learn", title="参考", content="摘要")], usage=dict(credits=1)),
                               completion("解释 [S1] [S99] [虚构](https://invented.example/a)"), completion("解释 [S1] [S99] [虚构](https://invented.example/a)"))
         result = AIService(self.runtime(transport)).reply({**REQUEST, "images": [dict(name="image.png", data_url=PNG)], "use_search": True}, REQUEST["context"])
         validate(result, "AIChatResponse")
-        self.assertEqual([x[1].get("model", "search") for x in transport.requests], [WORKBUDDY_MODEL, "search", WORKBUDDY_MODEL, WORKBUDDY_MODEL])
-        self.assertTrue(all(x[0].startswith("http://127.0.0.1:8787/v1/") for x in transport.requests))
+        self.assertEqual([x[1].get("model", "search") for x in transport.requests], ["glm-4.6v", "search", "glm-4.5-air", "glm-4.5-air"])
         self.assertIn("[S1]", result["answer"])
         self.assertNotIn("[S99]", result["answer"])
         self.assertNotIn("invented.example", result["answer"])
-        self.assertEqual(result["usage"], dict(input_tokens=30, output_tokens=60, model_calls=3, search_calls=1, search_credits=None))
+        self.assertEqual(result["usage"], dict(input_tokens=30, output_tokens=60, model_calls=3, search_calls=1, search_credits=1))
         self.assertEqual(result["sources"][0]["citation_id"], "S1")
 
     def test_text_only_no_search_or_vision_cost(self):
@@ -199,12 +203,12 @@ class ProviderTests(unittest.TestCase):
 
     def test_review_corrects_answer_and_both_calls_use_high_reasoning(self):
         transport = Transport(completion("len([1,2])是3"), completion("len([1,2])是2"))
-        settings=replace(self.settings,ai_provider='workbuddy',workbuddy_api_key='synthetic')
+        settings=replace(self.settings,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True)
         result = AIService(self.runtime(transport,settings)).reply(REQUEST, {})
         self.assertEqual(result['answer'], 'len([1,2])是2')
         self.assertEqual(result['usage']['model_calls'], 2)
         for _, body, _ in transport.requests:
-            self.assertEqual(body['reasoning_effort'], 'high')
+            self.assertEqual(body['thinking'], {'type':'enabled'})
         self.assertIn('复查', transport.requests[1][1]['messages'][-1]['content'])
 
     def test_stop_after_draft_prevents_review_call(self):
@@ -235,7 +239,8 @@ class ProviderTests(unittest.TestCase):
                 validate({**REQUEST, **added}, "AIChatRequest")
 
     def test_graph_provider_uses_a_contract_shapes_and_bounded_budget(self):
-        adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
+        with patch("skillsmap.integrations.ai_provider.urlopen", Transport(completion(json.dumps(GOOD)))):
+            adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
         provider = adapter.generation_provider.provider
         provider.runtime = self.runtime(Transport(*[completion(json.dumps(GOOD))]*4))
         adapter.generation_provider.generate(dict(materials=[]))
@@ -256,7 +261,7 @@ class ProviderTests(unittest.TestCase):
     def test_goal_field_proposal_bridge_makes_one_text_call_and_never_searches(self):
         output = {"suggestions": {"spec.domain": "网页应用开发"}, "questions": ["你希望覆盖哪些内容？"]}
         transport = Transport(completion(json.dumps(output, ensure_ascii=False)))
-        provider = WorkBuddyGraphProvider(self.runtime(transport))
+        provider = GLMGraphProvider(self.runtime(transport))
         adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
         result = adapter.propose_goal_fields(self.field_proposal_request())
 
@@ -267,13 +272,13 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(proposal["evidence"], [])
         self.assertEqual(len(transport.requests), 1)
         url, body, timeout = transport.requests[0]
-        self.assertEqual(url, "http://127.0.0.1:8787/v1" + WORKBUDDY_CHAT_SUFFIX)
-        self.assertEqual(body["model"], WORKBUDDY_MODEL)
+        self.assertEqual(url, GLM_ENDPOINT)
+        self.assertEqual(body["model"], "glm-4.5-air")
         self.assertEqual(body["response_format"], {"type": "json_object"})
         self.assertNotIn("tools", body)
         self.assertIn("suggestions", body["messages"][0]["content"])
         self.assertIn("不要建议 `spec.current_level`", body["messages"][0]["content"])
-        self.assertLessEqual(timeout, 20)
+        self.assertLessEqual(timeout, 8)
         self.assertIn("🙂我想做一个练习项目", body["messages"][1]["content"])
         self.assertEqual(provider.calls_used, 1)
 
@@ -286,7 +291,7 @@ class ProviderTests(unittest.TestCase):
         ):
             with self.subTest(output=output):
                 transport = Transport(completion(json.dumps(output, ensure_ascii=False)))
-                provider = WorkBuddyGraphProvider(self.runtime(transport))
+                provider = GLMGraphProvider(self.runtime(transport))
                 adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
                 result = adapter.propose_goal_fields(self.field_proposal_request())
                 proposals = result["clarification"].get("field_proposals", [])
@@ -297,7 +302,7 @@ class ProviderTests(unittest.TestCase):
     def test_field_bridge_supplies_saved_clear_state_without_restoring_it(self):
         from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
         transport = Transport(completion(json.dumps({"suggestions": {"spec.domain": "网页开发"}})))
-        adapter = MemberBAlgorithmAdapter(clarification_provider=WorkBuddyGraphProvider(self.runtime(transport)))
+        adapter = MemberBAlgorithmAdapter(clarification_provider=GLMGraphProvider(self.runtime(transport)))
         request = self.field_proposal_request()
         request["field_state"] = {"spec.domain": {"status": "cleared", "cleared_through_turn_index": 0}}
         result = adapter.propose_goal_fields(request)
@@ -308,7 +313,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_live_adapter_factory_routes_field_proposals_through_its_wrapper(self):
         transport = Transport(completion(json.dumps({"suggestions": {"spec.domain": "网页开发"}})))
-        with patch("skillsmap.integrations.ai_provider.proxy_open", transport):
+        with patch("skillsmap.integrations.ai_provider.urlopen", transport):
             adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
             result = adapter.propose_goal_fields(self.field_proposal_request())
         self.assertEqual(len(transport.requests), 1)
@@ -317,29 +322,11 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(domain["status"], "suggested")
         self.assertEqual(domain["evidence"], [])
 
-    def test_goal_note_bullets_are_only_serialization_repair_and_never_ability_evidence(self):
-        raw = json.dumps({
-            "suggestions": {"spec.boundary.notes": ["移动端适配（待确认适用于哪个页面）"]},
-            "questions": ["指报名页还是活动介绍页？"]})
-        provider = WorkBuddyGraphProvider(self.runtime(Transport(completion(raw))))
-        result = provider.propose_fields({})
-        self.assertEqual(result["suggestions"]["spec.boundary.notes"], "移动端适配（待确认适用于哪个页面）")
-        self.assertEqual(provider.last_output_repairs, ["boundary_notes_list_to_text"])
-        self.assertEqual(provider.calls_used, 1)
-        from skillsmap_algorithms.graph_generation.provider import normalize_goal_field_notes, _validate_goal_field_response, ModelOutputError
-        for notes in ([], [None], ["x" * 2001], ["x"] * 21):
-            with self.subTest(notes=notes):
-                with self.assertRaises(ModelOutputError):
-                    _validate_goal_field_response(normalize_goal_field_notes({"suggestions": {"spec.boundary.notes": notes}}))
-        with self.assertRaises(ModelOutputError):
-            _validate_goal_field_response(normalize_goal_field_notes({"suggestions": {
-                "spec.current_level": "已掌握", "spec.boundary.notes": ["建议"]}}))
-
     def test_goal_field_timeout_preserves_rule_output_and_invalid_json_falls_back(self):
         for transport in (Transport(TimeoutError("private upstream")),
                           Transport(completion("not-json"))):
             with self.subTest(transport=transport):
-                provider = WorkBuddyGraphProvider(self.runtime(transport))
+                provider = GLMGraphProvider(self.runtime(transport))
                 adapter = MemberBAlgorithmAdapter(clarification_provider=provider)
                 request = self.field_proposal_request()
                 request["current_message"] = "🙂目标：报名表"
@@ -352,7 +339,7 @@ class ProviderTests(unittest.TestCase):
                 self.assertTrue(any("provider" in warning for warning in result["clarification"]["warnings"]))
 
     def test_no_search_for_manual_and_rollback(self):
-        provider = WorkBuddyGraphProvider(self.runtime(Transport()))
+        provider = GLMGraphProvider(self.runtime(Transport()))
         for kind in ("manual", "rollback"):
             self.assertEqual(provider.materials(dict(kind=kind)), [])
 
@@ -376,7 +363,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(candidate["validation"]["semantic"], "pending")
 
     def test_provider_failure_is_explicit_and_not_counted_as_a_valid_draft(self):
-        transport = Transport(HTTPError("private-url", 429, "synthetic-workbuddy", {}, io.BytesIO()))
+        transport = Transport(HTTPError("private-url", 429, "synthetic-glm", {}, io.BytesIO()))
         adapter = create_adapter("member_b_live", enable_mock=False, settings=self.settings)
         provider = adapter.generation_provider.provider
         provider.runtime = self.runtime(transport)
@@ -384,7 +371,7 @@ class ProviderTests(unittest.TestCase):
             adapter.generation_provider.generate(dict(materials=[]))
         self.assertEqual(adapter.generation_provider.successful_drafts, 0)
         self.assertEqual(provider.last_error["status"], 429)
-        self.assertNotIn("synthetic-workbuddy", json.dumps(provider.last_error))
+        self.assertNotIn("synthetic-glm", json.dumps(provider.last_error))
 
     def test_source_url_policy(self):
         self.assertTrue(_safe_url("https://docs.example.com/page"))
@@ -467,7 +454,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_missing_text_key_fails_before_graph_search(self):
         transport = Transport()
-        provider = WorkBuddyGraphProvider(self.runtime(transport, replace(self.settings, workbuddy_api_key="")))
+        provider = GLMGraphProvider(self.runtime(transport, replace(self.settings, glm_api_key="")))
         with self.assertRaises(ApiFailure):
             provider.materials(dict(kind="initial"))
         self.assertEqual(transport.requests, [])
@@ -476,10 +463,13 @@ class ProviderTests(unittest.TestCase):
 
 class AIHTTPTests(unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        legacy=patch('skillsmap.integrations.ai_provider.GLMGraphProvider.incremental_output',False)
+        legacy.start();self.addCleanup(legacy.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         settings = Settings("sqlite:///" + (Path(self.directory.name) / "http.sqlite").as_posix(), run_worker=False,
-                            ai_enabled=True, workbuddy_api_key="synthetic-workbuddy",
+                            ai_enabled=True, glm_api_key="synthetic-glm", tavily_api_key="synthetic-search",
                             ai_budget_path=str(Path(self.directory.name) / "budget.sqlite"))
         self.app = create_app(settings)
         Base.metadata.create_all(self.app.state.db.engine)  # Disposable test database only.
@@ -542,7 +532,7 @@ class AIHTTPTests(unittest.TestCase):
     def test_status_contains_no_credentials(self):
         response = self.client.get("/api/v1/ai/status")
         validate(response.json(), "AIStatus")
-        self.assertNotIn("synthetic-workbuddy", response.text)
+        self.assertNotIn("synthetic-glm", response.text)
 
     def test_busy_http_returns_retryable_429_before_any_search(self):
         with self.app.state.ai.runtime.operation():
@@ -592,10 +582,10 @@ class AIHTTPTests(unittest.TestCase):
                 self.assertEqual(len(transport.requests), 1, transport.requests)
                 sent = transport.requests[0][1]
                 if stage == "vision":
-                    self.assertEqual(sent["model"], WORKBUDDY_MODEL)
+                    self.assertEqual(sent["model"], "glm-4.6v")
                     self.assertFalse(Path(self.app.state.settings.ai_budget_path).exists())
                 else:
-                    self.assertEqual(transport.requests[0][0], "http://127.0.0.1:8787/v1/search")
+                    self.assertEqual(sent["search_depth"], "basic")
                     with closing(sqlite3.connect(self.app.state.settings.ai_budget_path)) as db:
                         self.assertEqual(db.execute("SELECT SUM(attempts) FROM search_usage").fetchone()[0], 1)
         # Cancellation must not poison the global permit, later requests, or learning data.

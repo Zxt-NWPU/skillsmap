@@ -33,6 +33,9 @@ class RequestReliabilityTests(unittest.TestCase):
     queue = fixtures.JobOutcomeCases.queue
 
     def setUp(self):
+        from unittest.mock import patch
+        legacy=patch('skillsmap.integrations.ai_provider.GLMGraphProvider.incremental_output',False)
+        legacy.start();self.addCleanup(legacy.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
@@ -73,7 +76,7 @@ class RequestReliabilityTests(unittest.TestCase):
         calls, failures = [], []
         def opener(request,timeout):
             calls.append(request.full_url)
-            is_search = request.full_url.endswith('/v1/search')
+            is_search = 'tavily' in request.full_url
             if (stage == 'search' and is_search) or (stage == 'text' and not is_search):
                 entered.set()
                 if not release.wait(10): raise TimeoutError()
@@ -118,10 +121,8 @@ class RequestReliabilityTests(unittest.TestCase):
         for code,reason,stage,header in [(429,'quota','text','9999'),(401,'auth','vision','private'),(500,'network','search','1')]:
             def opener(request,timeout):
                 raise HTTPError('private-endpoint',code,'private-key',{'Retry-After':header},io.BytesIO(b'private-response'))
-            runtime=AIRuntime(self.settings,opener=opener)
-            endpoint=self.settings.workbuddy_base_url+('/search' if stage=='search' else '/chat/completions')
             with self.assertRaises(ApiFailure) as caught:
-                runtime._post(endpoint,'synthetic',{},label='测试',stage=stage)
+                AIRuntime(self.settings,opener=opener)._post('https://example.com','synthetic',{},label='测试',stage=stage)
             public = caught.exception.body('synthetic-request'); validate(public,'ApiError')
             self.assertEqual(public['reason'],reason); self.assertEqual(public['stage'],stage)
             if code == 429: self.assertEqual(public['retry_after_seconds'],300)
@@ -136,7 +137,7 @@ class RequestReliabilityTests(unittest.TestCase):
         process = subprocess.Popen([sys.executable,'-c',script,str(lock)],env=env,stdout=subprocess.PIPE,text=True)
         try:
             self.assertEqual(process.stdout.readline().strip(),'ready')
-            settings = Settings('sqlite://',ai_enabled=True,workbuddy_api_key='synthetic',
+            settings = Settings('sqlite://',ai_enabled=True,glm_api_key='synthetic',tavily_api_key='synthetic',
                 ai_lock_path=str(lock),ai_budget_path=str(self.directory/'no-budget.sqlite'))
             calls=[]
             with self.assertRaises(ApiFailure) as caught:
@@ -145,18 +146,7 @@ class RequestReliabilityTests(unittest.TestCase):
             self.assertFalse((self.directory/'no-budget.sqlite').exists()); self.assertEqual(calls,[])
         finally:
             process.terminate(); process.wait(timeout=5); process.stdout.close()
-        # Windows may signal a terminated process just before its file-lock
-        # cleanup completes. Require bounded release, not a zero-ms scheduler
-        # coincidence. No production admission/model/search retries are added.
-        import time
-        deadline=time.monotonic()+0.5
-        while True:
-            try:
-                with process_permit(lock): pass
-                break
-            except ApiFailure as error:
-                if error.reason!='busy' or time.monotonic()>=deadline:raise
-                time.sleep(0.01)
+        with process_permit(lock): pass
 
     def test_http_retry_after_header(self):
         def opener(request,timeout): raise HTTPError('private',429,'private',{'Retry-After':'2'},None)

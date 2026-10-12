@@ -4,6 +4,8 @@ import type {
   AIChatResponse,
   AIStatus,
   AgentConversation,
+  AgentMessage,
+  AgentMessagePage,
   AgentAction,
   ExecutionTrace,
 } from "../../../../../packages/contracts/api/contracts";
@@ -16,6 +18,7 @@ import { explain } from "../../shared/api/mock-service";
 import type { Skill } from "../skill-map/skill-graph";
 
 export type AssistantMessage = {
+  id?: string;
   role: "user" | "assistant";
   text: string;
   imageName?: string;
@@ -63,6 +66,11 @@ export default function useAIChat(p: {
   );
   const [conversations, setConversations] = useState<AgentConversation[]>([]);
   const conversationRef = useRef<AgentConversation | null>(null);
+  const historyCache=useRef<{id:string;items:AgentMessage[];cursor:string|null}|null>(null);
+  const [historyCursor,setHistoryCursor]=useState<string|null>(null);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const stopAfterAck=useRef(false);
+  const dismissedRuns=useRef(new Set<string>());
   const newGoalThread = useRef(false);
   const requestedThread = useRef<string | null>(null);
   const sessionIdentity = useRef(`${p.cloud}:${p.owner}`);
@@ -114,6 +122,7 @@ export default function useAIChat(p: {
     setMessage("");
     setMessages([]);
     setConversation(null);
+    historyCache.current=null;setHistoryCursor(null);setHistoryLoading(false);stopAfterAck.current=false;
     setConversations([]);
     conversationRef.current = null;
     newGoalThread.current = false;
@@ -138,12 +147,18 @@ export default function useAIChat(p: {
       try { localStorage.setItem(threadPreferenceKey(next.goal_id), next.conversation_id); } catch { /* Storage can be disabled. */ }
     }
     setConversation(next);
+    const lastRun=next.runs.at(-1);
+    if(lastRun?.status==="failed" && !dismissedRuns.current.has(lastRun.run_id))
+      setError(publicRequestMessage(lastRun.error || "这轮处理暂时没有完成，已有内容已保留。请稍后继续。",true));
+    const cached=historyCache.current?.id===next.conversation_id ? historyCache.current : null;
+    setHistoryCursor(cached ? cached.cursor : next.history_before ?? null);
     setConversations((old) => [
       next,
       ...old.filter((c) => c.conversation_id !== next.conversation_id),
     ]);
     setMessages(
-      next.messages.map((m) => ({
+      [...(cached?.items ?? []).filter(m => !next.messages.some(n => n.message_id===m.message_id)),...next.messages].map((m) => ({
+        id: m.message_id,
         role: m.role,
         text: m.content,
         contextTitle: m.context_title ?? undefined,
@@ -154,10 +169,24 @@ export default function useAIChat(p: {
       })),
     );
   };
+  const loadHistory=async () => {
+    const current=conversationRef.current;
+    if(!current || !historyCursor || historyLoading)return;
+    const guard=currentKey.current;setHistoryLoading(true);
+    try {
+      const page=await api.read<AgentMessagePage>(`/agent-conversations/${current.conversation_id}/messages?before=${encodeURIComponent(historyCursor)}&limit=60`);
+      if(guard!==currentKey.current || conversationRef.current?.conversation_id!==current.conversation_id)return;
+      const previous=historyCache.current?.id===current.conversation_id ? historyCache.current.items : [];
+      historyCache.current={id:current.conversation_id,items:[...page.items,...previous.filter(m=>!page.items.some(n=>n.message_id===m.message_id))],cursor:page.next_cursor};
+      adoptConversation(conversationRef.current);
+    } catch {if(guard===currentKey.current)setError("暂时无法读取更早的对话，请重试。");}
+    finally {if(guard===currentKey.current)setHistoryLoading(false);}
+  };
   useEffect(() => {
     if (!p.cloud || !p.owner || !status.agent_mode) return;
     let active = true;
     setRestoring(true);
+    const ticket=epoch.current;
     void api
       .session()
       .then(() => api.read<AgentConversation[]>(listPath))
@@ -174,7 +203,7 @@ export default function useAIChat(p: {
           } catch { /* An unavailable old ID falls back to this owner's list. */ }
         }
         next ??= list.find((c) => c.goal_id === (p.goalId || null));
-        if (active && next) adoptConversation(next);
+        if (active && ticket===epoch.current && next) adoptConversation(next);
       })
       .catch(() => {
         if (active) setError("对话暂时无法恢复，请点击恢复对话。");
@@ -205,8 +234,8 @@ export default function useAIChat(p: {
         return;
       }
       if (next.goal_id === (p.goalId || null)) {
-        adoptConversation(next);
         setError("");
+        adoptConversation(next);
       }
     } catch {
       if (guard === currentKey.current)
@@ -216,8 +245,23 @@ export default function useAIChat(p: {
   const hasQueuedAction = conversation?.messages.some((m) =>
     m.actions.some((a) => a.job_id && a.status === "queued"),
   );
+  const hasActiveRun = conversation?.runs.some(r => r.status === "running");
+  const streamingRun=conversation?.runs.find(r=>r.status==="running")?.run_id;
+  useEffect(()=>{
+    if(!p.cloud || !streamingRun || !conversation)return;
+    const id=conversation.conversation_id;
+    let active=true,reading=false;
+    const events=new EventSource(`/api/v1/agent-runs/${streamingRun}/events`,{withCredentials:true});
+    events.addEventListener('progress',()=>{
+      if(reading || !active)return;reading=true;
+      void api.read<AgentConversation>(`/agent-conversations/${id}`).then(next=>{
+        if(active && conversationRef.current?.conversation_id===id)adoptConversation(next);
+      }).catch(()=>{/* Regular polling remains available after connection errors. */}).finally(()=>{reading=false;});
+    });
+    return ()=>{active=false;events.close();};
+  },[key,streamingRun]);
   useEffect(() => {
-    if (!p.cloud || (!busy && !hasQueuedAction) || !conversation)
+    if (!p.cloud || (!busy && !hasQueuedAction && !hasActiveRun) || !conversation)
       return;
     const id = conversation.conversation_id;
     let active = true;
@@ -234,7 +278,6 @@ export default function useAIChat(p: {
           adoptConversation(next);
       } catch {
         if (active) {
-          clearInterval(timer);
           setError("进度暂时无法更新，请恢复对话后检查。");
         }
       } finally {
@@ -245,7 +288,7 @@ export default function useAIChat(p: {
       active = false;
       clearInterval(timer);
     };
-  }, [key, busy, hasQueuedAction, conversation?.conversation_id]);
+  }, [key, busy, hasQueuedAction, hasActiveRun, conversation?.conversation_id]);
   useEffect(() => {
     // The running Agent uses its captured node. Selecting another node only
     // changes the next message; hiding the pane never stops background work.
@@ -366,6 +409,7 @@ export default function useAIChat(p: {
       attached = direct ? null : image,
       searchThisTurn = mode === "live" && status.search_ready;
     locked.current = true;
+    stopAfterAck.current=false;
     setBusy(true);
     setError("");
     setDiagnostic(null);
@@ -391,8 +435,7 @@ export default function useAIChat(p: {
           });
           api.completeOperation();
           if (ticket !== epoch.current) return;
-          conversationRef.current = current;
-          setConversation(current);
+          adoptConversation(current);
         }
         const next = await api.agentMessage<AgentConversation>(
           current.conversation_id,
@@ -402,6 +445,7 @@ export default function useAIChat(p: {
             node_id: current.goal_id ? (p.nodeId ?? null) : null,
             autonomous: true,
             images: attached ? [attached] : [],
+            background: true,
             use_search: searchThisTurn,
             explanation_preference: p.style.slice(0, 500),
           },
@@ -411,6 +455,7 @@ export default function useAIChat(p: {
         if (ticket !== epoch.current)
           return;
         adoptConversation(next);
+        if(stopAfterAck.current){stopAfterAck.current=false;const active=next.runs.find(r=>r.status==="running");if(active)await stopRun(active.run_id);}
         if (next.goal_id) newGoalThread.current = false;
         return next.goal_id;
       }
@@ -529,6 +574,7 @@ export default function useAIChat(p: {
       (r) => r.status === "running",
     ) ?? conversationRef.current?.runs.find(r => conversationRef.current?.messages.some(m => m.actions.some(a => a.job_id === r.job_id && a.status === "queued")));
     if (!locked.current && !active) return;
+    if(locked.current && p.cloud && status.agent_mode && !active){stopAfterAck.current=true;setError("");return;}
     if (sentDraft.current) {
       const draft=sentDraft.current;
       setMessage(old=>old || draft.text);
@@ -601,7 +647,9 @@ export default function useAIChat(p: {
         ? "对话服务暂不可用。"
         : ""),
     diagnostic,
-    dismissError: () => { setError(""); setDiagnostic(null); setServiceHintDismissed(true); },
+    dismissError: () => { for(const r of conversationRef.current?.runs ?? [])if(r.status==="failed")dismissedRuns.current.add(r.run_id);setError(""); setDiagnostic(null); setServiceHintDismissed(true); },
+    hasHistory:Boolean(historyCursor),historyLoading,loadHistory,
+    contextCompacted:Boolean(conversation?.context_compaction),
     elapsed,
     execution:
       conversation?.runs.find((r) => r.status === "running")?.execution ??
@@ -619,15 +667,17 @@ export default function useAIChat(p: {
     conversation,
     conversations,
     openConversation: async (id: string) => {
-      if (busy || activeRun) return;
+      // Server runs continue independently; browsing another thread does not stop them.
       requestedThread.current = id;
+      epoch.current++; request.current?.abort(); request.current=null;
+      locked.current=false;setBusy(false);
       const identity = `${p.cloud}:${p.owner}`;
       try {
         const next = await api.read<AgentConversation>(`/agent-conversations/${id}`);
-        if (sessionIdentity.current !== identity) return;
+        if (sessionIdentity.current !== identity || requestedThread.current !== id) return;
         epoch.current++; newGoalThread.current = !next.goal_id; adoptConversation(next);
         setMessage(""); setImage(null); setError("");
-      } catch { setError("暂时无法打开这段对话，请重试。"); }
+      } catch { if (requestedThread.current===id) setError("暂时无法打开这段对话，请重试。"); }
     },
     selectConversation: (id: string) => {
       if (busy || activeRun) return;
@@ -646,7 +696,7 @@ export default function useAIChat(p: {
     },
     refreshConversation,
     newConversation: () => {
-      if (busy || activeRun) return false;
+      epoch.current++;request.current?.abort();request.current=null;locked.current=false;setBusy(false);
       requestedThread.current = null;
       try { localStorage.setItem(threadPreferenceKey(p.goalId || null), "__fresh__"); } catch { /* Optional UI preference. */ }
       conversationRef.current = null;
@@ -657,7 +707,7 @@ export default function useAIChat(p: {
       return true;
     },
     newGoal: () => {
-      if (busy || activeRun) return false;
+      epoch.current++;request.current?.abort();request.current=null;locked.current=false;setBusy(false);
       newGoalThread.current = true;
       requestedThread.current = null;
       try { localStorage.setItem(threadPreferenceKey(null), "__fresh__"); } catch { /* Optional UI preference. */ }

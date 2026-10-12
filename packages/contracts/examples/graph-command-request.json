@@ -1,0 +1,15 @@
+{
+  "base_goal_version": 1,
+  "base_graph_version": 0,
+  "working_patch_id": null,
+  "commands": [
+    {
+      "op": "add_node",
+      "key": "exposure",
+      "title": "曝光基础",
+      "description": "理解光圈、快门和感光度",
+      "kind": "topic"
+    }
+  ],
+  "reason": "添加用户本轮要求的学习节点"
+}

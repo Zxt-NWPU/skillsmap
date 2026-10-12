@@ -26,6 +26,7 @@ const markdown = [
   "```python",
   "vector = [1, 2]",
   'print("示例")',
+  "# [S10] 保留在代码中",
   "# " + "long-line-".repeat(40),
   "```",
   "",
@@ -34,6 +35,8 @@ const markdown = [
   "```",
   "",
   "行内公式 $x^2+y^2$。",
+  "",
+  "实际引用 [S1] 和 [S10]；未知引用 [S99]。行内代码 `[S10]` 保持原文。",
   "",
   "$$",
   "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}",
@@ -106,7 +109,11 @@ await page.route("**/*", async (route) => {
         answer,
         model: "glm-4.7-flash",
         vision_model: null,
-        sources: [],
+        sources: [
+          { source_id: "synthetic-chapter-1", citation_id: "S1", title: "具体章节一", url: "https://example.com/guide/chapter-one", publisher: "Example", verification_status: "unverified", checked_at: null },
+          { source_id: "synthetic-unused-2", citation_id: "S2", title: "未引用的条目", url: "https://example.com/unused", publisher: "Example", verification_status: "unverified", checked_at: null },
+          { source_id: "synthetic-chapter-10", citation_id: "S10", title: "具体章节十", url: "https://example.com/guide/chapter-ten", publisher: "Example", verification_status: "unverified", checked_at: null },
+        ],
         warnings: [],
         search_depth: null,
         usage: {
@@ -141,7 +148,7 @@ try {
   );
   if (!(await page.locator(".agent-pane").isVisible()))
     await page
-      .getByRole("button", { name: "与 AI 一起规划", exact: true })
+      .getByRole("button", { name: "与 AI 一起规划", exact: true }).first()
       .click();
   assert.equal(await page.getByRole("checkbox", { name: "联网查资料" }).count(),0);
   await send("**这段用户输入保持原文**");
@@ -200,6 +207,21 @@ try {
   );
   assert.equal(await link.getAttribute("target"), "_blank");
   assert((await link.getAttribute("rel")).includes("noopener"));
+  for (const [citation, chapter] of [["S1", "one"], ["S10", "ten"]]) {
+    const reference = first.getByRole("link", { name: `[${citation}]`, exact: true });
+    assert.equal(await reference.count(), 1);
+    assert.equal(await reference.getAttribute("href"), `https://example.com/guide/chapter-${chapter}`);
+    assert.equal(await reference.getAttribute("target"), "_blank");
+    assert((await reference.getAttribute("rel")).includes("noopener"));
+  }
+  assert.equal(await first.getByRole("link", { name: "[S99]", exact: true }).count(), 0);
+  assert.equal(await first.locator("code a").count(), 0);
+  assert.match(await first.locator("pre").first().textContent(), /# \[S10\] 保留在代码中/);
+  assert.equal(await first.locator("code").filter({ hasText: /^\[S10\]$/ }).innerText(), "[S10]");
+  const references = page.locator(".chat-bubble.assistant details").filter({ has: page.locator("summary", { hasText: "参考资料" }) }).first();
+  assert.match(await references.locator("summary").innerText(), /参考资料 · 2/);
+  assert.equal(await references.locator('a[href="https://example.com/unused"]').count(), 0);
+  results.push("真实S1/S10引用可点击，未知引用/代码原文保持；资料折叠只列实际引用项");
   for (const label of ["危险链接", "数据链接", "含凭据链接"])
     assert.equal(await first.getByRole("link", { name: label }).count(), 0);
   assert.equal(await first.locator("img,script,iframe").count(), 0);

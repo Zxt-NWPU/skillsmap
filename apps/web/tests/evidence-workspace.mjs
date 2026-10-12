@@ -68,7 +68,7 @@ await p.route('**/*',route=>{
 });
 const button=name=>p.getByRole('button',{name,exact:true});
 try {
- await p.goto(base);await p.locator('.app[data-storage="account"]').waitFor();await button('记录与复用').click();
+ await p.goto(base);await p.locator('.app[data-storage="account"]').waitFor();await p.getByRole('button',{name:'账号空间',exact:true}).click();await p.locator('.advanced-tools summary').click();await button('记录与复用').click();
  await button('开始正式检查').click();await p.getByRole('textbox',{name:'正式检查答案'}).fill('11');
  await button('提交检查答案').click();await p.getByText('本题通过 · 独立性尚未核验。结果仅覆盖题目范围。',{exact:true}).waitFor();
  assert.equal(writes.filter(w=>w.path.endsWith('/evidence-next-step/start')).length,1);
@@ -81,9 +81,9 @@ try {
  await p.getByRole('checkbox',{name:'包含学习记录、练习答案与个人说明'}).uncheck();await button('读取完整学习记录').click();
  await p.getByText('自述/检查事件 0，正式检查 0，规则练习 0。',{exact:true}).waitFor();
  const downloaded=p.waitForEvent('download');await button('下载学习记录 JSON').click();const d=await downloaded;assert.equal(d.suggestedFilename(),'skillsmap-learning-history.json');
- await button('关闭弹窗').click();await button('记录与复用').click();
+ await button('关闭弹窗').click();await p.getByRole('button',{name:'账号空间',exact:true}).click();await p.locator('.advanced-tools summary').click();await button('记录与复用').click();
  await button('恢复当前节点检查').click();await p.getByText('本题通过 · 独立性尚未核验。结果仅覆盖题目范围。',{exact:true}).waitFor();
- await button('关闭弹窗').click();releasePending=true;await button('记录与复用').click();
+ await button('关闭弹窗').click();releasePending=true;await p.getByRole('button',{name:'账号空间',exact:true}).click();await p.locator('.advanced-tools summary').click();await button('记录与复用').click();
  await p.getByText('当前地图或证据尚不满足正式检查条件，请先完成对应审核。',{exact:true}).waitFor();
  assert.equal(await button('开始正式检查').isDisabled(),true,'Unreviewed graph cannot create a check');
  assert.equal(writes.filter(w=>w.path.endsWith('/evidence-next-step/start')).length,1);

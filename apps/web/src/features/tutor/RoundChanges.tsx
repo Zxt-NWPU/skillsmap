@@ -16,7 +16,7 @@ export default function RoundChanges({
   if (Array.isArray(action.data.memories) && action.data.memories.length) return (
     <details className="agent-round-changes agent-action-card"><summary><Check size={15}/><strong>本轮变更</strong><small>记住 {action.data.memories.length} 条信息</small><ChevronDown size={13}/></summary>
       {(action.data.memories as {memory_id:string;content:string}[]).map(item => <p key={item.memory_id}>{item.content}</p>)}
-      {Boolean(action.data.learning_plan) && <p>学习路线已同步。</p>}
+      {Boolean(action.data.learning_plan) && <p>学习安排已更新。</p>}
       {patch && <p>地图已更新：{(action.data.round_operations as GraphPatch["operations"] | undefined ?? patch.operations).filter(op => op.op === "add_node").length} 个新增节点，{(action.data.round_operations as GraphPatch["operations"] | undefined ?? patch.operations).filter(op => op.op === "add_edge" || op.op === "remove_edge").length} 项关系调整。</p>}
     </details>
   );
@@ -44,7 +44,7 @@ export default function RoundChanges({
         <p>
           {practice
             ? "题目与作答保留在这段对话中。"
-            : "学习路线已同步，刷新后继续保留。"}
+            : "学习安排已保留在这段对话中。"}
         </p>
         {practice && <small>AI反馈 · 尚未独立核验</small>}
       </details>
@@ -101,7 +101,7 @@ export default function RoundChanges({
         <ChevronDown size={13} className="agent-fold-glyph" />
       </summary>
       <p>{counts || "没有节点或关系变化"}</p>
-      {Boolean(action.data.learning_plan) && <p>学习安排已同步到路线</p>}
+      {Boolean(action.data.learning_plan) && <p>学习安排已更新。</p>}
       {Boolean(added.length || updated.length) && (
         <ul>
           {[...added, ...updated].slice(0, 12).map((op, i) => (

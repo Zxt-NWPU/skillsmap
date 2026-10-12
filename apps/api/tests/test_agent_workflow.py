@@ -108,7 +108,7 @@ class AgentWorkflowTests(unittest.TestCase):
         from pathlib import Path
         with TemporaryDirectory() as folder:
             settings=Settings('sqlite://',algorithm_adapter='member_b_live',enable_mock=False,run_worker=False,
-                ai_enabled=True,workbuddy_api_key='synthetic',ai_lock_path=str(Path(folder)/'permit.lock'))
+                ai_enabled=True,ai_provider='workbuddy',workbuddy_api_key='synthetic',ai_lock_path=str(Path(folder)/'permit.lock'))
             context=dict(conversation_id='synthetic',message_id='turn',message='解释Python列表',goal=None,graph=None,
                          history=[dict(role='user',content='原始上下文')])
             usage={'input_tokens':1,'output_tokens':1}

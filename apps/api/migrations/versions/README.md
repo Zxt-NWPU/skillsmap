@@ -1,5 +1,7 @@
 # apps/api/migrations/versions
 
+当前唯一head为0009_private_wiki；只新增wiki_documents/wiki_revisions，降级禁止直接删除知识历史。历史迁移文件不追改，下方0005唯一head为当时记录。
+
 0004_rule_practice只新增rule_practices表，保存独立练习；不重写既有目标、图或学习事件。
 
 冻结的数据库版本迁移；已执行版本不得修改。

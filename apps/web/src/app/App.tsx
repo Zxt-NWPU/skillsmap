@@ -217,6 +217,7 @@ export default function App() {
   const [arrivals, setArrivals] = useState<Record<string, number>>({});
   const [layout, setLayout] = useState<"map" | "tree">("map");
   const [editingLayout, setEditingLayout] = useState(false);
+  const [deletingGoal,setDeletingGoal]=useState<Goal|null>(null);
   const [dragPositions, setDragPositions] = useState<Record<string, {x: number; y: number}>>({});
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
@@ -241,8 +242,18 @@ export default function App() {
   const [resourceType, setResourceType] = useState("全部");
   const mapTaskRunning = Boolean(cloud && account.currentJob && ["queued", "running"].includes(account.currentJob.status));
   const [pendingThread, setPendingThread] = useState<{conversation_id:string;goal_id:string|null}|null>(null);
+  const syncedGraphActions=useRef(new Set<string>());
   useEffect(() => {
-    if (!pendingThread || assistant.busy || pendingThread.goal_id && pendingThread.goal_id !== goal.id) return;
+    if (!cloud || !assistant.conversation || account.busy) return;
+    const actions=assistant.conversation.messages.flatMap(m=>m.actions)
+      .filter(a=>a.patch_id && a.status === "completed");
+    const fresh=actions.filter(a=>!syncedGraphActions.current.has(a.action_id));
+    if (!fresh.length) return;
+    fresh.forEach(a=>syncedGraphActions.current.add(a.action_id));
+    void account.sync();
+  },[cloud,assistant.conversation?.conversation_id,assistant.conversation?.conversation_version,account.busy]);
+  useEffect(() => {
+    if (!pendingThread || pendingThread.goal_id && pendingThread.goal_id !== goal.id) return;
     const id = pendingThread.conversation_id;
     setPendingThread(null); void assistant.openConversation(id);
   }, [pendingThread, goal.id, assistant.busy]);
@@ -274,11 +285,8 @@ export default function App() {
     const plan = learning.value?.agent_plan;
     for (const step of plan?.steps ?? []) if (step.node_id === selected.id) for (const id of step.source_ids) refs.add(id);
     const chatSources = assistant.messages.filter(m => m.contextTitle === selected.title || m.actions?.some(a => a.node_id === selected.id)).flatMap(m => m.result?.sources ?? []);
-    const ranked=(learning.value?.resources ?? []).map(item=>item.resource).filter((value):value is {title:string;url:string;verification_status:string}=>
-      value!==null&&typeof value==='object'&&'title' in value&&typeof value.title==='string'&&'url' in value&&typeof value.url==='string'&&'verification_status' in value&&typeof value.verification_status==='string');
-    const sources = [...ranked, ...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(!learning.value?.agent_plan_stale?plan?.sources ?? []:[]).filter(s => refs.has(s.source_id)), ...chatSources];
-    const unavailable=new Set(sources.filter(s=>s.verification_status==='unreachable').map(s=>s.url));
-    return [...new globalThis.Map(sources.filter(s => !unavailable.has(s.url) && safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
+    const sources = [...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(plan?.sources ?? []).filter(s => refs.has(s.source_id)), ...chatSources,...(learning.value?.node_resources ?? []).filter(r=>r.node_id===selected.id).map(r=>r.source)];
+    return [...new globalThis.Map(sources.filter(s => safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
       type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",difficulty:"",quality:""}));
   }, [cloud, selected, account.tree, learning.value, assistant.messages]);
   useEffect(() => {
@@ -461,18 +469,19 @@ export default function App() {
     goal.id,
     theme,
     !cloud,
+    layout,
   );
   const cloudThemeView = useMemo(
     () => ({
-      viewport: cloudView && cloudView.view_version > 0 ? cloudView.viewport : undefined,
+      viewport: cloudView && cloudView.view_version > 0 ? cloudView.layout===layout ? cloudView.viewport : cloudView.layouts?.[layout]?.viewport : undefined,
       positions: Object.fromEntries(
-        (cloudView?.positions ?? []).map((p) => [
+        (cloudView?.layout===layout ? cloudView.positions : cloudView?.layouts?.[layout]?.positions ?? []).map((p) => [
           p.node_id,
           { x: p.x, y: p.y },
         ]),
       ),
     }),
-    [cloudView],
+    [cloudView,layout],
   );
   const themeView = cloud ? cloudThemeView : guestThemeView;
   const atlasPositions = useMemo(
@@ -505,13 +514,14 @@ export default function App() {
   const treePositions = useMemo(() => treeLayout(goal.skills, goal.links), [goal.skills, goal.links]);
   const positionFor = useCallback(
     (s: Skill) => {
+      if (layout === "tree") return treePositions[s.id] ?? s.position;
       if (dragPositions[s.id]) return dragPositions[s.id];
-      const stored = cloud && cloudView?.layout !== layout ? undefined : themeView.positions?.[s.id];
+      const stored = themeView.positions?.[s.id];
       if (layout === "map")
         return !separateView
           ? s.position
           : (stored ?? atlasPositions[s.id] ?? s.position);
-      return (cloud ? stored : undefined) ?? treePositions[s.id] ?? s.position;
+      return stored ?? treePositions[s.id] ?? s.position;
     },
     [
       goal.skills,
@@ -561,7 +571,7 @@ export default function App() {
           editing: editingLayout,
         },
         selected: s.id === selected.id,
-        draggable: editingLayout,
+        draggable: layout === "map" && editingLayout,
         width: 180,
         height: 166,
       })),
@@ -1116,7 +1126,8 @@ export default function App() {
       setViewDirty(true);
       return;
     }
-    if (layout === "tree" || fittingTheme.current) return;
+    if (fittingTheme.current) return;
+    if (layout === "tree") { updateThemeView({viewport:v});return; }
     if (separateView) {
       updateThemeView({ viewport: v });
       return;
@@ -1129,9 +1140,21 @@ export default function App() {
     }));
   };
   const viewSaveKey = cloud ? `${account.session?.user?.user_id}:${goal.id}:${account.restore}` : "";
+  const changeLayout=(next:"map"|"tree")=>{
+    if(next===layout)return;
+    if(cloud && cloudView){
+      const cached=cloudView.layouts?.[next];
+      setCloudView(current=>current ? {...current,layout:next,positions:cached?.positions ?? [],
+        viewport:cached?.viewport ?? {x:0,y:0,zoom:.65},layouts:{...current.layouts,[current.layout]:{positions:current.positions,viewport:current.viewport}}} : current);
+      setViewDirty(true);
+      if(!cached)requestAnimationFrame(()=>requestAnimationFrame(()=>void flow.fitView({padding:.18,maxZoom:.8,duration:0})));
+    }
+    setLayout(next);setTab("map");
+  };
   const viewPayload = cloudView && account.tree ? {
     ...cloudView, layout, focused_node_id: selected.id || null,
-    positions: (cloudView.layout === layout ? cloudView.positions : []).filter(p => goal.skills.some(n => n.id === p.node_id)),
+    positions: (cloudView.layout === layout ? cloudView.positions : cloudView.layouts?.[layout]?.positions ?? []).filter(p => goal.skills.some(n => n.id === p.node_id)),
+    layouts:Object.fromEntries(Object.entries({...cloudView.layouts,[cloudView.layout]:{positions:cloudView.positions,viewport:cloudView.viewport}}).map(([name,state])=>[name,{...state,positions:state.positions.filter(p=>goal.skills.some(n=>n.id===p.node_id))}])),
   } : null;
   const viewSignature = viewPayload ? JSON.stringify({...viewPayload, view_version: 0}) : "";
   const latestViewSave = useRef({key:viewSaveKey, signature:viewSignature, state:viewPayload});
@@ -1150,7 +1173,7 @@ export default function App() {
         const saved = await account.saveViewAutomatically(goal.id, state);
         if (saved && latestViewSave.current.key === viewSaveKey) {
           setCloudView(current => current ? {...current, view_version:saved.view_version,
-            ...(latestViewSave.current.signature === signature ? {layout:saved.layout} : {})} : current);
+            ...(latestViewSave.current.signature === signature ? {layout:saved.layout,positions:saved.positions,viewport:saved.viewport,layouts:saved.layouts} : {})} : current);
           if (latestViewSave.current.signature === signature) setViewDirty(false);
         }
       } catch {
@@ -1234,13 +1257,13 @@ export default function App() {
       data-storage={cloud ? "account" : "guest"}
       data-map-quality={rendering.economy ? "economy" : "full"}
       data-map-editing={editingLayout}
+      data-layout={layout}
     >
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
-      {cloud && <button className="secondary" style={{position:"fixed",bottom:16,left:16,zIndex:40}} onClick={()=>setAgentWorkbenchOpen(true)}>行动对话</button>}
       {agentWorkbenchOpen && cloud && <AgentWorkbench key={`${account.session?.user?.user_id}:${goal.id}`} goalId={workspace.goals.length ? goal.id : null} nodeId={workspace.goals.length ? selected.id : null}
         onClose={()=>setAgentWorkbenchOpen(false)} onChanged={()=>void account.refresh()}/>}
-      {cloud && <button className="secondary" style={{position:"fixed",bottom:16,left:116,zIndex:40}} onClick={()=>setEvidenceOpen(true)}>记录与复用</button>}
+
       {evidenceOpen && cloud && <EvidenceWorkspace key={`${account.session?.user?.user_id}:${goal.id}:${selected.id}`}
         trees={account.trees} goalId={account.tree?.goal.goal_id??""} nodeId={selected.id}
         scope={account.tree?.graph?.nodes.find(n=>n.node_id===selected.id)?.scope??null}
@@ -1275,9 +1298,10 @@ export default function App() {
             void account.open();
           }}
           onSettings={() => setModal("settings")}
-          onExport={() => setModal("export")}
+          onNewConversation={() => { setTab("map"); assistant.newConversation(); setChatOpen(true); }}
+          onDeleteGoal={id => setDeletingGoal(workspace.goals.find(g => g.id === id) ?? null)}
           onChat={() => {
-            setChatOpen(true);
+            setTab("map"); setChatOpen(true);
             setRightOpen(true);
           }}
           onNext={() => {
@@ -1339,7 +1363,6 @@ export default function App() {
           {(
             [
               { id: "map", icon: Map, label: "技能地图" },
-              { id: "route", icon: Route, label: "学习路线" },
               { id: "memory", icon: Fingerprint, label: "个人记忆" },
               { id: "history", icon: HistoryIcon, label: "对话管理" },
             ] as const
@@ -1410,8 +1433,8 @@ export default function App() {
           </div>
           <button
             className="profile"
-            aria-label="学习者设置"
-            data-tooltip={navExpanded ? undefined : "学习者设置"}
+            aria-label="显示设置"
+            data-tooltip={navExpanded ? undefined : "显示设置"}
             onClick={() => setModal("settings")}
           >
             <span className="avatar">S</span>
@@ -1499,9 +1522,7 @@ export default function App() {
             <button
               className={layout === "map" ? "selected" : ""}
               onClick={() => {
-                setLayout("map");
-                if (cloud) setViewDirty(true);
-                setTab("map");
+                changeLayout("map");
               }}
             >
               <Compass size={15} />
@@ -1510,9 +1531,7 @@ export default function App() {
             <button
               className={layout === "tree" ? "selected" : ""}
               onClick={() => {
-                setLayout("tree");
-                if (cloud) setViewDirty(true);
-                setTab("map");
+                changeLayout("tree");
               }}
             >
               <GitBranch size={15} />
@@ -1520,12 +1539,12 @@ export default function App() {
             </button>
           </div>
           <div className="view-options">
-            <button className={`text-button map-edit-toggle ${editingLayout ? "on" : ""}`}
+            {layout === "map" && <button className={`text-button map-edit-toggle ${editingLayout ? "on" : ""}`}
               aria-label={editingLayout ? "完成布局调整" : "调整节点布局"}
               aria-pressed={editingLayout} disabled={!goal.skills.length}
               onClick={() => setEditingLayout(v => !v)}>
               <Move size={15} />{editingLayout ? "完成调整" : "调整布局"}
-            </button>
+            </button>}
             <button
               className={showDetails ? "text-button on" : "text-button"}
               onClick={() => setShowDetails((v) => !v)}
@@ -1680,21 +1699,20 @@ export default function App() {
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
                   fitView={
-                    cloud ? !cloudView || cloudView.view_version === 0 || cloudView.layout !== layout :
-                    layout === "tree" ||
+                    cloud ? !cloudThemeView.viewport :
+                    layout === "tree" ? !themeView.viewport :
                     (separateView
                       ? !themeView.viewport
                       : goal.viewStyle !== "water-v1" || !goal.viewport)
                   }
                   defaultViewport={
-                    cloud && cloudView && cloudView.view_version > 0 && cloudView.layout === layout
-                      ? cloudView.viewport : layout === "map"
+                    cloud ? cloudThemeView.viewport : layout === "map"
                       ? separateView
                         ? themeView.viewport
                         : goal.viewStyle === "water-v1"
                           ? goal.viewport
                           : undefined
-                      : undefined
+                      : themeView.viewport
                   }
                   fitViewOptions={{ padding: 0.18, maxZoom: 0.8 }}
                   minZoom={0.25}
@@ -1712,9 +1730,10 @@ export default function App() {
                     if (event) { autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }
                   }}
                   onNodeClick={(_, n) => { if (!editingLayout) select(n.id); }}
-                  onNodeDragStart={() => { autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }}
+                  onNodeDragStart={() => { if (layout === "tree") return; autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }}
                   onNodeDrag={(_, n) => setDragPositions(current => ({...current, [n.id]: n.position}))}
                   onNodeDragStop={(_, n) => {
+                    if (layout === "tree") return;
                     if (cloud) {
                       setCloudView((current) =>
                         current
@@ -1722,8 +1741,9 @@ export default function App() {
                               ...current,
                               layout,
                               viewport: flow.getViewport(),
+                              layouts:{...current.layouts,[current.layout]:{positions:current.positions,viewport:current.viewport}},
                               positions: [
-                                ...(current.layout === layout ? current.positions : []).filter(
+                                ...(current.layout === layout ? current.positions : current.layouts?.[layout]?.positions ?? []).filter(
                                   (p) => p.node_id !== n.id,
                                 ),
                                 { node_id: n.id, ...n.position },
@@ -1847,7 +1867,8 @@ export default function App() {
                 onChanged={() => void assistant.refreshConversation()}
                 onOpen={thread => {
                   if (thread.goal_id && thread.goal_id !== goal.id) account.selectGoal(thread.goal_id);
-                  setPendingThread(thread);setChatOpen(true);
+                  if (!thread.goal_id) account.startNewGoal();
+                  setPendingThread(thread);setTab("map");setChatOpen(true);
                 }} />
             ) : (tab !== "map" || asList) && (
               <JourneyViews
@@ -2274,6 +2295,10 @@ export default function App() {
           style={style}
           setStyle={setStyle}
           messages={assistant.messages}
+          hasHistory={assistant.hasHistory}
+          historyLoading={assistant.historyLoading}
+          contextCompacted={assistant.contextCompacted}
+          onLoadHistory={assistant.loadHistory}
           patches={cloud ? account.tree?.patches : undefined}
           message={assistant.message}
           setMessage={assistant.setMessage}
@@ -2419,6 +2444,8 @@ export default function App() {
         <AccountAccess
           account={account}
           onClose={() => setAccountOpen(false)}
+          onActions={cloud ? ()=>{setAccountOpen(false);setAgentWorkbenchOpen(true);} : undefined}
+          onEvidence={cloud ? ()=>{setAccountOpen(false);setEvidenceOpen(true);} : undefined}
           onAdvanced={() => {
             account.leaveForAdvanced();
             setAccountOpen(false);
@@ -2940,97 +2967,25 @@ export default function App() {
           )}
         </Modal>
       )}
+      {deletingGoal && <Modal title={`删除「${deletingGoal.title}」`} onClose={() => setDeletingGoal(null)}>
+        <p className="modal-intro">领域将从地图移除，对话转入归档。你的个人记忆和学习记录保留。</p>
+        <div className="modal-actions"><button className="secondary" onClick={() => setDeletingGoal(null)}>取消</button>
+          <button className="primary" disabled={account.busy} onClick={async () => {
+            const id=deletingGoal.id;
+            if (cloud) { if (!await account.deleteGoal(id)) return; }
+            else setWorkspace(w => ({...w,goals:w.goals.filter(g=>g.id!==id)}));
+            setDeletingGoal(null);setChatOpen(false);setTab("map");
+          }}>删除领域</button></div>
+      </Modal>}
       {modal === "settings" && (
-        <Modal title="学习者设置" onClose={() => setModal(null)}>
+        <Modal title="显示设置" onClose={() => setModal(null)}>
           <ThemeSwitcher />
-          <a
-            className="asset-credits"
-            href="/credits.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            素材与组件署名 ↗
-          </a>
-          <div className="info-box"><p>{cloud ? "目标和学习记录保存在账号中。" : "地图保存在此浏览器，登录后可保存到账号。"}
-            {assistant.mode === "live" ? "图文答疑已启用。" : "当前使用演示对话。"}</p></div>
-          <details className="developer-options"><summary>高级调试</summary>
-          <label className="field-label">
-            模拟服务场景
-            <select
-              value={scenario}
-              onChange={(e) => setScenario(e.target.value as MockScenario)}
-            >
-              <option value="normal">正常生成候选</option>
-              <option value="timeout">服务超时（保留已有数据）</option>
-              <option value="no-source">缺少来源（明确警告）</option>
-              <option value="conflict">图版本冲突（阻止接受）</option>
-            </select>
-          </label>
-          </details>
-          <label className="field-label">
-            地图效果
-            <select
-              aria-label="地图效果"
-              value={rendering.mode}
-              onChange={(e) =>
-                rendering.setPreference(
-                  e.target.value as "auto" | "economy" | "full",
-                )
-              }
-            >
-              <option value="auto">自动</option>
-              <option value="economy">节能</option>
-              <option value="full">完整动效</option>
-            </select>
-          </label>
-          <p className="map-performance-note">
-            {rendering.economy ? "节能显示" : "完整显示"} · {rendering.reason}
-            。只调整显示效果。
-          </p>
-          <label className="toggle-label">
-            <input
-              type="checkbox"
-              checked={reduced}
-              onChange={(e) => setReduced(e.target.checked)}
-            />
-            减少动效
-          </label>
-          <div className="boundary-box">
-            <strong>当前学习边界</strong>
-            <p>{goal.boundary || "尚未补充"}</p>
-            <small>起点：{goal.level || "尚未自述"}</small>
-            <button
-              className="text-button"
-              onClick={() => {
-                setInput({
-                  title: goal.title,
-                  purpose: goal.purpose,
-                  level: goal.level,
-                  boundary: goal.boundary,
-                  domain: goal.domain,
-                  included:
-                    account.tree?.goal.spec.boundary.included_topics.join("、"),
-                  excluded:
-                    account.tree?.goal.spec.boundary.excluded_topics.join("、"),
-                  depth: account.tree?.goal.spec.boundary.target_depth,
-                });
-                setNewStep(1);
-                setModal("edit");
-              }}
-            >
-              修改能力起点与边界
-            </button>
-          </div>
-          <button
-            className="secondary full"
-            onClick={() => {
-              setModal(null);
-              setTab("history");
-            }}
-          >
-            <HistoryIcon size={16} />
-            查看图版本与学习记录
-          </button>
+          <label className="field-label">地图效果<select aria-label="地图效果" value={rendering.mode}
+            onChange={e => rendering.setPreference(e.target.value as "auto" | "economy" | "full")}>
+            <option value="auto">自动</option><option value="economy">节能</option><option value="full">完整动效</option>
+          </select></label>
+          <label className="toggle-label"><input type="checkbox" checked={reduced} onChange={e => setReduced(e.target.checked)}/>减少动效</label>
+          <a className="asset-credits" href="/credits.html" target="_blank" rel="noreferrer">素材与组件署名 ↗</a>
         </Modal>
       )}
       {proposal && (

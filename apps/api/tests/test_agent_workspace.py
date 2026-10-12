@@ -86,10 +86,14 @@ class AgentWorkspaceTests(unittest.TestCase):
                 headers={'Origin':'http://127.0.0.1:5173','X-CSRF-Token':self.client.get('/api/v1/auth/session').json()['csrf_token'],'Idempotency-Key':key})
         state=dict(view_version=0,layout='map',focused_node_id=node_id,
             positions=[dict(node_id=node_id,x=123,y=456)],viewport=dict(x=-20,y=30,zoom=0.5))
+        state['layouts']={'map':dict(positions=copy.deepcopy(state['positions']),viewport=copy.deepcopy(state['viewport'])),
+            'tree':dict(positions=[dict(node_id=node_id,x=800,y=900)],viewport=dict(x=10,y=20,zoom=.8))}
         response=put(dict(base_view_version=0,state=state),'save-view')
         self.assertEqual(response.status_code,200,response.text)
         saved=response.json();self.assertEqual(saved['view_version'],1)
         self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']+'/view-state').json(),saved)
+        bad=copy.deepcopy(saved);bad['layouts']['tree']['positions'][0]['node_id']='foreign-node'
+        self.assertEqual(put(dict(base_view_version=1,state=bad),'foreign-layout').status_code,422)
         self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']).json()['graph_version'],0)
         self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']+'/graph').status_code,404)
         stale=put(dict(base_view_version=0,state=state),'stale-view')
@@ -98,6 +102,64 @@ class AgentWorkspaceTests(unittest.TestCase):
         response=put(dict(base_view_version=1,state=bad),'bad-view')
         self.assertEqual(response.status_code,422,response.text)
         self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']+'/view-state').json(),saved)
+
+    def test_node_resource_links_survive_other_turns_and_do_not_become_graph_evidence(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        source=json.loads(Path('packages/contracts/examples/ai-chat-response.json').read_text(encoding='utf8'))['sources'][0]
+        output=proposal();output['model_calls']=2;output['sources']=[source];output['plan']['answer']='读这一节 [S1]'
+        with patch.object(self.app.state.agent.runtime,'status',return_value={**self.app.state.agent.runtime.status(),'text_ready':True}),patch.object(self.app.state.agent,'reply',return_value=output):
+            response=self.send(c,'帮我找资料',node_id=node,autonomous=True)
+        self.assertEqual(response.status_code,200,response.text)
+        before=self.graph(g)
+        self.act(response.json(),'answer','换个话题')
+        result=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace',params={'node_id':node})
+        self.assertEqual(result.status_code,200,result.text);validate(result.json(),'LearningWorkspace')
+        links=result.json()['node_resources'];self.assertEqual(len(links),1)
+        self.assertEqual(links[0]['source']['url'],source['url']);self.assertEqual(links[0]['content_basis'],'link_metadata')
+        self.assertEqual(self.graph(g),before)
+
+    def test_reusing_saved_excerpt_preserves_evidence_but_mismatched_url_does_not(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id'];before=self.graph(g)
+        source=json.loads(Path('packages/contracts/examples/ai-chat-response.json').read_text(encoding='utf8'))['sources'][0]
+        doc=dict(source_id=source['source_id'],url=source['url'],text='合成正文',truncated=False,
+                 retrieved_at='2026-01-01T00:00:00Z',sha256='0'*64,basis='page_excerpt')
+        output=proposal();output.update(model_calls=2,sources=[source],documents={source['source_id']:doc})
+        output['plan']['answer']='已经读过正文 [S1]'
+        def send_output(value,message):
+            nonlocal c
+            with patch.object(self.app.state.agent.runtime,'status',return_value={**self.app.state.agent.runtime.status(),'text_ready':True}),patch.object(self.app.state.agent,'reply',return_value=value):
+                result=self.send(c,message,node_id=node,autonomous=True)
+            self.assertEqual(result.status_code,200,result.text)
+            c=result.json()
+            return self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace',params={'node_id':node}).json()['node_resources'][0]
+        first=send_output(output,'阅读资料')
+        output.pop('documents')
+        reused=send_output(output,'复用原正文，不重新读取')
+        self.assertEqual(reused['content_basis'],'page_excerpt');self.assertEqual(reused['read_at'],first['read_at'])
+        output['sources']=[{**source,'url':'https://example.com/changed'}]
+        send_output(output,'只有另一个新链接')
+        all_links=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace',params={'node_id':node}).json()['node_resources']
+        new=next(r for r in all_links if r['source']['url']=='https://example.com/changed')
+        self.assertEqual(new['content_basis'],'link_metadata');self.assertIsNone(new['read_at'])
+        self.assertEqual(self.graph(g),before)
+
+    def test_ten_sources_can_be_saved_with_plan_and_only_cited_links_bind_to_node(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id'];before=self.graph(g)
+        sources=json.loads(Path('packages/contracts/examples/ai-chat-research-response.json').read_text(encoding='utf8'))['sources']
+        plan=self.plan(node);plan['steps'][0]['source_ids']=[sources[0]['source_id'],sources[-1]['source_id']]
+        output=proposal('resources',learning_plan=plan);output['model_calls']=2;output['sources']=sources
+        output['plan']['answer']='第一批与第二批章节 [S1] [S10]'
+        def reply(snapshot,*args,**kwargs):
+            snapshot['search_source_ids']=[s['source_id'] for s in sources]
+            return output
+        with patch.object(self.app.state.agent.runtime,'status',return_value={**self.app.state.agent.runtime.status(),'text_ready':True}),patch.object(self.app.state.agent,'reply',side_effect=reply):
+            response=self.send(c,'只补资料，不改地图',node_id=node,autonomous=True)
+        self.assertEqual(response.status_code,200,response.text)
+        record=response.json()['messages'][-1]['actions'][0]['data']['learning_plan'];validate(record,'AgentLearningPlan')
+        self.assertEqual(len(record['sources']),10)
+        links=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace',params={'node_id':node}).json()['node_resources']
+        self.assertEqual({r['source']['source_id'] for r in links},{sources[0]['source_id'],sources[-1]['source_id']})
+        self.assertEqual(self.graph(g),before)
 
     def test_natural_rollback_restores_working_copy_and_keeps_learning_records(self):
         g,c,first=self.map();original=self.graph(g)
@@ -196,7 +258,7 @@ class AgentWorkspaceTests(unittest.TestCase):
         from skillsmap.integrations.algorithm_adapter import create_adapter
         from test_ai_integration import Transport,completion,GOOD
         settings=replace(self.app.state.settings,algorithm_adapter='member_b_live',ai_enabled=True,
-            ai_provider='workbuddy',workbuddy_api_key='synthetic',graph_search_enabled=False,
+            ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,graph_search_enabled=False,
             ai_budget_path=str(Path(self.temp.name)/'automatic-plan-budget.sqlite'))
         self.app.state.agent=AgentConversationService(settings,db=self.app.state.db)
         g=self.goal();c=self.start(g['goal_id'])
@@ -207,7 +269,7 @@ class AgentWorkspaceTests(unittest.TestCase):
         good['nodes'][0]['scope']['coverage']=['曝光与构图']
         transport=Transport(completion(json.dumps(good)),completion(json.dumps(good)),plan_result if isinstance(plan_result,Exception) else completion(json.dumps(plan_result)),plan_result if isinstance(plan_result,Exception) else completion(json.dumps(plan_result)))
         adapter=create_adapter('member_b_live',enable_mock=False,settings=settings)
-        provider=adapter.generation_provider.provider;provider.runtime=AIRuntime(settings,opener=transport)
+        provider=adapter.generation_provider.provider;provider.incremental_output=False;provider.runtime=AIRuntime(settings,opener=transport)
         adapter.materials_resolver=provider.materials
         self.assertTrue(run_once(self.app.state.db,adapter=adapter,settings=settings))
         return g,c,id,transport

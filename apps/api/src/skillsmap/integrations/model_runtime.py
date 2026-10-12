@@ -1,9 +1,11 @@
+from skillsmap.integrations.member_b_algorithm import MemberBAlgorithmAdapter
 """Operator-configured model dependencies. Never accept credentials/reviews from requests."""
 
 from copy import deepcopy
 import json
+from pathlib import Path
 
-from skillsmap.core.config import ROOT
+from skillsmap.core.config import ROOT, local_environment
 from skillsmap.core.errors import ApiFailure
 from skillsmap.core.contracts import validate
 
@@ -15,7 +17,7 @@ class ContractJSONProvider:
         from skillsmap.integrations.member_b_algorithm import _modules
         _modules()
         self.provider = provider
-        self.method_version = provider.method_version
+        self.method_version = getattr(provider,'method_version','unversioned-local-provider')
         self.successful_drafts = 0
         self.last_failure = None
         self.cancelled = cancelled
@@ -84,6 +86,9 @@ class ContractJSONProvider:
             raise
 
     def _generate(self, request):
+        if getattr(type(self.provider),'incremental_output',False) and getattr(self.provider,'incremental_output',False) is True and request.get('goal',{}).get('goal_id'):
+            from .incremental_graph import generate_commands
+            return generate_commands(self,request,True)
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
         context = {**deepcopy(request), "output_shapes": self.shapes,
                    "size_guidance": ("Use up to 12 nodes and 18 edges in the first map, enough to cover every included topic; keep descriptions concise. Further detail is added by later expansion. " if self.max_attempts > 2 else "At most 3 nodes and 3 edges. ") + "Include a goal node whose title EXACTLY matches goal.spec.title. Every scope MUST include capability_id (null when unknown), coverage, depth, context. Cover included_topics explicitly, avoid excluded_topics in node content. Every edge MUST reference IDs actually present in nodes or current_graph. Sources and references must be empty when no materials are supplied.",
@@ -94,6 +99,9 @@ class ContractJSONProvider:
             context['size_guidance'] += ' Return source_ids as an array of selected source_id strings instead of copying SourceRef metadata into sources. The server resolves these IDs from source_catalog. Never invent an ID.'
             context['output_example_structure'].pop('sources', None)
             context['output_example_structure']['source_ids'] = []
+            context['size_guidance'] = '首版优先不超过12个节点、18条关系，保持简洁。只输出完整nodes、edges、source_ids、reason、warnings、claim_checks、is_test_fixture，遵守output_schema。目标title必须精确匹配goal.spec.title，覆盖included_topics并避开excluded_topics。'
+            context['output_schema'] = self.cloud_output_schema(request)
+            context['coverage_requirements'] = deepcopy((request.get('goal') or {}).get('spec',{}).get('boundary',{}).get('included_topics',[]))
         reviewed = False
         for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
@@ -119,7 +127,7 @@ class ContractJSONProvider:
             if not problems:
                 if needs_review and not reviewed:
                     reviewed=True
-                    context={**context,'self_review':True,'previous_draft':deepcopy(value)}
+                    context={**context,'self_review':True,'previous_draft':self.model_draft(value, request)}
                     continue
                 self.successful_drafts += 1
                 return value
@@ -198,6 +206,25 @@ class ContractJSONProvider:
         resolved.pop('source_ids')
         resolved['sources'] = refs
         return resolved, []
+
+    def cloud_output_schema(self, request):
+        catalog=self.source_catalog(request)
+        properties={'nodes':{'type':'array','minItems':1,'items':self.shapes['SkillNode']},
+            'edges':{'type':'array','items':self.shapes['SkillEdge']},
+            'source_ids':{'type':'array','uniqueItems':True,'items':{'type':'string',**({'enum':list(catalog)} if catalog else {})}},
+            'reason':{'type':'string'},'warnings':{'type':'array','items':{'type':'string'}},
+            'claim_checks':{'const':[]},'is_test_fixture':{'const':False}}
+        if not catalog:properties['source_ids']['maxItems']=0
+        return {'type':'object','properties':properties,'required':list(properties),'additionalProperties':False}
+
+    def model_draft(self, value, request):
+        """Keep review input in the same wire format, without guessing unknown sources."""
+        result=deepcopy(value)
+        if getattr(type(self.provider),'source_id_output',False) and isinstance(result,dict):
+            refs=result.get('sources');catalog=self.source_catalog(request)
+            if isinstance(refs,list) and all(isinstance(r,dict) and r==catalog.get(r.get('source_id')) for r in refs):
+                result.pop('sources');result['source_ids']=[r['source_id'] for r in refs]
+        return result
 
     @staticmethod
     def shape_problems(value, request):
@@ -290,6 +317,9 @@ class ContractJSONProvider:
         return compiled, problems, warnings
 
     def _propose(self, request):
+        if getattr(type(self.provider),'incremental_output',False) and getattr(self.provider,'incremental_output',False) is True and request.get('goal',{}).get('goal_id'):
+            from .incremental_graph import generate_commands
+            return generate_commands(self,request)
         from skillsmap_algorithms.graph_generation.provider import ModelOutputError
 
         context = {
@@ -343,7 +373,9 @@ class ContractJSONProvider:
                 'compiles it to no link after checking both removed/added identities independently.')
             if getattr(type(self.provider), 'source_id_output', False):
                 context['source_catalog'] = self.source_catalog(request)
-                context['size_guidance'] += ' Return source_ids selected from source_catalog instead of copying sources metadata. Use existing source IDs unchanged; do not invent sources.'
+                context['size_guidance'] = '只输出完整nodes、edges、source_ids、reason、warnings、claim_checks、is_test_fixture，遵守output_schema。保留已有节点与关系的稳定ID，保持目标覆盖，按需增加少量分支。不要输出sources或operations，不能猜测用户学习状态。'
+                context['output_schema'] = self.cloud_output_schema(request)
+                context['coverage_requirements'] = deepcopy((request.get('goal') or {}).get('spec',{}).get('boundary',{}).get('included_topics',[]))
         for attempt in range(self.max_attempts):
             if self.cancelled and self.cancelled.is_set():
                 from skillsmap.integrations.ai_provider import AIRequestCancelled
@@ -382,7 +414,7 @@ class ContractJSONProvider:
             if not problems:
                 if needs_review and not reviewed:
                     reviewed=True
-                    context={**context,'self_review':True,'previous_draft':raw_value}
+                    context={**context,'self_review':True,'previous_draft':self.model_draft(raw_value, request)}
                     continue
                 self.successful_drafts += 1
                 return value
@@ -444,9 +476,46 @@ class ContractJSONProvider:
 
 
 def model_call_guard(provider,env):
-    """Reject the retired generic direct-provider guard."""
-    raise ApiFailure("JOB_FAILED", "Generic direct model providers are disabled; use the WorkBuddy adapter", 503)
+    """The generic compatibility adapter cannot bypass DeepSeek permission."""
+    from urllib.parse import urlsplit
+    config=getattr(provider,"config",None)
+    host=urlsplit(getattr(config,"endpoint","")).hostname or ""
+    is_deepseek=host.casefold().endswith("deepseek.com") or getattr(config,"model","").casefold().startswith("deepseek")
+    def guard():
+        if is_deepseek and env.get("SKILLSMAP_DEEPSEEK_ALLOW_CALLS","false").lower()!="true":
+            raise ApiFailure("JOB_FAILED","DeepSeek调用未获允许",403,stage="admission",reason="not_configured")
+    return guard
 
 
 def create_model_adapter(*, cancelled=None):
-    raise ApiFailure("JOB_FAILED", "通用直连模型适配器已停用；请选择 member_b_live 使用 WorkBuddy 本地代理", 503)
+    # Creates a new call budget for each operation, not a process-wide mutable singleton.
+    MemberBAlgorithmAdapter()  # Register the monorepo algorithm package path.
+    from skillsmap.integrations.legacy_model_provider import ModelProviderError, provider_from_environment
+
+    try:
+        env = local_environment()
+        provider = provider_from_environment(env)
+        if provider is None:
+            raise ValueError("Model is disabled")
+        wrapped = ContractJSONProvider(provider, cancelled=cancelled,call_guard=model_call_guard(provider,env))
+        path = env.get("SKILLSMAP_SOURCE_MATERIALS_FILE")
+        materials = []
+        if path:
+            file = Path(path)
+            if file.stat().st_size > 1_048_576:
+                raise ValueError("Materials file exceeds limit")
+            materials = json.loads(file.read_text(encoding="utf-8"))
+            if not isinstance(materials, list) or len(materials) > 20:
+                raise ValueError("Expected a bounded materials list")
+            # Reuse B's source/privacy/schema validation; no URL fetch or user path input.
+            from skillsmap_algorithms.graph_generation.api import _read_materials
+            materials = _read_materials(materials)
+        if env.get("SKILLSMAP_MODEL_JSON_SCHEMA", "false") == "true":
+            provider = provider_from_environment(env, response_schemas={"generate": wrapped.generation_schema(materials)})
+            wrapped.provider = provider
+            wrapped.method_version = provider.method_version
+        return MemberBAlgorithmAdapter(generation_provider=wrapped, revision_provider=wrapped,
+                                       clarification_provider=wrapped,
+                                       materials_resolver=lambda _: deepcopy(materials))
+    except (ModelProviderError, ValueError, OSError, TypeError, KeyError):
+        raise ApiFailure("JOB_FAILED", "模型或资料配置无效，请检查服务器配置", 503) from None

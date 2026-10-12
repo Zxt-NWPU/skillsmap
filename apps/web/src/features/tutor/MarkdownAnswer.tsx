@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
+import type { AIChatSource } from "../../../../../packages/contracts/api/contracts";
 import "katex/dist/katex.min.css";
 import "./markdown-answer.css";
 
@@ -80,14 +81,61 @@ function namespaceFootnoteLabel(prefix: string) {
   };
 }
 
-function MarkdownAnswer({ text }: { text: string }) {
+type CitationNode = {
+  type: string;
+  value?: string;
+  children?: CitationNode[];
+  url?: string;
+  title?: string;
+};
+function sourceCitations(sources: AIChatSource[]) {
+  const known = new Map(sources.map((s) => [s.citation_id, s]));
+  return () => (tree: CitationNode) => {
+    const visit = (node: CitationNode) => {
+      if (
+        ["code", "inlineCode", "link", "linkReference", "html"].includes(node.type) ||
+        !node.children
+      ) return;
+      node.children = node.children.flatMap((child) => {
+        if (child.type !== "text" || !child.value) {
+          visit(child);
+          return [child];
+        }
+        const value = child.value;
+        const parts: CitationNode[] = [];
+        let offset = 0;
+        for (const match of value.matchAll(/\[(S\d+)\]/g)) {
+          const source = known.get(match[1]);
+          const url = source && safeHref(source.url, "source-external-only-");
+          if (!source || !url) continue;
+          if (match.index! > offset)
+            parts.push({ type: "text", value: value.slice(offset, match.index) });
+          parts.push({
+            type: "link", url, title: source.title,
+            children: [{ type: "text", value: match[0] }],
+          });
+          offset = match.index! + match[0].length;
+        }
+        if (!parts.length) return [child];
+        if (offset < value.length) parts.push({ type: "text", value: value.slice(offset) });
+        return parts;
+      });
+    };
+    visit(tree);
+  };
+}
+
+function MarkdownAnswer({ text, sources = [] }: {
+  text: string;
+  sources?: AIChatSource[];
+}) {
   // Distinct prefixes avoid footnote collisions across answers and DOM clobbering.
   const prefix = `sm-md-${useId().replace(/[^a-zA-Z0-9-]/g, "")}-`;
   return (
     <div className="markdown-answer">
       <Markdown
         skipHtml
-        remarkPlugins={[remarkGfm, remarkMath]}
+        remarkPlugins={[remarkGfm, remarkMath, sourceCitations(sources)]}
         rehypePlugins={[
           namespaceFootnoteLabel(prefix),
           [

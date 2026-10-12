@@ -75,4 +75,13 @@
 - [0037 自动视图与原生搜索多批兼容](0037-automatic-view-and-native-search-batches.md)。
 
 - [0038 地图入口、统一反馈与来源ID编译](0038-map-first-feedback-and-source-ids.md)。
-- [0026 受控对话主编排与人工复核](0026-bounded-conversation-supervisor.md)
+
+- [0039 持久Agent、上下文压缩与正文工具](0039-durable-agent-context-and-source-tools.md)。
+
+- [0040 真实增量推理与统一云图协议](0040-provider-stream-and-cloud-graph-protocol.md)：完整输出、资源保护和实测失败边界。
+
+- [0041 资料研究收尾与真实页面链接](0041-agent-research-completion-and-observed-links.md)：两次不同查询、回答预留、原生搜索SSE、观察链接和十来源持久化。
+
+- [0042：增量地图工具与领域归档](0042-incremental-graph-tools-and-domain-lifecycle.md)。
+
+- [0043：私有工作Wiki与可信迁移证明](0043-private-working-wiki-and-transfer-proofs.md)。

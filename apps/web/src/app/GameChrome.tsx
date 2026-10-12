@@ -2,13 +2,13 @@ import {
   ArrowUpRight,
   BookOpen,
   Compass,
-  Download,
+  MessageCircle,
+  Trash2,
   Fingerprint,
   GitBranch,
   History,
   Map,
   Plus,
-  Route,
   Settings2,
   Sparkles,
 } from "lucide-react";
@@ -26,7 +26,8 @@ type Props = {
   onNew: () => void;
   onAccount: () => void;
   onSettings: () => void;
-  onExport: () => void;
+  onNewConversation: () => void;
+  onDeleteGoal: (id: string) => void;
   onChat: () => void;
   onNext: () => void;
 };
@@ -53,7 +54,6 @@ export default function GameChrome(p: Props) {
           {(
             [
               { id: "map", icon: Map, label: "技能地图" },
-              { id: "route", icon: Route, label: "学习路线" },
               { id: "memory", icon: Fingerprint, label: "个人记忆" },
               { id: "history", icon: History, label: "对话管理" },
             ] as const
@@ -62,6 +62,7 @@ export default function GameChrome(p: Props) {
               key={n.id}
               className={p.tab === n.id ? "active" : ""}
               aria-label={n.label}
+              title={n.label}
               aria-current={p.tab === n.id ? "page" : undefined}
               onClick={() => p.onTab(n.id)}
             >
@@ -74,18 +75,19 @@ export default function GameChrome(p: Props) {
           <button
             className="game-agent-toggle"
             aria-label="与 AI 一起规划"
+            title="打开对话"
             onClick={p.onChat}
           >
-            <BookOpen size={19} />
+            <MessageCircle size={19} />
           </button>
           <button aria-label="账号空间" onClick={p.onAccount}>
             <Fingerprint size={19} />
           </button>
-          <button aria-label="学习者设置" onClick={p.onSettings}>
+          <button aria-label="显示设置" onClick={p.onSettings}>
             <Settings2 size={19} />
           </button>
-          <button aria-label="导出" onClick={p.onExport}>
-            <Download size={18} />
+          <button aria-label="新建对话" title="新建对话" onClick={p.onNewConversation}>
+            <Plus size={18} />
           </button>
         </div>
       </header>
@@ -110,6 +112,7 @@ export default function GameChrome(p: Props) {
             <span>{String(p.goals.length).padStart(2, "0")}</span>
           </div>
           {p.goals.map((g) => (
+            <div className="atlas-domain-row" key={g.id}>
             <button
               key={g.id}
               disabled={p.busy}
@@ -126,6 +129,9 @@ export default function GameChrome(p: Props) {
               </div>
               <ArrowUpRight size={14} />
             </button>
+            <button className="domain-delete" aria-label={`删除领域 ${g.title}`} disabled={p.busy}
+              onClick={() => p.onDeleteGoal(g.id)}><Trash2 size={14}/></button>
+            </div>
           ))}
           <button
             className="atlas-add"

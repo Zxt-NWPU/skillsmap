@@ -249,14 +249,16 @@ class BusinessService:
         from skillsmap.services.agent_workspace import working_graph
         working, _ = working_graph(s, owner, goal)
         allowed.update(n['node_id'] for n in (working or {}).get('nodes', []))
-        if any(p["node_id"] not in allowed for p in body["state"]["positions"]) or (
+        groups=[body['state']['positions'],*[v['positions'] for v in body['state'].get('layouts',{}).values()]]
+        if any(p["node_id"] not in allowed for group in groups for p in group) or (
             body["state"]["focused_node_id"]
             and body["state"]["focused_node_id"] not in allowed
         ):
             raise ApiFailure("VALIDATION_FAILED", "视图引用了未知节点")
-        ids = [p["node_id"] for p in body["state"]["positions"]]
-        if len(ids) != len(set(ids)):
-            raise ApiFailure("VALIDATION_FAILED", "节点坐标重复")
+        for positions in groups:
+            ids = [p["node_id"] for p in positions]
+            if len(ids) != len(set(ids)):
+                raise ApiFailure("VALIDATION_FAILED", "节点坐标重复")
         data = {**deepcopy(body["state"]), "view_version": version + 1}
         if view:
             view.version = version + 1

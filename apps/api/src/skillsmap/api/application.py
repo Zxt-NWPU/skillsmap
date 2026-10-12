@@ -6,7 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from skillsmap.core.config import Settings
 from skillsmap.core.errors import ApiFailure, new_id, failure_handler
@@ -120,8 +120,8 @@ def create_app(settings=None, *, review_dependencies=None):
             s.execute(select(User).limit(1))
         stop = Event()
         thread = None
-        if settings.run_worker and settings.algorithm_mode != "not_configured":
-            thread = Thread(target=worker_loop, args=(db, stop, settings, resolved_review_dependencies), daemon=True)
+        if settings.run_worker:
+            thread = Thread(target=worker_loop, args=(db, stop, settings, review_dependencies,app.state.agent), daemon=True)
             thread.start()
         yield
         stop.set()
@@ -284,9 +284,11 @@ def create_app(settings=None, *, review_dependencies=None):
         return await mutate(request,"AgentConversationStart","POST /agent-conversations",app.state.agent.start,201)
 
     @app.get("/api/v1/memories")
-    def memory_list(request: Request,q: str='',tag: str=''):
-        from skillsmap.services.personal_memory import list_memories
-        with db.transaction() as s:return list_memories(s,user(s,request),q[:500],tag[:80])
+    def memory_list(request: Request,q: str='',tag: str='',before: str | None=None,limit: int=50,paged: bool=False):
+        from skillsmap.services.personal_memory import list_memories,memory_page
+        with db.transaction() as s:
+            owner=user(s,request)
+            return memory_page(s,owner,q[:500],tag[:80],before,limit) if paged else list_memories(s,owner,q[:500],tag[:80])
 
     @app.delete("/api/v1/memories/{memory_id}")
     async def memory_delete(memory_id: str,request: Request):
@@ -294,17 +296,27 @@ def create_app(settings=None, *, review_dependencies=None):
         return await mutate(request,'MemoryDeleteRequest',f'DELETE /memories/{memory_id}',lambda s,owner,value:delete(s,owner,memory_id,value))
 
     @app.get("/api/v1/agent-conversations/catalog")
-    def agent_catalog(request: Request):
+    def agent_catalog(request: Request,q: str='',filter: str='all',goal_id: str='',before: str | None=None,limit: int=50,paged: bool=False):
         from skillsmap.models.entities import AgentConversation,AgentRun
+        from skillsmap.services.collection_pages import page
+        if filter not in ('all','active','archived','goal'):raise ApiFailure('VALIDATION_FAILED','对话筛选无效')
+        q=q[:500]
         with db.transaction() as s:
             owner=user(s,request)
             active=set(s.scalars(select(AgentRun.conversation_id).where(AgentRun.owner_id==owner,AgentRun.status=='running')))
-            result=[]
-            for row in s.scalars(select(AgentConversation).where(AgentConversation.owner_id==owner).order_by(AgentConversation.updated_at.desc(),AgentConversation.id).limit(100)):
+            def convert(row):
                 messages=row.data.get('messages',[])
                 value=dict(conversation_id=row.id,goal_id=row.goal_id,conversation_version=row.version,title=row.data['title'][:200],updated_at=row.updated_at,archived=bool(row.data.get('archived')),message_count=len(messages),preview=messages[-1]['content'][:200] if messages else '',running=row.id in active)
-                validate(value,'ConversationSummary');result.append(value)
-            return result
+                validate(value,'ConversationSummary');return value
+            def matches(row):
+                archived=bool(row.data.get('archived'))
+                text=row.data['title']+' '+' '.join(m['content'] for m in row.data.get('messages',[]))
+                return (not q.strip() or q.strip().casefold() in text.casefold()) and (filter=='all' or
+                    filter=='archived' and archived or filter in ('active','goal') and not archived and (filter!='goal' or row.goal_id==goal_id))
+            rows=s.scalars(select(AgentConversation).where(AgentConversation.owner_id==owner)
+                .order_by(AgentConversation.updated_at.desc(),AgentConversation.id.desc()).execution_options(yield_per=100))
+            result=page(rows,convert,matches,scope=owner+'\0thread\0'+q[:500]+'\0'+filter+'\0'+goal_id,before=before,limit=limit if paged else 100)
+            return result if paged else result['items']
 
     @app.patch("/api/v1/agent-conversations/{conversation_id}")
     async def agent_manage(conversation_id: str,request: Request):
@@ -313,6 +325,21 @@ def create_app(settings=None, *, review_dependencies=None):
     @app.get("/api/v1/agent-conversations/{conversation_id}")
     def agent_get(conversation_id: str,request: Request):
         with db.transaction() as s:return agent_view(s,owned_agent(s,user(s,request),conversation_id))
+
+    @app.get("/api/v1/agent-conversations/{conversation_id}/messages")
+    def agent_history(conversation_id: str,request: Request,before: str | None=None,limit: int=60):
+        if not 1<=limit<=120:raise ApiFailure('VALIDATION_FAILED','对话分页数量不合法')
+        with db.transaction() as s:
+            result=agent_view(s,owned_agent(s,user(s,request),conversation_id),before,limit)
+            return dict(items=result['messages'],next_cursor=result.get('history_before'),total=result.get('message_count',len(result['messages'])))
+
+    @app.get("/api/v1/agent-runs/{run_id}/events")
+    async def agent_events(run_id: str,request: Request,after: str=''):
+        from skillsmap.services.agent_events import snapshot,stream
+        with db.transaction() as s:owner=user(s,request)
+        snapshot(db,owner,run_id)
+        return StreamingResponse(stream(db,owner,run_id,request,request.headers.get('last-event-id',after)[:64]),
+            media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
 
     @app.post("/api/v1/agent-runs/{run_id}/stop")
     async def agent_stop(run_id: str,request: Request):
@@ -336,6 +363,8 @@ def create_app(settings=None, *, review_dependencies=None):
             owner=user(s,request,True)
             snapshot,replay=app.state.agent.begin(s,owner,conversation_id,value,request.headers.get("idempotency-key"))
         if replay is not None:return replay
+        if value.get('background'):
+            with db.transaction() as s:return JSONResponse(agent_view(s,owned_agent(s,owner,conversation_id)),status_code=202)
         try:
             result=await reply_to_request(request,app.state.agent,snapshot,{})
             prepared=await run_in_threadpool(app.state.agent.prepare_goal,db,snapshot,result)
@@ -364,6 +393,19 @@ def create_app(settings=None, *, review_dependencies=None):
         from skillsmap.services.agent_evidence import suggestion
         with db.transaction() as s:
             return suggestion(s,user(s,request),goal_id,node_id,settings)
+
+    @app.get('/api/v1/goals/{goal_id}/wiki')
+    def private_wiki(goal_id: str,request: Request,query: str='',offset: int=0,limit: int=40):
+        from skillsmap.services.private_wiki import read
+        if offset<0 or not 1<=limit<=100 or len(query)>500:
+            raise ApiFailure('VALIDATION_FAILED','知识库分页参数无效')
+        with db.transaction() as s:return read(s,user(s,request),goal_id,query,offset,limit)
+
+    @app.post('/api/v1/goals/{goal_id}/wiki/commands')
+    async def private_wiki_commands(goal_id: str,request: Request):
+        from skillsmap.services.private_wiki import commit
+        return await mutate(request,'PrivateWikiCommandRequest',f'POST /goals/{goal_id}/wiki/commands',
+            lambda s,u,b:commit(s,u,goal_id,b))
 
     @app.post("/api/v1/goals/{goal_id}/evidence-next-step/start")
     async def evidence_next_step_start(goal_id: str, request: Request):
@@ -538,7 +580,7 @@ def create_app(settings=None, *, review_dependencies=None):
                 goal_payload(g)
                 for g in s.scalars(
                     select(Goal)
-                    .where(Goal.owner_id == user(s, request))
+                    .where(Goal.owner_id == user(s, request), Goal.status != 'deleted')
                     .order_by(Goal.created_at.desc())
                 ).all()
             ]
@@ -562,6 +604,22 @@ def create_app(settings=None, *, review_dependencies=None):
             "PATCH /goals/" + goal_id,
             lambda s, u, b: service.revise_goal(s, u, goal_id, b),
         )
+
+    @app.post("/api/v1/goals/{goal_id}/graph-commands")
+    async def graph_commands(goal_id: str, request: Request):
+        from skillsmap.services.graph_commands import commit
+        return await mutate(request,'GraphCommandRequest',f'POST /goals/{goal_id}/graph-commands',
+            lambda s,u,b:commit(s,u,goal_id,b),201)
+
+    @app.delete("/api/v1/goals/{goal_id}")
+    async def delete_goal(goal_id: str, request: Request):
+        from skillsmap.services.goal_lifecycle import delete
+        return await mutate(request,'GoalDeleteRequest',f'DELETE /goals/{goal_id}',lambda s,u,b:delete(s,u,goal_id,b))
+
+    @app.post("/api/v1/goals/{goal_id}/restore")
+    async def restore_goal(goal_id: str, request: Request):
+        from skillsmap.services.goal_lifecycle import restore
+        return await mutate(request,'GoalDeleteRequest',f'POST /goals/{goal_id}/restore',lambda s,u,b:restore(s,u,goal_id,b))
 
     @app.post("/api/v1/goals/{goal_id}/generation-jobs")
     async def generation(goal_id: str, request: Request):

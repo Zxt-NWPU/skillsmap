@@ -118,7 +118,7 @@ try {
     const before = await read();
     await select(id);
     assert.equal(await read(), before);
-    for (const name of ["学习路线", "个人记忆", "对话管理"]) {
+    for (const name of ["个人记忆", "对话管理"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await readable(page.locator(".journey-heading p"), name + "说明");
     }
@@ -181,10 +181,8 @@ try {
       path: out + `/screenshots/theme-surfaces-${id}-check.png`,
     });
     await close();
-    await page.getByRole("button", { name: "导出", exact: true }).click();
-    await readable(page.locator(".export-options span"), "导出说明");
-    await close();
-    await page.getByRole("button", { name: "学习者设置", exact: true }).click();
+    assert.equal(await page.getByRole("button", {name:"导出",exact:true}).count(),0);
+    await page.getByRole("button", { name: "显示设置", exact: true }).click();
     await readable(page.locator(".toggle-label"), "减少动效标签");
     for (const scheme of await page
       .locator(".modal select")
@@ -214,7 +212,7 @@ try {
     await page.getByRole("button", { name: "返回原型", exact: false }).click();
     results.push(
       id +
-        " 三页面、知识关系卡片及悬停/焦点、嵌套候选、自查、导出、设置、账号与原生选择框检查通过",
+        " 三页面、知识关系卡片及悬停/焦点、嵌套候选、自查、显示设置、账号与原生选择框（主导出隐藏）检查通过",
     );
   }
   await closeAgent();
@@ -269,7 +267,7 @@ try {
   assert.equal(await read(), relationSnapshot);
   results.push("手机知识关系无横向溢出，卡片可导航且不改写学习记录");
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.getByRole("button", { name: "学习者设置", exact: true }).click();
+  await page.getByRole("button", { name: "显示设置", exact: true }).click();
   for (const id of ["water", "galaxy", "cosmos", "game"]) {
     const before = await read();
     await page
