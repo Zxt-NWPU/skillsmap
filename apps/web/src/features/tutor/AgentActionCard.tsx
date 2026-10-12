@@ -53,6 +53,8 @@ export default function AgentActionCard({
   );
   // Draft organization stays backstage while the assistant is simply chatting.
   if (a.data.automatic && a.data.needs_input) return null;
+  if (a.kind === "answer" && a.status === "completed" && !a.data.memories && !a.data.ability_observations && !a.data.learning_plan && !a.data.practice && !a.data.wiki_version &&
+      (a.data.learner_state_updated || a.data.diagnostic_question || a.data.diagnostic_resolution)) return null;
   if ((a.data.learning_plan || a.data.practice || a.data.ability_observations || a.data.memories) && a.status === "completed")
     return <RoundChanges action={a} patch={patch} />;
   if (a.data.agent_recommendation && a.status === "completed") return null;

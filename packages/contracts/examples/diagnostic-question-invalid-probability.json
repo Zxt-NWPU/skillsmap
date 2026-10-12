@@ -1,0 +1,38 @@
+[
+  {
+    "candidate_id": "shutter-diagnosis",
+    "dimension": "独立操作",
+    "question": "你上次拍照时自己调整过快门吗？",
+    "node_ids": [
+      "example-shutter-node"
+    ],
+    "hypotheses": [
+      {
+        "label": "未独立调整",
+        "probability": 0.5
+      },
+      {
+        "label": "独立调整过",
+        "probability": 0.5
+      }
+    ],
+    "outcomes": [
+      {
+        "label": "没有",
+        "likelihoods": [
+          1,
+          0
+        ]
+      },
+      {
+        "label": "有",
+        "likelihoods": [
+          0,
+          1
+        ]
+      }
+    ],
+    "importance": 2,
+    "answer_seconds": 30
+  }
+]

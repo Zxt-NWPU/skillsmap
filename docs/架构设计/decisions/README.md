@@ -87,3 +87,5 @@
 - [0042：增量地图工具与领域归档](0042-incremental-graph-tools-and-domain-lifecycle.md)。
 
 - [0043：私有工作Wiki与可信迁移证明](0043-private-working-wiki-and-transfer-proofs.md)。
+
+- [ADR0045：主动诊断与局部重规划](0045-active-diagnosis-and-bounded-replanning.md)：未校准信息增益选择、实际问题历史、结构影响闭包和依据竞态保护。

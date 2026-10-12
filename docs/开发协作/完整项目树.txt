@@ -10,24 +10,53 @@ skillsmap/
 │   │   ├── wiki_citation_only.py
 │   │   └── wiki_plain_summary.py
 │   ├── configs/
+│   │   ├── active-diagnosis-benchmark.json
 │   │   ├── assessment-frontend.json
 │   │   ├── assessment-objective.json
+│   │   ├── capability-scope-ablation.json
 │   │   ├── core-benchmark.json
 │   │   ├── graph-generation-baseline.json
+│   │   ├── graph-resource-ranking-v3.json
+│   │   ├── graph-resource-ranking-v4.json
 │   │   ├── graph-revision-baseline.json
 │   │   ├── memory-soft-bkt.json
 │   │   ├── planning-core.json
+│   │   ├── planning-ranking-v2.json
 │   │   └── README.md
 │   ├── evaluation/
+│   │   ├── pilot_materials/
+│   │   │   ├── assessment-forms.md
+│   │   │   ├── blind-scoring-rubric.md
+│   │   │   ├── materials-manifest.json
+│   │   │   ├── observation-schema-v2.json
+│   │   │   ├── operator-script.md
+│   │   │   ├── participant-information-and-consent.md
+│   │   │   ├── protocol.md
+│   │   │   └── README.md
 │   │   ├── __init__.py
+│   │   ├── analyze_learning_pilot.py
 │   │   ├── audit_fixtures.py
+│   │   ├── body_evidence.py
 │   │   ├── core.py
+│   │   ├── fairness_audit.py
+│   │   ├── memory_scope_ablation_worker.py
+│   │   ├── prepare_domain_review.py
 │   │   ├── README.md
 │   │   ├── reporting.py
+│   │   ├── run_active_diagnosis_benchmark.py
+│   │   ├── run_agent_acceptance.py
+│   │   ├── run_b_closure_acceptance.py
 │   │   ├── run_basic_smoke.py
 │   │   ├── run_core_benchmark.py
+│   │   ├── run_extended_acceptance.py
+│   │   ├── run_goal_field_acceptance.py
+│   │   ├── run_goal_quality_acceptance.py
 │   │   ├── run_graph_benchmark.py
+│   │   ├── run_independent_review_acceptance.py
 │   │   ├── run_memory_benchmark.py
+│   │   ├── run_planning_benchmark.py
+│   │   ├── run_resource_benchmark.py
+│   │   ├── run_workbuddy_algorithm_acceptance.py
 │   │   └── splits.py
 │   ├── experiments/
 │   │   └── README.md
@@ -35,6 +64,15 @@ skillsmap/
 │   │   └── README.md
 │   ├── src/
 │   │   ├── skillsmap_algorithms/
+│   │   │   ├── active_diagnosis/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
+│   │   │   │   └── README.md
+│   │   │   ├── agent_orchestration/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── api.py
+│   │   │   │   ├── evidence_tools.py
+│   │   │   │   └── README.md
 │   │   │   ├── assessment/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
@@ -56,7 +94,8 @@ skillsmap/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
 │   │   │   │   ├── README.md
-│   │   │   │   └── soft_bkt.py
+│   │   │   │   ├── soft_bkt.py
+│   │   │   │   └── transfers.py
 │   │   │   ├── planning/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
@@ -64,23 +103,45 @@ skillsmap/
 │   │   │   ├── resource_ranking/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
+│   │   │   │   ├── difficulty_preference.py
+│   │   │   │   ├── eligibility.py
 │   │   │   │   └── README.md
 │   │   │   ├── wiki_compilation/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
+│   │   │   │   ├── lifecycle.py
 │   │   │   │   └── README.md
 │   │   │   └── README.md
 │   │   └── README.md
 │   ├── tests/
 │   │   ├── __init__.py
 │   │   ├── README.md
+│   │   ├── test_active_diagnosis.py
+│   │   ├── test_agent_acceptance.py
+│   │   ├── test_agent_evidence_tools.py
+│   │   ├── test_agent_orchestration.py
 │   │   ├── test_assessment_grading.py
+│   │   ├── test_assessment_scope_quality.py
+│   │   ├── test_b_closure_acceptance.py
 │   │   ├── test_basic_algorithm_flow.py
 │   │   ├── test_benchmark_failures.py
+│   │   ├── test_body_evidence.py
+│   │   ├── test_core_matched_baselines.py
+│   │   ├── test_core_owned_evaluations.py
+│   │   ├── test_domain_review_identity.py
 │   │   ├── test_evaluation_core.py
+│   │   ├── test_evaluation_fairness_audit.py
 │   │   ├── test_evaluation_splits.py
+│   │   ├── test_evidence_transfers.py
+│   │   ├── test_extended_acceptance.py
 │   │   ├── test_fixture_audit.py
+│   │   ├── test_generation_root_binding.py
+│   │   ├── test_goal_acceptance_provider_identity.py
+│   │   ├── test_goal_cross_field_conflicts.py
 │   │   ├── test_goal_field_proposals.py
+│   │   ├── test_goal_natural_language_quality.py
+│   │   ├── test_goal_quality_acceptance.py
+│   │   ├── test_goal_question_consistency.py
 │   │   ├── test_goal_understanding.py
 │   │   ├── test_graph_benchmark.py
 │   │   ├── test_graph_evolution.py
@@ -88,6 +149,7 @@ skillsmap/
 │   │   ├── test_graph_provider.py
 │   │   ├── test_graph_review.py
 │   │   ├── test_graph_rule_review.py
+│   │   ├── test_learning_pilot_analysis.py
 │   │   ├── test_member_a_graph_compatibility.py
 │   │   ├── test_member_a_learner_compatibility.py
 │   │   ├── test_member_a_module_wiring.py
@@ -96,9 +158,18 @@ skillsmap/
 │   │   ├── test_memory_failure_propagation.py
 │   │   ├── test_memory_ledger.py
 │   │   ├── test_objective_practice.py
+│   │   ├── test_objective_support_matrix.py
 │   │   ├── test_planning_api.py
+│   │   ├── test_planning_benchmark.py
+│   │   ├── test_planning_scope_version.py
+│   │   ├── test_private_wiki_working.py
+│   │   ├── test_resource_access_eligibility.py
+│   │   ├── test_resource_benchmark.py
+│   │   ├── test_resource_difficulty_preference.py
 │   │   ├── test_resource_ranking_api.py
-│   │   └── test_wiki_compilation_api.py
+│   │   ├── test_wiki_compilation_api.py
+│   │   ├── test_wiki_compilation_lifecycle.py
+│   │   └── test_workbuddy_algorithm_acceptance.py
 │   └── README.md
 ├── apps/
 │   ├── api/
@@ -111,6 +182,8 @@ skillsmap/
 │   │   │   │   ├── 0005_candidate_reviews.py
 │   │   │   │   ├── 0006_agent_conversations.py
 │   │   │   │   ├── 0007_personal_memory.py
+│   │   │   │   ├── 0008_agent_evidence_compatibility.py
+│   │   │   │   ├── 0009_private_wiki.py
 │   │   │   │   └── README.md
 │   │   │   ├── env.py
 │   │   │   ├── README.md
@@ -135,12 +208,19 @@ skillsmap/
 │   │   │   │   │   ├── algorithm_adapter.py
 │   │   │   │   │   ├── deepseek_search.py
 │   │   │   │   │   ├── execution_trace.py
+│   │   │   │   │   ├── incremental_graph.py
+│   │   │   │   │   ├── independent_graph_reviewer.py
+│   │   │   │   │   ├── legacy_model_provider.py
 │   │   │   │   │   ├── member_b_algorithm.py
+│   │   │   │   │   ├── messages_stream.py
 │   │   │   │   │   ├── mock_algorithm.py
 │   │   │   │   │   ├── model_runtime.py
 │   │   │   │   │   ├── process_permit.py
 │   │   │   │   │   ├── README.md
-│   │   │   │   │   └── source_urls.py
+│   │   │   │   │   ├── source_reader.py
+│   │   │   │   │   ├── source_urls.py
+│   │   │   │   │   ├── workbuddy_proxy.py
+│   │   │   │   │   └── workbuddy_runtime.py
 │   │   │   │   ├── models/
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── entities.py
@@ -151,19 +231,38 @@ skillsmap/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── services/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── active_diagnosis.py
+│   │   │   │   │   ├── agent_context.py
 │   │   │   │   │   ├── agent_conversations.py
+│   │   │   │   │   ├── agent_events.py
+│   │   │   │   │   ├── agent_evidence.py
 │   │   │   │   │   ├── agent_goal_flow.py
+│   │   │   │   │   ├── agent_resources.py
+│   │   │   │   │   ├── agent_tasks.py
 │   │   │   │   │   ├── agent_workspace.py
 │   │   │   │   │   ├── ai_service.py
+│   │   │   │   │   ├── bounded_agent_conversations.py
 │   │   │   │   │   ├── business.py
 │   │   │   │   │   ├── candidate_reviews.py
+│   │   │   │   │   ├── capability_transfers.py
+│   │   │   │   │   ├── collection_pages.py
+│   │   │   │   │   ├── formal_checks.py
 │   │   │   │   │   ├── goal_conversations.py
+│   │   │   │   │   ├── goal_lifecycle.py
+│   │   │   │   │   ├── graph_commands.py
 │   │   │   │   │   ├── graph_service.py
+│   │   │   │   │   ├── human_reviews.py
 │   │   │   │   │   ├── jobs.py
+│   │   │   │   │   ├── learner_position.py
+│   │   │   │   │   ├── learning_advice.py
+│   │   │   │   │   ├── learning_algorithm_context.py
+│   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
+│   │   │   │   │   ├── private_wiki.py
 │   │   │   │   │   ├── README.md
-│   │   │   │   │   └── rule_practice.py
+│   │   │   │   │   ├── rule_practice.py
+│   │   │   │   │   └── transfer_proofs.py
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── experience.py
 │   │   │   │   ├── main.py
@@ -173,30 +272,48 @@ skillsmap/
 │   │   │   └── README.md
 │   │   ├── tests/
 │   │   │   ├── README.md
+│   │   │   ├── test_active_diagnosis.py
+│   │   │   ├── test_agent_algorithm_bridge.py
 │   │   │   ├── test_agent_conversations.py
+│   │   │   ├── test_agent_evidence_merge_migration.py
 │   │   │   ├── test_agent_reasoning.py
+│   │   │   ├── test_agent_source_reader.py
+│   │   │   ├── test_agent_tasks_context.py
+│   │   │   ├── test_agent_workflow.py
 │   │   │   ├── test_agent_workspace.py
 │   │   │   ├── test_ai_integration.py
 │   │   │   ├── test_candidate_review_workflow.py
+│   │   │   ├── test_checks_and_transfers.py
 │   │   │   ├── test_database_backup.py
 │   │   │   ├── test_deepseek_integration.py
 │   │   │   ├── test_deepseek_search.py
 │   │   │   ├── test_deepseek_window.py
+│   │   │   ├── test_evidence_proofs.py
 │   │   │   ├── test_experience_profile.py
 │   │   │   ├── test_goal_conversations.py
 │   │   │   ├── test_goal_field_workflow.py
+│   │   │   ├── test_graph_commands.py
+│   │   │   ├── test_human_review_remediation.py
+│   │   │   ├── test_independent_graph_reviewer.py
 │   │   │   ├── test_job_outcomes.py
+│   │   │   ├── test_learner_position.py
 │   │   │   ├── test_live_acceptance_audit.py
 │   │   │   ├── test_member_b_adapter.py
 │   │   │   ├── test_merge_migration.py
+│   │   │   ├── test_messages_stream.py
 │   │   │   ├── test_model_runtime.py
 │   │   │   ├── test_personal_memory.py
+│   │   │   ├── test_private_wiki.py
 │   │   │   ├── test_request_reliability.py
 │   │   │   ├── test_rule_migration.py
 │   │   │   ├── test_rule_practice.py
 │   │   │   ├── test_self_reports.py
 │   │   │   ├── test_self_test_profile.py
-│   │   │   └── test_source_urls.py
+│   │   │   ├── test_source_urls.py
+│   │   │   ├── test_workbuddy_agent_search.py
+│   │   │   ├── test_workbuddy_integration.py
+│   │   │   ├── test_workbuddy_search.py
+│   │   │   └── test_workbuddy_search_proxy.py
 │   │   ├── alembic.ini
 │   │   ├── README.md
 │   │   └── requirements.txt
@@ -255,6 +372,7 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── features/
 │   │   │   │   ├── assessment/
+│   │   │   │   │   ├── EvidenceWorkspace.tsx
 │   │   │   │   │   ├── practice-labels.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── rule-practice.css
@@ -289,6 +407,7 @@ skillsmap/
 │   │   │   │   │   ├── event-index.ts
 │   │   │   │   │   ├── evidence-state.ts
 │   │   │   │   │   ├── JourneyViews.tsx
+│   │   │   │   │   ├── LearnerPosition.tsx
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── self-report.css
@@ -310,9 +429,12 @@ skillsmap/
 │   │   │   │   │   ├── visible-skills.ts
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
+│   │   │   │   │   ├── agent-workbench.css
 │   │   │   │   │   ├── AgentActionCard.tsx
 │   │   │   │   │   ├── AgentPane.tsx
+│   │   │   │   │   ├── AgentWorkbench.tsx
 │   │   │   │   │   ├── assistant.css
+│   │   │   │   │   ├── execution-display.ts
 │   │   │   │   │   ├── ExecutionProgress.tsx
 │   │   │   │   │   ├── markdown-answer.css
 │   │   │   │   │   ├── MarkdownAnswer.tsx
@@ -342,6 +464,7 @@ skillsmap/
 │   │   │   │   │   ├── useMapPerformance.ts
 │   │   │   │   │   └── useThemeView.ts
 │   │   │   │   ├── lib/
+│   │   │   │   │   ├── brand.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   └── workspace-storage.ts
 │   │   │   │   ├── types/
@@ -402,6 +525,7 @@ skillsmap/
 │   │   │   ├── account-semantics.mjs
 │   │   │   ├── agent-autonomous.mjs
 │   │   │   ├── agent-learning.mjs
+│   │   │   ├── agent-workbench.mjs
 │   │   │   ├── agent-workspace.mjs
 │   │   │   ├── ai-assistant.mjs
 │   │   │   ├── ai-live-text.mjs
@@ -410,6 +534,8 @@ skillsmap/
 │   │   │   ├── candidate-review-fixture.mjs
 │   │   │   ├── candidate-review-model.mjs
 │   │   │   ├── candidate-review.mjs
+│   │   │   ├── evidence-workspace.mjs
+│   │   │   ├── execution-display-model.mjs
 │   │   │   ├── experience.mjs
 │   │   │   ├── goal-conversation.mjs
 │   │   │   ├── goal-draft-review.mjs
@@ -417,6 +543,8 @@ skillsmap/
 │   │   │   ├── inspect.mjs
 │   │   │   ├── job-outcomes.mjs
 │   │   │   ├── journey.mjs
+│   │   │   ├── learner-position.mjs
+│   │   │   ├── learning-advice-fixture.mjs
 │   │   │   ├── live-agent-followup.mjs
 │   │   │   ├── live-agent-memory.mjs
 │   │   │   ├── live-agent-natural.mjs
@@ -438,7 +566,8 @@ skillsmap/
 │   │   │   ├── theme-agent.mjs
 │   │   │   ├── theme-extension.mjs
 │   │   │   ├── theme-surfaces.mjs
-│   │   │   └── themes.mjs
+│   │   │   ├── themes.mjs
+│   │   │   └── workspace-navigation.mjs
 │   │   ├── index.html
 │   │   ├── package-lock.json
 │   │   ├── package.json
@@ -524,10 +653,12 @@ skillsmap/
 │   ├── prompts/
 │   │   ├── agent-actions.md
 │   │   ├── agent-learning-plan.md
+│   │   ├── cloud-working-graph.md
 │   │   ├── goal-clarification.md
 │   │   ├── goal-field-proposals.md
 │   │   ├── graph-generation.md
 │   │   ├── graph-revision.md
+│   │   ├── independent-graph-review.md
 │   │   ├── README.md
 │   │   └── wiki-compilation.md
 │   ├── sources/
@@ -544,11 +675,20 @@ skillsmap/
 │   └── README.md
 ├── data/
 │   ├── fixtures/
+│   │   ├── member-b-capability-scope-ablation-v1.json
 │   │   ├── member-b-core-benchmark-v1.json
+│   │   ├── member-b-goal-quality-cases-v1.json
+│   │   ├── member-b-graph-ablation-cases-v1.json
 │   │   ├── member-b-graph-cases.json
 │   │   ├── member-b-memory-cases.json
 │   │   ├── member-b-planning-cases.json
+│   │   ├── member-b-planning-ranking-v2.json
+│   │   ├── member-b-resource-ranking-v2.json
+│   │   ├── member-b-resource-ranking-v3.json
+│   │   ├── member-b-resource-ranking-v4.json
+│   │   ├── member-b-trusted-transfer-proof-v1.json
 │   │   ├── member-b-wiki-cases.json
+│   │   ├── member-b-wiki-lifecycle-v2.json
 │   │   ├── README.md
 │   │   └── skillsmap-demo.json
 │   ├── processed/
@@ -563,10 +703,13 @@ skillsmap/
 │   ├── environments/
 │   │   └── README.md
 │   ├── local/
+│   │   ├── configure-human-review.py
 │   │   ├── README.md
 │   │   ├── start-api.ps1
 │   │   ├── start-experience.ps1
-│   │   └── start-self-test.ps1
+│   │   ├── start-self-test.ps1
+│   │   ├── start-workbuddy-proxy.ps1
+│   │   └── upgrade-with-backup.py
 │   └── README.md
 ├── docs/
 │   ├── assets/
@@ -597,6 +740,7 @@ skillsmap/
 │   │   ├── 账号主工作台接入.md
 │   │   └── 账号目标导出与隐私边界.md
 │   ├── 开发协作/
+│   │   ├── A与B产品设计优先级与实现交接.md
 │   │   ├── A独立任务与B接入完成清单.md
 │   │   ├── Git协作规范.md
 │   │   ├── README.md
@@ -635,7 +779,9 @@ skillsmap/
 │   │   │   ├── 0024-merged-migration-convergence.md
 │   │   │   ├── 0025-conversation-led-agent-workspace.md
 │   │   │   ├── 0026-bounded-agent-and-provider-routing.md
+│   │   │   ├── 0026-bounded-conversation-supervisor.md
 │   │   │   ├── 0027-human-review-and-compatible-snapshots.md
+│   │   │   ├── 0027-scoped-checks-and-evidence-transfer.md
 │   │   │   ├── 0028-isolated-empty-account-experience.md
 │   │   │   ├── 0029-agent-tool-feedback-and-full-graph-repair.md
 │   │   │   ├── 0030-deepseek-native-search.md
@@ -646,6 +792,14 @@ skillsmap/
 │   │   │   ├── 0035-progressive-agent-and-background-dialogue.md
 │   │   │   ├── 0036-provider-reasoning-and-personal-memory.md
 │   │   │   ├── 0037-automatic-view-and-native-search-batches.md
+│   │   │   ├── 0038-map-first-feedback-and-source-ids.md
+│   │   │   ├── 0039-durable-agent-context-and-source-tools.md
+│   │   │   ├── 0040-provider-stream-and-cloud-graph-protocol.md
+│   │   │   ├── 0041-agent-research-completion-and-observed-links.md
+│   │   │   ├── 0042-incremental-graph-tools-and-domain-lifecycle.md
+│   │   │   ├── 0043-private-working-wiki-and-transfer-proofs.md
+│   │   │   ├── 0044-grounded-learner-position.md
+│   │   │   ├── 0045-active-diagnosis-and-bounded-replanning.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -670,6 +824,8 @@ skillsmap/
 │   │   ├── AI回复Markdown渲染验收.md
 │   │   ├── AI请求控制与先修分组验收.md
 │   │   ├── A可靠性与B协议接入验收.md
+│   │   ├── B收尾验收与A接线状态.md
+│   │   ├── B整改与Agent闭环验收.md
 │   │   ├── DeepSeek从零完整体验实测报告.md
 │   │   ├── DeepSeek原生搜索接入验收.md
 │   │   ├── DeepSeek推理修正与全入口实测报告.md
@@ -677,22 +833,30 @@ skillsmap/
 │   │   ├── PostgreSQL与本地模型联调验收.md
 │   │   ├── README.md
 │   │   ├── 个人记忆与逐轮推理验收.md
+│   │   ├── 主动能力诊断与局部重规划验收.md
 │   │   ├── 云模型接入与搜索额度验收.md
 │   │   ├── 候选变更审阅验收.md
 │   │   ├── 充值后Agent主流程实测.md
 │   │   ├── 前端原型验收记录.md
 │   │   ├── 图任务降级与失败恢复验收.md
+│   │   ├── 地图主界面与任务反馈验收.md
+│   │   ├── 增量地图与B合并验收.md
 │   │   ├── 大图性能与显示验收.md
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习记录闭环验收.md
 │   │   ├── 对话主入口与合并兼容验收.md
+│   │   ├── 当前位置与能力探索验收.md
+│   │   ├── 当前质量审查与优化优先级.md
+│   │   ├── 持久Agent与上下文压缩验收.md
 │   │   ├── 星系前端验证记录.md
 │   │   ├── 模型接入与展示语义验收.md
+│   │   ├── 流式推理与地图失败排查验收.md
 │   │   ├── 测试成员从零完整操作手册.md
 │   │   ├── 渐进Agent与后台对话验收.md
 │   │   ├── 目标澄清与确认验收.md
 │   │   ├── 目标草稿独立保存与建议审阅验收.md
 │   │   ├── 空白账号完整流程验收.md
+│   │   ├── 设计优先与私有知识接入验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   ├── 账号目标导出验收.md
 │   │   ├── 首版验收清单.md
@@ -700,41 +864,46 @@ skillsmap/
 │   ├── 算法设计/
 │   │   ├── Agent接入缺口与下一阶段交接.md
 │   │   ├── Agent接管范围与保留审查清单.md
-│   │   ├── A与B当前实现审查与待办.md
 │   │   ├── A与B当前问题清单.md
+│   │   ├── B无法通过代码替代的人工验收事项.md
+│   │   ├── B最新提交采纳评估与接入边界.md
+│   │   ├── B本轮修改与A接入交接.md
 │   │   ├── B算法交付专项审查与整改清单.md
-│   │   ├── B适配A三对话任务说明.md
 │   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── README.md
+│   │   ├── 主动能力诊断与局部重规划实验及交接.md
 │   │   ├── 图生成与修订算法交接.md
 │   │   ├── 学习记录与多Agent接入交接.md
 │   │   ├── 帮助感知能力模型研究条件.md
 │   │   ├── 成员B基本功能验收.md
 │   │   ├── 数据与评测协议.md
 │   │   ├── 核心实验与消融方案.md
+│   │   ├── 独立模型图谱复核交接.md
 │   │   ├── 算法设计交接模板.md
 │   │   ├── 能力记忆与检查算法交接.md
 │   │   ├── 能力记忆对照报告.md
-│   │   └── 规划与Wiki算法交接.md
+│   │   ├── 规划与Wiki算法交接.md
+│   │   ├── 规则练习支持矩阵.md
+│   │   └── 规则题目来源与范围核验.md
 │   ├── 设计阶段/
 │   │   ├── README.md
 │   │   ├── SkillsMap产品设计理念.md
-│   │   └── SkillsMap设计理念讨论稿.md
+│   │   ├── SkillsMap设计理念讨论稿.md
+│   │   └── 项目命名与品牌规范.md
 │   ├── 资源资料/
 │   │   ├── Exploring_Knowledge_Tracing_in_Tutor_Student_Dialogues_using_LLMs.pdf
 │   │   ├── Personalized_Exercise_Recommendation_with_Semantically-Grounded_Knowledge_Tracing.pdf
 │   │   ├── README.md
 │   │   └── Uncertainty-aware_Knowledge_Tracing.pdf
 │   ├── 选题阶段/
-│   │   ├── C8_SkillMap完整选题设计.md
 │   │   ├── C8相关论文与开源资料集合.md
 │   │   ├── README.md
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
 │   │   ├── DeepSeek接入可行性与验收方案.md
 │   │   ├── README.md
+│   │   ├── WorkBuddy反向代理接入与搜索实测.md
 │   │   ├── 个人真实测试使用指南.md
-│   │   ├── 免费多模态AI与基础搜索接入.md
 │   │   ├── 本地全栈运行.md
 │   │   ├── 模型接入与本地测试.md
 │   │   ├── 空白账号体验与剩余任务.md
@@ -752,21 +921,39 @@ skillsmap/
 │   │   │   └── README.md
 │   │   ├── examples/
 │   │   │   ├── account-goal-export.json
+│   │   │   ├── agent-action-bool-version.json
+│   │   │   ├── agent-action-decision.json
 │   │   │   ├── agent-conversation.json
 │   │   │   ├── agent-learning-plan.json
 │   │   │   ├── agent-memory.json
+│   │   │   ├── agent-message-page.json
 │   │   │   ├── agent-message-request.json
+│   │   │   ├── agent-node-resource.json
 │   │   │   ├── agent-plan.json
 │   │   │   ├── agent-practice-question.json
+│   │   │   ├── agent-turn-forged-tool.json
+│   │   │   ├── agent-turn-request.json
 │   │   │   ├── ai-chat-native-search.json
 │   │   │   ├── ai-chat-request.json
+│   │   │   ├── ai-chat-research-response.json
 │   │   │   ├── ai-chat-response.json
+│   │   │   ├── ai-chat-workbuddy-search.json
 │   │   │   ├── ai-diagnostic-error.json
 │   │   │   ├── algorithm-expand-result.json
 │   │   │   ├── cancelled-job.json
 │   │   │   ├── candidate-review-summary.json
+│   │   │   ├── capability-transfer-forged-review.json
+│   │   │   ├── capability-transfer-start.json
+│   │   │   ├── conversation-page.json
+│   │   │   ├── diagnostic-question-invalid-probability.json
+│   │   │   ├── diagnostic-question-proposals.json
+│   │   │   ├── evidence-next-step-forged-trust.json
+│   │   │   ├── evidence-next-step-start.json
+│   │   │   ├── evidence-next-step.json
 │   │   │   ├── execution-trace.json
 │   │   │   ├── expand-proposal.json
+│   │   │   ├── formal-check-forged-trust.json
+│   │   │   ├── formal-check-start.json
 │   │   │   ├── goal-conversation-draft.json
 │   │   │   ├── goal-conversation-field-state.json
 │   │   │   ├── goal-conversation-invalid-owner.json
@@ -777,6 +964,8 @@ skillsmap/
 │   │   │   ├── goal-field-proposals.json
 │   │   │   ├── graph-candidate-review-invalid-publication.json
 │   │   │   ├── graph-candidate-review-result.json
+│   │   │   ├── graph-command-request.json
+│   │   │   ├── human-review-missing-decision.json
 │   │   │   ├── human-review-submission.json
 │   │   │   ├── invalid-ai-search-mode.json
 │   │   │   ├── invalid-export-privacy.json
@@ -785,12 +974,18 @@ skillsmap/
 │   │   │   ├── job-cancel-request.json
 │   │   │   ├── job-degraded.json
 │   │   │   ├── job-failed.json
+│   │   │   ├── learner-state-forged-mastery.json
+│   │   │   ├── learner-state.json
 │   │   │   ├── learning-workspace.json
 │   │   │   ├── manifest.json
 │   │   │   ├── member-b-session.json
+│   │   │   ├── memory-page.json
 │   │   │   ├── model-session.json
 │   │   │   ├── normal-graph.json
 │   │   │   ├── partial-check.json
+│   │   │   ├── private-wiki-command-request.json
+│   │   │   ├── private-wiki-forged-certification.json
+│   │   │   ├── private-wiki-page.json
 │   │   │   ├── README.md
 │   │   │   ├── rule-practice-answered.json
 │   │   │   ├── rule-practice-invalid-answered.json
@@ -801,7 +996,8 @@ skillsmap/
 │   │   │   ├── self-report-unaligned-request.json
 │   │   │   ├── self-report.json
 │   │   │   ├── source-missing.json
-│   │   │   └── version-conflict.json
+│   │   │   ├── version-conflict.json
+│   │   │   └── view-layouts.json
 │   │   ├── schemas/
 │   │   │   ├── README.md
 │   │   │   └── skillsmap.schema.json
@@ -827,6 +1023,7 @@ skillsmap/
 │   │   ├── create_self_test_account.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md
+│   │   ├── run_api_tests.py
 │   │   ├── run_experience.py
 │   │   ├── run_self_test.py
 │   │   ├── serve_live_acceptance.py
@@ -851,6 +1048,7 @@ skillsmap/
 │   │   ├── test_a_handoff_api.py
 │   │   ├── test_agent_conversation_api.py
 │   │   ├── test_business_api.py
+│   │   ├── test_evidence_workflow.py
 │   │   ├── test_goal_conversation_api.py
 │   │   ├── test_job_outcome_api.py
 │   │   ├── test_live_goal_model.py

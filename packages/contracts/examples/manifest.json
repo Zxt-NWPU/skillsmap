@@ -368,5 +368,15 @@
     "file": "learner-state-forged-mastery.json",
     "definition": "AgentLearnerStateProposal",
     "expected_valid": false
+  },
+  {
+    "file": "diagnostic-question-proposals.json",
+    "definition": "DiagnosticQuestionProposals",
+    "expected_valid": true
+  },
+  {
+    "file": "diagnostic-question-invalid-probability.json",
+    "definition": "DiagnosticQuestionProposals",
+    "expected_valid": false
   }
 ]

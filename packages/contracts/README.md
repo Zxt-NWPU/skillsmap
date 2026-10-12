@@ -1,3 +1,5 @@
+当前版本v0.2.29，2026-10-12。新增DiagnosticQuestionProposals、DiagnosticResolutionProposal和LocalReplanProposal；Agent动作可选择实际诊断问题/记录回答或暂缓、说明局部路线调整依据。工具结果ID、真实原句/反馈、影响快照和并发保护由服务端验证；概率未校准，不是能力认证。数据库0009不变，旧字段兼容。下方是历史版本。
+
 当前版本v0.2.28，2026-10-12。增加AgentLearnerStateProposal/AgentLearnerState及位置/维度协议，AgentMessageRequest可传track_learner，主客户端请求逐轮更新，旧客户端兼容。LearningWorkspace返回领域能力概况，依据仅unknown/self_reported/practice_observed，evidence_status固定unverified；节点、原句、实际反馈、删除/更正和版本由服务器检查。类型/OpenAPI/请求与正负合成示例同步，数据库0009不变。
 
 历史版本v0.2.26，2026-10-12。合并A0.2.24/B0.2.25；新增GraphCommand命令族、GraphCommandRequest/Result/ModelOutput和GoalDeleteRequest，Goal状态支持deleted、Agent动作支持edit_graph。单图最多1,000节点/1,000关系，每批100命令，累计补丁4,000操作；类型/OpenAPI/合成示例同步。共享长链循环校验改迭代，22契约测试通过。模型只输出命令，完整结构由后端编译。正式证据与独立发布保护保持；旧格式/记录不重写。以下旧版本均为历史。

@@ -207,6 +207,14 @@ await page.route("**/*", async (route) => {
         round_operations: [{ op: "remove_node", node_id: "removed-detail" }],
       };
       answer = "恢复上一轮的结构。";
+    } else if (index === 5) {
+      kind = "edit_graph";
+      data = { ...data, local_replan: { reason: "先补循环练习，保留文件读写分支。", scope_kind: "local", protected_node_count: 2 },
+        round_operations: [{op:"update_node",value:graph.nodes[0]}] };
+      answer = "先补一小段循环练习。";
+    } else if (index === 6) {
+      data = { ...data, learner_state_updated: true, diagnostic_question: {question_id:"diagnostic-1", question:"你能独立用循环打印名单吗？"} };
+      answer = "你能独立用循环打印名单吗？";
     }
     const action = {
       action_id: `action-${index}`,
@@ -215,7 +223,7 @@ await page.route("**/*", async (route) => {
       title: "学习安排",
       goal_conversation_id: null,
       job_id: null,
-      patch_id: kind === "rollback_map" ? candidate.patch_id : null,
+      patch_id: ["rollback_map","edit_graph"].includes(kind) ? candidate.patch_id : null,
       node_id: body.node_id,
       instruction: body.message,
       data,
@@ -381,6 +389,12 @@ try {
   assert.ok(
     !(await change.textContent()).includes(`新增 ${graph.nodes.length}`),
   );
+  await send("我不会循环，请只补这部分", "先补一小段循环练习。");
+  const localChange=page.locator('.agent-round-changes').last();await localChange.locator('summary').click();
+  assert((await localChange.textContent()).includes('先补循环练习，保留文件读写分支。'));
+  const cardCount=await page.locator('.agent-action-card').count();
+  await send("继续了解我的基础", "你能独立用循环打印名单吗？");
+  assert.equal(await page.locator('.agent-action-card').count(),cardCount,'Diagnostic records stay backstage, no extra status card');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("关闭 AI 对话", { exact: true }).click();
   await page.getByRole("button",{name:"对话管理",exact:true}).first().click();
@@ -398,7 +412,7 @@ try {
     JSON.stringify(
       {
         passed: true,
-        groups: 12,
+        groups: 14,
         model_calls: 0,
         search_calls: 0,
         writes: writes.map((w) => w.path),
@@ -409,7 +423,7 @@ try {
     ),
   );
   console.log(
-    "PASS 12 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent plan in chat/four themes, draft context, open practice/history, reload, round-only rollback changes, mobile; 0 real model/search",
+    "PASS 14 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent plan in chat/four themes, draft context, open practice/history, reload, round-only rollback changes, local replan reason, no diagnostic status card, mobile; 0 real model/search",
   );
 } finally {
   await browser.close();

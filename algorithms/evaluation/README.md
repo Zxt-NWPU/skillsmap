@@ -80,3 +80,5 @@ does not generate synthetic participant rows and reports aggregates only.
 
 
 收尾验收脚本：`run_b_closure_acceptance.py`；默认离线计划，显式live才有受限请求，来源与报告保留本地。
+
+`run_active_diagnosis_benchmark.py`：离线运行上述冻结问题；报告只能写artifacts/reports，不读取配置或调用模型。弱对照不能当真实效果提升。

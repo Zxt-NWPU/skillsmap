@@ -1,0 +1,14 @@
+{
+  "version": "synthetic-active-diagnosis-v1",
+  "evidence_status": "synthetic_not_learning_effect",
+  "cases": [
+    {"id":"python-start","domain":"编程","questions":["喜欢Python吗？","你能自己用循环把列表的数字相加吗？","请写一个完整文件处理项目"],"expected":"task","asked":[]},
+    {"id":"camera-start","domain":"摄影","questions":["喜欢拍照吗？","你上次拍照时自己调整过快门吗？","请提交一次完整拍摄复盘"],"expected":"task","asked":[]},
+    {"id":"guitar-start","domain":"音乐","questions":["喜欢吉他吗？","能连续切换两个和弦而不停止节拍吗？","请演奏完整曲目并说明处理"],"expected":"task","asked":[]},
+    {"id":"model-foundation","domain":"大模型","questions":["想学大模型吗？","给出矩阵尺寸后，你能判断相乘结果的尺寸吗？","请实现一个完整训练流程"],"expected":"task","asked":[]},
+    {"id":"language-start","domain":"语言","questions":["想学英语吗？","你最近能独立完成哪一次英文交流？","请参加一场完整口语测试"],"expected":"task","asked":[]},
+    {"id":"repeat-deferred","domain":"摄影","questions":["喜欢拍照吗？","你上次拍照时自己调整过快门吗？","能描述照片模糊时你会先检查什么吗？"],"expected":"extended","asked":["你上次拍照时自己调整过快门吗？"]},
+    {"id":"low-importance","domain":"编程","questions":["喜欢Python吗？","知道图标的颜色吗？","能说明读文件时遇到错误怎么办吗？"],"expected":"extended","asked":[],"task_importance":0.01},
+    {"id":"all-asked","domain":"摄影","questions":["喜欢拍照吗？","你上次拍照时自己调整过快门吗？","能描述照片模糊时你会先检查什么吗？"],"expected":null,"asked":["喜欢拍照吗？","你上次拍照时自己调整过快门吗？","能描述照片模糊时你会先检查什么吗？"]}
+  ]
+}

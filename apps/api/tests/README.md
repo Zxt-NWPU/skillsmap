@@ -47,3 +47,5 @@ test_agent_tasks_context.py验证后台202/领取/中断/进程丢失/摘要原�
 2026-10-11 Web0.12.12 / 契约0.2.23：主文字真实SSE推理增量、供应商默认输出额度及完整保存、助手无外框和主题轻渐变。云图以cloud-working-graph.md/output_schema统一source_ids与复查格式，保留来源/版本/权限保护。实际16模型尝试/2原生搜索HTTP，余额拒绝后停止，最终建图与中文全文仍待复测；详见docs/测试验收/流式推理与地图失败排查验收.md和ADR0040，不自动提交推送。
 
 - `test_graph_commands.py`：8项增量、结构、原子性和领域归档检查。完整合成回归可用`python scripts/dev/run_api_tests.py --fast-passwords`：仅测试进程使用较低Argon2计算参数；生产哈希不变，固定交付另验默认认证。
+
+`test_active_diagnosis.py`：合成模型工具与真实临时HTTP/SQLite，诊断生命周期、范围修正、并发依据变化和取消不写图。
