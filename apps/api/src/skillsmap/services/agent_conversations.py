@@ -233,6 +233,8 @@ class AgentConversationService:
                 from skillsmap.services.agent_evidence import suggestion
                 snapshot['formal_evidence_suggestion']=suggestion(s,owner,goal.id,body['node_id'],self.settings)
         draft_id=row.data.get('goal_conversation_id')
+        from skillsmap.services.active_diagnosis import history as diagnosis_history
+        snapshot['diagnostic_history']=diagnosis_history(s,owner,row.goal_id,row.id)
         draft=s.get(GoalConversation,draft_id) if draft_id else None
         snapshot['goal_draft']=deepcopy(draft.data) if draft and draft.owner_id==owner and draft.status=='draft' else None
         # Queued attachments live privately until completion/cancellation. Returned
@@ -349,6 +351,10 @@ class AgentConversationService:
             data['learner_state']=snapshot.get('learner_state')
             data['learner_state_required']=snapshot.get('learner_state_required',False)
             data['practice_records']=snapshot.get('practice_records',[])
+            data['diagnostic_history']=snapshot.get('diagnostic_history',[])[-40:]
+            data['diagnostic_history_count']=len(snapshot.get('diagnostic_history',[]))
+            data['diagnostic_tools']={'plan_diagnosis':{'tool':'plan_diagnosis','candidates':'DiagnosticQuestionProposals'},'inspect_impact':{'tool':'inspect_impact','node_ids':['actual anchor IDs']}}
+            data['diagnostic_question_schema']=inline(schema['DiagnosticQuestionProposals'])
             data['learner_map_nodes']=[{k:n[k] for k in ('node_id','title','kind','scope')} for n in (snapshot.get('graph') or {}).get('nodes',[])[:60]]
             data['algorithm_learning_context']=snapshot.get('algorithm_learning_context')
             data['formal_evidence_suggestion']=snapshot.get('formal_evidence_suggestion')
@@ -363,7 +369,12 @@ class AgentConversationService:
             data['graph_command_schema']=inline(schema['GraphCommands'])
             data['graph_tools']={'edit_graph':{'tool':'edit_graph','commands':'GraphCommands'},'read_graph':{'tool':'read_graph','query':'node_id, title or page:40'}}
             def tool(name,query=None):
-                nonlocal read_count,sources,materials
+                nonlocal read_count,sources,materials,edits
+                if name in ('plan_diagnosis','inspect_impact'):
+                    from skillsmap.services.active_diagnosis import question_tool,impact_tool
+                    try:return question_tool(query,snapshot) if name=='plan_diagnosis' else impact_tool(query,snapshot,edits)
+                    except (ApiFailure,ValueError,TypeError,KeyError) as error:
+                        return {'error':'invalid_diagnostic_request','detail':str(error),'instruction':'修正工具输入或直接回答，不能伪造问题或影响范围。'}
                 if name in ('edit_wiki','read_wiki'):
                     if not wiki:return {'error':'no_goal','instruction':'先建立目标，再整理领域知识。'}
                     if name=='read_wiki':return {'wiki_version':wiki.base_version,'items':display(wiki.snapshot,wiki.catalog,query or '')[:40]}
@@ -377,10 +388,16 @@ class AgentConversationService:
                 if name=='edit_graph':
                     if not edits:return {'error':'no_goal','instruction':'先通过goal_draft建立学习目标。'}
                     try:
-                        result=edits.apply(query,[{k:v for k,v in src.items() if k!='citation_id'} for src in sources])
+                        staged=deepcopy(edits)
+                        result=staged.apply(query,[{k:v for k,v in src.items() if k!='citation_id'} for src in sources])
+                        if snapshot.get('replan_context'):
+                            from skillsmap_algorithms.active_diagnosis.api import validate_local_change
+                            problems=validate_local_change(snapshot['graph'],staged.graph,snapshot['replan_context'])
+                            if problems:raise ApiFailure('VALIDATION_FAILED','；'.join(problems),422)
                     except ApiFailure as error:
                         cause=error.__cause__
                         return {'error':error.code,'detail':getattr(cause,'message',error.message),'path':list(getattr(cause,'absolute_path',[])),'instruction':'该批操作未写入。修正这些操作后重试；不要输出完整地图。'}
+                    edits=staged
                     snapshot['graph_edits']=edits.delta()
                     snapshot['staged_graph']=deepcopy(edits.graph)
                     return result
@@ -452,6 +469,8 @@ class AgentConversationService:
             return dict(plan=plan,model_calls=calls,search_calls=search_calls,sources=sources,warnings=warnings,materials=materials,
                         execution=trace.public(calls),context_checkpoint=checkpoint,documents=documents,
                         retrieved_memories=snapshot.get('memories',[]),retrieved_history=snapshot.get('history',[]),
+                        diagnostic_options=deepcopy(snapshot.get('diagnostic_options',{})),
+                        replan_context=deepcopy(snapshot.get('replan_context')),
                         graph_edits=edits.delta() if edits and edits.touched and plan['action']['kind']=='edit_graph' else None,
                         wiki_state=dict(snapshot=wiki.snapshot,catalog=wiki.catalog,base_version=wiki.base_version)
                             if wiki and wiki.touched and plan['action'].get('apply_wiki_changes') else None,
@@ -553,12 +572,22 @@ class AgentConversationService:
         snapshot['context_summary']=deepcopy(output.get('context_checkpoint',{}).get('entries',snapshot.get('context_summary',[])))
         snapshot['memories']=deepcopy(output.get('retrieved_memories',snapshot.get('memories',[])))
         snapshot['history']=deepcopy(output.get('retrieved_history',snapshot.get('history',[])))
+        snapshot['diagnostic_options']=deepcopy(output.get('diagnostic_options',{}))
+        snapshot['replan_context']=deepcopy(output.get('replan_context'))
         if output.get('context_checkpoint',{}).get('through_id'):
             row.data={**row.data,'_context':deepcopy(output['context_checkpoint'])}
         plan=output["plan"];proposal=plan["action"];kind=proposal["kind"]
         # Only server-staged, reviewed deltas reach finish; the prepared worker
         # snapshot predates tool execution and does not contain these changes.
-        if kind=='edit_graph':snapshot['graph_edits']=deepcopy(output.get('graph_edits',[]))
+        if kind=='edit_graph':
+            snapshot['graph_edits']=deepcopy(output.get('graph_edits',[]))
+            if snapshot.get('replan_context'):
+                from skillsmap.services.graph_service import apply_operations
+                goal=owned_goal(s,owner,row.goal_id,True)
+                snapshot['staged_graph']=apply_operations(goal,snapshot['graph'],{'operations':snapshot['graph_edits'],'sources':output['graph_edit_sources'],
+                    'content_status':snapshot['graph']['content_status'],'warnings':snapshot['graph']['warnings']})
+                from skillsmap.services.active_diagnosis import check_current
+                check_current(s,owner,row,snapshot,proposal)
         if proposal.get('learning_plan') and row.goal_id:
             goal = owned_goal(s, owner, row.goal_id, True)
             check_base(goal, snapshot['goal']['goal_version'], snapshot['goal']['graph_version'])
@@ -576,7 +605,7 @@ class AgentConversationService:
         instruction=proposal["instruction"] or snapshot["body"]["message"]
         action=dict(action_id=new_id(),kind=kind,status="completed",title=kind,goal_conversation_id=None,
             job_id=None,patch_id=None,node_id=proposal.get("target_node_id") or snapshot["body"]["node_id"],instruction=instruction,data={})
-        if kind=='practice' or proposal.get("target_node_id") or proposal.get('practice') or proposal.get('learning_plan') or proposal.get('target_working_patch_id') or proposal.get('supersedes_event_id') or proposal.get('ability_observations'):
+        if kind=='practice' or proposal.get("target_node_id") or proposal.get('practice') or proposal.get('learning_plan') or proposal.get('target_working_patch_id') or proposal.get('supersedes_event_id') or proposal.get('ability_observations') or any(proposal.get(k) for k in ('diagnostic_question_id','diagnostic_resolution','local_replan')):
             from skillsmap.integrations.agent_planner import preflight
             if preflight(plan,snapshot):
                 raise ApiFailure("VALIDATION_FAILED","行动节点或状态不符合当前目标")
@@ -767,6 +796,8 @@ class AgentConversationService:
             row.data={**row.data,'_learner_state':stored_state}
             action['data']['learner_state_updated']=True
         from skillsmap.services.agent_resources import save_resources
+        from skillsmap.services.active_diagnosis import save as save_diagnosis
+        save_diagnosis(s,owner,row,snapshot,plan,action)
         save_resources(s,owner,row,snapshot,action,proposal,output)
         if action['data'].get('learning_plan'):
             # Sources saved by this same reviewed turn are part of the plan's basis.
@@ -798,7 +829,7 @@ class AgentConversationService:
             search_provider=self.runtime.search_provider if output["search_calls"] else None)
         message=dict(message_id=new_id(),role="assistant",content=plan["answer"],node_id=action["node_id"],
             context_title=context_node["title"] if context_node else None,created_at=now,
-            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state')) else [action])
+            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state') or proposal.get('diagnostic_question_id') or proposal.get('diagnostic_resolution')) else [action])
         if output.get("execution"):
             message["execution"] = output["execution"]
         if snapshot["mode"]=="live":message["result"]=result

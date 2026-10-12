@@ -1,6 +1,6 @@
 # packages/contracts/examples
 
-当前导出合成示例的contract_version为0.2.28，与生成类型一致；不包含真实账号或运行数据。
+当前导出合成示例的contract_version为0.2.29，与生成类型一致；不包含真实账号或运行数据。
 
 0.2.28增加`learner-state.json`和`learner-state-forged-mastery.json`：领域能力概况、学习位置及非法掌握声明。状态只表达未知、自述或实际练习反馈；Schema合法不证明节点、原句或题目真实存在，拥有者/版本/删除/范围由服务端检查。新主客户端可传`track_learner:true`，旧客户端保持兼容。
 
@@ -29,3 +29,5 @@ account-goal-export.json为完整合成账号文件（含更正/移除节点/未
 0.2.22新增memory-page/conversation-page/agent-message-page、agent-node-resource、view-layouts合成样例；account-goal-export版本同步。分页/正文元信息合法不代表真实资料质量或账号权限。
 
 - `graph-command-request.json`：增量修改公开载荷，只含本轮命令，标识由后端生成。
+
+0.2.29新增诊断候选合法/非法概率范围样例，manifest同步。所有问题/节点是假数据；概率和条件矩阵合计一致性、实际问题ID/原句/范围由服务端追加校验。

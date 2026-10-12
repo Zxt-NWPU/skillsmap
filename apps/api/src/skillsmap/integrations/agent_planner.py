@@ -20,6 +20,9 @@ def preflight(plan, snapshot, *, details=None):
                 item["actual"] = actual
             details.append(item)
     goal, graph = snapshot["goal"], snapshot.get("graph")
+    from skillsmap.services.active_diagnosis import validate_final
+    for path,requirement in validate_final(plan,snapshot):
+        issues.append('learning_scope');explain(path,requirement)
     learner = action.get('learner_state')
     if snapshot.get('learner_state_required') and not learner:
         issues.append('schema')
@@ -144,7 +147,9 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
             read_tool = isinstance(value,dict) and set(value)=={'tool'} and value['tool'] in TOOLS
             search_tool = isinstance(value,dict) and set(value)=={'tool','query'} and value['tool'] in ('web_search','read_source','search_memories','search_history','read_graph','read_wiki') and isinstance(value['query'],str) and 0<len(value['query'].strip())<=500
             edit_tool = isinstance(value,dict) and set(value)=={'tool','commands'} and value['tool'] in ('edit_graph','edit_wiki')
-            if not (read_tool or search_tool or edit_tool):validate(value, "AgentPlan")
+            diagnosis_tool = isinstance(value,dict) and set(value)=={'tool','candidates'} and value['tool']=='plan_diagnosis'
+            impact_tool = isinstance(value,dict) and set(value)=={'tool','node_ids'} and value['tool']=='inspect_impact'
+            if not (read_tool or search_tool or edit_tool or diagnosis_tool or impact_tool):validate(value, "AgentPlan")
         except (ValueError, TypeError, ApiFailure) as error:
             trace.record(stage, attempt, "failed", ["schema"])
             cause = error.__cause__
@@ -156,16 +161,17 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
             }, ensure_ascii=False)})
             continue
         # Tool failures retain authentication/quota/cancellation semantics.
-        if read_tool or search_tool or edit_tool:
+        if read_tool or search_tool or edit_tool or diagnosis_tool or impact_tool:
             tool = value["tool"]
-            identity=(tool,json.dumps(value.get('commands'),sort_keys=True) if edit_tool else value.get('query','').strip())
+            argument=value.get('commands') if edit_tool else value.get('candidates') if diagnosis_tool else value.get('node_ids') if impact_tool else value.get('query') if search_tool else None
+            identity=(tool,json.dumps(argument,sort_keys=True))
             if finishing:
                 result = {'error':'tools_closed','instruction':'返回完整AgentPlan，不能再调用工具。'}
             elif identity in observations:
                 result = {"error": "already_inspected", "instruction": "Use the prior observation; return a final AgentPlan."}
             else:
                 observations.add(identity)
-                result = deepcopy(tools(tool,value['commands']) if edit_tool else tools(tool,value['query']) if search_tool else tools(tool))
+                result = deepcopy(tools(tool) if read_tool else tools(tool,argument))
             trace.record(stage, attempt, "passed")
             if tool not in ('web_search','read_source'):
                 trace.record("inspection", attempt, "passed")

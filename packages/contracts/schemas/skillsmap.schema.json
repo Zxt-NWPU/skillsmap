@@ -4519,6 +4519,15 @@
         },
         "learner_state": {
           "$ref": "#/$defs/AgentLearnerStateProposal"
+        },
+        "diagnostic_question_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "diagnostic_resolution": {
+          "$ref": "#/$defs/DiagnosticResolutionProposal"
+        },
+        "local_replan": {
+          "$ref": "#/$defs/LocalReplanProposal"
         }
       },
       "required": [
@@ -8259,7 +8268,187 @@
         "evidence_status"
       ],
       "additionalProperties": false
+    },
+    "DiagnosticQuestionProposal": {
+      "type": "object",
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "dimension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "node_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "probability": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "label",
+              "probability"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "likelihoods": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "minItems": 2,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "label",
+              "likelihoods"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "importance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "answer_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600
+        }
+      },
+      "required": [
+        "candidate_id",
+        "dimension",
+        "question",
+        "node_ids",
+        "hypotheses",
+        "outcomes",
+        "importance",
+        "answer_seconds"
+      ],
+      "additionalProperties": false
+    },
+    "DiagnosticQuestionProposals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DiagnosticQuestionProposal"
+      },
+      "minItems": 1,
+      "maxItems": 5
+    },
+    "DiagnosticResolutionProposal": {
+      "type": "object",
+      "properties": {
+        "question_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "enum": [
+            "answered",
+            "deferred"
+          ]
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "question_id",
+        "status",
+        "quotes",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "LocalReplanProposal": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "practice_question_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "reason",
+        "quotes",
+        "practice_question_ids"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.29"
+  "x-contract-version": "0.2.30"
 }

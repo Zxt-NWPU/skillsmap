@@ -12,10 +12,12 @@ export default function RoundChanges({
   action: AgentAction;
   patch?: GraphPatch;
 }) {
+  const replan = action.data.local_replan as { reason?: string } | undefined;
   if (action.status !== "completed") return null;
   if (Array.isArray(action.data.memories) && action.data.memories.length) return (
     <details className="agent-round-changes agent-action-card"><summary><Check size={15}/><strong>本轮变更</strong><small>记住 {action.data.memories.length} 条信息</small><ChevronDown size={13}/></summary>
       {(action.data.memories as {memory_id:string;content:string}[]).map(item => <p key={item.memory_id}>{item.content}</p>)}
+      {replan?.reason && <p>{replan.reason}</p>}
       {Boolean(action.data.learning_plan) && <p>学习安排已更新。</p>}
       {patch && <p>地图已更新：{(action.data.round_operations as GraphPatch["operations"] | undefined ?? patch.operations).filter(op => op.op === "add_node").length} 个新增节点，{(action.data.round_operations as GraphPatch["operations"] | undefined ?? patch.operations).filter(op => op.op === "add_edge" || op.op === "remove_edge").length} 项关系调整。</p>}
     </details>
@@ -101,6 +103,7 @@ export default function RoundChanges({
         <ChevronDown size={13} className="agent-fold-glyph" />
       </summary>
       <p>{counts || "没有节点或关系变化"}</p>
+      {replan?.reason && <p>{replan.reason}</p>}
       {Boolean(action.data.learning_plan) && <p>学习安排已更新。</p>}
       {Boolean(added.length || updated.length) && (
         <ul>

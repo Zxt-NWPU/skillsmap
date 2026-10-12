@@ -36,6 +36,7 @@ def main():
         ('api', [sys.executable,'scripts/dev/run_api_tests.py','--fast-passwords'], ROOT),
         ('auth-default', [sys.executable,'scripts/dev/run_api_tests.py','--pattern','test_experience_profile.py'], ROOT),
         ('algorithms', [sys.executable,'-m','unittest','discover','-s','algorithms/tests'], ROOT),
+        ('active-diagnosis-benchmark', [sys.executable,'algorithms/evaluation/run_active_diagnosis_benchmark.py'], ROOT),
         ('contracts', [sys.executable,'-m','unittest','discover','-s','tests/contracts'], ROOT),
         ('generated-contracts', [sys.executable,'scripts/dev/generate_contract_types.py','--check'], ROOT),
         ('structure', [sys.executable,'scripts/dev/verify_structure.py'], ROOT),
