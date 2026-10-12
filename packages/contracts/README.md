@@ -1,4 +1,6 @@
-当前版本v0.2.30：合并A的主动诊断/局部重规划协议和B的在线个性化/决策依据指纹协议；新增字段可选，数据库0009不变。
+当前版本v0.2.31，2026-10-12。新增GoalMemoryImpact，只读相关记忆数量/版本；GoalDeleteRequest可选memory_handling（keep_shared/delete）及memory_versions，须成对出现。旧请求保留个人记忆，恢复不使用新字段。保留B在线个性化/完整决策依据指纹及A主动诊断协议。类型/OpenAPI/合成示例同步，0009不变。下方是历史版本。
+
+历史版本v0.2.30：合并A的主动诊断/局部重规划协议和B的在线个性化/决策依据指纹协议；新增字段可选，数据库0009不变。
 
 历史版本v0.2.28，2026-10-12。增加AgentLearnerStateProposal/AgentLearnerState及位置/维度协议，AgentMessageRequest可传track_learner，主客户端请求逐轮更新，旧客户端兼容。LearningWorkspace返回领域能力概况，依据仅unknown/self_reported/practice_observed，evidence_status固定unverified；节点、原句、实际反馈、删除/更正和版本由服务器检查。类型/OpenAPI/请求与正负合成示例同步，数据库0009不变。
 

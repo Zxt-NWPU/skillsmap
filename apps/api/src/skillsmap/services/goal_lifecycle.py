@@ -3,14 +3,37 @@ from copy import deepcopy
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from skillsmap.core.errors import ApiFailure, timestamp
-from skillsmap.models.entities import Goal, AgentConversation, AgentRun, Job
+from skillsmap.models.entities import Goal, AgentConversation, AgentRun, Job, UserMemory
+from skillsmap.core.contracts import validate
 from skillsmap.services.graph_service import goal_payload, revision
+
+
+def memory_impact(s,owner,id):
+    goal=s.scalar(select(Goal).where(Goal.id==id,Goal.owner_id==owner,Goal.status!='deleted'))
+    if not goal:raise ApiFailure('NOT_FOUND','找不到领域',404)
+    rows=s.scalars(select(UserMemory).where(UserMemory.owner_id==owner,UserMemory.status=='active',
+        UserMemory.data['goal_id'].as_string()==id).order_by(UserMemory.id))
+    items=[dict(memory_id=row.id,memory_version=row.version) for row in rows]
+    result=dict(goal_id=id,goal_version=goal.goal_version,count=len(items),memories=items)
+    validate(result,'GoalMemoryImpact');return result
 
 
 def _delete(s,owner,id,body):
     goal=s.scalar(select(Goal).where(Goal.id==id,Goal.owner_id==owner,Goal.status!='deleted').with_for_update(nowait=True))
     if not goal:raise ApiFailure('NOT_FOUND','找不到领域',404)
     if goal.goal_version!=body['base_goal_version']:raise ApiFailure('VERSION_CONFLICT','领域已更新，请刷新后再删除',409)
+    handling=body.get('memory_handling')
+    if handling:
+        memories=list(s.scalars(select(UserMemory).where(UserMemory.owner_id==owner,UserMemory.status=='active',
+            UserMemory.data['goal_id'].as_string()==id).order_by(UserMemory.id).with_for_update(nowait=True).execution_options(populate_existing=True)))
+        actual={row.id:row.version for row in memories}
+        expected={m['memory_id']:m['memory_version'] for m in body.get('memory_versions',[])}
+        if len(expected)!=len(body.get('memory_versions',[])) or actual!=expected:
+            raise ApiFailure('VERSION_CONFLICT','相关记忆已变化，请重新选择处理方式',409)
+        for row in memories:
+            row.version+=1;row.updated_at=timestamp()
+            if handling=='delete':row.status='deleted'
+            else:row.data={**deepcopy(row.data),'goal_id':None}
     for job in s.scalars(select(Job).where(Job.owner_id==owner,Job.goal_id==id,Job.status.in_(['queued','running'])).with_for_update(nowait=True)):
         job.status='cancelled';job.lease_until=0;job.lease_token=None
         job.error=None
@@ -29,6 +52,8 @@ def _delete(s,owner,id,body):
 
 
 def _restore(s,owner,id,body):
+    if body.get('memory_handling') or 'memory_versions' in body:
+        raise ApiFailure('VALIDATION_FAILED','恢复领域不修改个人记忆',422)
     goal=s.scalar(select(Goal).where(Goal.id==id,Goal.owner_id==owner).with_for_update(nowait=True))
     if not goal:raise ApiFailure('NOT_FOUND','找不到领域',404)
     if goal.status!='deleted' or goal.goal_version!=body['base_goal_version']:

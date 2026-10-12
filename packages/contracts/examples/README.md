@@ -31,3 +31,5 @@ account-goal-export.json为完整合成账号文件（含更正/移除节点/未
 - `graph-command-request.json`：增量修改公开载荷，只含本轮命令，标识由后端生成。
 
 0.2.29新增诊断候选合法/非法概率范围样例，manifest同步。所有问题/节点是假数据；概率和条件矩阵合计一致性、实际问题ID/原句/范围由服务端追加校验。
+
+- `goal-memory-impact.json`（GoalMemoryImpact）和 `goal-delete-with-memories.json`（GoalDeleteRequest）：拥有者相关记忆版本与同事务删除选择的合成样例。

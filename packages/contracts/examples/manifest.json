@@ -378,5 +378,15 @@
     "file": "diagnostic-question-invalid-probability.json",
     "definition": "DiagnosticQuestionProposals",
     "expected_valid": false
+  },
+  {
+    "file": "goal-memory-impact.json",
+    "definition": "GoalMemoryImpact",
+    "expected_valid": true
+  },
+  {
+    "file": "goal-delete-with-memories.json",
+    "definition": "GoalDeleteRequest",
+    "expected_valid": true
   }
 ]

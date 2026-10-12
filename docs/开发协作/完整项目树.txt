@@ -420,6 +420,7 @@ skillsmap/
 │   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   ├── LearnerPosition.tsx
 │   │   │   │   │   ├── learning-evidence.ts
+│   │   │   │   │   ├── learning-queue.ts
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── self-report.css
@@ -557,6 +558,7 @@ skillsmap/
 │   │   │   ├── journey.mjs
 │   │   │   ├── learner-position.mjs
 │   │   │   ├── learning-advice-fixture.mjs
+│   │   │   ├── learning-queue-model.mjs
 │   │   │   ├── live-agent-followup.mjs
 │   │   │   ├── live-agent-memory.mjs
 │   │   │   ├── live-agent-natural.mjs
@@ -814,6 +816,7 @@ skillsmap/
 │   │   │   ├── 0043-private-working-wiki-and-transfer-proofs.md
 │   │   │   ├── 0044-grounded-learner-position.md
 │   │   │   ├── 0045-active-diagnosis-and-bounded-replanning.md
+│   │   │   ├── 0046-memory-budget-and-learning-queue.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -870,6 +873,7 @@ skillsmap/
 │   │   ├── 渐进Agent与后台对话验收.md
 │   │   ├── 目标澄清与确认验收.md
 │   │   ├── 目标草稿独立保存与建议审阅验收.md
+│   │   ├── 相关记忆筛选与下一站验收.md
 │   │   ├── 空白账号完整流程验收.md
 │   │   ├── 设计优先与私有知识接入验收.md
 │   │   ├── 账号与业务持久化验收.md
@@ -974,10 +978,12 @@ skillsmap/
 │   │   │   ├── goal-conversation-field-state.json
 │   │   │   ├── goal-conversation-invalid-owner.json
 │   │   │   ├── goal-conversation-start.json
+│   │   │   ├── goal-delete-with-memories.json
 │   │   │   ├── goal-draft-update.json
 │   │   │   ├── goal-field-proposal-invalid-clear-value.json
 │   │   │   ├── goal-field-proposal-request.json
 │   │   │   ├── goal-field-proposals.json
+│   │   │   ├── goal-memory-impact.json
 │   │   │   ├── graph-candidate-review-invalid-publication.json
 │   │   │   ├── graph-candidate-review-result.json
 │   │   │   ├── graph-command-request.json

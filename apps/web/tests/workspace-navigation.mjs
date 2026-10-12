@@ -38,6 +38,7 @@ await p.route('**/*',async route=>{
  if(path==='/agent-conversations/historical-thread')return json(thread);
  if(path==='/memories')return json({items:[],total:0,next_cursor:null,tags:[]});
  if(path==='/user-memories'||path==='/rule-practices')return json([]);
+ if(path.endsWith('/memory-impact')) {const target=goals.find(g=>g.goal_id===path.split('/')[2]);return json({goal_id:target.goal_id,goal_version:target.goal_version,count:1,memories:[{memory_id:'domain-memory',memory_version:2}]});}
  if(path.endsWith('/learning-workspace'))return json({ledger:{current_graph_targets:[],entries:[],unmapped:[]},agent_plan:null,agent_practices:[],agent_abilities:[],resources:[],wiki:null,capability_transfers:[]});
  if(path.endsWith('/view-state'))return json(view);
  if(['/jobs','/patch-proposals','/graph-versions'].some(x=>path.endsWith(x)))return json([]);
@@ -74,9 +75,13 @@ try{
  await button('关闭 AI 对话').click();
  await button('删除领域 摄影基础').click();await p.getByRole('dialog',{name:'删除「摄影基础」',exact:true}).waitFor();await button('取消').click();
  assert.equal(writes.filter(w=>w.method==='DELETE').length,0);
- await button('删除领域 摄影基础').click();await p.getByRole('dialog',{name:'删除「摄影基础」',exact:true}).getByRole('button',{name:'删除领域',exact:true}).click();
+ await button('删除领域 摄影基础').click();
+ await p.getByText('这 1 条相关记忆如何处理？',{exact:true}).waitFor();
+ await p.getByLabel('同时删除相关记忆',{exact:true}).check();
+ await p.getByRole('dialog',{name:'删除「摄影基础」',exact:true}).getByRole('button',{name:'删除领域',exact:true}).click();
  await p.waitForFunction(()=>!document.querySelector('[aria-label="删除领域 摄影基础"]'));
  assert.equal(writes.filter(w=>w.method==='DELETE').length,1);passed.push('领域删除可取消，确认后列表同步且只发送一次');
+ const deletion=writes.find(w=>w.method==='DELETE');assert.equal(deletion.body.memory_handling,'delete');assert.deepEqual(deletion.body.memory_versions,[{memory_id:'domain-memory',memory_version:2}]);passed.push('领域删除先询问相关记忆，选择和版本随同一事务提交');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await mkdir(out,{recursive:true});await writeFile(out+'/result.json',JSON.stringify({passed,errors,external,writes,model_calls:0,search_calls:0},null,2));
  console.log('PASS '+passed.join('；'));

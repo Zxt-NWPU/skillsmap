@@ -150,7 +150,7 @@ export default function GameChrome(p: Props) {
           disabled={!p.next}
         >
           <Sparkles size={17} />
-          <small>下一站</small>
+            <small>下一站 · 现在学习</small>
           <strong>{p.next?.title ?? "继续探索你的目标"}</strong>
           <ArrowUpRight size={16} />
           <span className="atlas-journey-line" />

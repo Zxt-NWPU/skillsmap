@@ -282,6 +282,11 @@ class WorkBuddyRuntime(NativeRuntime):
                 raise ApiFailure("JOB_FAILED", "模型返回了尚未执行的工具请求，未生成最终回答", 502, True,
                                  stage="vision" if vision else "text", reason="invalid_output")
             content = choice["message"]["content"]
+            if isinstance(content,str) and not content.strip() and choice.get('finish_reason')=='stop':
+                error=ApiFailure('JOB_FAILED','助手暂时没有完成回复，请稍后再试',502,True,
+                    stage='vision' if vision else 'text',reason='invalid_output')
+                error.empty_completion=True
+                raise error
             if choice.get("finish_reason") == "length":
                 raise ApiFailure("JOB_FAILED", "AI 输出达到长度限制，请缩小问题范围后重试", 502, True,
                                  stage="vision" if vision else "text", reason="invalid_output")

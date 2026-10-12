@@ -389,7 +389,7 @@ class AgentWorkspaceTests(unittest.TestCase):
         g=self.goal();c=self.start(g['goal_id'])
         response=self.act(c,'generate_map','生成地图');self.assertEqual(response.status_code,200,response.text)
         id=response.json()['messages'][-1]['actions'][0]['job_id']
-        self.assertEqual(self.act(response.json(),'answer','循环还不太会',ability_observations=[dict(quote='循环还不太会',coverage=['循环'],status='needs_help')]).status_code,200)
+        self.assertEqual(self.act(response.json(),'answer','循环还不太会，曝光也还不太会',ability_observations=[dict(quote='循环还不太会',coverage=['循环'],status='needs_help'),dict(quote='曝光也还不太会',coverage=['曝光'],status='needs_help')]).status_code,200)
         good=copy.deepcopy(GOOD);good['nodes'][0].update(title=g['spec']['title'],description='曝光与构图')
         good['nodes'][0]['scope']['coverage']=['曝光与构图']
         transport=Transport(completion(json.dumps(good)),completion(json.dumps(good)),plan_result if isinstance(plan_result,Exception) else completion(json.dumps(plan_result)),plan_result if isinstance(plan_result,Exception) else completion(json.dumps(plan_result)))
@@ -406,7 +406,8 @@ class AgentWorkspaceTests(unittest.TestCase):
         self.assertEqual(len(transport.requests),4)
         for _,body,_ in transport.requests[2:]:
             data=json.loads(body['messages'][1]['content'])
-            self.assertEqual(data['memories'][0]['quotes'][0],'循环还不太会')
+            self.assertEqual(data['memories'][0]['quotes'][0],'曝光也还不太会')
+            self.assertEqual(len(data['memories']),1,'Unrelated programming memory must stay outside a photography plan')
             self.assertEqual(data['memories'][0]['evidence_status'],'unverified')
         restored=self.get(c);self.assertEqual(next(a for m in restored['messages'] for a in m['actions'] if a['job_id']==id)['status'],'completed')
         workspace=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()

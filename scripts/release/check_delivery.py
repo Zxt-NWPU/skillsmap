@@ -57,6 +57,7 @@ def main():
             ('handoff-browser','a-handoff.mjs',False),
             ('agent-browser','agent-workspace.mjs',False),
             ('execution-display-model','execution-display-model.mjs',True),
+            ('learning-queue-model','learning-queue-model.mjs',True),
             ('agent-autonomous-browser','agent-autonomous.mjs',False),
             ('agent-learning-browser','agent-learning.mjs',False),
             ('agent-low-power-browser','agent-workspace.mjs',False),

@@ -87,3 +87,4 @@ agent-workspace.mjs新增202接收后刷新继续、SSE拦截、原文历史加�
 - `workspace-navigation.mjs`：四主题、历史打开、固定层级/编辑地图及领域删除；导出暂时隐藏，旧导出浏览器脚本保留但不进入本版固定主入口验收。
 
 2026-10-12在线闭环：`evidence-workspace.mjs`覆盖局部证据、自述更正、规则练习后刷新、保存成功而读取失败的重试和跨节点迟到响应；`agent-learning.mjs`从账号高级工具查看当前规则建议和过期安排。主导航保持A的简化设计。Agent两组可用`SKILLSMAP_TEST_LOW_POWER=true`复现CI低配提示，不修改产品环境；固定离线检查已纳入。
+`learning-queue-model.mjs`验证下一站先修排序、可信掌握过滤、any/all/optional、目标容器及坏依赖；`workspace-navigation.mjs`补领域删除的相关记忆选择和版本载荷。均为合成模型/拦截HTTP，0真实模型/搜索，进入固定交付检查。

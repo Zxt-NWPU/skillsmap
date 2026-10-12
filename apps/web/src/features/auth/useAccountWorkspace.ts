@@ -11,6 +11,7 @@ import type {
   ViewState,
   GraphVersionBrief,
   SelfReportRequest,
+  GoalMemoryImpact,
 } from "../../../../../packages/contracts/api/contracts";
 import {
   BusinessClient,
@@ -380,10 +381,12 @@ export default function useAccountWorkspace() {
         clear();
         changeMode(false);
       }),
-    deleteGoal: (id: string) => run(async () => {
+    goalMemoryImpact: (id: string) => api.read<GoalMemoryImpact>(`/goals/${id}/memory-impact`),
+    deleteGoal: (id: string, impact?: GoalMemoryImpact, memoryHandling?: "keep_shared"|"delete") => run(async () => {
       const target=treesRef.current.find(t => t.goal.goal_id===id);
       if (!target) throw new Error("领域已更新，请刷新后重试");
-      await api.write(`/goals/${id}`,{base_goal_version:target.goal.goal_version},"DELETE");
+      await api.write(`/goals/${id}`,{base_goal_version:impact?.goal_version ?? target.goal.goal_version,
+        ...(impact ? {memory_handling:memoryHandling ?? "keep_shared",memory_versions:impact.memories} : {})},"DELETE");
       if (selected.current===id) {selected.current="";rememberGoal("");}
       await load();
     }),

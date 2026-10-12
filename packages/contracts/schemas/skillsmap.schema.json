@@ -7724,12 +7724,47 @@
         "base_goal_version": {
           "type": "integer",
           "minimum": 1
+        },
+        "memory_handling": {
+          "type": "string",
+          "enum": [
+            "keep_shared",
+            "delete"
+          ]
+        },
+        "memory_versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "memory_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "memory_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "memory_id",
+              "memory_version"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "base_goal_version"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "memory_handling": [
+          "memory_versions"
+        ],
+        "memory_versions": [
+          "memory_handling"
+        ]
+      }
     },
     "GraphCommandModelOutput": {
       "type": "object",
@@ -8448,7 +8483,50 @@
         "practice_question_ids"
       ],
       "additionalProperties": false
+    },
+    "GoalMemoryImpact": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "memory_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "memory_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "memory_id",
+              "memory_version"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "count",
+        "memories"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.30"
+  "x-contract-version": "0.2.31"
 }

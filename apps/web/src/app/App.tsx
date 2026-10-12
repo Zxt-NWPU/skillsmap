@@ -25,6 +25,7 @@ import SelfReportDialog, {
   type ReportTarget,
 } from "../features/learner/SelfReportDialog";
 import { effectiveEvents } from "../features/learner/evidence-state";
+import { learningQueue } from "../features/learner/learning-queue";
 import {
   prerequisiteLabels,
   prerequisiteSections,
@@ -49,6 +50,7 @@ import type {
   GoalInput,
   ViewState,
   GraphPatch,
+  GoalMemoryImpact,
 } from "../../../../packages/contracts/api/contracts";
 import { BusinessClient } from "../shared/api/business-client";
 import "../styles/account-workbench.css";
@@ -232,6 +234,17 @@ export default function App() {
   const [layout, setLayout] = useState<"map" | "tree">("map");
   const [editingLayout, setEditingLayout] = useState(false);
   const [deletingGoal,setDeletingGoal]=useState<Goal|null>(null);
+  const [deletionMemories,setDeletionMemories]=useState<GoalMemoryImpact|null>(null);
+  const [deletionError,setDeletionError]=useState("");
+  const [memoryHandling,setMemoryHandling]=useState<"keep_shared"|"delete">("keep_shared");
+  useEffect(() => {
+    let cancelled=false;
+    setDeletionMemories(null);setDeletionError("");setMemoryHandling("keep_shared");
+    if (deletingGoal && cloud) account.goalMemoryImpact(deletingGoal.id).then(value => {
+      if(!cancelled)setDeletionMemories(value);
+    }).catch(() => {if(!cancelled)setDeletionError("暂时无法读取相关记忆，请关闭后重试。");});
+    return () => {cancelled=true;};
+  },[deletingGoal?.id,cloud]);
   const [dragPositions, setDragPositions] = useState<Record<string, {x: number; y: number}>>({});
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
@@ -452,8 +465,6 @@ export default function App() {
   const advice = cloud ? account.tree?.advice : undefined;
   const recommendedNodeIds = advice?.actions.map(a=>a.node_id).filter((id): id is string=>!!id) ?? [];
   const algorithmNext=learning.value?.plan?.selected_action as {target_node_id?:string}|undefined;
-  const nextSkill = cloud ? goal.skills.find(s=>s.id===(algorithmNext?.target_node_id ??
-    (!learning.value?.agent_plan_stale?learning.value?.agent_plan?.steps[0]?.node_id:null) ?? recommendedNodeIds[0])) : goal.skills.find(s=>s.kind==="detail") ?? goal.skills.find(s=>eventsFor(s).length===0);
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
       if (cloud) {
@@ -468,6 +479,11 @@ export default function App() {
     },
     [eventsFor, cloud, learning.value],
   );
+  const nextQueue = useMemo(() => learningQueue(goal,new Set(goal.skills.filter(s => stateFor(s)==="checked").map(s => s.id)),
+    learnerState?.position?.node_id ?? algorithmNext?.target_node_id ??
+    (!learning.value?.agent_plan_stale ? learning.value?.agent_plan?.steps[0]?.node_id : null) ?? recommendedNodeIds[0]),
+    [goal,stateFor,learning.value,learnerState,algorithmNext?.target_node_id,recommendedNodeIds.join("|")]);
+  const nextSkill=nextQueue.order[0];
   const reported = useMemo(
     () => goal.skills.filter((s) => stateFor(s) !== "new").length,
     [goal.skills, stateFor],
@@ -3084,14 +3100,23 @@ export default function App() {
         </Modal>
       )}
       {deletingGoal && <Modal title={`删除「${deletingGoal.title}」`} onClose={() => setDeletingGoal(null)}>
-        <p className="modal-intro">领域将从地图移除，对话转入归档。你的个人记忆和学习记录保留。</p>
+        <p className="modal-intro">领域将从地图移除，对话转入归档，学习记录保留。</p>
+        {cloud && !deletionMemories && <p role="status">{deletionError || "正在查看相关记忆…"}</p>}
+        {!!deletionMemories?.count && <fieldset className="domain-memory-choice"><legend>这 {deletionMemories.count} 条相关记忆如何处理？</legend>
+          <label><input type="radio" name="domain-memory" checked={memoryHandling==="keep_shared"} onChange={() => setMemoryHandling("keep_shared")}/>保留为共享记忆，其他领域仍可使用</label>
+          <label><input type="radio" name="domain-memory" checked={memoryHandling==="delete"} onChange={() => setMemoryHandling("delete")}/>同时删除相关记忆</label>
+        </fieldset>}
         <div className="modal-actions"><button className="secondary" onClick={() => setDeletingGoal(null)}>取消</button>
-          <button className="primary" disabled={account.busy} onClick={async () => {
+          <button className="primary" disabled={account.busy || (cloud&&!deletionMemories)} onClick={async () => {
             const id=deletingGoal.id;
-            if (cloud) { if (!await account.deleteGoal(id)) return; }
+            if (cloud) { if (!await account.deleteGoal(id,deletionMemories!,memoryHandling)) {
+              try {setDeletionMemories(await account.goalMemoryImpact(id));setDeletionError("记忆或领域已更新，请重新确认处理方式。");} catch {setDeletionMemories(null);setDeletionError("请关闭后重试。");}
+              return;
+            } }
             else setWorkspace(w => ({...w,goals:w.goals.filter(g=>g.id!==id)}));
             setDeletingGoal(null);setChatOpen(false);setTab("map");
           }}>删除领域</button></div>
+        {deletionMemories && deletionError && <p role="alert">{deletionError}</p>}
       </Modal>}
       {modal === "settings" && (
         <Modal title="显示设置" onClose={() => setModal(null)}>

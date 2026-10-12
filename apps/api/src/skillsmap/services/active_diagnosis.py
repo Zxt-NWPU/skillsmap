@@ -119,7 +119,14 @@ def check_current(s,owner,row,snapshot,proposal):
     # Check its version independently of the derived learner-state references.
     from skillsmap.models.entities import UserMemory
     quotes=proposal.get('local_replan',{}).get('quotes',[])
-    for memory in sorted(snapshot.get('memories',[]),key=lambda m:m['memory_id']):
+    relevant=[q for q in quotes if q not in snapshot['body']['message']]
+    # Tombstones protect old dialogue even when retrieval did not select the
+    # original memory. A new explicit current statement remains permissible.
+    for deleted in s.scalars(select(UserMemory).where(UserMemory.owner_id==owner,UserMemory.status=='deleted')):
+        if any(q in old or old in q for q in relevant for old in deleted.data['quotes']):
+            raise ApiFailure('VERSION_CONFLICT','相关记忆已删除，现有地图保留。',409)
+    known={m['memory_id']:m for m in [*snapshot.get('memory_basis',[]),*snapshot.get('memories',[])]}
+    for memory in sorted(known.values(),key=lambda m:m['memory_id']):
         if not any(q not in snapshot['body']['message'] and any(q in old or old in q for old in memory['quotes']) for q in quotes):continue
         current=s.scalar(select(UserMemory).where(UserMemory.id==memory['memory_id'],UserMemory.owner_id==owner)
             .with_for_update().execution_options(populate_existing=True))

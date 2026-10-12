@@ -21,6 +21,7 @@ class PersonalMemoryTests(unittest.TestCase):
     start=conversation_fixture.AgentConversationTests.start
     send=conversation_fixture.AgentConversationTests.send
     get=conversation_fixture.AgentConversationTests.get
+    goal=conversation_fixture.AgentConversationTests.goal
 
     def remember(self,c=None,quote='我会Python循环，喜欢代码例子',**changes):
         c=c or self.start()
@@ -127,3 +128,64 @@ class PersonalMemoryTests(unittest.TestCase):
         self.assertEqual([s['reasoning_text'] for s in steps],['先理解学习边界。','复查示例是否准确。'])
         self.assertNotIn('先理解学习边界。',json.dumps(transport.requests[1][1],ensure_ascii=False))
         self.assertEqual(self.get(c)['messages'][-1]['execution']['steps'],steps)
+
+    def test_same_goal_does_not_admit_unrelated_memories(self):
+        goal=self.goal();c=self.start(goal['goal_id'])
+        _,m=self.remember(c)
+        with self.app.state.db.transaction() as s:
+            owner=s.get(AgentConversation,c['conversation_id']).owner_id
+            self.assertEqual(retrieve(s,owner,'摄影曝光',goal_id=goal['goal_id']),[])
+            self.assertEqual(retrieve(s,owner,'Python循环',goal_id=goal['goal_id'])[0]['memory_id'],m['memory_id'])
+
+    def test_memory_context_budget_preserves_whole_quotes_and_deduplicates(self):
+        from skillsmap.services.personal_memory import context_memories
+        _,m=self.remember()
+        duplicate={**m,'memory_id':'same-content-another-id'}
+        self.assertEqual(context_memories([m,duplicate]),[m])
+        self.assertEqual(context_memories([m],char_budget=1),[])
+        self.assertEqual(context_memories([m])[0]['quotes'],m['quotes'])
+
+    def test_domain_memory_choice_keeps_shared_or_deletes_and_is_owner_scoped(self):
+        for handling in ('keep_shared','delete'):
+            goal=self.goal();c=self.start(goal['goal_id'])
+            # Different exact contents avoid the existing duplicate-content path.
+            quote='基础'+handling
+            with patch.object(self.app.state.agent,'reply',return_value=conversation_fixture.proposal(memories=[dict(content=quote,tags=['基础'],kind='ability',quotes=[quote])])):
+                self.assertEqual(self.send(c,quote,autonomous=True).status_code,200)
+            path='/goals/'+goal['goal_id'];impact=self.client.get('/api/v1'+path+'/memory-impact').json()
+            self.assertEqual(impact['count'],1);validate(impact,'GoalMemoryImpact')
+            with TestClient(self.app) as other:
+                self.login(other)
+                self.assertEqual(other.get('/api/v1'+path+'/memory-impact').status_code,404)
+            response=self.mutate(path,dict(base_goal_version=impact['goal_version'],memory_handling=handling,memory_versions=impact['memories']))
+            self.assertEqual(response.status_code,200,response.text)
+            with self.app.state.db.transaction() as s:
+                row=s.get(UserMemory,impact['memories'][0]['memory_id'])
+                self.assertEqual(row.version,2)
+                self.assertEqual(row.status,'deleted' if handling=='delete' else 'active')
+                if handling=='keep_shared':self.assertIsNone(row.data['goal_id'])
+            self.assertEqual(self.client.get('/api/v1/agent-conversations/'+c['conversation_id']).json()['archived'],True)
+
+    def test_changed_domain_memory_set_rejects_deletion_without_partial_write(self):
+        goal=self.goal();c=self.start(goal['goal_id']);_,m=self.remember(c)
+        path='/goals/'+goal['goal_id'];impact=self.client.get('/api/v1'+path+'/memory-impact').json()
+        with self.app.state.db.transaction() as s:
+            row=s.get(UserMemory,m['memory_id']);row.version+=1
+        response=self.mutate(path,dict(base_goal_version=impact['goal_version'],memory_handling='delete',memory_versions=impact['memories']))
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(self.client.get('/api/v1'+path).status_code,200)
+        self.assertFalse(self.get(c).get('archived',False))
+        self.assertEqual(len(self.client.get('/api/v1/memories').json()),1)
+
+    def test_normal_reply_without_memory_proposal_creates_no_memory(self):
+        c=self.start()
+        with patch.object(self.app.state.agent,'reply',return_value=conversation_fixture.proposal()):
+            self.assertEqual(self.send(c,'继续讲解',autonomous=True).status_code,200)
+        self.assertEqual(self.client.get('/api/v1/memories').json(),[])
+
+    def test_selected_context_is_bounded_relevant_and_does_not_mutate_checkpoint(self):
+        from skillsmap.services.agent_context import selected_summary
+        entries=[dict(kind='progress',content=('摄影' if i==0 else '循环')+'x'*900,quotes=[dict(message_id=str(i),text='原句')]) for i in range(12)]
+        before=copy.deepcopy(entries);result=selected_summary(entries,'摄影',char_budget=1800)
+        self.assertEqual(result[0],entries[0]);self.assertEqual(entries,before)
+        self.assertLessEqual(len(json.dumps(result,ensure_ascii=False)),1802)

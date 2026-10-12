@@ -1,5 +1,8 @@
 # apps/web/src/features/learner
 
+`learning-queue.ts`计算主工作台下一站：未核验掌握节点的必需先修拓扑顺序，组内any/all、可选及循环/悬空分开处理；Agent位置只在合法同层优先，不认证能力。由全量结构读取，不改变存储图或学习证据。
+
+
 `LearnerPosition.tsx`展示服务器learner_state：领域当前位置、已知/未知维度、定位和继续交流入口；位置与查看节点独立，基础未知明确待了解。共享样式放themes/shared/controls.css；useLearningWorkspace仅在相同目标刷新期间保留已有概况，账号/目标切换清空。
 
 共享能力、用户自述、学习进度与个人历史。

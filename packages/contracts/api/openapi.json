@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "学有所程 / Zhituvia business API",
-    "version": "0.2.30",
+    "version": "0.2.31",
     "description": "持久Agent对话、增量地图命令、记忆与领域归档。模型自查后的工作地图可自动更新；正式发布和可信能力仍需服务端独立证据。"
   },
   "servers": [
@@ -441,6 +441,9 @@
       },
       "PrivateWikiPage": {
         "$ref": "../schemas/skillsmap.schema.json#/$defs/PrivateWikiPage"
+      },
+      "GoalMemoryImpact": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMemoryImpact"
       }
     }
   },
@@ -7878,6 +7881,34 @@
             }
           }
         }
+      }
+    },
+    "/goals/{goal_id}/memory-impact": {
+      "get": {
+        "summary": "删除领域前读取相关记忆版本",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "拥有者的相关记忆数量及版本",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMemoryImpact"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getGoalMemoryImpact"
       }
     }
   }

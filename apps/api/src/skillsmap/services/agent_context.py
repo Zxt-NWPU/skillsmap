@@ -101,3 +101,18 @@ def compact(runtime, source, trace=None):
                       summarized_messages=source['summarized_messages'] + len(source['messages']),
                       basis=basis, updated_at=timestamp())
     return checkpoint, calls
+def selected_summary(entries,query,char_budget=6000):
+    """Keep recent decisions and question-relevant grounded entries as whole units."""
+    import json
+    from skillsmap.services.personal_memory import terms
+    q=set(terms(query))-{'学习','用户','继续','现在','可以','这个','那个','一下','需要','我想','怎么'}
+    ranked=sorted(enumerate(entries),key=lambda pair:(
+        bool(q & set(terms(pair[1]['content']))),pair[0]>=len(entries)-4,pair[0]),reverse=True)
+    selected=[];used=0
+    for index,entry in ranked:
+        relevant=bool(q & set(terms(entry['content'])))
+        if not relevant and index<len(entries)-4 and entry['kind'] not in ('goal','boundary','decision'):continue
+        cost=len(json.dumps(entry,ensure_ascii=False))
+        if used+cost>char_budget:continue
+        selected.append((index,entry));used+=cost
+    return [entry for _,entry in sorted(selected)]

@@ -125,6 +125,7 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
     calls = 0
     observations = set()
     review_required = False
+    empty_repaired = False
     planning_limit = runtime.settings.agent_max_rounds
     # Tool observations/format repairs cannot consume the two calls needed to
     # finish the answer and check it. These calls never open more tools.
@@ -136,8 +137,17 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
         trace.record(stage, attempt, "running")
         try:
             content, _ = runtime.chat(history, json_mode=True, max_tokens=16384, reasoning=True, reasoning_observer=trace.reasoning)
-        except ApiFailure:
+        except ApiFailure as error:
             trace.record(stage, attempt, "failed", ["provider"])
+            # Only a completed, empty response is repairable here. Authentication,
+            # quota, network truncation and cancellation still stop immediately.
+            if getattr(error,'empty_completion',False) and not empty_repaired and attempt<planning_limit+2:
+                empty_repaired=True
+                calls+=1
+                budget.check()
+                history.append({'role':'user','content':json.dumps({'response_feedback':
+                    '上一轮响应已经结束，但没有最终文本。保留已有工具观察，输出完整AgentPlan；不要重复读取失败资料或宣称操作成功。'},ensure_ascii=False)})
+                continue
             raise
         calls += 1
         # Stop/ASGI cancellation is checked even when the response just arrived.

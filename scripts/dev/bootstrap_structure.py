@@ -155,7 +155,7 @@ def main() -> None:
     tree_path.touch(exist_ok=True)
     lines = ["skillsmap/"]
     public_paths = set()
-    for item in subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode('utf-8').split('\0'):
+    for item in subprocess.check_output(['git','ls-files','--cached','-z'],cwd=ROOT).decode('utf-8').split('\0'):
         if item:
             path = Path(item)
             public_paths.add(path.as_posix())

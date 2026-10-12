@@ -284,6 +284,23 @@ class AgentReasoningTests(unittest.TestCase):
         self.assertIn("preflight",transport.requests[2][1]["messages"][-1]["content"])
         self.assertTrue(any(s["stage"]=="review" for s in trace.steps))
 
+    def test_completed_empty_response_gets_one_feedback_round_then_review(self):
+        transport=Transport(completion(''),completion(json.dumps(self.plan('answer'))),completion(json.dumps(self.plan('answer'))))
+        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)
+        with runtime.operation(model_calls=trace.limit,search_calls=0) as budget:
+            plan,calls=plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:{},trace,budget)
+        self.assertEqual(calls,3);self.assertEqual(len(transport.requests),3)
+        self.assertEqual(plan['action']['kind'],'answer')
+        self.assertIn('response_feedback',transport.requests[1][1]['messages'][-1]['content'])
+        self.assertEqual(trace.steps[-1]['stage'],'review')
+
+    def test_repeated_empty_response_stops_without_loop_or_commit(self):
+        transport=Transport(completion(''),completion(''),completion(json.dumps(self.plan('answer'))))
+        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)
+        with runtime.operation(model_calls=trace.limit,search_calls=0) as budget:
+            with self.assertRaises(ApiFailure):plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:{},trace,budget)
+        self.assertEqual(len(transport.requests),2)
+
     def test_missing_node_and_learning_scope_are_fed_back_before_dispatch(self):
         for kind,code in (("expand_node","no_node"),("learning_report","learning_scope")):
             snapshot=self.snapshot()

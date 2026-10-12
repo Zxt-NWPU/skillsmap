@@ -1,5 +1,8 @@
 # docs/架构设计/decisions
 
+- [0046：相关记忆预算与先修导航](0046-memory-budget-and-learning-queue.md)：先筛选再由Agent总结，删除选择与版本事务，正常空正文修正和未掌握节点导航。
+
+
 - [0044 学习位置与持续能力探索](0044-grounded-learner-position.md)：Agent动态维度、原句/实际反馈、记忆/范围失效、位置与选择独立，0009不变。
 
 - [0030 DeepSeek原生搜索](0030-deepseek-native-search.md)：Messages协议、结构化来源、付费双计数、取消与兼容边界。

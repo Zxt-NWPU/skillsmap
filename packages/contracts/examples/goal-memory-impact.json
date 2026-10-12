@@ -1,0 +1,11 @@
+{
+  "goal_id": "synthetic-goal",
+  "goal_version": 1,
+  "count": 1,
+  "memories": [
+    {
+      "memory_id": "synthetic-memory",
+      "memory_version": 2
+    }
+  ]
+}

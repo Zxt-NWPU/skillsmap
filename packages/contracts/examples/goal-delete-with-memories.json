@@ -1,0 +1,10 @@
+{
+  "base_goal_version": 1,
+  "memory_handling": "delete",
+  "memory_versions": [
+    {
+      "memory_id": "synthetic-memory",
+      "memory_version": 2
+    }
+  ]
+}

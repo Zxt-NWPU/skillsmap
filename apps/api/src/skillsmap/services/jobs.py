@@ -236,7 +236,9 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
             try:
                 with runtime.operation(model_calls=2,search_calls=0,cancelled=cancellation):
                     from skillsmap.services.personal_memory import retrieve
-                    with db.transaction() as session:memories=retrieve(session,job.owner_id,payload['goal']['spec']['title'],goal_id=job.goal_id)
+                    query=' '.join([payload['goal']['spec']['title'],*[word for node in planned_graph['nodes'][:12]
+                        for word in [node['title'],*node['scope']['coverage']]]])
+                    with db.transaction() as session:memories=retrieve(session,job.owner_id,query,goal_id=job.goal_id)
                     automatic_plan=generate_learning_plan(runtime,payload['goal'],planned_graph,events,observations=memories,trace=getattr(wrapped,'trace',None))
                 if getattr(wrapped,'trace',None):wrapped.trace.record('planning',1,'passed')
             except ApiFailure as error:

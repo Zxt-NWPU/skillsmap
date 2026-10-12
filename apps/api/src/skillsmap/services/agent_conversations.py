@@ -187,8 +187,9 @@ class AgentConversationService:
         snapshot['autonomous']=bool(row.data.get('autonomous'))
         from skillsmap.services.agent_workspace import ability_observations
         snapshot['ability_observations']=[]
-        from skillsmap.services.personal_memory import retrieve
-        snapshot['memories']=retrieve(s,owner,body['message']+' '+(node['title'] if node else '')+' '+(goal.spec['title'] if goal else ''),goal_id=goal.id if goal else None)
+        from skillsmap.services.personal_memory import retrieve,history_basis
+        snapshot['memories']=retrieve(s,owner,body['message']+' '+(node['title'] if node else ''),goal_id=goal.id if goal else None)
+        snapshot['memory_basis']=history_basis(s,owner,[*history,*context['messages']],context['previous'].get('entries',[]))
         snapshot['learner_state_required']=bool(body.get('track_learner') and snapshot.get('autonomous') and snapshot['mode']=='live')
         snapshot.update(formal_graph=formal_graph,working_patch_id=working_patch_id)
         if goal:
@@ -214,10 +215,8 @@ class AgentConversationService:
             snapshot['learner_state']=context.get('learner_state')
             from skillsmap.services.learner_position import feedback_ids
             snapshot['learner_feedback_ids']=list(feedback_ids(s,owner,goal.id))
-            # Retrieve prerequisites and shared experience, not only lexical goal overlap.
-            foundation=retrieve(s,owner,' '.join([goal.spec['title'],goal.spec['domain'],
-                goal.spec['current_level'],*[n['title'] for n in (graph or {}).get('nodes',[]) if n['kind']=='foundation']]),limit=30,goal_id=goal.id)
-            snapshot['memories']=list({m['memory_id']:m for m in [*snapshot['memories'],*foundation]}.values())
+            # The Agent can search prerequisite experience when needed. Do not
+            # inject every foundation title and all same-domain memories per turn.
             snapshot['algorithm_learning_context']={k:deepcopy(context[k]) for k in
                 ('goal_version','graph_version','event_count','plan','resources','node_titles','warnings',
                  'decision_basis_id','agent_plan_stale','agent_plan_stale_reasons')}
@@ -337,7 +336,8 @@ class AgentConversationService:
                     return {k:inline(v) for k,v in value.items()}
                 if isinstance(value,list):return [inline(v) for v in value]
                 return value
-            data.update(message=body["message"],context_summary=snapshot.get('context_summary',[]),explanation_preference=body["explanation_preference"],
+            from skillsmap.services.agent_context import selected_summary
+            data.update(message=body["message"],context_summary=selected_summary(snapshot.get('context_summary',[]),body['message']),explanation_preference=body["explanation_preference"],
                 image_observation=image_text,materials=materials,known_sources=deepcopy(sources),output_schema=inline(schema["AgentPlan"]),
                 graph_summary={"graph_version":(snapshot.get("graph") or {}).get("graph_version",0),
                                "node_count":len((snapshot.get("graph") or {}).get("nodes",[]))},
@@ -442,7 +442,8 @@ class AgentConversationService:
                         if name=='search_memories':
                             from skillsmap.services.personal_memory import retrieve
                             memories=retrieve(s,snapshot['owner'],query,preference_fallback=False,goal_id=(snapshot.get('goal') or {}).get('goal_id'))
-                            known={m['memory_id']:m for m in [*snapshot.get('memories',[]),*memories]};snapshot['memories']=list(known.values())
+                            from skillsmap.services.personal_memory import context_memories
+                            snapshot['memories']=context_memories([*memories,*snapshot.get('memories',[])])
                             return {'memories':memories}
                         thread=owned(s,snapshot['owner'],snapshot['conversation_id'])
                         messages=[m for m in thread.data['messages'] if query.casefold() in m['content'].casefold()]
