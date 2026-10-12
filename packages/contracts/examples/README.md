@@ -2,6 +2,8 @@
 
 当前导出合成示例的contract_version为0.2.27，与生成类型一致；不包含真实账号或运行数据。
 
+0.2.27补齐`private-wiki-command-request.json`、`private-wiki-page.json`及非法客户端认证字段负例，manifest同步。示例均为合成正文；Schema合法不表示source_id真实存在，来源原句、内容版本、拥有者和当前版本仍由服务端验证。私有条目仅允许unverified，不能由客户端声明认证。
+
 0.2.24增加`ai-chat-research-response.json`：十条全合成example.com来源、S1–S10及两次搜索计数；同步示例元数据和manifest。合成样例仅供协议校验，不是实际学习资料推荐；AgentLearningPlan同样支持十来源。
 
 可校验的协议示例，与具体用户数据隔离。

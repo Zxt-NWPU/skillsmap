@@ -1,0 +1,28 @@
+{
+  "goal_id": "goal-synthetic-python",
+  "wiki_version": 1,
+  "items": [
+    {
+      "item_id": "wiki-item-synthetic-list-length",
+      "version": 1,
+      "title": "合成教程：列表长度",
+      "text": "列表长度是列表中元素的个数。",
+      "fact_key": "synthetic.python.list-length",
+      "status": "working_draft",
+      "knowledge_status": "unverified",
+      "sources": [
+        {
+          "source_id": "source-synthetic-list-length",
+          "url": "https://example.com/synthetic/list-length",
+          "title": "合成示例，不是学习资料",
+          "quote": "列表长度是列表中元素的个数。",
+          "content_version": "synthetic-content-version-1"
+        }
+      ],
+      "supersedes_item_id": null,
+      "updated_at": "2026-10-12T09:00:00Z"
+    }
+  ],
+  "total": 1,
+  "next_offset": null
+}

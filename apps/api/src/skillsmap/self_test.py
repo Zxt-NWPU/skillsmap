@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from skillsmap.api.application import create_app
 from skillsmap.core.config import ROOT, Settings
@@ -45,9 +45,11 @@ def create_self_test_app():
 
     @app.get("/api/v1/self-test/status")
     def status():
+        with app.state.db.read() as session:
+            revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         return {
             "profile": "isolated-live-self-test",
-            "database_revision": "0008",
+            "database_revision": revision,
             "algorithm_mode": settings.algorithm_mode,
             "model_calls_allowed": True,
             "search_requested": True,

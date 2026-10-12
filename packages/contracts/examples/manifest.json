@@ -343,5 +343,20 @@
     "file": "graph-command-request.json",
     "definition": "GraphCommandRequest",
     "expected_valid": true
+  },
+  {
+    "file": "private-wiki-command-request.json",
+    "definition": "PrivateWikiCommandRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "private-wiki-page.json",
+    "definition": "PrivateWikiPage",
+    "expected_valid": true
+  },
+  {
+    "file": "private-wiki-forged-certification.json",
+    "definition": "PrivateWikiCommandRequest",
+    "expected_valid": false
   }
 ]

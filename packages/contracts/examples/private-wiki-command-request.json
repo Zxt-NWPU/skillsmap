@@ -1,0 +1,19 @@
+{
+  "base_goal_version": 1,
+  "base_graph_version": 0,
+  "base_wiki_version": 0,
+  "commands": [
+    {
+      "op": "note",
+      "title": "合成教程：列表长度",
+      "text": "列表长度是列表中元素的个数。",
+      "fact_key": "synthetic.python.list-length",
+      "source_quotes": [
+        {
+          "source_id": "source-synthetic-list-length",
+          "quote": "列表长度是列表中元素的个数。"
+        }
+      ]
+    }
+  ]
+}

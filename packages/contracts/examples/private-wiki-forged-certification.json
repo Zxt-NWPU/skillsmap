@@ -1,0 +1,20 @@
+{
+  "base_goal_version": 1,
+  "base_graph_version": 0,
+  "base_wiki_version": 0,
+  "commands": [
+    {
+      "op": "note",
+      "title": "非法客户端认证示例",
+      "text": "此命令故意包含客户端自任认证字段。",
+      "fact_key": "synthetic.invalid-certification",
+      "source_quotes": [
+        {
+          "source_id": "source-synthetic-list-length",
+          "quote": "此命令故意包含客户端自任认证字段。"
+        }
+      ],
+      "knowledge_status": "verified"
+    }
+  ]
+}

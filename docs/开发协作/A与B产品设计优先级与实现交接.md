@@ -26,6 +26,8 @@
 
 新增 `wiki_documents/wiki_revisions`，迁移为 **0009**。每个账号领域独立拥有一份私有工作 Wiki，条目与历史版本持久化；目标删除不会清空知识历史。
 
+本机主体验库已在用户明确授权后备份并完成0008→0009，同库服务恢复，20张旧表内容保持。已有领域只读查询通过，后续真实模型的知识整理效果仍需验收；不能将表已启用视为来源事实已核验。
+
 - `GET /api/v1/goals/{goal_id}/wiki`：分页/关键词读取当前条目，动态暂停失效资料；读取不调用模型、不写历史。
 - `POST /api/v1/goals/{goal_id}/wiki/commands`：幂等事务，校验目标/图/Wiki/条目版本。命令为 `note/correct/withdraw/restore/reconcile`。
 - Agent `read_wiki/edit_wiki`：与地图工具一样先暂存，另轮模型复查后以 `action.apply_wiki_changes=true` 保存；停止、推理失败、复查放弃不写暂存条目。
