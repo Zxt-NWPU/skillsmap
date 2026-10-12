@@ -22,12 +22,14 @@ export default function AccountAccess({
   onAdvanced,
   onActions,
   onEvidence,
+  onLearning,
 }: {
   account: AccountState;
   onClose: () => void;
   onAdvanced: () => void;
   onActions?: () => void;
   onEvidence?: () => void;
+  onLearning?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register">("login"),
     [username, setUsername] = useState(""),
@@ -170,6 +172,7 @@ export default function AccountAccess({
       )}
       {a.session?.user && <details className="advanced-tools"><summary>高级工具</summary>
         {onActions && <button className="text-button" onClick={onActions}>行动对话</button>}
+        {onLearning && <button className="text-button" onClick={onLearning}>学习建议</button>}
         {onEvidence && <button className="text-button" onClick={onEvidence}>记录与复用</button>}
       </details>}
       <button className="text-button" disabled={a.busy} onClick={onAdvanced}>

@@ -1,4 +1,8 @@
-当前版本v0.2.28，2026-10-12。增加AgentLearnerStateProposal/AgentLearnerState及位置/维度协议，AgentMessageRequest可传track_learner，主客户端请求逐轮更新，旧客户端兼容。LearningWorkspace返回领域能力概况，依据仅unknown/self_reported/practice_observed，evidence_status固定unverified；节点、原句、实际反馈、删除/更正和版本由服务器检查。类型/OpenAPI/请求与正负合成示例同步，数据库0009不变。
+历史版本v0.2.28，2026-10-12。增加AgentLearnerStateProposal/AgentLearnerState及位置/维度协议，AgentMessageRequest可传track_learner，主客户端请求逐轮更新，旧客户端兼容。LearningWorkspace返回领域能力概况，依据仅unknown/self_reported/practice_observed，evidence_status固定unverified；节点、原句、实际反馈、删除/更正和版本由服务器检查。类型/OpenAPI/请求与正负合成示例同步，数据库0009不变。
+
+2026-10-12共享契约0.2.29：LearningWorkspace与LearningAdvice增加可选decision_basis_id；LearningWorkspace增加agent_plan_stale_reasons。后端按目标/图/工作草稿、有效证据/信任、跨目标映射、来源、显式偏好槽位和算法版本生成内容指纹，读取始终本地计算；旧AI计划历史保留并按指纹标记过期。无数据库迁移，学习计划绑定元数据保存在现有AgentConversation JSON的私有action.data侧带中。OpenAPI版本、生成类型、工作台示例和契约测试同步。以下版本记录保留为历史。
+
+2026-10-11共享契约0.2.25：新增EvidenceNextStep只读建议及EvidenceNextStepStartRequest显式执行请求。执行绑定目标/图版本、节点和当前模板指纹；范围从服务器节点读取，复用FormalCheckRecord及既有作答/审核流程。新增字段、OpenAPI、生成类型及合法/伪造信任字段样例同步，无数据库迁移。主学习工作台和Agent读取B账本、规划、资源排序，读取不调用模型。以下版本记录保留为历史。
 
 历史版本v0.2.26，2026-10-12。合并A0.2.24/B0.2.25；新增GraphCommand命令族、GraphCommandRequest/Result/ModelOutput和GoalDeleteRequest，Goal状态支持deleted、Agent动作支持edit_graph。单图最多1,000节点/1,000关系，每批100命令，累计补丁4,000操作；类型/OpenAPI/合成示例同步。共享长链循环校验改迭代，22契约测试通过。模型只输出命令，完整结构由后端编译。正式证据与独立发布保护保持；旧格式/记录不重写。以下旧版本均为历史。
 

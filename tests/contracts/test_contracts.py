@@ -35,6 +35,21 @@ class ContractTests(unittest.TestCase):
             with self.assertRaises(ValidationError):validate({**observation,**changes},'AgentAbilityObservation')
         workspace=fixture('learning-workspace');workspace['agent_abilities']=[observation];validate(workspace,'LearningWorkspace')
 
+    def test_learning_workspace_decision_basis_and_stale_reasons_are_backward_compatible(self):
+        workspace=fixture('learning-workspace')
+        self.assertRegex(workspace['decision_basis_id'],r'^db-[a-f0-9]{64}$')
+        self.assertFalse(workspace['agent_plan_stale'])
+        validate(workspace,'LearningWorkspace')
+        validate({k:v for k,v in workspace.items() if k not in
+                  ('decision_basis_id','agent_plan_stale','agent_plan_stale_reasons')},'LearningWorkspace')
+        with self.assertRaises(ValidationError):
+            validate({**workspace,'decision_basis_id':'client-asserted'},'LearningWorkspace')
+        advice=dict(goal_id=workspace['goal_id'],goal_version=workspace['goal_version'],
+            graph_version=workspace['graph_version'],history_cutoff=workspace['history_cutoff'],
+            summary='建议',states=[],actions=[],resources=[],unmapped_event_ids=[],warnings=[],
+            decision_basis_id=workspace['decision_basis_id'])
+        validate(advice,'LearningAdvice')
+
     def test_execution_facts_accept_bounded_iterations_and_reject_private_reasoning(self):
         trace=fixture('execution-trace');validate(trace,'ExecutionTrace')
         with self.assertRaises(ValidationError):validate({**trace,'reasoning_content':'private'},'ExecutionTrace')

@@ -20,6 +20,11 @@
 .conversation-entry > p {font-size:13px;color:var(--muted);line-height:1.6;max-height:42px;overflow:hidden;overflow-wrap:anywhere;}
 .conversation-entry form {display:flex;gap:8px;flex-wrap:wrap;}
 .library-empty {color:var(--muted);padding:30px 0;line-height:1.8;}
+.library-learning-events {margin-top:28px;}
+.library-learning-events h2 {font-size:17px;font-weight:600;margin:0 0 6px;}
+.library-learning-events > p {font-size:13px;color:var(--muted);margin:0 0 14px;}
+.library-learning-events .memory-entry > strong {display:block;margin-bottom:6px;}
+.library-learning-events .memory-entry > small {display:block;color:var(--muted);margin-bottom:12px;}
 /* Use the same bounded panel geometry as routes while the Agent is open. */
 :root[data-theme-layout="atlas"] .account-library {position:absolute;inset:122px 30px 38px 300px; height:auto;z-index:5;border:1px solid var(--theme-stroke);border-radius:12px;background:var(--theme-panel);}
 @media(max-width:1250px){:root[data-theme-layout="atlas"] .account-library {left:225px;}}

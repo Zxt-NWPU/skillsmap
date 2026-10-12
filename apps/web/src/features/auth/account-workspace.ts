@@ -25,12 +25,18 @@ export type AccountTree = {
 
 // Only an Agent-owned, structurally valid current candidate is shown as a
 // working draft. The formal graph/versions/exports remain untouched.
-export function workingGraph(tree: AccountTree): SkillGraph | null {
+export function currentWorkingPatch(tree: AccountTree): GraphPatch | null {
   const jobs = tree.jobs.filter((j) => j.automatic && j.status === "succeeded" && j.result_patch_id);
-  const patch = [...tree.patches].sort((a,b) => b.created_at.localeCompare(a.created_at)).find((p) => p.status === "proposed" &&
+  return [...tree.patches].sort((a,b) => b.created_at.localeCompare(a.created_at)).find((p) => p.status === "proposed" &&
     p.validation.structural === "passed" && p.validation.semantic !== "failed" &&
     p.base_goal_version === tree.goal.goal_version && p.base_graph_version === tree.goal.graph_version &&
-    jobs.some((j) => j.result_patch_id === p.patch_id));
+    jobs.some((j) => j.result_patch_id === p.patch_id)) ?? null;
+}
+export function workingPatchId(tree: AccountTree | null | undefined) {
+  return tree ? currentWorkingPatch(tree)?.patch_id ?? null : null;
+}
+export function workingGraph(tree: AccountTree): SkillGraph | null {
+  const patch = currentWorkingPatch(tree);
   if (!patch) return tree.graph;
   const projected = reviewCandidate(patch, tree.goal, tree.graph);
   if (!projected.comparable) return tree.graph;

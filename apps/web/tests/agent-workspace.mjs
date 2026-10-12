@@ -17,6 +17,11 @@ const page = await browser.newPage({
   reducedMotion: "reduce",
 });
 page.setDefaultTimeout(15000);
+if (process.env.SKILLSMAP_TEST_LOW_POWER === "true")
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "hardwareConcurrency", {get:()=>2});
+    Object.defineProperty(navigator, "deviceMemory", {get:()=>2});
+  });
 const errors = [],
   external = [],
   writes = [],
@@ -315,7 +320,7 @@ const button = (name) => page.getByRole("button", { name, exact: true }),
     passed.push(label);
     console.log("PASS " + label);
   };
-const out = "../../artifacts/reports/agent-workspace-20261009";
+const out = process.env.SKILLSMAP_TEST_ARTIFACT_DIR || "../../artifacts/reports/agent-workspace-20261009";
 const openAgent = async () => {
   if (!await page.locator('.agent-pane').isVisible()) await button('与 AI 一起规划').first().click();
 };
@@ -545,9 +550,15 @@ try {
   await page.getByText('上下文已整理，原始对话已保留',{exact:true}).waitFor();
   pass('原始历史按需加载，压缩状态可见且不重复消息');
   backgroundPaused=true;
+  const acceptedBackground=page.waitForResponse(response => response.request().method()==='POST' &&
+    response.url().endsWith('/messages') && response.status()===202);
   await input().fill('合成持久后台');await button('发送问题').click();
   await button('停止').waitFor();assert.equal(await input().inputValue(),'');
+  // The Stop control appears before the intercepted POST is accepted. Await
+  // the actual queued fixture, so a reload cannot race request creation.
+  await acceptedBackground;
   const queued=conversations.find(c=>c.runs.some(r=>r.run_id==='queued-run'));
+  assert.ok(queued, 'The accepted background run must exist before reload');
   const beforeReloadMessages=writes.filter(w=>w.path.endsWith('/messages')).length;
   await button('关闭 AI 对话').click();await page.reload();await openAgent();
   await page.getByText('合成持久后台',{exact:true}).waitFor();await button('停止').waitFor();
@@ -577,7 +588,8 @@ try {
   assert(!/INVALID_GRAPH|DEVELOPER_ONLY/.test(await page.locator('body').innerText()));
   assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
   await button('关闭 AI 对话').click();
-  if(await button('显示知识点').isVisible()) await button('显示知识点').click();
+  const showDetails = page.getByRole('button', {name:/^显示(?:全部)?知识点$/});
+  if(await showDetails.isVisible()) await showDetails.click();
   await page.waitForFunction(n=>document.querySelectorAll('.react-flow__node').length===n,graph.nodes.length);
   await page.reload();assert.equal(await page.locator('.agent-pane').count(),0);
   assert.equal(await page.locator('.account-empty .job-outcome,.account-status-stack').count(),0);
@@ -603,7 +615,7 @@ try {
   await button('关闭 AI 对话').click();
   await page.getByRole('button',{name:/^合成编程目标 编程 ·/}).click();
   await page.locator('.react-flow__node').first().waitFor();
-  if(await button('显示知识点').isVisible()) await button('显示知识点').click();
+  if(await showDetails.isVisible()) await showDetails.click();
   assert.equal(await page.locator('.react-flow__node').count(),graph.nodes.length);
   graph.sources=[];for(const n of graph.nodes)n.evidence_refs=[];
   await page.reload();await button('查看节点 编程基础').click();

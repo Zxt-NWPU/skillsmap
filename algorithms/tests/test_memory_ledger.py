@@ -260,7 +260,7 @@ class MemoryLedgerTests(unittest.TestCase):
         result = build_learner_state(base_context([item], [node]))
         self.assertEqual(result["current_graph_targets"][0]["event_refs"], [])
 
-    def test_matched_evidence_is_reused_across_goals_without_duplication(self):
+    def test_matched_evidence_reuses_exact_explicit_capability_identity_across_goals(self):
         item = event(coverage=["bind-click-event"])
         nodes = [
             target("goal-a-node", goal_id="goal-a"),

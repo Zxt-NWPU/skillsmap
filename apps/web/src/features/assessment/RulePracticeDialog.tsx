@@ -20,12 +20,14 @@ export default function RulePracticeDialog({
   title,
   scope,
   onClose,
+  onChanged,
 }: {
   goalId: string | null;
   nodeId: string | null;
   title: string;
   scope: Scope | null;
   onClose: () => void;
+  onChanged?: () => Promise<void> | void;
 }) {
   const api = useMemo(() => new BusinessClient(), []);
   const [catalog, setCatalog] = useState<Check[]>([]),
@@ -91,6 +93,7 @@ export default function RulePracticeDialog({
           20,
         ),
       );
+      await onChanged?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作未完成，请重试。");
     } finally {

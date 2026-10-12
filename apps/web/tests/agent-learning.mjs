@@ -22,6 +22,11 @@ const page = await browser.newPage({
   reducedMotion: "reduce",
 });
 page.setDefaultTimeout(15000);
+if (process.env.SKILLSMAP_TEST_LOW_POWER === "true")
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "hardwareConcurrency", {get:()=>2});
+    Object.defineProperty(navigator, "deviceMemory", {get:()=>2});
+  });
 const out = process.env.SKILLSMAP_TEST_ARTIFACT_DIR || "../../artifacts/reports/agent-ux-20261010/browser";
 await mkdir(out, { recursive: true });
 const errors = [],
@@ -70,14 +75,16 @@ const workspace = {
   graph_version: 0,
   history_cutoff: candidate.created_at,
   event_count: 0,
+  decision_basis_id: "db-synthetic-initial",
   ledger: {},
-  plan: {},
+  plan: { status: "ready", selected_action: null },
   resources: [],
   node_titles: Object.fromEntries(graph.nodes.map((n) => [n.node_id, n.title])),
   unmapped_events: [],
   warnings: [],
   agent_plan: null,
   agent_plan_stale: false,
+  agent_plan_stale_reasons: [],
   agent_practices: [],
   working_patch_id: candidate.patch_id,
 };
@@ -199,6 +206,17 @@ await page.route("**/*", async (route) => {
       kind = "practice";
       data = { ...data, practice: record };
       answer = record.feedback;
+      workspace.agent_plan_stale = true;
+      workspace.agent_plan_stale_reasons = ["学习记录、更正或撤销状态已经变化。"];
+      workspace.decision_basis_id = "db-synthetic-after-practice";
+      workspace.plan = {
+        status: "ready",
+        selected_action: {
+          target_node_id: graph.nodes[1]?.node_id,
+          kind: "learn",
+          reason: "规则依据建议先练习当前尚未覆盖的节点。",
+        },
+      };
     } else if (index === 4) {
       kind = "rollback_map";
       data = {
@@ -287,6 +305,11 @@ await page.route("**/*", async (route) => {
   throw new Error("Unexpected read: " + path);
 });
 const input = () => page.getByPlaceholder("告诉我你的目标，或继续问一个问题…");
+const openLearning = async () => {
+  await page.getByRole("button", {name:"账号空间",exact:true}).click();
+  await page.locator(".advanced-tools summary").click();
+  await page.getByRole("button", {name:"学习建议",exact:true}).click();
+};
 const send = async (text, reply) => {
   await input().fill(text);
   await page.getByRole("button", { name: "发送问题", exact: true }).click();
@@ -298,6 +321,8 @@ try {
   await page.getByRole("button", {name:"与 AI 一起规划", exact:true}).first().click();
   await input().waitFor();
   await page.locator(".react-flow__node").first().waitFor();
+  const showDetails = page.getByRole("button", {name:/^显示(?:全部)?知识点$/});
+  if (await showDetails.isVisible()) await showDetails.click();
   await page.locator(".react-flow__edge-path").first().waitFor();
   assert.equal(await page.locator('.agent-header').getByText('DeepSeek',{exact:true}).count(),0);
   await input().fill("安排我下一步怎么学");
@@ -351,6 +376,20 @@ try {
   );
   const count = writes.length;
   await page.reload();
+  await openLearning();
+  await page.locator(".journey-next").getByText(graph.nodes[1].title, {exact:true}).waitFor();
+  await page.waitForFunction(
+    () => document.querySelector(".journey-next")?.getAttribute("data-decision-basis-id") === "db-synthetic-after-practice",
+  );
+  assert.equal(
+    await page.locator(".journey-next").getAttribute("data-decision-basis-id"),
+    "db-synthetic-after-practice",
+    "The current recommendation stays bound to the backend decision basis",
+  );
+  await page.getByText("学习记录已更新，原安排保留在历史中，待重新调整。", {exact:true}).waitFor();
+  await page.getByText("学习记录、更正或撤销状态已经变化。", {exact:true}).waitFor();
+  assert.equal(await page.locator(".journey-agent-plan").count(),0,"Expired AI steps are not rendered as the current route");
+  assert.equal(writes.length,count,"A reload recomputes local advice without sending model requests");
   await page.getByRole("button", {name:"与 AI 一起规划", exact:true}).first().click();
   await page
     .getByRole("button", { name: "对话管理", exact: true })
@@ -383,8 +422,9 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("关闭 AI 对话", { exact: true }).click();
-  await page.getByRole("button",{name:"对话管理",exact:true}).first().click();
-  await page.locator(".conversation-library").waitFor();
+  await openLearning();
+  await page.getByText("学习记录已更新，原安排保留在历史中，待重新调整。", {exact:true}).waitFor();
+  assert.equal(await page.locator(".journey-agent-plan").count(),0);
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 1,
@@ -411,6 +451,11 @@ try {
   console.log(
     "PASS 12 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent plan in chat/four themes, draft context, open practice/history, reload, round-only rollback changes, mobile; 0 real model/search",
   );
+} catch (error) {
+  await page.screenshot({path:`${out}/failure.png`});
+  await writeFile(`${out}/failure.json`,JSON.stringify({error:String(error),errors,text:await page.locator("body").innerText(),
+    nodes:await page.locator(".react-flow__node").count(),edges:await page.locator(".react-flow__edge").count()},null,2));
+  throw error;
 } finally {
   await browser.close();
 }

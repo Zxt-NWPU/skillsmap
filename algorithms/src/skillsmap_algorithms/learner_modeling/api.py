@@ -300,6 +300,47 @@ def _scope_covers(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, 
     return bool(target_coverage) and target_coverage.issubset(evidence_coverage)
 
 
+def _event_belongs_to_current_goal(
+    event: Mapping[str, Any], graph: Mapping[str, Any], node: Mapping[str, Any] | None = None,
+) -> bool:
+    """Reject ambiguous raw cross-goal references before scope matching.
+
+    The server adapter controls which authorized events reach this pure
+    function. A reused node ID alone is not a mapping; different node IDs must
+    still pass exact capability identity or a server-controlled alias in the
+    scope matcher. The projection ID shape is only a structural marker;
+    assessment trust still comes exclusively from ``server_trusted_event_ids``.
+    """
+    from .transfers import is_projected_event_id
+
+    if is_projected_event_id(event.get("event_id")):
+        return True
+    if isinstance(node, Mapping):
+        target_goal_id = node.get("goal_id") or graph.get("goal_id")
+        if not isinstance(target_goal_id, str) or not target_goal_id or event.get("goal_id") == target_goal_id:
+            return True
+        # A raw cross-goal event reusing the target node ID is ambiguous and
+        # requires project_events' synthetic ID. Differently named nodes may
+        # still match through the ordinary controlled scope matcher below;
+        # that matcher requires exact capability identity or a server map.
+        return event.get("node_id") != node.get("node_id")
+    graph_goal_id = graph.get("goal_id")
+    if isinstance(graph_goal_id, str) and graph_goal_id:
+        return event.get("goal_id") == graph_goal_id
+    node_goal_ids = {
+        item.get("goal_id")
+        for item in graph.get("nodes", [])
+        if isinstance(item, Mapping) and isinstance(item.get("goal_id"), str) and item.get("goal_id")
+    }
+    event_goal_id = event.get("goal_id")
+    if not node_goal_ids:
+        return event_goal_id is None
+    if event_goal_id in node_goal_ids:
+        return True
+    event_id = event.get("event_id")
+    return is_projected_event_id(event_id)
+
+
 def _self_report_matches_exact_scope(evidence_scope: Mapping[str, Any], target_scope: Mapping[str, Any], scope_map: Mapping[str, Any], evidence_node_id: Any = None, target_node_id: Any = None) -> bool:
     """A broad self-report can match itself, never expand through parent links."""
     if evidence_scope.get("context") != target_scope.get("context"):
@@ -607,6 +648,38 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
             "raw_event": dict(event),
         }
         event_records.append(record)
+        def explicitly_matches_node(node: Any) -> bool:
+            if not isinstance(node, Mapping) or not _event_belongs_to_current_goal(
+                event, graph, node,
+            ):
+                return False
+            target_scope = _as_mapping(node.get("scope"))
+            if event.get("kind") == "self_report":
+                return _self_report_matches_exact_scope(
+                    scope, target_scope, scope_map, event.get("node_id"), node.get("node_id"),
+                )
+            return _scope_covers(scope, target_scope, scope_map, event.get("node_id"), node.get("node_id"))
+
+        graph_goal_ids = {
+            item.get("goal_id")
+            for item in nodes
+            if isinstance(item, Mapping) and isinstance(item.get("goal_id"), str) and item.get("goal_id")
+        }
+        if isinstance(graph.get("goal_id"), str) and graph.get("goal_id"):
+            graph_goal_ids.add(graph["goal_id"])
+        event_goal_id = event.get("goal_id")
+        has_explicit_cross_goal_mapping = any(explicitly_matches_node(node) for node in nodes)
+        if (
+            event_goal_id is not None
+            and graph_goal_ids
+            and event_goal_id not in graph_goal_ids
+            and not has_explicit_cross_goal_mapping
+        ):
+            warnings.append(f"cross_goal_event_without_explicit_projection:{event['event_id']}")
+        # Capability summaries are a profile-level aggregate for the ledger;
+        # only node-scoped current_graph_targets below can drive a graph
+        # decision, and those rows require same-goal identity or an explicit
+        # projected event.
         if record["effective"] and capability_id is not None and signature[1]:
             grouped[signature].append({"event": event, "record": record})
 
@@ -648,6 +721,10 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         target_scope = _as_mapping(node.get("scope"))
         matching: list[dict[str, Any]] = []
         for event in effective_events:
+            if not _event_belongs_to_current_goal(
+                event, graph, node,
+            ):
+                continue
             evidence_scope = effective_scopes[event["event_id"]]
             if event.get("kind") == "self_report":
                 scope_match = _self_report_matches_exact_scope(
@@ -663,7 +740,7 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         target_capability_id = _scope_identity(target_scope, node_id, scope_map)
         target_signature = _scope_signature(target_scope, target_capability_id, scope_map)
         targets.append({
-            "goal_id": node.get("goal_id"),
+            "goal_id": node.get("goal_id") or graph.get("goal_id"),
             "node_id": node_id,
             "scope": dict(target_scope),
             "capability_id": target_capability_id,
@@ -682,7 +759,7 @@ def build_learner_state(context: Mapping[str, Any]) -> dict[str, Any]:
         "status": "ok" if events else "insufficient_evidence",
         "state_version": "evidence-ledger-rules-v1",
         "history_cutoff": cutoff.isoformat().replace("+00:00", "Z"),
-        "graph_version": graph.get("version"),
+        "graph_version": graph.get("graph_version", graph.get("version")),
         "event_ledger": event_records,
         "event_id_conflicts": event_id_conflicts,
         "capabilities": capabilities,

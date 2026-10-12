@@ -2,6 +2,9 @@
   "goal_id": "goal-demo",
   "goal_version": 1,
   "graph_version": 1,
+  "decision_basis_id": "db-0000000000000000000000000000000000000000000000000000000000000000",
+  "agent_plan_stale": false,
+  "agent_plan_stale_reasons": [],
   "history_cutoff": "2026-10-09T00:00:00Z",
   "event_count": 0,
   "ledger": {

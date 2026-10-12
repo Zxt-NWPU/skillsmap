@@ -213,7 +213,7 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
         review_mode = "operator_supplied" if payload.get("allow_search") is False and not payload.get("agent_materials") else mode
         review_data = prepare_review(candidate,payload["goal"],review_graph,materials,review_mode,review_dependencies,identity,cancelled=cancellation)
         cancellation.check()
-        automatic_plan=None;plan_error=None;plan_event_refs=[]
+        automatic_plan=None;plan_error=None;plan_event_refs=[];plan_generation_basis=None
         if mode == 'member_b_live' and payload.get('agent_automatic') and not getattr(selected,'result_is_skeleton',False) and runtime:
             from skillsmap.services.agent_workspace import generate_learning_plan, ability_observations
             from skillsmap.models.entities import LearnerEvent
@@ -221,9 +221,16 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
             base=SimpleNamespace(id=payload['goal']['goal_id'],goal_version=payload['goal']['goal_version'],graph_version=payload['goal']['graph_version'])
             planned_graph=apply_operations(base,review_graph,candidate)
             with db.transaction() as session:
+                from skillsmap.services.learning_algorithm_context import algorithm_context, _graph_content_fingerprint
+                plan_goal=session.scalar(select(Goal).where(Goal.id==job.goal_id,Goal.owner_id==job.owner_id))
+                draft_marker=payload.get('working_base_patch_id') or ('pending-'+job.id)
+                basis_context=algorithm_context(session,job.owner_id,plan_goal,planned_graph,settings,
+                    working_patch_id=draft_marker,lock_state=True)
                 event_rows=list(session.scalars(select(LearnerEvent).where(LearnerEvent.owner_id==job.owner_id,LearnerEvent.goal_id==job.goal_id).order_by(LearnerEvent.recorded_at.desc(),LearnerEvent.id).limit(40)))
                 events=[row.data for row in event_rows];plan_event_refs=[row.id for row in event_rows]
                 observed_abilities=ability_observations(session,job.owner_id)
+                plan_generation_basis={"components":basis_context["decision_basis_components"],
+                    "graph_fingerprint":_graph_content_fingerprint(planned_graph)}
             # Graph planning/repairs plus two teaching roles have a finite budget.
             if getattr(wrapped,'trace',None):wrapped.trace.limit+=2;wrapped.trace.record('planning',1,'running')
             try:
@@ -318,7 +325,8 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
                 session.flush()
                 try:
                     with session.begin_nested():
-                        attached=attach_job_plan(session,job,goal,automatic_plan,plan_event_refs,settings=settings)
+                        attached=attach_job_plan(session,job,goal,automatic_plan,plan_event_refs,
+                            settings=settings,generation_basis=plan_generation_basis)
                     job.payload={**job.payload,'automatic_plan':'saved' if attached else 'stale'}
                 except ApiFailure:
                     job.payload={**job.payload,'automatic_plan':'stale'}

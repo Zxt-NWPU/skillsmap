@@ -27,7 +27,10 @@ await page.route("**/*",async route=>{
  if(path==="/auth/session")return json({user:{user_id:"test-owner",username:"synthetic"},csrf_token:"synthetic-csrf",algorithm_mode:"member_b_live"});
  if(path==="/ai/status")return json({enabled:false,text_ready:false,vision_ready:false,search_ready:false,text_model:"glm-4.5-air",vision_model:"glm-4.6v",search_depth:"basic",search_usage:{daily_attempts:0,monthly_attempts:0,daily_limit:30,monthly_limit:900},warnings:[]});
  if(path==='/user-memories'||path==='/agent-conversations/catalog'||path==='/agent-conversations'||path.endsWith('/rule-practices'))return json([]);
- if(path.endsWith('/learning-workspace'))return json({ledger:{current_graph_targets:[],entries:[],unmapped:[]},agent_plan:null,agent_practices:[],agent_abilities:[],resources:[],wiki:null,capability_transfers:[]});
+ if(path.endsWith('/learning-workspace'))return json({goal_id:goal.goal_id,goal_version:goal.goal_version,graph_version:goal.graph_version,
+  history_cutoff:'2026-10-09T00:00:00Z',event_count:events.length,ledger:{current_graph_targets:[],entries:[],unmapped:[]},
+  plan:{status:'ready',selected_action:null},resources:[],node_titles:Object.fromEntries(graph.nodes.map(n=>[n.node_id,n.title])),
+  unmapped_events:[],warnings:[],agent_plan:null,agent_plan_stale:false,agent_plan_stale_reasons:[],agent_practices:[],agent_abilities:[],working_patch_id:null});
  if(path==="/goals")return json([goal]);
  if(path==="/learner-events")return json({items:events,next_cursor:null});
  if(path.endsWith("/learning-advice"))return json(learningAdviceFixture(goal,graph,events));

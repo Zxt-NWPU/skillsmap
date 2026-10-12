@@ -88,6 +88,8 @@ def view(s,row,before=None,limit=120):
     # Resolve authoritative job/patch outcomes without modifying saved messages.
     for message in result["messages"]:
         for action in message["actions"]:
+            action.get("data", {}).pop("_learning_plan_basis", None)
+            action.get("data", {}).pop("_practice_basis", None)
             if action["goal_conversation_id"]:
                 draft=s.get(GoalConversation,action["goal_conversation_id"])
                 if draft and draft.owner_id==row.owner_id and draft.status=="confirmed":
@@ -200,6 +202,7 @@ class AgentConversationService:
             snapshot['learning_plan']=artifacts['learning_plan']
             snapshot['practice_questions']=[p for p in artifacts['practices'] if p['stage']=='question'][:15]
             snapshot['practice_records']=artifacts['practices']
+            snapshot['practice_bindings']=artifacts['practice_bindings']
         else:snapshot.update(working_history=[],learning_plan=None,practice_questions=[],correctable_events=[])
         if goal:
             from skillsmap.services.learning_workspace import learning_context
@@ -216,9 +219,16 @@ class AgentConversationService:
                 goal.spec['current_level'],*[n['title'] for n in (graph or {}).get('nodes',[]) if n['kind']=='foundation']]),limit=30,goal_id=goal.id)
             snapshot['memories']=list({m['memory_id']:m for m in [*snapshot['memories'],*foundation]}.values())
             snapshot['algorithm_learning_context']={k:deepcopy(context[k]) for k in
-                ('goal_version','graph_version','event_count','plan','resources','node_titles','warnings')}
+                ('goal_version','graph_version','event_count','plan','resources','node_titles','warnings',
+                 'decision_basis_id','agent_plan_stale','agent_plan_stale_reasons')}
             snapshot['algorithm_learning_context']['capability_targets']=deepcopy(context['ledger'].get('current_graph_targets',[]))
             snapshot['algorithm_learning_context']['working_patch_id']=working_patch_id
+            snapshot['decision_basis_id']=context['decision_basis_id']
+            snapshot['decision_basis_components']=deepcopy(context.get('decision_basis_components',{}))
+            snapshot['agent_plan_stale']=context['agent_plan_stale']
+            snapshot['agent_plan_stale_reasons']=deepcopy(context['agent_plan_stale_reasons'])
+            # A stale plan stays in the transcript but is not passed as current advice.
+            snapshot['learning_plan']=None if context['agent_plan_stale'] else deepcopy(context['agent_plan'])
             if body['node_id']:
                 from skillsmap.services.agent_evidence import suggestion
                 snapshot['formal_evidence_suggestion']=suggestion(s,owner,goal.id,body['node_id'],self.settings)
@@ -549,6 +559,20 @@ class AgentConversationService:
         # Only server-staged, reviewed deltas reach finish; the prepared worker
         # snapshot predates tool execution and does not contain these changes.
         if kind=='edit_graph':snapshot['graph_edits']=deepcopy(output.get('graph_edits',[]))
+        if proposal.get('learning_plan') and row.goal_id:
+            goal = owned_goal(s, owner, row.goal_id, True)
+            check_base(goal, snapshot['goal']['goal_version'], snapshot['goal']['graph_version'])
+            from skillsmap.services.agent_workspace import working_graph
+            from skillsmap.services.learning_algorithm_context import algorithm_context
+            current_graph_snapshot, current_patch_id = working_graph(s, owner, goal)
+            if current_patch_id != snapshot.get('working_patch_id'):
+                raise ApiFailure('VERSION_CONFLICT', '工作地图已变化；已忽略迟到的学习安排', 409)
+            current_basis = algorithm_context(s, owner, goal, current_graph_snapshot, self.settings,
+                working_patch_id=current_patch_id)
+            if snapshot.get('decision_basis_id') and current_basis['decision_basis_id'] != snapshot['decision_basis_id']:
+                raise ApiFailure('VERSION_CONFLICT', '学习依据已变化；已忽略迟到的学习安排', 409)
+            snapshot = {**snapshot, '_decision_basis_pre_write_components':
+                        deepcopy(current_basis['decision_basis_components'])}
         instruction=proposal["instruction"] or snapshot["body"]["message"]
         action=dict(action_id=new_id(),kind=kind,status="completed",title=kind,goal_conversation_id=None,
             job_id=None,patch_id=None,node_id=proposal.get("target_node_id") or snapshot["body"]["node_id"],instruction=instruction,data={})
@@ -673,6 +697,24 @@ class AgentConversationService:
                         from skillsmap.services.personal_memory import save
                         action['data']['memories']=save(s,owner,snapshot,[dict(content=raw[:1200],quotes=[raw[:1000]],tags=['学习记录'],kind='progress')],row.goal_id)
                     plan={**plan,'answer':'已记录。'+plan['answer']}
+                    if proposal.get('learning_plan'):
+                        # Bind a plan requested in this same atomic turn to the
+                        # explicit self-report just committed above. The pre-write
+                        # state was verified before any side effect in this method.
+                        from skillsmap.services.agent_workspace import working_graph
+                        from skillsmap.services.learning_algorithm_context import algorithm_context
+                        goal = owned_goal(s, owner, row.goal_id, True)
+                        current_graph_snapshot, current_patch_id = working_graph(s, owner, goal)
+                        current_basis = algorithm_context(s, owner, goal, current_graph_snapshot,
+                            self.settings, working_patch_id=current_patch_id)
+                        before_components = snapshot.get('_decision_basis_pre_write_components', {})
+                        after_components = current_basis['decision_basis_components']
+                        changed_non_event = [key for key in set(before_components) | set(after_components)
+                            if key != 'evidence' and before_components.get(key) != after_components.get(key)]
+                        if changed_non_event:
+                            raise ApiFailure('VERSION_CONFLICT',
+                                '目标、地图或信任依据已变化；已忽略迟到的学习安排', 409)
+                        snapshot = {**snapshot, 'decision_basis_id':current_basis['decision_basis_id']}
         elif kind=='practice':
             from skillsmap.services.agent_workspace import save_practice
             goal=owned_goal(s,owner,row.goal_id,True)
@@ -680,12 +722,33 @@ class AgentConversationService:
             record=save_practice(proposal['practice'],snapshot)
             validate(record,'AgentPracticeRecord')
             action.update(title='练习' if record['stage']=='question' else '练习反馈',data={'automatic':True,'practice':record})
+            if record['stage']=='question' and context_node:
+                action['data']['_practice_basis']=dict(goal_id=goal.id,node_id=context_node['node_id'],
+                    goal_version=goal.goal_version,graph_version=goal.graph_version,
+                    working_patch_id=snapshot.get('working_patch_id'),scope=deepcopy(context_node['scope']))
+            elif record['stage']=='feedback':
+                binding=snapshot.get('practice_bindings',{}).get(record['question_id'])
+                if binding:action['data']['_practice_basis']=deepcopy(binding)
+                if binding and proposal.get('learning_plan') and binding.get('working_patch_id')==snapshot.get('working_patch_id'):
+                    from skillsmap.services.learning_algorithm_context import feedback_hint
+                    current=algorithm_context(s,owner,goal,current_graph_snapshot,self.settings,
+                        working_patch_id=current_patch_id)
+                    if current['decision_basis_id']!=snapshot['decision_basis_id']:
+                        raise ApiFailure('VERSION_CONFLICT','学习依据已变化；已忽略迟到的学习安排',409)
+                    feedback=[feedback_hint(record,binding)]
+                    predicted=algorithm_context(s,owner,goal,current_graph_snapshot,self.settings,
+                        working_patch_id=current_patch_id,additional_feedback=feedback)
+                    snapshot={**snapshot,'_practice_feedback_proposal':feedback,
+                              'decision_basis_id':predicted['decision_basis_id']}
         else:action.update(title="讲解")
         if proposal.get('learning_plan'):
             from skillsmap.services.agent_workspace import save_plan
             goal=owned_goal(s,owner,row.goal_id,True)
             check_base(goal,snapshot['goal']['goal_version'],snapshot['goal']['graph_version'])
-            action['data']['learning_plan']=save_plan(s,owner,goal,snapshot,proposal['learning_plan'],output['sources'],settings=self.settings)
+            saved_plan, basis_binding = save_plan(s,owner,goal,snapshot,proposal['learning_plan'],
+                output['sources'],settings=self.settings,return_basis=True)
+            action['data']['learning_plan']=saved_plan
+            action['data']['_learning_plan_basis']=basis_binding
         if proposal.get('memories'):
             from skillsmap.services.personal_memory import save
             action['data']['memories']=save(s,owner,snapshot,proposal['memories'],row.goal_id)
@@ -705,6 +768,19 @@ class AgentConversationService:
             action['data']['learner_state_updated']=True
         from skillsmap.services.agent_resources import save_resources
         save_resources(s,owner,row,snapshot,action,proposal,output)
+        if action['data'].get('learning_plan'):
+            # Sources saved by this same reviewed turn are part of the plan's basis.
+            # Rebind only that component; concurrent evidence/graph changes still fail.
+            current = algorithm_context(s, owner, goal, current_graph_snapshot,
+                self.settings, working_patch_id=current_patch_id,
+                additional_feedback=snapshot.get('_practice_feedback_proposal',[]))
+            binding = action['data']['_learning_plan_basis']
+            old_components = binding['components']
+            if any(old_components.get(key) != value for key, value in
+                   current['decision_basis_components'].items() if key != 'sources'):
+                raise ApiFailure('VERSION_CONFLICT', '学习依据已变化；已忽略迟到的学习安排', 409)
+            binding.update(decision_basis_id=current['decision_basis_id'],
+                           components=deepcopy(current['decision_basis_components']))
         if output.get('wiki_state') and proposal.get('apply_wiki_changes'):
             from skillsmap.services.private_wiki import WikiCommands,commit
             state=output['wiki_state'];buffer=WikiCommands(state['snapshot'],state['catalog'])

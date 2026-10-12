@@ -45,8 +45,8 @@ export class BusinessClient {
     this.csrf = result.csrf_token;
     return result;
   }
-  read<T>(path: string) {
-    return this.request<T>(path, "GET");
+  read<T>(path: string, signal?: AbortSignal) {
+    return this.request<T>(path, "GET", undefined, undefined, signal);
   }
   agentMessage<T>(
     conversationId: string,

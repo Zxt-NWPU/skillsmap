@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 import tempfile
 from threading import Event, Thread
@@ -132,11 +133,14 @@ class RequestReliabilityTests(unittest.TestCase):
 
     def test_busy_process_does_not_search_or_count_and_crash_releases_lock(self):
         lock = self.directory / 'shared.lock'
-        script = "import sys,time;from skillsmap.integrations.process_permit import process_permit\nwith process_permit(sys.argv[1]):\n print('ready',flush=True);time.sleep(20)"
+        script = "import os,sys,time;from skillsmap.integrations.process_permit import process_permit\nwith process_permit(sys.argv[1]):\n print('ready:'+str(os.getpid()),flush=True);time.sleep(20)"
         env = {**os.environ,'PYTHONPATH':str(ROOT / 'apps/api/src')}
         process = subprocess.Popen([sys.executable,'-c',script,str(lock)],env=env,stdout=subprocess.PIPE,text=True)
+        worker_pid = None
         try:
-            self.assertEqual(process.stdout.readline().strip(),'ready')
+            ready = process.stdout.readline().strip()
+            self.assertTrue(ready.startswith('ready:'), ready)
+            worker_pid = int(ready.split(':', 1)[1])
             settings = Settings('sqlite://',ai_enabled=True,glm_api_key='synthetic',tavily_api_key='synthetic',
                 ai_lock_path=str(lock),ai_budget_path=str(self.directory/'no-budget.sqlite'))
             calls=[]
@@ -145,7 +149,11 @@ class RequestReliabilityTests(unittest.TestCase):
             self.assertEqual(caught.exception.reason,'busy')
             self.assertFalse((self.directory/'no-budget.sqlite').exists()); self.assertEqual(calls,[])
         finally:
-            process.terminate(); process.wait(timeout=5); process.stdout.close()
+            if worker_pid is not None:
+                os.kill(worker_pid, signal.SIGTERM)
+            else:
+                process.terminate()
+            process.wait(timeout=5); process.stdout.close()
         with process_permit(lock): pass
 
     def test_http_retry_after_header(self):

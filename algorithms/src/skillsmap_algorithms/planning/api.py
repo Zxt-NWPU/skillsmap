@@ -11,8 +11,10 @@ from copy import deepcopy
 from math import isfinite
 from typing import Any, Iterable, Mapping
 
+from skillsmap_algorithms.learner_modeling.personalization import build_personalization_state
 
-METHOD_VERSION = "planning-transparent-one-step-0.2.0"
+
+METHOD_VERSION = "planning-transparent-one-step-0.3.1"
 DEFAULT_WEIGHTS = {
     "goal_relevance": 0.30,
     "evidence_gap": 0.25,
@@ -506,6 +508,7 @@ def _score_action(
     preferences: Mapping[str, Any],
     weights: Mapping[str, Any],
     node_states: Mapping[str, Any],
+    personalization_by_node: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     minutes = action.get("estimated_minutes")
     available_minutes = budgets.get("learning_minutes_remaining", preferences.get("max_minutes"))
@@ -524,6 +527,17 @@ def _score_action(
     relevance = _bounded(action.get("goal_relevance"), 1.0 if action.get("required_for_target") else 0.5)
     checkability = _bounded(action.get("checkability"), 1.0 if kind == "check" else 0.0)
     overshoot = _bounded(action.get("scope_overshoot"), 0.0)
+    evidence = personalization_by_node.get(node_id, {}) if isinstance(personalization_by_node, Mapping) else {}
+    status = evidence.get("evidence_status") if isinstance(evidence, Mapping) else None
+    personalization_adjustment = 0.0
+    if status == "self_reported" and kind in {"check", "learn", "practice"}:
+        personalization_adjustment = 0.12 if kind == "check" else 0.04
+    elif status in {"assisted_performance", "assisted_performance_with_difficulty", "assessment_unknown_independence"} and kind in {"check", "learn", "practice"}:
+        personalization_adjustment = 0.12 if kind == "check" else 0.03
+    elif status == "observed_difficulty":
+        personalization_adjustment = 0.16 if kind == "learn" else (-0.08 if kind == "practice" else 0.0)
+    elif status in {"feedback_only", "learning_activity_only", "mock_only", "inconclusive"} and kind in {"check", "learn", "practice"}:
+        personalization_adjustment = 0.08 if kind == "check" else 0.02
     features = {
         "goal_relevance": relevance,
         "evidence_gap": gap,
@@ -531,6 +545,7 @@ def _score_action(
         "preference_fit": preference_fit,
         "normalized_cost_penalty": cost,
         "scope_overshoot_penalty": overshoot,
+        "personalization_adjustment": personalization_adjustment,
     }
     score = (
         _number(weights.get("goal_relevance"), DEFAULT_WEIGHTS["goal_relevance"]) * relevance
@@ -539,11 +554,79 @@ def _score_action(
         + _number(weights.get("preference_fit"), DEFAULT_WEIGHTS["preference_fit"]) * preference_fit
         - _number(weights.get("normalized_cost_penalty"), DEFAULT_WEIGHTS["normalized_cost_penalty"]) * cost
         - _number(weights.get("scope_overshoot_penalty"), DEFAULT_WEIGHTS["scope_overshoot_penalty"]) * overshoot
+        + personalization_adjustment
     )
     result = dict(action)
     result["proxy_score"] = round(score, 6)
     result["proxy_components"] = features
     return result
+
+
+def _evidence_metadata(personalization_by_node: Mapping[str, Any], node_id: str) -> dict[str, Any]:
+    state = personalization_by_node.get(node_id)
+    if not isinstance(state, Mapping):
+        return {}
+    status = state.get("evidence_status")
+    reason_by_status = {
+        "observed_difficulty": ("independent_check_found_difficulty", "review_this_scope_before_advancing"),
+        "self_reported": ("self_report_not_verified", "follow_up_with_check_or_review"),
+        "assisted_performance": ("assisted_result_not_independent", "follow_up_with_independent_check_or_review"),
+        "assisted_performance_with_difficulty": ("assisted_result_not_independent", "review_reported_difficulty"),
+        "assessment_unknown_independence": ("assessment_independence_unknown", "keep_scope_unverified"),
+        "observed_failure_unknown_independence": ("assessment_independence_unknown", "review_before_retry"),
+        "feedback_only": ("practice_feedback_not_assessment", "keep_scope_unverified"),
+        "learning_activity_only": ("learning_activity_not_assessment", "keep_scope_unverified"),
+        "mock_only": ("mock_result_not_verified", "keep_scope_unverified"),
+        "inconclusive": ("assessment_inconclusive", "keep_scope_unverified"),
+        "conflicted": ("evidence_conflicted", "review_conflicting_events"),
+    }
+    reasons = list(reason_by_status.get(status, ()))
+    return {
+        "evidence_status": status,
+        "evidence_refs": list(state.get("event_refs", [])),
+        "feedback_refs": list(state.get("feedback_refs", [])),
+        "evidence_node_id": node_id,
+        "personalization_reason_codes": reasons,
+    }
+
+
+def _verified_prerequisite_evidence(
+    target_id: str,
+    graph: Mapping[str, Any],
+    verified: set[str],
+    personalization_by_node: Mapping[str, Any],
+) -> dict[str, list[str]]:
+    """Return event IDs for verified prerequisite ancestors used by this target."""
+    incoming: dict[str, list[str]] = defaultdict(list)
+    for edge in _as_list(graph.get("edges")):
+        if not isinstance(edge, Mapping) or edge.get("relation") != "prerequisite":
+            continue
+        if edge.get("requirement", "required") == "optional":
+            continue
+        source_id = _text(edge.get("source_id"))
+        target_node_id = _text(edge.get("target_id"))
+        if source_id and target_node_id:
+            incoming[target_node_id].append(source_id)
+
+    found: dict[str, list[str]] = {}
+    visited: set[str] = set()
+
+    def walk(node_id: str) -> None:
+        if node_id in visited:
+            return
+        visited.add(node_id)
+        for prerequisite_id in incoming.get(node_id, []):
+            if prerequisite_id in verified:
+                state = personalization_by_node.get(prerequisite_id, {})
+                refs = state.get("event_refs", []) if isinstance(state, Mapping) else []
+                found[prerequisite_id] = list(dict.fromkeys(
+                    value for value in refs if isinstance(value, str) and value.strip()
+                ))
+            else:
+                walk(prerequisite_id)
+
+    walk(target_id)
+    return {node_id: found[node_id] for node_id in sorted(found)}
 
 
 def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
@@ -569,16 +652,53 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
     supplied_capability_state = context.get("capability_state")
     version_matches = _ledger_graph_version_matches(supplied_capability_state, graph)
     capability_state = supplied_capability_state if version_matches else {}
-    verified = _verified_node_ids(capability_state)
     node_states: dict[str, Any] = {}
-    if isinstance(capability_state, Mapping):
+    personalization_by_node: dict[str, Any] = {}
+    is_evidence_ledger = isinstance(capability_state, Mapping) and capability_state.get("state_version") == "evidence-ledger-rules-v1"
+    if is_evidence_ledger:
+        current_goal = context.get("goal") if isinstance(context.get("goal"), Mapping) else {}
+        personalized = build_personalization_state(
+            capability_state,
+            graph,
+            goal_id=_text(current_goal.get("goal_id")) or None,
+            history_cursor=context.get("history_cursor"),
+            practice_feedback=context.get("practice_feedback"),
+        )
+        personalization_by_node = personalized.get("by_node", {}) if isinstance(personalized.get("by_node"), Mapping) else {}
+        warnings = list(dict.fromkeys([*graph_issues, *personalized.get("warnings", [])]))
+        if personalized.get("status") != "ok":
+            capability_state = {}
+            personalization_by_node = {}
+            verified = set()
+        else:
+            verified = {
+                node_id for node_id, row in personalization_by_node.items()
+                if isinstance(row, Mapping) and row.get("evidence_status") == "verified_independent"
+            }
+            node_states = {
+                node_id: row.get("evidence_status")
+                for node_id, row in personalization_by_node.items()
+                if isinstance(row, Mapping)
+            }
+    else:
+        verified = _verified_node_ids(capability_state)
+        if isinstance(capability_state, Mapping):
+            states = capability_state.get("states", capability_state.get("by_node", {}))
+            if isinstance(states, Mapping):
+                node_states = {str(k): (v.get("status") if isinstance(v, Mapping) else None) for k, v in states.items()}
+            elif isinstance(states, list):
+                node_states = {_text(item.get("node_id")): item.get("status") for item in states if isinstance(item, Mapping) and _text(item.get("node_id"))}
+        for node_id in verified:
+            node_states[node_id] = "verified"
+
+    if not is_evidence_ledger and isinstance(capability_state, Mapping):
         states = capability_state.get("states", capability_state.get("by_node", {}))
         if isinstance(states, Mapping):
             node_states = {str(k): (v.get("status") if isinstance(v, Mapping) else None) for k, v in states.items()}
         elif isinstance(states, list):
             node_states = {_text(item.get("node_id")): item.get("status") for item in states if isinstance(item, Mapping) and _text(item.get("node_id"))}
-    for node_id in verified:
-        node_states[node_id] = "verified"
+        for node_id in verified:
+            node_states[node_id] = "verified"
 
     catalog = context.get("action_catalog") if isinstance(context.get("action_catalog"), Mapping) else {}
     catalog = dict(catalog)
@@ -588,7 +708,8 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             if study_node_id and study_node_id not in catalog:
                 catalog[study_node_id] = study
 
-    warnings = list(graph_issues)
+    if not is_evidence_ledger:
+        warnings = list(graph_issues)
     if not version_matches:
         warnings.append("learner_state_graph_version_mismatch")
     unmet, blocked, prereq_warnings = _prerequisite_gaps(
@@ -625,13 +746,34 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
         details = catalog.get(node_id, {}) if isinstance(catalog.get(node_id), Mapping) else {}
         group_ids = sorted({item["group_id"] for block in blocked for item in block.get("missing_prerequisites", []) if item.get("node_id") == node_id and item.get("group_id")})
         resource_ids = _as_list(details.get("resource_ids")) or _resource_ids_for_node(context, node_id)
+        evidence = _evidence_metadata(personalization_by_node, node_id)
+        evidence_status = evidence.get("evidence_status")
+        reason_codes = ["required_prerequisite_evidence_missing", *evidence.get("personalization_reason_codes", [])]
+        if evidence_status == "observed_difficulty":
+            title = f"Review {_text(node.get('title')) or node_id}"
+            reason = "A current independent check found difficulty in this scope; review it before advancing."
+        elif evidence_status == "self_reported":
+            title = f"Verify {_text(node.get('title')) or node_id}"
+            reason = "A self-report is a cue for a check or review, not verified mastery of this prerequisite."
+        elif evidence_status in {"assisted_performance", "assisted_performance_with_difficulty", "assessment_unknown_independence"}:
+            title = f"Review {_text(node.get('title')) or node_id}"
+            reason = "The latest result does not establish independent mastery; review or use an independent check."
+        elif evidence_status == "feedback_only":
+            title = f"Review {_text(node.get('title')) or node_id}"
+            reason = "Practice feedback is retained for this scope but is not an assessment result."
+        elif evidence_status == "learning_activity_only":
+            title = f"Review {_text(node.get('title')) or node_id}"
+            reason = "A learning activity is recorded for this scope but does not verify the prerequisite."
+        else:
+            title = _text(node.get("title")) or node_id
+            reason = "Build the required prerequisite or ask for a short check before advancing."
         action = {
             "action_id": f"learn:{node_id}",
             "kind": "learn",
             "target_node_id": node_id,
-            "title": _text(node.get("title")) or node_id,
-            "reason_codes": ["required_prerequisite_evidence_missing"],
-            "reason": "Build the required prerequisite or ask for a short check before advancing.",
+            "title": title,
+            "reason_codes": reason_codes,
+            "reason": reason,
             "required_for_target": True,
             "alternative_group_ids": group_ids,
             "estimated_minutes": details.get("estimated_minutes"),
@@ -642,6 +784,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "evidence_gap": details.get("evidence_gap", 1.0),
             "scope_overshoot": details.get("scope_overshoot", 0.0),
             "checkability": details.get("checkability", 0.0),
+            **evidence,
         }
         raw_actions.append(action)
 
@@ -655,6 +798,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             continue
         if _is_excluded(nodes[node_id], excluded):
             continue
+        evidence = _evidence_metadata(personalization_by_node, node_id)
         raw_actions.append({
             "action_id": action_id,
             "kind": "learn",
@@ -672,6 +816,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "evidence_gap": study.get("evidence_gap", 1.0),
             "scope_overshoot": study.get("scope_overshoot", 0.0),
             "checkability": study.get("checkability", 0.0),
+            **evidence,
         })
         generated_action_ids.add(action_id)
 
@@ -711,6 +856,16 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
         if node_id not in nodes:
             diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_node_missing", "node_id": node_id})
             continue
+        if node_id in verified:
+            evidence = _evidence_metadata(personalization_by_node, node_id)
+            diagnostic_rejections.append({
+                "action_id": f"check:{candidate_id}",
+                "candidate_id": candidate_id,
+                "node_id": node_id,
+                "reason_code": "diagnostic_already_supported_by_current_independent_evidence",
+                "evidence_refs": evidence.get("evidence_refs", []),
+            })
+            continue
         excluded_term = _is_excluded(nodes[node_id], excluded)
         if excluded_term:
             diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "goal_boundary_conflict", "node_id": node_id, "excluded_topic": excluded_term})
@@ -719,13 +874,36 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             diagnostic_rejections.append({"action_id": f"check:{candidate_id}", "candidate_id": candidate_id, "reason_code": "diagnostic_not_actionable_for_current_state", "node_id": node_id})
             continue
         burden = candidate.get("expected_burden") if isinstance(candidate.get("expected_burden"), Mapping) else {}
+        evidence = _evidence_metadata(personalization_by_node, node_id)
+        status = evidence.get("evidence_status")
+        if status == "self_reported":
+            reason_codes = ["diagnostic_candidate_from_assessment", "self_report_followup_check", "self_report_not_verified"]
+            reason = "The learner reported this scope; use the supplied check to verify it without treating the report as mastery."
+        elif status in {"assisted_performance", "assisted_performance_with_difficulty"}:
+            reason_codes = ["diagnostic_candidate_from_assessment", "assisted_result_followup_check", "assisted_not_independent"]
+            reason = "The supplied check can verify this scope independently; the assisted result does not satisfy the prerequisite."
+        elif status in {"assessment_unknown_independence", "observed_failure_unknown_independence"}:
+            reason_codes = ["diagnostic_candidate_from_assessment", "assessment_independence_unknown"]
+            reason = "Use the supplied check to resolve the current evidence uncertainty."
+        elif status == "observed_difficulty":
+            reason_codes = ["diagnostic_candidate_from_assessment", "prior_independent_difficulty_review_first"]
+            reason = "The current ledger records difficulty in this scope; review before using a new check."
+        elif status == "feedback_only":
+            reason_codes = ["diagnostic_candidate_from_assessment", "practice_feedback_followup_check"]
+            reason = "Practice feedback is not an assessment; the supplied check can verify this scope."
+        elif status == "learning_activity_only":
+            reason_codes = ["diagnostic_candidate_from_assessment", "learning_activity_followup_check"]
+            reason = "Recorded study activity does not verify this scope; the supplied check can do so."
+        else:
+            reason_codes = ["diagnostic_candidate_from_assessment"]
+            reason = "Use the supplied diagnostic candidate to verify a prerequisite that can change the next step."
         action = {
             "action_id": f"check:{candidate_id}",
             "kind": "check",
             "target_node_id": node_id,
             "title": _text(candidate.get("title")) or f"Check {nodes[node_id].get('title', node_id)}",
-            "reason_codes": ["diagnostic_candidate_from_assessment"],
-            "reason": "Use the supplied diagnostic candidate to verify a prerequisite that can change the next step.",
+            "reason_codes": reason_codes,
+            "reason": reason,
             "candidate_ref": deepcopy(candidate),
             "estimated_minutes": candidate.get("estimated_minutes", burden.get("minutes")),
             "system_calls": candidate.get("system_calls", 0),
@@ -733,6 +911,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             "goal_relevance": candidate.get("goal_relevance", 1.0),
             "checkability": candidate.get("checkability", 1.0),
             "required_for_target": True,
+            **evidence,
         }
         raw_actions.append(action)
 
@@ -749,6 +928,25 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                 continue
             practice_options = [p for p in _as_list(context.get("practice_actions")) if isinstance(p, Mapping) and _text(p.get("node_id", p.get("target_node_id"))) == target_id]
             target_catalog = catalog.get(target_id, {}) if isinstance(catalog.get(target_id), Mapping) else {}
+            evidence = _evidence_metadata(personalization_by_node, target_id)
+            evidence_status = evidence.get("evidence_status")
+            if evidence_status == "observed_difficulty":
+                raw_actions.append({
+                    "action_id": f"review:{target_id}",
+                    "kind": "learn",
+                    "target_node_id": target_id,
+                    "title": f"Review {node.get('title', target_id)}",
+                    "reason_codes": ["independent_check_found_difficulty", "targeted_review_before_retry", *evidence.get("personalization_reason_codes", [])],
+                    "reason": "The current independent result found difficulty in this scope. Review it before another application attempt.",
+                    "estimated_minutes": target_catalog.get("estimated_minutes"),
+                    "system_calls": target_catalog.get("system_calls", 0),
+                    "estimated_new_nodes": target_catalog.get("estimated_new_nodes", 0),
+                    "resource_ids": _as_list(target_catalog.get("resource_ids")) or _resource_ids_for_node(context, target_id),
+                    "required_for_target": True,
+                    **evidence,
+                })
+                continue
+            prerequisite_evidence = _verified_prerequisite_evidence(target_id, graph, verified, personalization_by_node)
             options = practice_options or ([target_catalog] if target_catalog.get("risk_level") else [])
             high_risk_seen = False
             eligible_practice_count = 0
@@ -799,23 +997,47 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                     "kind": "practice",
                     "target_node_id": target_id,
                     "title": _text(item.get("title")) or f"Apply {node.get('title', target_id)}",
-                    "reason_codes": ["target_prerequisites_satisfied"],
+                    "reason_codes": list(dict.fromkeys(["target_prerequisites_satisfied", *evidence.get("personalization_reason_codes", [])])),
                     "reason": _text(item.get("reason")) or "Practice the confirmed goal scope.",
                     "estimated_minutes": item.get("estimated_minutes"),
                     "resource_ids": _as_list(item.get("resource_ids")) or _resource_ids_for_node(context, target_id),
                     "risk_level": risk_level,
                     "required_for_target": True,
+                    **evidence,
+                    "prerequisite_evidence_refs": prerequisite_evidence,
                 })
             if not options and not high_risk_seen:
+                if evidence_status == "self_reported":
+                    practice_title = f"Review {node.get('title', target_id)}"
+                    practice_reason = "The self-report is a useful review cue, but it does not establish verified mastery."
+                    practice_reasons = ["target_prerequisites_satisfied", "self_report_followup_review", "self_report_not_verified"]
+                elif evidence_status in {"assisted_performance", "assisted_performance_with_difficulty", "assessment_unknown_independence"}:
+                    practice_title = f"Review {node.get('title', target_id)}"
+                    practice_reason = "The current result does not establish independent mastery; review or take an independent check."
+                    practice_reasons = ["target_prerequisites_satisfied", "independent_followup_required", "evidence_not_verified"]
+                elif evidence_status == "feedback_only":
+                    practice_title = f"Review {node.get('title', target_id)}"
+                    practice_reason = "Practice feedback is retained as feedback, not as an assessment of mastery."
+                    practice_reasons = ["target_prerequisites_satisfied", "practice_feedback_not_assessment"]
+                elif evidence_status == "learning_activity_only":
+                    practice_title = f"Review {node.get('title', target_id)}"
+                    practice_reason = "Recorded study activity does not establish mastery of this scope."
+                    practice_reasons = ["target_prerequisites_satisfied", "learning_activity_not_assessment"]
+                else:
+                    practice_title = f"Practice {node.get('title', target_id)}"
+                    practice_reason = "Required prerequisites have verified evidence; apply the goal scope next."
+                    practice_reasons = ["target_prerequisites_satisfied"]
                 raw_actions.append({
                     "action_id": f"practice:{target_id}",
                     "kind": "practice",
                     "target_node_id": target_id,
-                    "title": f"Practice {node.get('title', target_id)}",
-                    "reason_codes": ["target_prerequisites_satisfied"],
-                    "reason": "Required prerequisites have verified evidence; apply the goal scope next.",
+                    "title": practice_title,
+                    "reason_codes": practice_reasons,
+                    "reason": practice_reason,
                     "estimated_minutes": None,
                     "required_for_target": True,
+                    **evidence,
+                    "prerequisite_evidence_refs": prerequisite_evidence,
                 })
 
     for candidate in _as_list(context.get("clarification_candidates")):
@@ -884,7 +1106,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
                 "estimated_minutes": minutes,
             })
             continue
-        scored = _score_action(action, budgets, preferences, weights, node_states)
+        scored = _score_action(action, budgets, preferences, weights, node_states, personalization_by_node)
         scored["budget_fit"] = fit_reason
         eligible.append(scored)
 
@@ -909,7 +1131,7 @@ def plan_next_actions(context: Mapping[str, Any]) -> dict[str, Any]:
             for action in clarification:
                 fits, fit_reason, minutes = _budget_fit(action, budgets, preferences)
                 if fits:
-                    eligible.append(_score_action(action, budgets, preferences, weights, node_states) | {"budget_fit": fit_reason})
+                    eligible.append(_score_action(action, budgets, preferences, weights, node_states, personalization_by_node) | {"budget_fit": fit_reason})
             eligible.sort(key=lambda item: (-_number(item.get("proxy_score")), _text(item.get("action_id"))))
 
     return {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, ArrowUpRight, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import type { AgentMemory, ConversationSummary, MemoryPage, ConversationPage } from "../../../../../packages/contracts/api/contracts";
+import type { LearnerEvent } from "../skill-map/skill-graph";
 import { BusinessClient } from "../../shared/api/business-client";
 import "./account-library.css";
 
@@ -8,6 +9,7 @@ export default function AccountLibrary(p: {
   view: "memory" | "history"; owner: string; goalId: string; revision: number;
   busy: boolean; onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void; onChanged: () => void;
+  learningEvents?: LearnerEvent[]; onCorrect?: (event: LearnerEvent) => void;
 }) {
   const [api] = useState(() => new BusinessClient());
   const [memories, setMemories] = useState<AgentMemory[]>([]);
@@ -97,8 +99,28 @@ export default function AccountLibrary(p: {
         <details><summary>记忆来源</summary>{m.quotes.map((q,i) => <blockquote key={i}>{q}</blockquote>)}<small>来自交流，尚未独立核验。</small></details>
       </article>)}
     </div>}
-    {p.view === "history" && <div className="conversation-library">
-      {!loading && !filteredThreads.length && <p className="library-empty">没有相关对话。</p>}
+    {!loading && p.view === "memory" && Boolean(p.learningEvents?.length) && (
+      <section className="library-learning-events" aria-label="已保存的学习自述">
+        <h2>已保存的学习自述</h2>
+        <p>这些记录来自你的说明，仍保持未验证状态。</p>
+        <div className="memory-library">
+          {p.learningEvents!.map(event => (
+            <article className="memory-entry" key={event.id}>
+              <strong>{event.title}</strong>
+              <small>{event.scope} · 自述未验证</small>
+              <p>{event.note}</p>
+              <footer>
+                <time dateTime={event.at}>{new Date(event.at).toLocaleDateString("zh-CN")}</time>
+                {p.onCorrect && <button className="text-button" disabled={p.busy || Boolean(working)}
+                  onClick={() => p.onCorrect?.(event)}>更正这条自述</button>}
+              </footer>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+    {!loading && p.view === "history" && <div className="conversation-library">
+      {!filteredThreads.length && <p className="library-empty">没有相关对话。</p>}
       {filteredThreads.map(t => <article key={t.conversation_id} className="conversation-entry">
         {edit === t.conversation_id ? <form onSubmit={e => {e.preventDefault(); if (title.trim()) void change(t.conversation_id, `/agent-conversations/${t.conversation_id}`, {base_conversation_version:t.conversation_version,title:title.trim()}, "PATCH");}}>
           <input aria-label="对话名称" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} autoFocus/>

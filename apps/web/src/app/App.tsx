@@ -40,7 +40,8 @@ import { publicRequestMessage } from "../shared/components/RequestDiagnostics";
 import AccountAccess, {
   AccountCandidate,
 } from "../features/auth/AccountAccess";
-import { emptyGoal, emptySelection, workingGraph } from "../features/auth/account-workspace";
+import { emptyGoal, emptySelection, workingGraph, workingPatchId } from "../features/auth/account-workspace";
+import { currentTargetEvidence, currentTargetLabel, currentTargetState } from "../features/learner/learning-evidence";
 import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
 import useRulePracticeHistory from "../features/assessment/useRulePracticeHistory";
 import EvidenceWorkspace from "../features/assessment/EvidenceWorkspace";
@@ -151,6 +152,18 @@ type NewGoalInput = {
   excluded?: string;
   depth?: GoalInput["boundary"]["target_depth"];
 };
+type LearningResourceCard = {
+  title: string;
+  url: string;
+  verification_status: string;
+  platform: string;
+  difficulty: string;
+  type: string;
+  quality: string;
+  rankingReasons: string[];
+  rank: number | null;
+  sourceKind: "ranked" | "reference";
+};
 
 export default function App() {
   const { theme } = useTheme();
@@ -230,6 +243,11 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const mapRegion = useRef<HTMLElement>(null);
   const [style, setStyle] = useState("用直觉和类比");
+  const [learningStyle, setLearningStyle] = useState(style);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLearningStyle(style), 300);
+    return () => window.clearTimeout(timer);
+  }, [style]);
   const assistant = useAIChat({
     open: chatOpen,
     cloud,
@@ -278,20 +296,59 @@ export default function App() {
     cloud && Boolean(account.session?.user) && goal.id !== emptyGoal.id,
     goal.id,
     goal.skills.some((s) => s.id === selected.id) ? selected.id : null,
-    `${account.session?.user?.user_id ?? ""}:${goal.version}:${account.restore}:${workspace.events.length}:${assistant.conversation?.conversation_version ?? 0}:${learnerRevision}`,
+    `${account.session?.user?.user_id ?? ""}:${goal.version}:${account.tree?.goal.goal_version ?? 0}:${account.tree?.goal.graph_version ?? 0}:${workingPatchId(account.tree)}:${account.restore}:${workspace.events.length}:${assistant.conversation?.conversation_version ?? 0}:${learningStyle}:${learnerRevision}`,
   );
-  const learnerState = learning.value?.learner_state;
+  const refreshAccountLearning = useCallback(async () => {
+    await account.sync();
+    await learning.refresh();
+  }, [account.sync, learning.refresh]);
+  const learnerState = learning.learnerState;
   const currentSkill = goal.skills.find(s => s.id === learnerState?.position.node_id) ?? goal.skills.find(s => s.kind === "goal");
   const selectedResources = useMemo(() => {
-    if (!cloud) return resourcesFor(selected);
+    if (!cloud) return resourcesFor(selected).map((resource): LearningResourceCard => ({
+      ...resource,
+      verification_status: "unverified",
+      rankingReasons: [],
+      rank: null,
+      sourceKind: "reference",
+    }));
     const graph = account.tree ? workingGraph(account.tree) : null;
     const refs = new Set(graph?.nodes.find(n => n.node_id === selected.id)?.evidence_refs ?? []);
     const plan = learning.value?.agent_plan;
-    for (const step of plan?.steps ?? []) if (step.node_id === selected.id) for (const id of step.source_ids) refs.add(id);
+    if (!learning.value?.agent_plan_stale)
+      for (const step of plan?.steps ?? []) if (step.node_id === selected.id) for (const id of step.source_ids) refs.add(id);
     const chatSources = assistant.messages.filter(m => m.contextTitle === selected.title || m.actions?.some(a => a.node_id === selected.id)).flatMap(m => m.result?.sources ?? []);
-    const sources = [...(graph?.sources ?? []).filter(s => refs.has(s.source_id)), ...(plan?.sources ?? []).filter(s => refs.has(s.source_id)), ...chatSources,...(learning.value?.node_resources ?? []).filter(r=>r.node_id===selected.id).map(r=>r.source)];
-    return [...new globalThis.Map(sources.filter(s => safeSourceUrl(s.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(s.url)).map(s => [s.url,s])).values()].map(s => ({title:s.title,url:s.url,platform:new URL(s.url).hostname,
-      type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",difficulty:"",quality:""}));
+    const ranked=(learning.value?.resources ?? []).flatMap((entry, index) => {
+      const item = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+      const value = item.resource && typeof item.resource === "object" ? item.resource as Record<string, unknown> : null;
+      if (!value || typeof value.title !== "string" || typeof value.url !== "string" || typeof value.verification_status !== "string") return [];
+      const ranking = item.ranking && typeof item.ranking === "object" ? item.ranking as Record<string, unknown> : {};
+      return [{title:value.title,url:value.url,verification_status:value.verification_status,
+        platform:typeof value.platform === "string" ? value.platform : "外部来源",
+        difficulty:typeof value.difficulty === "string" ? value.difficulty : "",
+        type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(value.url)?"视频检索":/github\.com/i.test(value.url)?"代码检索":"文档",
+        quality:"资料匹配不代表质量或学习效果已验证。",
+        rankingReasons:Array.isArray(ranking.reasons) ? ranking.reasons.filter((reason):reason is string=>typeof reason === "string") : [],
+        rank:index + 1, sourceKind:"ranked" as const}];
+    });
+    const fallback = [
+      ...(graph?.sources ?? []).filter(s => refs.has(s.source_id)),
+      ...(!learning.value?.agent_plan_stale?plan?.sources ?? []:[]).filter(s => refs.has(s.source_id)),
+      ...chatSources,
+      ...(learning.value?.node_resources ?? []).filter(r=>r.node_id===selected.id).map(r=>r.source),
+    ].map(s=>({title:s.title,url:s.url,verification_status:s.verification_status,
+      platform:"外部来源",difficulty:"",
+      type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",
+      quality:"地图或历史引用。",rankingReasons:[] as string[],rank:null,sourceKind:"reference" as const} as LearningResourceCard));
+    const sources = [...ranked, ...fallback];
+    const unavailable=new Set(sources.filter(s=>s.verification_status==='unreachable').map(s=>s.url));
+    const byUrl = new globalThis.Map<string, LearningResourceCard>();
+    for (const source of sources)
+      if (!byUrl.has(source.url) && !unavailable.has(source.url) && safeSourceUrl(source.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(source.url)) byUrl.set(source.url, source);
+    return [...byUrl.values()].map(s => ({
+      ...s,
+      platform:new URL(s.url).hostname,
+    }));
   }, [cloud, selected, account.tree, learning.value, assistant.messages]);
   useEffect(() => {
     if (cloud && assistant.conversation && !assistant.busy)
@@ -393,12 +450,6 @@ export default function App() {
     [learningIndex, cloud, goal.id],
   );
   const advice = cloud ? account.tree?.advice : undefined;
-  const ledgerStates = useMemo(()=>{
-    const states=new globalThis.Map(advice?.states.map(s=>[s.node_id,s.status]) ?? []);
-    for(const row of (learning.value?.ledger?.current_graph_targets??[]) as {node_id:string;evidence_status:string}[])
-      if(typeof row.node_id==='string'&&typeof row.evidence_status==='string')states.set(row.node_id,row.evidence_status);
-    return states;
-  },[advice,learning.value]);
   const recommendedNodeIds = advice?.actions.map(a=>a.node_id).filter((id): id is string=>!!id) ?? [];
   const algorithmNext=learning.value?.plan?.selected_action as {target_node_id?:string}|undefined;
   const nextSkill = cloud ? goal.skills.find(s=>s.id===(algorithmNext?.target_node_id ??
@@ -406,8 +457,7 @@ export default function App() {
   const stateFor = useCallback(
     (node: Skill): "new" | "reported" | "checked" => {
       if (cloud) {
-        const state=ledgerStates.get(node.id);
-        return state==="verified_independent" ? "checked" : state==="self_reported" ? "reported" : "new";
+        return currentTargetState(currentTargetEvidence(learning.value, node.id));
       }
       const events = eventsFor(node);
       return events.some((e) => e.type === "check" && e.result)
@@ -416,7 +466,7 @@ export default function App() {
           ? "reported"
           : "new";
     },
-    [eventsFor, cloud, ledgerStates],
+    [eventsFor, cloud, learning.value],
   );
   const reported = useMemo(
     () => goal.skills.filter((s) => stateFor(s) !== "new").length,
@@ -831,11 +881,6 @@ export default function App() {
     });
   };
   const correctReport = (event: LearnerEvent) => {
-    if (cloud && assistant.status.agent_mode) {
-      setChatOpen(true);
-      void assistant.send(`我想更正之前这条学习自述：「${event.note}」。先问我实际情况，不要立即改记录。`);
-      return;
-    }
     if (
       busy ||
       event.type !== "self-report" ||
@@ -1282,12 +1327,11 @@ export default function App() {
       <HoverTooltip reduced={reduced} />
       <ThemeSwitcher />
       {agentWorkbenchOpen && cloud && <AgentWorkbench key={`${account.session?.user?.user_id}:${goal.id}`} goalId={workspace.goals.length ? goal.id : null} nodeId={workspace.goals.length ? selected.id : null}
-        onClose={()=>setAgentWorkbenchOpen(false)} onChanged={()=>void account.refresh()}/>}
-
+        onClose={()=>setAgentWorkbenchOpen(false)} onChanged={()=>void refreshAccountLearning()}/>}
       {evidenceOpen && cloud && <EvidenceWorkspace key={`${account.session?.user?.user_id}:${goal.id}:${selected.id}`}
         trees={account.trees} goalId={account.tree?.goal.goal_id??""} nodeId={selected.id}
         scope={account.tree?.graph?.nodes.find(n=>n.node_id===selected.id)?.scope??null}
-        onClose={()=>setEvidenceOpen(false)} onChanged={()=>void account.refresh()}/>}
+        onClose={()=>setEvidenceOpen(false)} onChanged={()=>void refreshAccountLearning()}/>}
       {atlasLayout && (
         <GameChrome
           goal={goal}
@@ -1890,6 +1934,8 @@ export default function App() {
             {cloud && account.session?.user && (tab === "memory" || tab === "history") ? (
               <AccountLibrary key={`${account.session.user.user_id}:${tab}`} view={tab} owner={account.session.user.user_id}
                 goalId={goal.id} revision={assistant.conversation?.conversation_version ?? 0} busy={assistant.busy}
+                learningEvents={activeEvents.filter(e=>e.goalId===goal.id&&e.type==="self-report")}
+                onCorrect={correctReport}
                 onNew={() => {assistant.newConversation(); setChatOpen(true);}}
                 onChanged={() => {setLearnerRevision(v => v + 1); void assistant.refreshConversation();}}
                 onOpen={thread => {
@@ -1904,6 +1950,8 @@ export default function App() {
                 workspace={workspace}
                 learning={learning.value}
                 learningError={cloud ? learning.error : ""}
+                learningLoading={cloud && learning.loading}
+                onRetryLearning={() => void learning.refresh()}
                 practices={practices.items}
                 practiceError={practices.error}
                 goal={goal}
@@ -2037,14 +2085,41 @@ export default function App() {
                       <div className="section-title">
                         <h3>我的学习状态</h3>
                         <span className={`state-tag ${stateFor(selected)}`}>
-                          {stateFor(selected) === "new"
-                            ? "待探索"
-                            : stateFor(selected) === "reported"
-                              ? "自述未验证"
-                              : "局部检查通过"}
+                          {cloud && learning.loading
+                            ? "正在读取状态…"
+                            : cloud && learning.error
+                              ? "状态暂不可用"
+                              : cloud
+                            ? currentTargetLabel(
+                                currentTargetEvidence(learning.value, selected.id),
+                                eventsFor(selected).length > 0,
+                              )
+                            : stateFor(selected) === "new"
+                              ? "能力未知"
+                              : stateFor(selected) === "reported"
+                                ? "自述未验证"
+                                : "模拟检查通过"}
                         </span>
                       </div>
                       <p>记录学过的内容，让下一步更贴合你。</p>
+                      {cloud && (learning.loading || learning.error) && (
+                        <p className="evidence-note" role="status">
+                          {learning.error || "正在读取当前范围的学习状态…"}
+                          {learning.error && (
+                            <button className="text-button" onClick={() => void learning.refresh()}>
+                              重试读取
+                            </button>
+                          )}
+                        </p>
+                      )}
+                      {cloud && learning.value && (() => {
+                        const evidence = currentTargetEvidence(learning.value, selected.id);
+                        return <small className="evidence-note">
+                          {currentTargetLabel(evidence, eventsFor(selected).length > 0)}
+                          {evidence?.event_refs.length ? ` · ${evidence.event_refs.length} 条关联记录` : ""}
+                          {evidence?.conflicts.length ? " · 请先查看冲突记录" : ""}
+                        </small>;
+                      })()}
                       <div className="learning-buttons">
                         <button
                           className="secondary"
@@ -2119,8 +2194,17 @@ export default function App() {
                               <strong>{r.title}</strong>
                               <small>
                                 {r.platform} · {r.difficulty}
+                                {r.sourceKind === "ranked" ? ` · 任务匹配第 ${r.rank} 位` : " · 地图或历史引用"}
                               </small>
-                              <p>{r.quality}</p>
+                              <p>{r.rankingReasons.length
+                                ? `排序依据：${r.rankingReasons.map(reason => ({
+                                    explicit_node_match:"明确节点匹配",scope_term_match:"范围词匹配",target_scope_coverage_partial:"部分覆盖当前范围",
+                                    title_term_match_only:"只匹配标题词",no_explicit_scope_match:"没有明确范围匹配",foundations_verified:"先修证据已验证",
+                                    foundation_evidence_incomplete:"先修证据尚不完整",difficulty_unknown:"难度未知",difficulty_preference_match:"符合难度偏好",
+                                    difficulty_preference_mismatch:"与难度偏好不同",access_unverified:"访问状态未核验",quality_basis_unknown:"质量依据未知",
+                                    quality_basis_recorded_not_quality_score:"已记录质量依据，但不是质量评分",
+                                  } as Record<string,string>)[reason] ?? reason).join("；")}`
+                                : r.quality}</p>
                             </div>
                             <ExternalLink size={13} />
                           </a>
@@ -2473,6 +2557,7 @@ export default function App() {
           onClose={() => setAccountOpen(false)}
           onActions={cloud ? ()=>{setAccountOpen(false);setAgentWorkbenchOpen(true);} : undefined}
           onEvidence={cloud ? ()=>{setAccountOpen(false);setEvidenceOpen(true);} : undefined}
+          onLearning={cloud ? ()=>{setAccountOpen(false);setChatOpen(false);setTab("route");} : undefined}
           onAdvanced={() => {
             account.leaveForAdvanced();
             setAccountOpen(false);
@@ -2498,7 +2583,10 @@ export default function App() {
                 reportTarget.agentConversationId,
                 reportTarget.agentActionId,
               );
-              if (ok) void assistant.refreshConversation();
+              if (ok) {
+                void assistant.refreshConversation();
+                await learning.refresh();
+              }
               return ok;
             }
             setWorkspace((w) => ({
@@ -2763,6 +2851,7 @@ export default function App() {
             account.tree?.graph?.nodes.find((n) => n.node_id === selected.id)
               ?.scope ?? null
           }
+          onChanged={() => void refreshAccountLearning()}
           onClose={() => setModal(null)}
         />
       )}

@@ -5016,6 +5016,19 @@
         "agent_plan_stale": {
           "type": "boolean"
         },
+        "agent_plan_stale_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxItems": 12
+        },
+        "decision_basis_id": {
+          "type": "string",
+          "pattern": "^db-[a-f0-9]{64}$"
+        },
         "working_patch_id": {
           "anyOf": [
             {
@@ -6378,6 +6391,10 @@
     "LearningAdvice": {
       "type": "object",
       "properties": {
+        "decision_basis_id": {
+          "type": "string",
+          "pattern": "^db-[a-f0-9]{64}$"
+        },
         "goal_id": {
           "$ref": "#/$defs/Id"
         },
@@ -8244,5 +8261,5 @@
       "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.28"
+  "x-contract-version": "0.2.29"
 }

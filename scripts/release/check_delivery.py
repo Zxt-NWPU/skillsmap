@@ -58,6 +58,8 @@ def main():
             ('execution-display-model','execution-display-model.mjs',True),
             ('agent-autonomous-browser','agent-autonomous.mjs',False),
             ('agent-learning-browser','agent-learning.mjs',False),
+            ('agent-low-power-browser','agent-workspace.mjs',False),
+            ('agent-learning-low-power-browser','agent-learning.mjs',False),
             ('export-model','account-export-model.mjs',True),
             ('workspace-navigation-browser','workspace-navigation.mjs',False),
             ('learner-position-browser','learner-position.mjs',False),
@@ -73,7 +75,9 @@ def main():
     for name, command, cwd in checks:
         # Fixed command allowlist: no live-model tests, package install or deploy.
         try:
-            result = subprocess.run(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+            check_env={**env,'SKILLSMAP_TEST_ARTIFACT_DIR':str(out/name)}
+            if 'low-power' in name:check_env['SKILLSMAP_TEST_LOW_POWER']='true'
+            result = subprocess.run(command,cwd=cwd,env=check_env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                                     text=True,encoding='utf-8',errors='replace',timeout=600 if name=='api' else 300)
             code, output = result.returncode, result.stdout
         except subprocess.TimeoutExpired:

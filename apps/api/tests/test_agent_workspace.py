@@ -10,6 +10,7 @@ from skillsmap.services.jobs import run_once
 from skillsmap.services.agent_workspace import working_graph
 from skillsmap.integrations.mock_algorithm import MockAlgorithmAdapter
 from skillsmap.core.contracts import validate
+from skillsmap.integrations.ai_provider import AIRuntime
 import test_agent_conversations as fixtures
 from test_agent_conversations import proposal
 
@@ -24,11 +25,11 @@ class AgentWorkspaceTests(unittest.TestCase):
     get=fixtures.AgentConversationTests.get
     goal=fixtures.AgentConversationTests.goal
 
-    def act(self,c,kind,message='合成请求',**fields):
+    def act(self,c,kind,message='合成请求',selected_node_id=None,**fields):
         output=proposal(kind,instruction=message,**fields);output['model_calls']=1
         output['plan']['answer']='先做一个小例子，再试着自己改一下。'
         with patch.object(self.app.state.agent.runtime,'status',return_value={**self.app.state.agent.runtime.status(),'text_ready':True}), patch.object(self.app.state.agent,'reply',return_value=output):
-            return self.send(c,message,autonomous=True)
+            return self.send(c,message,autonomous=True,node_id=selected_node_id)
 
     def pending_worker(self,job_id):
         with self.app.state.db.transaction() as s:body=copy.deepcopy(s.get(Job,job_id).payload)
@@ -200,8 +201,22 @@ class AgentWorkspaceTests(unittest.TestCase):
             second=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
         validate(first,'LearningWorkspace')
         self.assertEqual(first['agent_plan'],second['agent_plan']);self.assertFalse(first['agent_plan_stale'])
+        self.assertRegex(first['decision_basis_id'],r'^db-[a-f0-9]{64}$')
+        self.assertEqual(first['decision_basis_id'],second['decision_basis_id'])
+        self.assertEqual(first['agent_plan_stale_reasons'],[])
+        self.assertNotIn('_learning_plan_basis',str(self.get(c)))
         self.assertEqual(first['graph_version'],0);self.assertEqual(first['plan'],{})
         self.assertEqual(self.get(c)['runs'][0]['model_calls'],1)
+
+    def test_repeated_workspace_reads_are_stable_and_never_call_model_or_search(self):
+        goal=self.goal()
+        with patch.object(AIRuntime,'chat',side_effect=AssertionError('workspace read must be local')) as chat, \
+             patch.object(AIRuntime,'search_with_usage',side_effect=AssertionError('workspace read must be local')) as search:
+            first=self.client.get('/api/v1/goals/'+goal['goal_id']+'/learning-workspace')
+            second=self.client.get('/api/v1/goals/'+goal['goal_id']+'/learning-workspace')
+        self.assertEqual(first.status_code,200,first.text);self.assertEqual(second.status_code,200,second.text)
+        self.assertEqual(first.json()['decision_basis_id'],second.json()['decision_basis_id'])
+        chat.assert_not_called();search.assert_not_called()
 
     def test_plan_rejects_invented_nodes_and_sources_without_saving_artifact(self):
         g=self.goal()
@@ -222,6 +237,16 @@ class AgentWorkspaceTests(unittest.TestCase):
         self.pending_worker(response.json()['messages'][-1]['actions'][0]['job_id'])
         after=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
         self.assertTrue(after['agent_plan_stale']);self.assertEqual(before['agent_plan'],after['agent_plan'])
+        self.assertIn('技能地图的节点或关系已经变化。',after['agent_plan_stale_reasons'])
+        from skillsmap.models.entities import Goal
+        current=self.get(c)
+        with self.app.state.db.transaction() as s:
+            owner=s.get(Goal,g['goal_id']).owner_id
+            snapshot,_=self.app.state.agent.begin(s,owner,current['conversation_id'],dict(
+                base_conversation_version=current['conversation_version'],message='查看当前学习建议',node_id=None,
+                images=[],use_search=False,explanation_preference='例子',autonomous=True),'stale-plan-context')
+            self.assertTrue(snapshot['agent_plan_stale'])
+            self.assertIsNone(snapshot['learning_plan'])
 
     def test_agent_question_and_feedback_save_actual_answer_without_mastery(self):
         g=self.goal();c=self.start(g['goal_id'])
@@ -244,6 +269,35 @@ class AgentWorkspaceTests(unittest.TestCase):
         self.assertEqual(response.status_code,422,response.text)
         self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()['agent_practices'],[])
 
+    def test_bound_ai_feedback_updates_rule_plan_and_expires_older_plan(self):
+        g,c,_=self.map();graph=self.graph(g);node=graph['nodes'][0];node_id=node['node_id']
+        response=self.act(c,'next_steps','安排下一步',learning_plan=self.plan(node_id))
+        self.assertEqual(response.status_code,200,response.text);c=response.json()
+        before=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
+        response=self.act(c,'practice','请出一道题',selected_node_id=node_id,
+            practice=dict(stage='question',question='合成题目',coverage=node['scope']['coverage']))
+        self.assertEqual(response.status_code,200,response.text);c=response.json()
+        question=c['messages'][-1]['actions'][0]['data']['practice']
+        self.assertNotIn('_practice_basis',str(c))
+        response=self.act(c,'practice','我的合成答案',selected_node_id=node_id,
+            practice=dict(stage='feedback',question_id=question['question_id'],feedback='先复习这一范围',
+                outcome='needs_work',answer_quote='我的合成答案',help_used=True))
+        self.assertEqual(response.status_code,200,response.text)
+        after=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
+        feedback=response.json()['messages'][-1]['actions'][0]['data']['practice']
+        self.assertNotEqual(before['decision_basis_id'],after['decision_basis_id'])
+        self.assertTrue(after['agent_plan_stale'])
+        self.assertEqual(after['event_count'],0)
+        self.assertTrue(any(feedback['record_id'] in a.get('feedback_refs',[]) for a in after['plan']['actions']))
+        self.assertFalse(any(t['evidence_status']=='verified_independent' for t in after['ledger']['current_graph_targets']))
+        response=self.act(response.json(),'practice','我的第二次合成答案',selected_node_id=node_id,
+            practice=dict(stage='feedback',question_id=question['question_id'],feedback='继续练习',
+                outcome='looks_correct',answer_quote='我的第二次合成答案',help_used=False),
+            learning_plan=self.plan(node_id))
+        self.assertEqual(response.status_code,200,response.text)
+        newest=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
+        self.assertFalse(newest['agent_plan_stale'],'A plan saved with this atomic feedback binds the new feedback')
+
     def test_learning_report_retains_natural_answer_and_updates_plan_atomically(self):
         g=self.goal();c=self.start(g['goal_id'])
         response=self.act(c,'learning_report','我练完了列表合并，下一步呢？',record_learning=True,learning_plan=self.plan())
@@ -251,6 +305,77 @@ class AgentWorkspaceTests(unittest.TestCase):
         self.assertIn('先做一个小例子',response.json()['messages'][-1]['content'])
         workspace=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()
         self.assertFalse(workspace['agent_plan_stale']);self.assertEqual(len(workspace['agent_plan']['event_refs']),1)
+        self.assertRegex(workspace['decision_basis_id'],r'^db-[a-f0-9]{64}$')
+
+    def test_late_model_plan_is_rejected_after_evidence_changes_during_generation(self):
+        from skillsmap.services.business import BusinessService
+        from skillsmap.core.errors import ApiFailure, timestamp
+        from skillsmap.models.entities import AgentRun
+        goal=self.goal();conversation=self.start(goal['goal_id'])
+        prior=self.act(conversation,'next_steps','先保存一份旧安排',learning_plan=self.plan())
+        self.assertEqual(prior.status_code,200,prior.text);conversation=prior.json()
+        with self.app.state.db.transaction() as s: owner=s.get(Goal,goal['goal_id']).owner_id
+        snapshot=None
+        with self.app.state.db.transaction() as s:
+            snapshot,_=self.app.state.agent.begin(s,owner,conversation['conversation_id'],dict(
+                base_conversation_version=conversation['conversation_version'],message='安排下一步',node_id=None,
+                images=[],use_search=False,explanation_preference='例子',autonomous=True),'late-plan')
+        before=self.client.get('/api/v1/goals/'+goal['goal_id']+'/learning-workspace').json()
+        with self.app.state.db.transaction() as s:
+            BusinessService(self.app.state.settings).self_report(s,owner,dict(goal_id=goal['goal_id'],node_id=None,
+                scope=dict(capability_id=None,coverage=['迟到请求期间的新记录'],depth='unspecified',context='合成并发回归'),
+                note='并发期间追加的合成自述',occurred_at=timestamp(),supersedes_event_id=None))
+        output=proposal('next_steps',learning_plan=self.plan())
+        with self.app.state.db.transaction() as s:
+            with self.assertRaises(ApiFailure) as raised:
+                self.app.state.agent.finish(s,owner,snapshot,output)
+            self.assertEqual(raised.exception.code,'VERSION_CONFLICT')
+        with self.app.state.db.transaction() as s:
+            self.app.state.agent.terminate(s,owner,snapshot['run_id'],'failed','依据变化')
+        restored=self.client.get('/api/v1/goals/'+goal['goal_id']+'/learning-workspace').json()
+        self.assertTrue(restored['agent_plan_stale'])
+        self.assertEqual(restored['agent_plan']['plan_id'],before['agent_plan']['plan_id'])
+        self.assertIn('学习记录、更正或撤销状态已经变化。',restored['agent_plan_stale_reasons'])
+        self.assertNotEqual(before['decision_basis_id'],restored['decision_basis_id'])
+        with self.app.state.db.transaction() as s:
+            run=s.get(AgentRun,snapshot['run_id'])
+            self.assertEqual(run.status,'failed')
+
+    def test_goal_version_change_during_model_call_blocks_plan_save(self):
+        from skillsmap.core.errors import ApiFailure
+        from skillsmap.models.entities import AgentRun
+        goal=self.goal();conversation=self.start(goal['goal_id'])
+        with self.app.state.db.transaction() as s: owner=s.get(Goal,goal['goal_id']).owner_id
+        with self.app.state.db.transaction() as s:
+            snapshot,_=self.app.state.agent.begin(s,owner,conversation['conversation_id'],dict(
+                base_conversation_version=conversation['conversation_version'],message='安排下一步',node_id=None,
+                images=[],use_search=False,explanation_preference='例子',autonomous=True),'plan-version-conflict')
+        with self.app.state.db.transaction() as s:
+            s.get(Goal,goal['goal_id']).goal_version+=1
+        with self.app.state.db.transaction() as s:
+            with self.assertRaises(ApiFailure) as raised:
+                self.app.state.agent.finish(s,owner,snapshot,proposal('next_steps',learning_plan=self.plan()))
+            self.assertEqual(raised.exception.code,'VERSION_CONFLICT')
+        with self.app.state.db.transaction() as s:
+            self.app.state.agent.terminate(s,owner,snapshot['run_id'],'failed','目标版本变化')
+            self.assertEqual(s.get(AgentRun,snapshot['run_id']).status,'failed')
+
+    def test_cancelled_run_cannot_save_a_late_plan(self):
+        from skillsmap.models.entities import AgentRun
+        goal=self.goal();conversation=self.start(goal['goal_id'])
+        with self.app.state.db.transaction() as s: owner=s.get(Goal,goal['goal_id']).owner_id
+        with self.app.state.db.transaction() as s:
+            snapshot,_=self.app.state.agent.begin(s,owner,conversation['conversation_id'],dict(
+                base_conversation_version=conversation['conversation_version'],message='安排下一步',node_id=None,
+                images=[],use_search=False,explanation_preference='例子',autonomous=True),'cancelled-late-plan')
+        with self.app.state.db.transaction() as s:
+            self.app.state.agent.terminate(s,owner,snapshot['run_id'])
+        with self.app.state.db.transaction() as s:
+            self.app.state.agent.finish(s,owner,snapshot,proposal('next_steps',learning_plan=self.plan()))
+        workspace=self.client.get('/api/v1/goals/'+goal['goal_id']+'/learning-workspace').json()
+        self.assertIsNone(workspace['agent_plan'])
+        with self.app.state.db.transaction() as s:
+            self.assertEqual(s.get(AgentRun,snapshot['run_id']).status,'cancelled')
 
     def live_map_job(self, plan_result):
         from skillsmap.services.agent_conversations import AgentConversationService
@@ -301,6 +426,7 @@ class AgentWorkspaceTests(unittest.TestCase):
         g=self.goal();c=self.start(g['goal_id'])
         response=self.act(c,'learning_report','我已经练过列表',record_learning=True);c=response.json()
         old=self.client.get('/api/v1/learner-events').json()['items'][0]
+        basis_before=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()['decision_basis_id']
         response=self.act(c,'learning_report','更正一下，其实只是看过示例，还不会独立写',record_learning=True,
             supersedes_event_id=old['event_id'],correction_request_quote='更正一下')
         self.assertEqual(response.status_code,200,response.text)
@@ -309,6 +435,8 @@ class AgentWorkspaceTests(unittest.TestCase):
         latest=next(e for e in events if e['supersedes_event_id']==old['event_id'])
         self.assertEqual(latest['note'],'更正一下，其实只是看过示例，还不会独立写')
         self.assertIsNone(latest['assessment'])
+        basis_after=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').json()['decision_basis_id']
+        self.assertNotEqual(basis_before,basis_after)
         response=self.act(response.json(),'learning_report','再改一下',record_learning=True,
             supersedes_event_id=old['event_id'],correction_request_quote='再改一下')
         self.assertEqual(response.status_code,422,response.text)

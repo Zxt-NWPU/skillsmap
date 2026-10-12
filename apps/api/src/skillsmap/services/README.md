@@ -40,3 +40,5 @@ Web0.12.9：`personal_memory.py`保存Agent摘要/标签/原句、按拥有者�
 v0.12.11：agent_tasks.py领取/续租/输出检查点及停止保护；agent_context.py保留原句的摘要与回退；collection_pages.py绑定查询的游标分页；agent_events.py只读持久进度；agent_resources.py拥有者节点资料。个人记忆检索覆盖全部有效数据、流式有界选择；旧同步/数组接口兼容。节点资料保持未核验，不替代正式证据。
 
 - `graph_commands.py`：后端增量命令、暂存与版本检查；`goal_lifecycle.py`：领域归档/恢复、记录保留。
+
+2026-10-12在线个性化收尾：`learning_algorithm_context.py`从同一拥有者快照重算账本、规则建议和节点资料排序；普通练习、绑定题目的AI反馈、正式检查可信状态、跨目标映射及资料均进入稳定决策指纹。`learning_workspace.py`保留A的学习位置/节点资料；过期计划保存历史且列出原因。`agent_workspace.py`保存私有计划/题目绑定，公开对话移除侧带；迟到安排在写入前重新校验，读取不调用模型。共享0.2.29，数据库迁移仍0009。

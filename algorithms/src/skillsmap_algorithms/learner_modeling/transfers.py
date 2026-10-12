@@ -23,6 +23,18 @@ def projected_event_id(transfer_id, event_id):
     return "projection-" + hashlib.sha256((transfer_id + "\0" + event_id).encode()).hexdigest()[:32]
 
 
+def is_projected_event_id(event_id):
+    """Recognize only the canonical ID shape emitted by ``project_events``.
+
+    This is a format check, not proof that a transfer was reviewed. The caller
+    still supplies only server-authorized events and trusted-ID sidecars.
+    """
+    if not isinstance(event_id, str) or len(event_id) != len("projection-") + 32:
+        return False
+    suffix = event_id[len("projection-"):]
+    return event_id.startswith("projection-") and all(char in "0123456789abcdef" for char in suffix)
+
+
 def project_events(events, *, transfer_id, source_node_id, source_scope, target_node_id, target_scope,
                    target_identity, reviewed=False, trusted_event_ids=(), history_cutoff=None):
     """A user link reuses exact self-reports; reviewed links may reuse checks.

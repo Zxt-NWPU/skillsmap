@@ -54,6 +54,7 @@ DIRECTORIES = {
     "algorithms": "算法团队工作区。方法说明放 docs/算法设计，实现在此；不与业务后端混放。",
     "algorithms/src": "可被业务适配层调用的算法源代码。",
     "algorithms/src/skillsmap_algorithms": "算法 Python 包，暴露稳定输入输出，避免绑定 Web 框架。",
+    "algorithms/src/skillsmap_algorithms/experimental": "无需训练的受控算法实验；结果为提案，训练型模型按用户要求暂缓。",
     "algorithms/src/skillsmap_algorithms/goal_understanding": "目标、学习边界及已有基础理解。",
     "algorithms/src/skillsmap_algorithms/wiki_compilation": "来源整理、Wiki 编译、互链与增量知识维护。",
     "algorithms/src/skillsmap_algorithms/graph_generation": "三类关系的图生成、结构和语义校验。",

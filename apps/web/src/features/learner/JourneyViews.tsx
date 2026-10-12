@@ -24,6 +24,10 @@ import type {
   LearningWorkspace,
   RulePractice,
 } from "../../../../../packages/contracts/api/contracts";
+import {
+  currentTargetEvidence,
+  currentTargetLabel,
+} from "./learning-evidence";
 
 type State = "new" | "reported" | "checked";
 type Props = {
@@ -43,11 +47,13 @@ type Props = {
   canRecord?: boolean;
   learning?: LearningWorkspace | null;
   learningError?: string;
+  learningLoading?: boolean;
+  onRetryLearning?: () => void;
   practices?: RulePractice[];
   practiceError?: string;
 };
 const stateLabels: Record<State, string> = {
-  new: "待探索",
+  new: "能力未知",
   reported: "自述未验证",
   checked: "局部检查通过",
 };
@@ -102,18 +108,26 @@ export default function JourneyViews(p: Props) {
   const { view, goal, workspace } = p;
   const agentWorkspace = Boolean(p.learning && "agent_plan" in p.learning);
   const agentPlan = p.learning?.agent_plan;
+  const agentPlanCurrent = agentPlan && !p.learning?.agent_plan_stale ? agentPlan : null;
+  const staleReasons = (p.learning as (LearningWorkspace & { agent_plan_stale_reasons?: unknown }) | null | undefined)
+    ?.agent_plan_stale_reasons;
+  const displayedStaleReasons = Array.isArray(staleReasons)
+    ? staleReasons.filter((reason): reason is string => typeof reason === "string" && reason.trim().length > 0)
+    : [];
+  const learningUnavailable = p.learningLoading || Boolean(p.learningError);
   const routes = agentWorkspace ? goal.skills : routeOrder(goal);
   const serverPlan = p.learning?.plan as
-    | { selected_action?: { target_node_id?: string; kind?: string } | null }
+    | { selected_action?: { target_node_id?: string; kind?: string; reason?: string } | null }
     | undefined;
+  const algorithmAction = serverPlan?.selected_action;
   const algorithmNext=goal.skills.find(s=>s.id===serverPlan?.selected_action?.target_node_id);
   const next = algorithmNext ?? (agentWorkspace
-    ? goal.skills.find((s) => !p.learning?.agent_plan_stale && s.id === agentPlan?.steps[0]?.node_id)
+    ? goal.skills.find((s) => s.id === agentPlanCurrent?.steps[0]?.node_id)
     : p.learning
-      ? goal.skills.find(
-          (s) => s.id === serverPlan?.selected_action?.target_node_id,
-        )
-      : routes.find((s) => p.stateFor(s) === "new"));
+      ? undefined
+      : learningUnavailable
+        ? undefined
+        : routes.find((s) => p.stateFor(s) === "new"));
   const ledgerTargets = (p.learning?.ledger.current_graph_targets ?? []) as {
     node_id: string;
     evidence_status: string;
@@ -244,7 +258,16 @@ export default function JourneyViews(p: Props) {
           返回地图 <ArrowUpRight size={15} />
         </button>
       </header>
-      {p.learningError && <p role="status">{p.learningError}</p>}
+      {(p.learningError || p.learningLoading) && (
+        <div className="journey-learning-status" role="status">
+          <span>{p.learningError || "正在读取当前学习状态…"}</span>
+          {p.learningError && p.onRetryLearning && (
+            <button className="journey-link" onClick={p.onRetryLearning}>
+              重试读取
+            </button>
+          )}
+        </div>
+      )}
       {view === "history" && p.practiceError && (
         <p role="status">{p.practiceError}</p>
       )}
@@ -258,9 +281,18 @@ export default function JourneyViews(p: Props) {
               <p>{item.quote}</p>
             </div>
           ))}
-          {agentPlan?.capability_notes.map((note, index) => (
-            <p key={index}>{note}</p>
-          ))}
+          {agentPlan?.capability_notes.length ? (
+            <div>
+              <strong>
+                {p.learning?.agent_plan_stale
+                  ? "上次 AI 安排（已过期，仅供回看）"
+                  : "当前 AI 安排说明"}
+              </strong>
+              {agentPlan.capability_notes.map((note, index) => (
+                <p key={index}>{note}</p>
+              ))}
+            </div>
+          ) : null}
           {ledgerTargets.map((target) => (
             <div key={target.node_id}>
               <strong>
@@ -300,7 +332,10 @@ export default function JourneyViews(p: Props) {
             ]}
           />
           {view === "route" && (
-            <div className="journey-next">
+            <div
+              className="journey-next"
+              data-decision-basis-id={p.learning?.decision_basis_id ?? undefined}
+            >
               <span className="journey-emblem">
                 <GameIcon skill={next ?? { title: goal.title, kind: "goal" }} />
               </span>
@@ -308,29 +343,40 @@ export default function JourneyViews(p: Props) {
                 <small>
                   继续你的旅程{" "}
                   <span className="journey-badge">
-                    {agentWorkspace
-                      ? "学习安排"
-                      : p.learning
+                      {algorithmNext
                         ? "规则建议"
-                        : "界面路线"}
+                        : agentPlanCurrent
+                          ? "学习安排"
+                          : p.learning
+                            ? "规则建议"
+                            : "界面路线"}
                   </span>
                 </small>
                 <h3>
-                  {(algorithmNext&&algorithmNext.id!==agentPlan?.steps[0]?.node_id ? algorithmNext.title : agentPlan?.steps[0]?.title) ??
+                  {(algorithmNext&&algorithmNext.id!==agentPlanCurrent?.steps[0]?.node_id ? algorithmNext.title : agentPlanCurrent?.steps[0]?.title) ??
                     next?.title ??
-                    (agentWorkspace
-                      ? "随对话自动更新"
+                    (learningUnavailable
+                      ? "正在读取最新建议"
+                      : p.learning?.plan?.status === "needs_input"
+                      ? "暂时没有可执行下一步"
                       : p.learning
-                        ? "补充目标信息"
+                        ? "等待规则建议"
                         : "探索新的应用方向")}
                 </h3>
                 <p>
-                  {agentPlan?.summary ??
+                  {algorithmAction?.reason ?? agentPlanCurrent?.summary ??
                     next?.subtitle ??
-                    "按你的目标，继续扩展地图"}
+                    (learningUnavailable
+                      ? "当前状态读取完成前，暂不显示旧建议。"
+                      : p.learning?.plan?.status === "needs_input"
+                      ? "当前规则建议需要补充信息或满足前置条件。"
+                      : "按你的目标，继续扩展地图")}
                 </p>
                 {p.learning?.agent_plan_stale && (
-                  <small>地图或记录有更新，上次安排保留供参考</small>
+                  <div className="journey-stale-plan" role="status">
+                    <small>学习记录已更新，原安排保留在历史中，待重新调整。</small>
+                    {displayedStaleReasons.map((reason) => <small key={reason}>{reason}</small>)}
+                  </div>
                 )}
               </div>
               {next && (
@@ -340,9 +386,9 @@ export default function JourneyViews(p: Props) {
               )}
             </div>
           )}
-          {view === "route" && agentPlan && (
+          {view === "route" && agentPlanCurrent && (
             <div className="journey-agent-plan">
-              {agentPlan.steps.map((step, index) => (
+              {agentPlanCurrent.steps.map((step, index) => (
                 <section
                   key={`${index}-${step.title}`}
                   className="journey-stage"
@@ -370,7 +416,7 @@ export default function JourneyViews(p: Props) {
           )}
           <div
             className="journey-stages"
-            hidden={view === "route" && agentWorkspace}
+            hidden={view === "route" && agentWorkspace && !p.learning?.agent_plan_stale}
           >
             {stages
               .filter((s) => s.skills.length)
@@ -428,7 +474,16 @@ export default function JourneyViews(p: Props) {
                           </small>
                         </span>
                         <span className={`state-tag ${p.stateFor(s)}`}>
-                          {stateLabels[p.stateFor(s)]}
+                          {p.learningLoading
+                            ? "正在读取状态…"
+                            : p.learning
+                              ? currentTargetLabel(
+                                currentTargetEvidence(p.learning, s.id),
+                                workspace.events.some((e) => e.nodeId === s.id),
+                              )
+                              : p.learningError
+                                ? "状态暂不可用"
+                                : stateLabels[p.stateFor(s)]}
                         </span>
                         <ArrowUpRight size={15} />
                       </button>

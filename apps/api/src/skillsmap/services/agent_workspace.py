@@ -40,7 +40,7 @@ def generate_learning_plan(runtime, goal, graph, events, *, observations=None, t
     return value
 
 
-def attach_job_plan(s,job,goal,proposal,event_refs,settings=None):
+def attach_job_plan(s,job,goal,proposal,event_refs,settings=None,*,generation_basis=None):
     """Save into the originating conversation, without a synthetic user message."""
     from skillsmap.models.entities import AgentRun
     run=s.get(AgentRun,job.payload.get('agent_run_id'))
@@ -53,9 +53,28 @@ def attach_job_plan(s,job,goal,proposal,event_refs,settings=None):
     _,patch_id=working_graph(s,job.owner_id,goal)
     if patch_id != job.result_patch_id and (not goal.graph_version or s.get(Patch,job.result_patch_id).status!='accepted'):
         return False
-    snapshot={'working_patch_id':patch_id}
-    value=save_plan(s,job.owner_id,goal,snapshot,proposal,[],event_refs=event_refs,settings=settings)
+    from skillsmap.services.learning_algorithm_context import algorithm_context
+    graph, actual_patch_id = working_graph(s,job.owner_id,goal)
+    computed=algorithm_context(s,job.owner_id,goal,graph,settings,working_patch_id=actual_patch_id)
+    if generation_basis:
+        expected=generation_basis.get('components',{})
+        current=computed.get('decision_basis_components',{})
+        # The map itself is verified by its content fingerprint below. Its assigned
+        # version can advance as part of this same job's accepted publication.
+        compared=set(expected)|set(current)
+        compared.difference_update({'working_draft','target','graph'})
+        if any(expected.get(key)!=current.get(key) for key in compared):
+            return False
+        if generation_basis.get('graph_fingerprint'):
+            from skillsmap.services.learning_algorithm_context import _graph_content_fingerprint
+            if generation_basis['graph_fingerprint'] != _graph_content_fingerprint(graph):
+                return False
+    snapshot={'working_patch_id':actual_patch_id,
+              'decision_basis_id':computed['decision_basis_id']}
+    value,binding=save_plan(s,job.owner_id,goal,snapshot,proposal,[],
+        event_refs=event_refs,settings=settings,return_basis=True)
     action['data']={**action['data'],'learning_plan':value}
+    action['data']['_learning_plan_basis']=binding
     action['status']='completed';action['patch_id']=job.result_patch_id
     row.data=data;row.version+=1;row.updated_at=timestamp()
     return True
@@ -160,19 +179,66 @@ def rebase_working_candidate(goal, formal, working, candidate):
 def saved_artifacts(s, owner, goal_id):
     rows = list(s.scalars(select(AgentConversation).where(AgentConversation.owner_id == owner,
         AgentConversation.goal_id == goal_id).order_by(AgentConversation.updated_at.desc(), AgentConversation.id)))
-    plans, practices = [], []
+    plans, practices, practice_bindings = [], [], {}
     for row in rows:
         for message in row.data['messages']:
             for action in message['actions']:
                 if action['status'] != 'completed':
                     continue
                 if action['data'].get('learning_plan'):
-                    plans.append(action['data']['learning_plan'])
+                    plans.append((action['data']['learning_plan'],
+                                  deepcopy(action['data'].get('_learning_plan_basis'))))
                 if action['data'].get('practice'):
                     practices.append(action['data']['practice'])
-    plans.sort(key=lambda item: (item['created_at'], item['plan_id']), reverse=True)
+                    record=action['data']['practice']
+                    if record['stage']=='question' and action['data'].get('_practice_basis'):
+                        practice_bindings[record['question_id']]=deepcopy(action['data']['_practice_basis'])
+    plans.sort(key=lambda item: (item[0]['created_at'], item[0]['plan_id']), reverse=True)
     practices.sort(key=lambda item: (item['created_at'], item['record_id']), reverse=True)
-    return dict(learning_plan=deepcopy(plans[0]) if plans else None, practices=deepcopy(practices[:40]))
+    return dict(learning_plan=deepcopy(plans[0][0]) if plans else None,
+                learning_plan_basis=deepcopy(plans[0][1]) if plans else None,
+                practices=deepcopy(practices[:40]), practice_bindings=practice_bindings)
+
+
+_BASIS_CHANGE_REASONS = {
+    'target': '学习目标内容或版本已经变化。',
+    'graph': '技能地图的节点或关系已经变化。',
+    'working_draft': 'AI 工作草稿身份已经变化。',
+    'evidence': '学习记录、更正或撤销状态已经变化。',
+    'trust': '正式检查的可信状态已经变化。',
+    'mappings': '跨目标映射或来源目标状态已经变化。',
+    'sources': '地图资料或资料状态已经变化。',
+    'preferences': '服务器保存的明确学习偏好已经变化。',
+    'methods': '规划、账本或资源排序方法版本已经变化。',
+}
+
+
+def plan_staleness_reasons(plan, binding, current_context, goal, working_patch_id):
+    """Compare a saved AI plan with current state; legacy plans are never presumed fresh."""
+    if not plan:
+        return []
+    reasons = []
+    if plan.get('goal_version') != goal.goal_version:
+        reasons.append('目标版本已变化。')
+    if plan.get('graph_version') != goal.graph_version:
+        reasons.append('正式地图版本已变化。')
+    if plan.get('working_patch_id') != working_patch_id:
+        reasons.append('工作地图版本已变化。')
+    if not binding or not binding.get('decision_basis_id'):
+        reasons.append('这份历史安排没有完整决策依据指纹，不能视为当前建议。')
+    else:
+        from skillsmap.services.learning_algorithm_context import _fingerprint
+        if binding.get('plan_fingerprint') != _fingerprint(plan):
+            reasons.append('已保存的安排内容与生成时绑定内容不一致。')
+        old = binding.get('components') or {}
+        new = current_context.get('decision_basis_components') or {}
+        changed = [key for key in _BASIS_CHANGE_REASONS
+                   if old.get(key) != new.get(key)]
+        reasons.extend(_BASIS_CHANGE_REASONS[key] for key in changed)
+        if binding.get('decision_basis_id') != current_context.get('decision_basis_id') and not changed:
+            reasons.append('决策依据版本已经变化。')
+    # De-duplicate while retaining deterministic reason order.
+    return list(dict.fromkeys(reasons))
 
 
 def validate_artifact_action(proposal, snapshot):
@@ -202,12 +268,22 @@ def validate_artifact_action(proposal, snapshot):
     return issues
 
 
-def save_plan(s, owner, goal, snapshot, proposal, sources, *, event_refs=None, settings=None):
+def save_plan(s, owner, goal, snapshot, proposal, sources, *, event_refs=None, settings=None,
+              return_basis=False):
+    # Serialize against goal-owned event and graph writers. The request snapshot is
+    # checked again after the model call, immediately before this persisted artifact.
+    from skillsmap.repositories.database import owned_goal
+    goal = owned_goal(s, owner, goal.id, True)
     graph, patch_id = working_graph(s, owner, goal)
     if patch_id != snapshot.get('working_patch_id'):
         raise ApiFailure('VERSION_CONFLICT', '地图刚刚有变化，我会基于新地图继续安排', 409)
     from skillsmap.services.learning_algorithm_context import algorithm_context
-    computed=algorithm_context(s,owner,goal,graph,settings,working_patch_id=patch_id)
+    computed=algorithm_context(s,owner,goal,graph,settings,working_patch_id=patch_id,
+                               rank_all_resources=False,
+                               additional_feedback=snapshot.get('_practice_feedback_proposal',[]))
+    expected_basis = snapshot.get('decision_basis_id')
+    if expected_basis and expected_basis != computed['decision_basis_id']:
+        raise ApiFailure('VERSION_CONFLICT', '学习记录、信任状态或地图依据已变化；已忽略迟到的学习安排', 409)
     if validate_artifact_action({'kind':'next_steps','learning_plan':proposal}, {'graph':graph,
         'algorithm_learning_context':computed,'search_source_ids':[item['source_id'] for item in sources]}):
         raise ApiFailure('INVALID_GRAPH','学习安排引用的节点或资料已经变化',422)
@@ -217,7 +293,11 @@ def save_plan(s, owner, goal, snapshot, proposal, sources, *, event_refs=None, s
         event_refs=event_refs if event_refs is not None else [e.id for e in events[:40]], created_at=timestamp(), sources=deepcopy(sources),
         basis='agent', evidence_status='unverified')
     validate(value, 'AgentLearningPlan')
-    return value
+    from skillsmap.services.learning_algorithm_context import _fingerprint
+    binding = {"decision_basis_id": computed["decision_basis_id"],
+               "components": deepcopy(computed["decision_basis_components"]),
+               "plan_fingerprint": _fingerprint(value)}
+    return (value, binding) if return_basis else value
 
 
 def save_practice(proposal, snapshot):
