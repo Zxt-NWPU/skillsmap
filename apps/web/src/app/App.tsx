@@ -12,6 +12,7 @@ import GoalConversationDialog from "../features/goals/GoalConversationDialog";
 import AgentWorkbench from "../features/tutor/AgentWorkbench";
 
 import useAIChat from "../features/tutor/use-ai-chat";
+import useAgentWorkspaceSync from "../features/tutor/useAgentWorkspaceSync";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -278,16 +279,9 @@ export default function App() {
   const [resourceType, setResourceType] = useState("全部");
   const mapTaskRunning = Boolean(cloud && account.currentJob && ["queued", "running"].includes(account.currentJob.status));
   const [pendingThread, setPendingThread] = useState<{conversation_id:string;goal_id:string|null}|null>(null);
-  const syncedGraphActions=useRef(new Set<string>());
-  useEffect(() => {
-    if (!cloud || !assistant.conversation || account.busy) return;
-    const actions=assistant.conversation.messages.flatMap(m=>m.actions)
-      .filter(a=>a.patch_id && a.status === "completed");
-    const fresh=actions.filter(a=>!syncedGraphActions.current.has(a.action_id));
-    if (!fresh.length) return;
-    fresh.forEach(a=>syncedGraphActions.current.add(a.action_id));
-    void account.sync();
-  },[cloud,assistant.conversation?.conversation_id,assistant.conversation?.conversation_version,account.busy]);
+  useAgentWorkspaceSync({enabled:cloud,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,
+    conversation:assistant.conversation,busy:account.busy,
+    reload:id=>account.goalId ? account.sync() : account.loadGoal(id)});
   useEffect(() => {
     if (!pendingThread || pendingThread.goal_id && pendingThread.goal_id !== goal.id) return;
     const id = pendingThread.conversation_id;
@@ -434,6 +428,14 @@ export default function App() {
     setModal(null);
     setReportTarget(null);
   }, [goal.id, cloud]);
+  const previousNodes=useRef({goalId:goal.id,ids:new Set(goal.skills.map(s=>s.id))});
+  useEffect(()=>{
+    const before=previousNodes.current;
+    const added=goal.skills.filter(s=>!before.ids.has(s.id));
+    previousNodes.current={goalId:goal.id,ids:new Set(goal.skills.map(s=>s.id))};
+    if(cloud && (before.goalId===goal.id || before.goalId===emptyGoal.id) && added.length)
+      setArrivals(Object.fromEntries(added.map((s,index)=>[s.id,index])));
+  },[cloud,goal.id,goal.skills]);
   useEffect(() => setReportTarget(null), [account.session?.user?.user_id]);
   useEffect(() => {
     if (!cloud) {
@@ -701,6 +703,7 @@ export default function App() {
           data: {
             active: l.source === selected.id || l.target === selected.id,
             motion: rendering.motion,
+            arrival: arrivals[l.source] !== undefined || arrivals[l.target] !== undefined,
           },
           style: {
             stroke: colors[l.relation],
@@ -750,6 +753,7 @@ export default function App() {
       allRelationsVisible,
       theme,
       rendering.motion,
+      arrivals,
       linkLabels,
     ],
   );
@@ -766,13 +770,16 @@ export default function App() {
   const previousSplitWidth = useRef(agentSplit.width);
   const mapFitKey = `${goal.id}:${viewEpoch}:${layout}:${nodes.map(n => n.id).join(',')}`;
   const previousMapFitKey = useRef(mapFitKey);
+  const previousFitCount=useRef(nodes.length);
   useEffect(() => {
     const paneChanged = wasChatOpen.current !== chatOpen || previousSplitWidth.current !== agentSplit.width;
     const unsavedMapChanged = cloud && (!cloudView || cloudView.view_version === 0) && previousMapFitKey.current !== mapFitKey;
+    const initialMapExpanded=cloud && previousFitCount.current<=1 && nodes.length>1;
+    previousFitCount.current=nodes.length;
     wasChatOpen.current = chatOpen;
     previousSplitWidth.current = agentSplit.width;
     previousMapFitKey.current = mapFitKey;
-    if (!paneChanged && !unsavedMapChanged) return;
+    if (!paneChanged && !unsavedMapChanged && !initialMapExpanded) return;
     if (tab !== "map" || asList) return;
     fittingTheme.current = true;
     geometryGuardUntil.current = Date.now() + 600;

@@ -18,10 +18,10 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({
   viewport: { width: 1600, height: 1000 },
-  reducedMotion: "reduce",
+  reducedMotion: process.env.SKILLSMAP_TEST_MOTION==='true' ? "no-preference" : "reduce",
 });
 page.setDefaultTimeout(12000);
-const out = "../../artifacts/reports/agent-chat-polish-20261009/browser";
+const out = process.env.SKILLSMAP_TEST_ARTIFACT_DIR || "../../artifacts/reports/agent-chat-polish-20261013/browser";
 const reply = JSON.parse(
   await readFile(
     "../../packages/contracts/examples/ai-chat-native-search.json",
@@ -66,6 +66,7 @@ const candidate = {
 let ready = false,
   conversation = null,
   turn = 0;
+let projectionReadyAt=0,projectedVersion=null,projectionReads=0,failedSyncs=0;
 let savedView={view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 const job = {
   job_id: "auto-job",
@@ -130,15 +131,16 @@ await page.route("**/*", async (route) => {
         ready = true;
         conversation.goal_id = goal.goal_id;
         conversation.title = goal.spec.title;
+        projectionReadyAt=Date.now()+2200;job.status='running';
       }
       const action = {
         action_id: "auto-action-" + turn,
         kind: "goal_draft",
-        status: "completed",
+        status: turn===2 ? "queued" : "completed",
         title: turn === 1 ? "学习目标" : "学习地图",
         goal_conversation_id: "auto-draft",
         job_id: turn === 1 ? null : "auto-job",
-        patch_id: turn === 1 ? null : candidate.patch_id,
+        patch_id: null,
         node_id: null,
         instruction: body.message,
         data: {
@@ -209,9 +211,23 @@ await page.route("**/*", async (route) => {
         ? [conversation]
         : [],
     );
-  if (path.startsWith("/agent-conversations/")) return json(conversation);
-  if (path.endsWith("/patch-proposals")) return json([candidate]);
-  if (path.endsWith("/jobs")) return json([job]);
+  if (path.startsWith("/agent-conversations/")) {
+    if(turn===2 && Date.now()>=projectionReadyAt) {
+      const action=conversation.messages.flatMap(m=>m.actions).find(a=>a.action_id==='auto-action-2');
+      if(action) {
+        if(!action.patch_id)projectedVersion=conversation.conversation_version;
+        action.status='completed';action.patch_id=candidate.patch_id;job.status='succeeded';projectionReads++;
+      }
+    }
+    return json(conversation);
+  }
+  if (path.endsWith("/patch-proposals")) {
+    if(job.status==='succeeded' && projectionReads>0 && failedSyncs===0) {
+      failedSyncs++;return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'SERVICE_UNAVAILABLE',message:'Synthetic read failure',retryable:true})});
+    }
+    return json(job.status==='succeeded' ? [candidate] : []);
+  }
+  if (path.endsWith("/jobs")) return json(job.status==='succeeded' ? [job] : []);
   if (path.endsWith("/graph-versions") || path === "/rule-practices")
     return json([]);
   if (path.endsWith("/view-state"))
@@ -278,7 +294,20 @@ try {
   await input().fill("完全零基础，想能自己拍出三张照片");
   await page.getByRole("button", { name: "发送问题", exact: true }).click();
   await page.getByText("目标已整理好，地图已展开。", { exact: true }).waitFor();
+  await page.getByRole('button',{name:'关闭 AI 对话',exact:true}).click();
   await page.locator(".react-flow__node").first().waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge-path').length>0);
+  assert.equal(turn,2,'Map appears without another message');
+  assert(projectionReads>0,'The delayed projection was actually read');
+  assert.equal(conversation.conversation_version,projectedVersion,'Job completion did not increment the conversation version');
+  assert.equal(failedSyncs,1,'A failed workspace read was retried without model calls');
+  assert.equal(await page.locator('.agent-pane').count(),0,'Map synchronizes while chat is hidden');
+  if(process.env.SKILLSMAP_TEST_MOTION==='true') {
+    await page.locator('.node-arriving .skill-button').first().waitFor();
+    assert.equal(await page.locator('.node-arriving .skill-button').first().evaluate(el=>getComputedStyle(el).animationName),'branch-arrive');
+    assert.equal(await page.locator('.edge-arriving').first().evaluate(el=>getComputedStyle(el).animationName),'map-link-arrive');
+  }
+  await page.locator('.game-header-actions').getByRole('button',{name:'与 AI 一起规划',exact:true}).click();
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(
     await page.getByRole("button", { name: "审阅候选", exact: true }).count(),
@@ -499,7 +528,8 @@ try {
     out + "/result.json",
     JSON.stringify(
       {
-        groups: 12,
+        groups: 13,
+        delayed_same_version_map:true,failed_sync_reads:failedSyncs,hidden_chat_sync:true,
         intercepted: true,
         real_model_calls: 0,
         real_search_calls: 0,
@@ -512,7 +542,7 @@ try {
     ),
   );
   console.log(
-    "PASS: 12 groups: dialogue, menus, folded sources, no developer notes, actual changes, four-theme contrast/typography, mobile, auto binding, read-only reload, full reply copy, growing composer, pinned history scrolling",
+    "PASS: 13 groups: same-version delayed map, failed read retry and hidden chat, dialogue, menus, folded sources, no developer notes, actual changes, four-theme contrast/typography, mobile, auto binding, read-only reload, full reply copy, growing composer, pinned history scrolling",
   );
 } finally {
   await browser.close();

@@ -1,4 +1,9 @@
 /* Keep skins, states and geometry; pause decorative work in economy/reduced/hidden views. */
+.react-flow__edge-path.edge-arriving { animation: map-link-arrive 650ms ease-out both; }
+@keyframes map-link-arrive { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge-path.edge-arriving { animation:none; }
+}
 .map-still .react-flow *,
 .map-still .react-flow *::before,
 .map-still .react-flow *::after {

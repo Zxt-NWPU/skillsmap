@@ -265,6 +265,9 @@ def validate_artifact_action(proposal, snapshot):
         match = next((q for q in questions if q['question_id'] == practice.get('question_id')), None)
         if not match or not practice.get('feedback') or not practice.get('answer_quote') or practice['answer_quote'] not in snapshot['body']['message']:
             issues.append('learning_scope')
+        if match:
+            from skillsmap.services.practice_forms import feedback_issues
+            issues.extend(feedback_issues(practice,match))
     return issues
 
 
@@ -314,6 +317,9 @@ def save_practice(proposal, snapshot):
         goal_id=snapshot['goal']['goal_id'], feedback=proposal['feedback'], outcome=proposal.get('outcome', 'inconclusive'),
         answer=snapshot['body']['message'], independence='assisted' if proposal.get('help_used') else 'unknown', grading_mode='ai_feedback',
         **({'items':deepcopy(question['items'])} if question.get('items') else {}),
+        **({'item_feedback':[{**deepcopy(f),'coverage':deepcopy(next(i for i in question['items'] if i['item_id']==f['item_id']).get('coverage') or question['coverage']),
+             'evidence_status':'unverified'} for f in proposal['item_feedback']]}
+           if proposal.get('item_feedback') else {}),
         **({'responses':deepcopy(snapshot['body']['practice_turn']['responses'])}
            if (snapshot['body'].get('practice_turn') or {}).get('responses') else {}))
 

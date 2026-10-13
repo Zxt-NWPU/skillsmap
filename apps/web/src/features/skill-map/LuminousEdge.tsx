@@ -7,6 +7,7 @@ export default function LuminousEdge(props: EdgeProps) {
         id={props.id}
         path={path}
         style={props.style}
+        className={props.data?.arrival && props.data?.motion !== false ? "edge-arriving" : undefined}
         markerEnd={props.markerEnd}
         label={props.label}
         labelX={labelX}

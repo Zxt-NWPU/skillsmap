@@ -22,6 +22,9 @@ def current_reviews(threads, goal, graph, patch_id, now):
                     or record.get('stage') != 'feedback' or record.get('goal_id') != goal.id
                     or any(binding.get(k) != v for k, v in expected.items())):
                     continue
-                feedback.append({k: record[k] for k in ('record_id', 'question_id', 'coverage',
-                    'created_at', 'outcome', 'independence')} | dict(node_id=node['node_id'], conversation_id=thread.id))
+                base={k: record[k] for k in ('record_id','question_id','created_at','independence')} | dict(node_id=node['node_id'],conversation_id=thread.id)
+                parts=record.get('item_feedback')
+                if parts:
+                    feedback.extend({**base,**{k:f[k] for k in ('item_id','coverage','outcome')}} for f in parts)
+                else:feedback.append({**base,'coverage':record['coverage'],'outcome':record['outcome']})
     return review_plan(feedback, now=now)

@@ -468,7 +468,8 @@ skillsmap/
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── ReplyActions.tsx
 │   │   │   │   │   ├── RoundChanges.tsx
-│   │   │   │   │   └── use-ai-chat.ts
+│   │   │   │   │   ├── use-ai-chat.ts
+│   │   │   │   │   └── useAgentWorkspaceSync.ts
 │   │   │   │   └── README.md
 │   │   │   ├── shared/
 │   │   │   │   ├── api/
@@ -898,6 +899,7 @@ skillsmap/
 │   │   ├── 设计优先与私有知识接入验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   ├── 账号目标导出验收.md
+│   │   ├── 逐题薄弱点与地图即时显示验收.md
 │   │   ├── 错题复习与自动化修复验收.md
 │   │   ├── 首版验收清单.md
 │   │   └── 默认联网与DeepSeek午间验收.md

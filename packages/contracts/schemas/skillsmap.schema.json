@@ -5616,6 +5616,14 @@
           "items": {
             "$ref": "#/$defs/AgentPracticeItem"
           }
+        },
+        "item_feedback": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeItemFeedbackProposal"
+          }
         }
       },
       "required": [
@@ -5635,7 +5643,12 @@
             "required": [
               "question",
               "coverage"
-            ]
+            ],
+            "not": {
+              "required": [
+                "item_feedback"
+              ]
+            }
           }
         },
         {
@@ -5743,6 +5756,14 @@
           "maxItems": 2,
           "items": {
             "$ref": "#/$defs/AgentPracticeResponse"
+          }
+        },
+        "item_feedback": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeItemFeedback"
           }
         }
       },
@@ -8698,6 +8719,10 @@
         },
         "evidence_status": {
           "const": "unverified"
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
         }
       },
       "required": [
@@ -8720,7 +8745,7 @@
       "additionalProperties": false,
       "properties": {
         "method_version": {
-          "const": "bound-feedback-spacing-v1"
+          "enum": ["bound-feedback-spacing-v1", "bound-feedback-spacing-v2"]
         },
         "evaluated_at": {
           "type": "string",
@@ -8787,6 +8812,17 @@
           },
           "minItems": 2,
           "maxItems": 6
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
         }
       },
       "required": [
@@ -8856,7 +8892,97 @@
         "item_id",
         "answer"
       ]
+    },
+    "AgentPracticeItemFeedbackProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "outcome": {
+          "enum": [
+            "looks_correct",
+            "needs_work",
+            "inconclusive"
+          ]
+        },
+        "misconception": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "next_step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "item_id",
+        "feedback",
+        "outcome"
+      ]
+    },
+    "AgentPracticeItemFeedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "outcome": {
+          "enum": [
+            "looks_correct",
+            "needs_work",
+            "inconclusive"
+          ]
+        },
+        "misconception": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "next_step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "evidence_status": {
+          "const": "unverified"
+        }
+      },
+      "required": [
+        "item_id",
+        "feedback",
+        "outcome",
+        "coverage",
+        "evidence_status"
+      ]
     }
   },
-  "x-contract-version": "0.2.34"
+  "x-contract-version": "0.2.35"
 }

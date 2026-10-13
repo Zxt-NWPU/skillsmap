@@ -26,6 +26,10 @@ def issues(action, snapshot):
             practice.get('answer_quote') != snapshot['body']['message'] or
             bool(practice.get('help_used')) != turn['help_used']):
         errors.append('practice_binding')
+    if turn['stage']=='feedback':
+        from skillsmap.services.practice_forms import feedback_issues
+        question=next((q for q in snapshot.get('practice_questions',[]) if q['question_id']==turn['question_id']),{})
+        errors.extend(feedback_issues(practice,question))
     return list(dict.fromkeys(errors))
 
 

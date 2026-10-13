@@ -7,9 +7,21 @@ def form_issues(practice):
     items=practice.get('items',[])
     if len({item['item_id'] for item in items})!=len(items):return ['practice_form']
     for item in items:
+        if item.get('coverage') and not set(item['coverage']).issubset(practice.get('coverage',[])):return ['practice_form']
         options=item.get('options',[])
         if len({option['option_id'] for option in options})!=len(options):return ['practice_form']
     return []
+
+
+def feedback_issues(practice,question):
+    items=question.get('items',[]);feedback=practice.get('item_feedback',[])
+    if not items:return ['practice_feedback'] if feedback else []
+    ids=[f['item_id'] for f in feedback]
+    if len(ids)!=len(set(ids)) or set(ids)!={i['item_id'] for i in items}:return ['practice_feedback']
+    # Consistency of model judgments, not grading user answers in code.
+    outcomes={f['outcome'] for f in feedback}
+    overall='needs_work' if 'needs_work' in outcomes else 'inconclusive' if 'inconclusive' in outcomes else 'looks_correct'
+    return [] if practice.get('outcome')==overall else ['practice_feedback']
 
 
 def bind_responses(question,turn,message):

@@ -11,6 +11,26 @@ def record(id='r', node='n', question=None, day=10, outcome='looks_correct', hel
 
 
 class PracticeReviewTests(unittest.TestCase):
+    def test_two_parts_keep_weak_coverage_and_original_record_identity(self):
+        weak={**record('r',question='q',outcome='needs_work'),'item_id':'a','coverage':['长度']}
+        good={**record('r',question='q'),'item_id':'b','coverage':['索引']}
+        result=self.plan([good,weak])['items'][0]
+        self.assertEqual(result['coverage'],['长度']);self.assertEqual(result['item_id'],'a');self.assertEqual(result['record_id'],'r')
+        self.assertEqual(self.plan([good,weak]),self.plan([weak,good]))
+
+    def test_same_coverage_weak_part_is_not_erased_by_success(self):
+        weak={**record('r',question='q',outcome='needs_work'),'item_id':'a'}
+        good={**record('r',question='q'),'item_id':'b'}
+        self.assertEqual(self.plan([weak,good])['items'][0]['mode'],'repair')
+        self.assertEqual(self.plan([good,weak]),self.plan([weak,good]))
+
+    def test_latest_complete_grade_replaces_legacy_aggregate_and_all_parts(self):
+        old=record('old',question='q',day=9,outcome='needs_work')
+        current=[{**record('new',question='q',day=10),'item_id':id} for id in ('a','b')]
+        result=self.plan([old,*current])['items'][0]
+        self.assertEqual(result['mode'],'review');self.assertEqual(result['successful_days'],1)
+        self.assertEqual(result['record_id'],'new')
+        self.assertEqual(self.plan([old,*current]),self.plan(list(reversed([old,*current]))))
     def plan(self, records):
         return review_plan(records, now='2026-10-13T00:00:00Z')
 

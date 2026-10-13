@@ -46,7 +46,8 @@ class PracticeTurnTests(unittest.TestCase):
 
     def typed_question(self,items):
         g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
-        output=proposal('practice',practice=dict(stage='question',question='做一道短练习。',coverage=['列表'],items=items))
+        coverage=list(dict.fromkeys(v for item in items for v in item.get('coverage',[]))) or ['列表']
+        output=proposal('practice',practice=dict(stage='question',question='做一道短练习。',coverage=coverage,items=items))
         result,_=self.request(c,node,dict(stage='question',question_id=None,help_used=False),output)
         self.assertEqual(result.status_code,200,result.text)
         c=result.json();return g,c,node,c['messages'][-1]['actions'][0]['data']['practice']
@@ -89,6 +90,51 @@ class PracticeTurnTests(unittest.TestCase):
         result,reply=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses),self.feedback(q,message),message)
         self.assertEqual(result.status_code,422,result.text);reply.assert_not_called()
 
+    def test_item_feedback_binds_original_coverage_and_exposes_only_weak_review(self):
+        items=[dict(item_id='a',kind='boolean',prompt='甲',coverage=['长度']),dict(item_id='b',kind='text',prompt='乙',coverage=['索引'])]
+        g,c,node,q=self.typed_question(items);before=self.graph(g)
+        responses=[dict(item_id='a',answer=False),dict(item_id='b',answer='解释')]
+        message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+        output=self.feedback(q,message);p=output['plan']['action']['practice'];p['outcome']='needs_work'
+        p['item_feedback'][0].update(outcome='needs_work',misconception='区分长度和最后索引。',next_step='换个列表核对。')
+        result,_=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses),output,message)
+        self.assertEqual(result.status_code,200,result.text)
+        record=result.json()['messages'][-1]['actions'][0]['data']['practice']
+        self.assertEqual([f['coverage'] for f in record['item_feedback']],[['长度'],['索引']])
+        self.assertTrue(all(f['evidence_status']=='unverified' for f in record['item_feedback']))
+        review=self.workspace(g)['review_plan']['items'][0]
+        self.assertEqual(review['item_id'],'a');self.assertEqual(review['coverage'],['长度']);self.assertEqual(review['mode'],'repair')
+        self.assertNotIn('answer',review);self.assertEqual(self.graph(g),before)
+
+    def test_missing_duplicate_unknown_or_contradictory_item_grades_do_not_persist(self):
+        items=[dict(item_id='a',kind='boolean',prompt='甲'),dict(item_id='b',kind='boolean',prompt='乙')]
+        _,c,node,q=self.typed_question(items);responses=[dict(item_id='a',answer=False),dict(item_id='b',answer=True)]
+        message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+        base=self.feedback(q,message)['plan']['action']['practice']
+        cases=[[],[base['item_feedback'][0]]*2,[dict(item_id='foreign',feedback='反馈',outcome='looks_correct')]]
+        cases.append([dict(item_id='a',feedback='有错误',outcome='needs_work'),base['item_feedback'][1]])
+        for parts in cases:
+            output=self.feedback(q,message)
+            if parts:output['plan']['action']['practice']['item_feedback']=parts
+            else:output['plan']['action']['practice'].pop('item_feedback')
+            result,_=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses),output,message)
+            self.assertEqual(result.status_code,422,result.text);c=self.get(c)
+        self.assertFalse(any(a.get('data',{}).get('practice',{}).get('stage')=='feedback' for m in c['messages'] for a in m['actions']))
+
+    def test_item_coverage_outside_question_never_persists(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        output=proposal('practice',practice=dict(stage='question',question='短题',coverage=['列表'],items=[dict(item_id='a',kind='boolean',prompt='判断',coverage=['其他'])]))
+        result,_=self.request(c,node,dict(stage='question',question_id=None,help_used=False),output)
+        self.assertEqual(result.status_code,422,result.text)
+
+    def test_legacy_typed_question_gets_original_whole_coverage_for_item_feedback(self):
+        _,c,node,q=self.typed_question([dict(item_id='a',kind='boolean',prompt='判断')]);responses=[dict(item_id='a',answer=False)]
+        message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+        result,_=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=True,responses=responses),self.feedback(q,message,True),message)
+        self.assertEqual(result.status_code,200,result.text)
+        record=result.json()['messages'][-1]['actions'][0]['data']['practice']
+        self.assertEqual(record['item_feedback'][0]['coverage'],q['coverage']);self.assertEqual(record['independence'],'assisted')
+
     def test_duplicate_item_or_option_ids_never_persist(self):
         g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
         item=dict(item_id='p',kind='single_choice',prompt='选一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
@@ -122,7 +168,8 @@ class PracticeTurnTests(unittest.TestCase):
 
     def feedback(self, q, text, help_used=False):
         return proposal('practice',practice=dict(stage='feedback',question_id=q['question_id'],
-            feedback='有三个元素。',outcome='looks_correct',answer_quote=text,help_used=help_used))
+            feedback='有三个元素。',outcome='looks_correct',answer_quote=text,help_used=help_used,
+            **({'item_feedback':[dict(item_id=i['item_id'],feedback='合成反馈',outcome='looks_correct') for i in q['items']]} if q.get('items') else {})))
 
     def test_roundtrip_preserves_exact_answer_and_explicit_help(self):
         g,c,node,q=self.question();before=self.graph(g);text='  三个\n\nlen([1,2,3]) == 3  '

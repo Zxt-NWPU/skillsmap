@@ -9,6 +9,15 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_item_feedback_keeps_server_bound_coverage_and_unverified_status(self):
+        part=dict(item_id='a',feedback='先核对长度。',outcome='needs_work',misconception='混淆索引',next_step='换一个列表。')
+        validate(part,'AgentPracticeItemFeedbackProposal')
+        saved={**part,'coverage':['长度'],'evidence_status':'unverified'};validate(saved,'AgentPracticeItemFeedback')
+        for bad in [{**saved,'evidence_status':'verified'},{**saved,'coverage':[]},{**part,'score':100}]:
+            with self.assertRaises(ValidationError):validate(bad,'AgentPracticeItemFeedback')
+        with self.assertRaises(ValidationError):validate(dict(stage='question',question='题目',coverage=['长度'],item_feedback=[part]),'AgentPracticeProposal')
+        for version in ('bound-feedback-spacing-v1','bound-feedback-spacing-v2'):
+            validate(dict(method_version=version,evaluated_at='2026-10-13T00:00:00Z',items=[]),'PracticeReviewPlan')
     def test_typed_practice_forms_options_and_answers_are_bounded_without_keys(self):
         choice=dict(item_id='p',kind='single_choice',prompt='选一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
         validate(choice,'AgentPracticeItem')

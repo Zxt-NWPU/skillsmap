@@ -69,7 +69,9 @@ function TypedQuiz({kind}:{kind:string}) {
         await new Promise(resolve=>setTimeout(resolve,150));
         if(window.typedAttempts===1)throw new Error("Synthetic typed failure");
         const feedback:AgentPracticeRecord={...q,record_id:"typed-feedback-"+kind,stage:"feedback",answer:text,responses:turn.responses,
-          feedback:"逐题核对完成。",outcome:"looks_correct"};
+          feedback:"逐题核对完成。",outcome:"needs_work",item_feedback:items.map((item,index)=>({item_id:item.item_id,
+            outcome:index===0 ? "looks_correct" : "needs_work",feedback:index===0 ? "这一部分理解正确。" : "这部分需要再核对。",
+            coverage:["列表"],evidence_status:"unverified",...(index===1 ? {misconception:"区分元素和容器。",next_step:"换一个场景判断。"} : {})}))};
         setConversation(c=>({...c,conversation_version:c.conversation_version+1,messages:[...c.messages,
           {message_id:feedback.record_id,role:"assistant",content:"",node_id:"typed-node",context_title:null,created_at:q.created_at,actions:[action(feedback)]}]}));
       }finally{setBusy(false);}

@@ -1,5 +1,7 @@
 # apps/api/src/skillsmap/services
 
+0.2.35：practice_forms核对分项覆盖子集及反馈题号/整体一致性，agent_workspace编译原分项范围/unverified；practice_review投影授权当前范围的分项观察给复习v2。语义评分仍由Agent完成，专用轮不额外写地图或掌握，无迁移。
+
 0.2.34：practice_forms只验证分项/选项/作答与原题的精确一致性，并为绑定表单生成可读display_content；不规则评分或执行代码。practice_turn保持双次原题/版本核对，agent_workspace复制原题分项及实际作答，模型负责另轮复查与反馈；无迁移。
 
 0.2.32：`practice_turn.py` 在推理前绑定拥有者/会话/节点原题，预检与提交限制动作，写工具在暂存前拦截；提交时重新核对目标/图/工作草稿和题目。旧普通对话协议不受影响，无数据库迁移。

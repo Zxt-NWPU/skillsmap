@@ -36,3 +36,11 @@
 .agent-round-reasoning summary {gap:10px;justify-content:flex-start;}
 .agent-round-reasoning p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;max-height:380px;overflow:auto;border-left:1px solid var(--theme-stroke);padding-left:12px;}
 @media(max-width:760px){.agent-practice textarea{font-size:16px;}.agent-practice .modal-actions{flex-wrap:wrap;}}
+.practice-item-feedback { margin-top:20px; display:grid; gap:18px; }
+.practice-item-feedback > section { border-top:1px solid var(--theme-stroke); padding-top:16px; animation:practice-feedback-arrive 250ms ease-out both; }
+.practice-item-feedback h4 { margin:0 0 8px; color:var(--theme-heading); }
+.practice-item-feedback [data-outcome="needs_work"] h4 { color:var(--theme-warning); }
+.practice-item-feedback [data-outcome="looks_correct"] h4 { color:var(--theme-positive); }
+.practice-gap,.practice-next { font-size:14px; line-height:1.7; }
+@keyframes practice-feedback-arrive { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .practice-item-feedback > section { animation:none; } }

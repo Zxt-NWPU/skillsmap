@@ -102,6 +102,12 @@ try{
   await quiz.getByText('查看我的作答',{exact:true}).click();
   await quiz.getByText('第1题：名单相加',{exact:true}).waitFor();
   await quiz.getByText('第2题：错误',{exact:true}).waitFor();
+  await quiz.getByText('第 1 题 · 理解正确',{exact:true}).waitFor();
+  await quiz.getByText('第 2 题 · 需要巩固',{exact:true}).waitFor();
+  await quiz.getByText('需厘清：区分元素和容器。',{exact:true}).waitFor();
+  await quiz.getByRole('button',{name:'巩固薄弱点',exact:true}).waitFor();
+  await page.evaluate(()=>{document.documentElement.dataset.theme='game';document.documentElement.dataset.themeBase='game';});
+  await page.screenshot({path:out+'/typed-feedback-game.png'});
   assert.equal(await quiz.getByText(choice.text,{exact:true}).count(),0,'Internal JSON is not shown as the answer');
   await page.evaluate(()=>{window.typedAttempts=0;window.openTypedQuiz('mixed');});
   await quiz.getByRole('checkbox',{name:'保留重复',exact:true}).check();
@@ -123,7 +129,7 @@ try{
   assert.deepEqual(mixed.turn.responses,[{item_id:'many',answer:['a','b']},{item_id:'explain',answer:code}]);
   assert.equal(mixed.text,JSON.stringify(mixed.turn.responses),'Selection order is canonical; raw written text is intact');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','four themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding'],errors},null,2));
+  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','four themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
   console.log('PASS round folding, output ordering, Markdown quiz, failure preservation and wrong-question protection; 0 real model/search');
 }catch(error){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({error:String(error),errors,unexpected},null,2));throw error;}
 finally{await browser.close();}

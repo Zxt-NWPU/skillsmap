@@ -1,7 +1,7 @@
 """Evidence-bound spacing advice, not a mastery estimate or a trained model."""
 from datetime import datetime, timedelta, timezone
 
-METHOD_VERSION = 'bound-feedback-spacing-v1'
+METHOD_VERSION = 'bound-feedback-spacing-v2'
 
 
 def _time(value):
@@ -20,22 +20,34 @@ def review_plan(feedback, *, now):
     """
     current = _time(now)
     questions = {}
+    latest_grades={};valid=[]
     ids = set()
     for item in feedback:
-        if item['record_id'] in ids:
+        identity=(item['record_id'],item.get('item_id'))
+        if identity in ids:
             raise ValueError('Feedback record IDs must be unique.')
-        ids.add(item['record_id'])
+        ids.add(identity)
         at = _time(item['created_at'])
         if at > current:
             continue
         if item['outcome'] not in ('looks_correct', 'needs_work', 'inconclusive') or item['independence'] not in ('unknown', 'assisted'):
             raise ValueError('Unsupported feedback outcome or independence.')
-        key = (item['node_id'], item['question_id'])
-        previous = questions.get(key)
-        if previous is None or (at, item['record_id']) > (_time(previous['created_at']), previous['record_id']):
-            questions[key] = dict(item)
-    groups = {}
+        key=(item['node_id'],item['question_id']);stamp=(at,item['record_id'])
+        if key not in latest_grades or stamp>latest_grades[key]:latest_grades[key]=stamp
+        valid.append(item)
+    for item in valid:
+        if (_time(item['created_at']),item['record_id'])==latest_grades[(item['node_id'],item['question_id'])]:
+            questions[(item['node_id'],item['question_id'],item.get('item_id'))]=dict(item)
+    # Same-question parts with identical coverage form one observation; a good
+    # part must not erase a weak/uncertain part of that exact covered concept.
+    scoped={};priority={'looks_correct':0,'inconclusive':1,'needs_work':2}
     for item in questions.values():
+        key=(item['node_id'],item['question_id'],tuple(sorted(set(item['coverage']))))
+        previous=scoped.get(key)
+        if previous is None or (priority[item['outcome']],item.get('item_id',''))>(priority[previous['outcome']],previous.get('item_id','')):scoped[key]=dict(item)
+        if previous and (previous['independence']=='assisted' or item['independence']=='assisted'):scoped[key]['independence']='assisted'
+    groups = {}
+    for item in scoped.values():
         key = (item['node_id'], tuple(sorted(set(item['coverage']))))
         groups.setdefault(key, []).append(item)
     items = []
@@ -61,7 +73,8 @@ def review_plan(feedback, *, now):
             question_id=latest['question_id'], conversation_id=latest['conversation_id'],
             coverage=list(latest['coverage']), mode=mode, reason=reason,
             due_at=due.isoformat().replace('+00:00', 'Z'), due=due <= current,
-            interval_days=interval, successful_days=len(days), evidence_status='unverified'))
+            interval_days=interval, successful_days=len(days), evidence_status='unverified',
+            **({'item_id':latest['item_id']} if latest.get('item_id') else {})))
     # Due repairs precede due clarifications and routine reviews. Future items
     # remain visible for scheduling, but never displace something due now.
     order = {'repair': 0, 'clarify': 1, 'review': 2}

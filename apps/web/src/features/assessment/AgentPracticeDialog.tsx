@@ -77,7 +77,7 @@ export default function AgentPracticeDialog(p: {
   const start = () => {
     if (p.busy || lock.current) return;
     setQuestionId(null); setAnswer(""); setResponses([]); setHelpUsed(false); writeDraft(storageKey);
-    void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。`,
+    void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。${feedback ? "参考已经保存的逐题反馈，优先核对薄弱点，选择合适题型和难度，不重复照抄原题。" : ""}`,
       {stage:"question",question_id:null,help_used:false});
   };
   const submit = () => {
@@ -125,12 +125,23 @@ export default function AgentPracticeDialog(p: {
         }) : <p>{answer || feedback.answer}</p>}
       </details>
       <Suspense fallback={<p>{feedback.feedback}</p>}><MarkdownAnswer text={feedback.feedback ?? ""}/></Suspense><small>AI 反馈，只反映本次题目范围。</small>
+      {feedback.item_feedback && <div className="practice-item-feedback">{feedback.items?.map((item,index)=>{
+        const part=feedback.item_feedback?.find(f=>f.item_id===item.item_id);
+        if(!part)return null;
+        return <section key={part.item_id} data-outcome={part.outcome} aria-label={`第 ${index+1} 题反馈`}>
+          <h4>第 {index+1} 题 · {part.outcome==="looks_correct" ? "理解正确" : part.outcome==="needs_work" ? "需要巩固" : "还需核对"}</h4>
+          <Suspense fallback={<p>{part.feedback}</p>}><MarkdownAnswer text={part.feedback}/></Suspense>
+          {part.misconception && <p className="practice-gap">需厘清：{part.misconception}</p>}
+          {part.next_step && <p className="practice-next">接下来：{part.next_step}</p>}
+          <small>{part.coverage.join(" · ")}</small>
+        </section>;
+      })}</div>}
     </section>}
     {(!question || feedback) && <div className="modal-actions">
       <button className="secondary" onClick={close}>{feedback ? "继续学习" : "稍后再练"}</button>
       <button className="primary" disabled={working || !p.ready} onClick={start}>
         {working ? <LoaderCircle size={15} className="spin"/> : <RotateCcw size={15}/>}
-        {phase === "question" ? "正在准备题目" : feedback ? "换一道题" : "开始练习"}
+        {phase === "question" ? "正在准备题目" : feedback?.item_feedback?.some(f=>f.outcome!=="looks_correct") ? "巩固薄弱点" : feedback ? "换一道题" : "开始练习"}
       </button></div>}
     {!p.ready && <p className="practice-notice">对话服务暂不可用，请稍后再试。</p>}
   </Modal>;
