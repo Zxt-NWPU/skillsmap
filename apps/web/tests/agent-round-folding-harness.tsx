@@ -45,16 +45,16 @@ function QuizFailure() {
     message_id:"question-message",role:"assistant",content:"",node_id:"quiz-node",context_title:null,created_at:"2026-10-13T00:00:00Z",
     actions:[{action_id:"question-action",kind:"practice",status:"completed",title:"",node_id:"quiz-node",job_id:null,patch_id:null,goal_conversation_id:null,instruction:"",
     data:{practice:{record_id:"question-record",question_id:"quiz-question",stage:"question",goal_id:"quiz-goal",question:"### 列表练习\n\n1. 写出结果。\n\n```python\nlen([1, 2, 3])\n```\n\n2. 解释为什么。",coverage:["列表"],created_at:"2026-10-13T00:00:00Z",feedback:null,outcome:null,answer:null,independence:"unknown",grading_mode:"ai_feedback"}}}]}]});
-  return <AgentPracticeDialog goalId="quiz-goal" nodeId="quiz-node" title="列表" conversation={conversation}
+  return <AgentPracticeDialog owner="quiz-owner" goalId="quiz-goal" nodeId="quiz-node" title="列表" conversation={conversation}
     ready busy={busy} error="" onClose={()=>{}} onRefresh={async()=>{}}
-    onSend={async(text,instruction)=>{
+    onSend={async(text,turn)=>{
       window.quizAttempts=(window.quizAttempts||0)+1;
       const attempt=window.quizAttempts;setBusy(true);
       try {
         await new Promise(resolve=>setTimeout(resolve,200));
         if(attempt===1)throw new Error("Synthetic failure");
         const practice: AgentPracticeRecord={record_id:"feedback-"+attempt,question_id:attempt===2?"other-question":"quiz-question",stage:"feedback",question:"原题",goal_id:"quiz-goal",coverage:["列表"],created_at:"2026-10-13T00:00:00Z",answer:text,feedback:attempt===2?"错误题目的反馈":"**结果正确。** 共有三个元素。",outcome:"looks_correct",independence:"unknown",grading_mode:"ai_feedback"};
-        if(!instruction.includes("quiz-question"))throw new Error("Question binding missing");
+        if(turn.question_id!=="quiz-question" || turn.stage!=="feedback")throw new Error("Question binding missing");
         setConversation(current=>({...current,conversation_version:current.conversation_version+1,messages:[...current.messages,{message_id:practice.record_id,role:"assistant",content:"",node_id:"quiz-node",context_title:null,created_at:practice.created_at,actions:[{action_id:practice.record_id,kind:"practice",status:"completed",title:"",job_id:null,node_id:"quiz-node",patch_id:null,goal_conversation_id:null,instruction:"",data:{practice}}]}]}));
       }finally{setBusy(false);}
     }}/>

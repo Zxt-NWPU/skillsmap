@@ -388,5 +388,15 @@
     "file": "goal-delete-with-memories.json",
     "definition": "GoalDeleteRequest",
     "expected_valid": true
+  },
+  {
+    "file": "agent-practice-turn-request.json",
+    "definition": "AgentMessageRequest",
+    "expected_valid": true
+  },
+  {
+    "file": "agent-practice-turn-invalid-binding.json",
+    "definition": "AgentMessageRequest",
+    "expected_valid": false
   }
 ]

@@ -270,6 +270,7 @@ skillsmap/
 │   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
+│   │   │   │   │   ├── practice_turn.py
 │   │   │   │   │   ├── private_wiki.py
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── rule_practice.py
@@ -314,6 +315,7 @@ skillsmap/
 │   │   │   ├── test_messages_stream.py
 │   │   │   ├── test_model_runtime.py
 │   │   │   ├── test_personal_memory.py
+│   │   │   ├── test_practice_turn.py
 │   │   │   ├── test_private_wiki.py
 │   │   │   ├── test_request_reliability.py
 │   │   │   ├── test_rule_migration.py
@@ -386,6 +388,7 @@ skillsmap/
 │   │   │   │   │   ├── agent-practice.css
 │   │   │   │   │   ├── AgentPracticeDialog.tsx
 │   │   │   │   │   ├── EvidenceWorkspace.tsx
+│   │   │   │   │   ├── practice-draft.ts
 │   │   │   │   │   ├── practice-labels.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── rule-practice.css
@@ -572,6 +575,7 @@ skillsmap/
 │   │   │   ├── map-performance-model.mjs
 │   │   │   ├── map-performance.mjs
 │   │   │   ├── map-rendering.mjs
+│   │   │   ├── practice-draft-model.mjs
 │   │   │   ├── prerequisite-groups.mjs
 │   │   │   ├── README.md
 │   │   │   ├── refinements.mjs
@@ -853,6 +857,7 @@ skillsmap/
 │   │   ├── GLM模型切换与无搜索联测验收.md
 │   │   ├── PostgreSQL与本地模型联调验收.md
 │   │   ├── README.md
+│   │   ├── 专用练习协议与刷新草稿验收.md
 │   │   ├── 个人记忆与逐轮推理验收.md
 │   │   ├── 主动能力诊断与局部重规划验收.md
 │   │   ├── 云模型接入与搜索额度验收.md
@@ -956,6 +961,8 @@ skillsmap/
 │   │   │   ├── agent-node-resource.json
 │   │   │   ├── agent-plan.json
 │   │   │   ├── agent-practice-question.json
+│   │   │   ├── agent-practice-turn-invalid-binding.json
+│   │   │   ├── agent-practice-turn-request.json
 │   │   │   ├── agent-turn-forged-tool.json
 │   │   │   ├── agent-turn-request.json
 │   │   │   ├── ai-chat-native-search.json

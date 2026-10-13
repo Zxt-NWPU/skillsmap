@@ -4940,6 +4940,10 @@
         "track_learner": {
           "type": "boolean",
           "description": "New main clients request a reviewed learner state each turn; old clients remain compatible."
+        },
+        "practice_turn": {
+          "$ref": "#/$defs/AgentPracticeTurn",
+          "description": "Dedicated node practice; restricts this turn to question or bound feedback, with read-only tools."
         }
       },
       "required": [
@@ -8526,7 +8530,65 @@
         "memories"
       ],
       "additionalProperties": false
+    },
+    "AgentPracticeTurn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "enum": [
+            "question",
+            "feedback"
+          ]
+        },
+        "question_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "help_used": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stage",
+        "question_id",
+        "help_used"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "question"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "question_id": {
+                "type": "null"
+              },
+              "help_used": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "question_id": {
+                "$ref": "#/$defs/Id"
+              }
+            }
+          }
+        }
+      ]
     }
   },
-  "x-contract-version": "0.2.31"
+  "x-contract-version": "0.2.32"
 }

@@ -1,5 +1,7 @@
 # scripts/release
 
+2026-10-13：固定离线门禁增加 `practice-draft-model.mjs`，共29组；刷新恢复在逐轮折叠浏览器夹具中验证。旧ai-assistant夹具改为先验证完成轮收起再手动展开阅读。
+
 2026-10-13：`check_delivery.py --browser` 纳入 `agent-round-folding.mjs`，通过Vite编译合成TSX夹具验证逐轮完成折叠、手动展开、终态去重、答题Markdown与失败保护。全部业务及外部请求拦截，不调用模型或主库。其他主Agent/学习/低配流程保留。
 
 2026-10-12：`check_delivery.py --browser`固定27组，包含新增learning-queue-model和B两组低配浏览器回归；模型与搜索仍全部合成/拦截。真实资料/模型体验需另行明确授权。

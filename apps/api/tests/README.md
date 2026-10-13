@@ -1,5 +1,7 @@
 # apps/api/tests
 
+`test_practice_turn.py`：专用练习原答案/帮助、旧题精确读取、错误范围、版本过期和迟到结果、写工具拦截及复查。临时SQLite、合成供应商，无真实模型或主库写入。
+
 `test_learner_position.py`含11项真实HTTP/临时SQLite与合成模型测试：未知/持久位置、跨账号与原句拒绝、实际反馈而非仅题目、记忆删改失效、增量/范围、新目标先建树、旧线程与压缩。无真实模型请求；生产库不写入。
 
 2026-10-11新增`test_messages_stream.py`：真实协议合成SSE的thinking/text/tool/citation/usage、完整结束、畸形块、取消及保护；`test_agent_source_reader.py`核对实际HTML锚点及危险链接过滤；workspace补十来源计划持久化、两不同查询、沿观察链接及收尾预算。上游/数据全部合成，不能冒充实际供应商验收；真实报告另见docs/测试验收。

@@ -386,7 +386,8 @@ try {
   await quiz.getByRole('button',{name:'提交答案',exact:true}).click();
   await quiz.getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
   assert.equal(writes.at(-1).body.message,'我用a+b，保留所有重复名字','Grading stores the actual answer, without UI instructions');
-  assert(writes.at(-1).body.explanation_preference.includes(question.question_id));
+  assert.deepEqual(writes.at(-1).body.practice_turn,{stage:"feedback",question_id:question.question_id,help_used:false});
+  assert.equal(writes.at(-1).body.track_learner,false);
   for(const theme of ['game','water','galaxy','cosmos']) {
     await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);

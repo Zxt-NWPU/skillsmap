@@ -1,18 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, PenLine, RotateCcw } from "lucide-react";
-import type { AgentConversation, AgentPracticeRecord, ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
+import type { AgentConversation, AgentPracticeRecord, AgentPracticeTurn, ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
 import Modal from "../../shared/components/Modal";
 import ExecutionProgress from "../tutor/ExecutionProgress";
 import "./agent-practice.css";
 const MarkdownAnswer = lazy(() => import("../tutor/MarkdownAnswer"));
-export type PracticeDraft = {question_id: string; answer: string; help_used: boolean};
+import { draftKey, readDraft, writeDraft, type PracticeDraft } from "./practice-draft";
+export type { PracticeDraft } from "./practice-draft";
 
 /** The existing background Agent owns questions/review/storage; this is a form, not a chat. */
 export default function AgentPracticeDialog(p: {
-  goalId: string; nodeId: string; title: string;
+  owner: string; goalId: string; nodeId: string; title: string;
   conversation: AgentConversation | null;
   ready: boolean; busy: boolean; error: string; execution?: ExecutionTrace;
-  onSend: (text: string, instruction: string) => Promise<unknown>;
+  onSend: (text: string, turn: AgentPracticeTurn) => Promise<unknown>;
   initialDraft?: PracticeDraft;
   onClose: (draft?: PracticeDraft) => void; onRefresh: () => Promise<void>;
 }) {
@@ -22,9 +23,11 @@ export default function AgentPracticeDialog(p: {
       .map(a => a.data.practice as AgentPracticeRecord | undefined))
     .filter((r): r is AgentPracticeRecord => Boolean(r && r.goal_id === p.goalId)),
     [p.conversation, p.nodeId, p.goalId]);
-  const [questionId, setQuestionId] = useState<string | null>(p.initialDraft?.question_id ?? null);
-  const [answer, setAnswer] = useState(p.initialDraft?.answer ?? "");
-  const [helpUsed, setHelpUsed] = useState(p.initialDraft?.help_used ?? false);
+  const storageKey = draftKey(p.owner, p.goalId, p.nodeId, p.conversation?.conversation_id ?? "");
+  const [restored] = useState(() => p.initialDraft ?? readDraft(storageKey));
+  const [questionId, setQuestionId] = useState<string | null>(restored?.question_id ?? null);
+  const [answer, setAnswer] = useState(restored?.answer ?? "");
+  const [helpUsed, setHelpUsed] = useState(restored?.help_used ?? false);
   const [phase, setPhase] = useState<"idle" | "question" | "feedback">("idle");
   const [settled, setSettled] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -34,6 +37,10 @@ export default function AgentPracticeDialog(p: {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const question = records.find(r => r.stage === "question" && r.question_id === questionId);
   const feedback = [...records].reverse().find(r => r.stage === "feedback" && r.question_id === questionId);
+  useEffect(() => {
+    if (feedback) writeDraft(storageKey);
+    else if (question) writeDraft(storageKey, {question_id:question.question_id,answer,help_used:helpUsed});
+  }, [storageKey, question, feedback, answer, helpUsed]);
 
   useEffect(() => {
     if (phase === "question") {
@@ -54,25 +61,25 @@ export default function AgentPracticeDialog(p: {
     }
   }, [records, phase, questionId, feedback, settled, p.busy]);
 
-  const run = async (kind: "question" | "feedback", text: string, instruction: string) => {
+  const run = async (kind: "question" | "feedback", text: string, turn: AgentPracticeTurn) => {
     if (p.busy || !p.ready || lock.current) return;
     lock.current = true;
     before.current = new Set(records.map(r => r.record_id));
     setPhase(kind); setSettled(false); setLocalError("");
-    try { await p.onSend(text, instruction); }
+    try { await p.onSend(text, turn); }
     catch { if (mounted.current) setLocalError("暂时无法完成，请稍后再试。"); }
     finally { if (mounted.current) setSettled(true); }
   };
   const start = () => {
     if (p.busy || lock.current) return;
-    setAnswer(""); setHelpUsed(false);
+    setQuestionId(null); setAnswer(""); setHelpUsed(false); writeDraft(storageKey);
     void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。`,
-      "这是独立答题面板。请用 practice 的 question 行动保存题目，question 用 Markdown 排版。先复查题目是否明确、可回答、覆盖当前节点；不要给答案，不修改地图，不新增目标，也不要用闲聊替代题目。");
+      {stage:"question",question_id:null,help_used:false});
   };
   const submit = () => {
     if (!question || !answer.trim()) return;
     void run("feedback", answer,
-      `这是练习 ${question.question_id} 的原回答。请用 practice 的 feedback 行动保存，answer_quote 使用这份原回答。逐项核对并复查评分依据，给出简短解释和一个改进建议；不要另出题或修改地图。用户勾选的帮助情况：${helpUsed ? "使用了提示或资料" : "未报告使用帮助"}。`);
+      {stage:"feedback",question_id:question.question_id,help_used:helpUsed});
   };
   const working = phase !== "idle" || p.busy;
   const close = () => p.onClose(question && !feedback

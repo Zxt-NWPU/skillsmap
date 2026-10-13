@@ -1,0 +1,24 @@
+export type PracticeDraft = {question_id: string; answer: string; help_used: boolean};
+
+export function draftKey(owner: string, goal: string, node: string, conversation: string) {
+  return owner && goal && node && conversation
+    ? `zhituvia:practice:v1:${JSON.stringify([owner, goal, node, conversation])}` : "";
+}
+
+/** Private to this browser tab; blocked storage never prevents answering. */
+export function readDraft(key: string): PracticeDraft | undefined {
+  if (!key) return;
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (value && typeof value.question_id === "string" && value.question_id.length <= 160
+      && typeof value.answer === "string" && typeof value.help_used === "boolean") return value;
+  } catch { /* Storage may be disabled or cleared. */ }
+}
+
+export function writeDraft(key: string, draft?: PracticeDraft) {
+  if (!key) return;
+  try {
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+  } catch { /* Keep the in-memory answer even if storage is unavailable. */ }
+}

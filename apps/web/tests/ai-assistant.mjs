@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 
 // Browser HTTP fixtures only: no cloud keys, external requests or account database.
 const nativeSearch = process.env.SKILLSMAP_TEST_SEARCH_PROVIDER === "deepseek";
@@ -136,7 +138,7 @@ const image = async () => {
     buffer: Buffer.from(data, "base64"),
   });
 };
-const out = new URL(
+const out = process.env.SKILLSMAP_TEST_ARTIFACT_DIR ? pathToFileURL(resolve(process.env.SKILLSMAP_TEST_ARTIFACT_DIR) + "/") : new URL(
   `../../../artifacts/reports/ai-default-search-${Date.now()}/`,
   import.meta.url,
 );
@@ -195,6 +197,10 @@ try {
   const workProcess = page.locator(".agent-activity").first();
   await workProcess.locator(":scope > summary").click();
   assert.equal(await workProcess.locator(".agent-round-reasoning").count(),2);
+  for (const round of await workProcess.locator('.agent-round-reasoning').all()) {
+    assert.equal(await round.getAttribute('open'),null,'Completed rounds start folded');
+    await round.locator('summary').click();
+  }
   assert.match(await workProcess.innerText(),/第一轮：核对矩阵内容/);
   assert.match(await workProcess.innerText(),/第二轮：检查解释与资料是否一致/);
   assert.equal(await workProcess.locator("img,script,iframe").count(),0);

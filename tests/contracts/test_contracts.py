@@ -9,6 +9,15 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_dedicated_practice_request_is_optional_but_binding_is_required(self):
+        body=fixture('agent-message-request');validate(body,'AgentMessageRequest')
+        body['practice_turn']=dict(stage='question',question_id=None,help_used=False)
+        validate(body,'AgentMessageRequest')
+        body['practice_turn']=dict(stage='feedback',question_id='owned-question',help_used=True)
+        validate(body,'AgentMessageRequest')
+        for turn in [dict(stage='feedback',question_id=None,help_used=False),dict(stage='question',question_id='q',help_used=False),
+                     dict(stage='question',question_id=None,help_used=True),dict(stage='feedback',question_id='q',help_used=False,tool='edit_graph')]:
+            with self.assertRaises(ValidationError):validate({**body,'practice_turn':turn},'AgentMessageRequest')
     def test_capacity_chain_is_valid_but_cycle_and_overflow_are_rejected(self):
         graph=fixture('normal-graph');template=copy.deepcopy(graph['nodes'][0])
         graph['nodes']=[dict(copy.deepcopy(template),node_id=f'chain-{i}') for i in range(1000)]

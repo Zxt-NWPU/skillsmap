@@ -1,5 +1,7 @@
 # apps/web/tests
 
+`agent-round-folding.mjs`验证同标签页刷新后的未提交原答案/帮助选择，不发起模型调用；`practice-draft-model.mjs`检查按账号/领域/节点/会话恢复、清除、损坏和禁用存储。`agent-learning.mjs`验证专用practice_turn与完整原答案的分离，四主题沿用实际答题面板。
+
 `learner-position.mjs`在四主题、聊天分屏和手机验收位置与选中态独立、可展开能力概况、定位、刷新及删除记忆后即时失效；全部API拦截，无模型/搜索/日常数据写入。已纳入固定交付检查。
 
 `SKILLSMAP_TEST_SEARCH_PROVIDER=deepseek`运行`ai-assistant.mjs`可验证native状态/成本提示/来源/停止与关闭，所有API为拦截合成回复，不调用真实搜索。普通运行保留GLM/basic兼容回归；真实个人服务只读就绪证据见[原生搜索验收](../../../docs/测试验收/DeepSeek原生搜索接入验收.md)。

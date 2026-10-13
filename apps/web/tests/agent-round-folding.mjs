@@ -49,6 +49,17 @@ try{
   const quiz=page.locator('.agent-practice');await quiz.waitFor();
   await quiz.getByRole('heading',{name:'列表练习',exact:true}).waitFor();
   assert.equal(await quiz.locator('.markdown-code').count(),1,'Question code renders as a code block');
+  // A page refresh restores the unsent draft, but never triggers a provider.
+  await quiz.getByLabel('练习答案',{exact:true}).fill('刷新前的原答案\n  保留缩进');
+  await quiz.getByLabel('我使用了提示或资料',{exact:true}).check();
+  await page.reload();
+  await page.evaluate(()=>window.openQuizFailure());
+  await page.getByLabel('练习答案',{exact:true}).waitFor();
+  await quiz.getByRole('heading',{name:'列表练习',exact:true}).waitFor();
+  assert.equal(await quiz.getByLabel('练习答案',{exact:true}).inputValue(),'刷新前的原答案\n  保留缩进');
+  assert.equal(await quiz.getByLabel('我使用了提示或资料',{exact:true}).isChecked(),true);
+  assert.equal(await page.evaluate(()=>window.quizAttempts||0),0,'Refresh does not request grading');
+  await quiz.getByLabel('我使用了提示或资料',{exact:true}).uncheck();
   const answer=quiz.getByLabel('练习答案',{exact:true});await answer.fill('3，因为列表有三个元素。');
   await page.screenshot({path:out+'/question-form.png'});
   await quiz.getByRole('button',{name:'提交答案',exact:true}).click();

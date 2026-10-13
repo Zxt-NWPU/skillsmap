@@ -1,4 +1,6 @@
-当前版本v0.2.31，2026-10-12。新增GoalMemoryImpact，只读相关记忆数量/版本；GoalDeleteRequest可选memory_handling（keep_shared/delete）及memory_versions，须成对出现。旧请求保留个人记忆，恢复不使用新字段。保留B在线个性化/完整决策依据指纹及A主动诊断协议。类型/OpenAPI/合成示例同步，0009不变。下方是历史版本。
+当前版本v0.2.32，2026-10-13。AgentMessageRequest可选practice_turn（AgentPracticeTurn），明确question/feedback、question_id与help_used；反馈题号必须非空，出题不带题号和帮助标记。旧普通请求兼容，后端按题号/拥有者/节点/版本核对且禁止额外写操作。类型/OpenAPI/正负样例同步，数据库0009不变。
+
+历史版本v0.2.31，2026-10-12。新增GoalMemoryImpact，只读相关记忆数量/版本；GoalDeleteRequest可选memory_handling（keep_shared/delete）及memory_versions，须成对出现。旧请求保留个人记忆，恢复不使用新字段。保留B在线个性化/完整决策依据指纹及A主动诊断协议。类型/OpenAPI/合成示例同步，0009不变。下方是历史版本。
 
 历史版本v0.2.30：合并A的主动诊断/局部重规划协议和B的在线个性化/决策依据指纹协议；新增字段可选，数据库0009不变。
 

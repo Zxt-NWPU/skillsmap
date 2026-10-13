@@ -1,0 +1,16 @@
+{
+  "base_conversation_version": 1,
+  "message": "  len([1, 2, 3]) == 3  ",
+  "node_id": "owned-node",
+  "images": [],
+  "use_search": false,
+  "explanation_preference": "举例",
+  "autonomous": true,
+  "track_learner": false,
+  "background": true,
+  "practice_turn": {
+    "stage": "feedback",
+    "question_id": "owned-question",
+    "help_used": true
+  }
+}

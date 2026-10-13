@@ -217,7 +217,7 @@ export default function App() {
   >(null);
   const [includeExportEvents, setIncludeExportEvents] = useState(true);
   const [includeExportPractices, setIncludeExportPractices] = useState(false);
-  const [practiceDraft, setPracticeDraft] = useState<(PracticeDraft & {owner:string;goalId:string;nodeId:string}) | null>(null);
+  const [practiceDraft, setPracticeDraft] = useState<(PracticeDraft & {owner:string;goalId:string;nodeId:string;conversationId:string}) | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [agentGoalDraftId, setAgentGoalDraftId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -2853,15 +2853,16 @@ export default function App() {
         </Modal>
       )}
       {modal === "agent-check" && cloud && <AgentPracticeDialog
-        key={`${account.goalId}:${selected.id}`}
+        key={`${account.session?.user?.user_id}:${account.goalId}:${selected.id}:${assistant.conversation?.conversation_id ?? ""}`}
+        owner={account.session?.user?.user_id ?? ""}
         goalId={account.goalId} nodeId={selected.id} title={selected.title}
         conversation={assistant.conversation}
         ready={assistant.mode === "live" && Boolean(account.session?.user) && Boolean(account.goalId)}
         busy={assistant.busy} error={assistant.error} execution={assistant.execution}
-        onSend={async (text, instruction) => { assistant.dismissError(); await assistant.send(text, instruction); }}
+        onSend={async (text, turn) => { assistant.dismissError(); await assistant.send(text, undefined, turn); }}
         onRefresh={assistant.refreshConversation}
-        initialDraft={practiceDraft && practiceDraft.owner === account.session?.user?.user_id && practiceDraft.goalId === account.goalId && practiceDraft.nodeId === selected.id ? practiceDraft : undefined}
-        onClose={draft => { setPracticeDraft(draft ? {...draft,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,nodeId:selected.id} : null); setModal(null); }}
+        initialDraft={practiceDraft && practiceDraft.owner === account.session?.user?.user_id && practiceDraft.goalId === account.goalId && practiceDraft.nodeId === selected.id && practiceDraft.conversationId === assistant.conversation?.conversation_id ? practiceDraft : undefined}
+        onClose={draft => { setPracticeDraft(draft ? {...draft,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,nodeId:selected.id,conversationId:assistant.conversation?.conversation_id ?? ""} : null); setModal(null); }}
       />}
       {modal === "rule-check" && cloud && (
         <RulePracticeDialog

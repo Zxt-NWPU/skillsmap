@@ -231,6 +231,8 @@ class AgentConversationService:
             if body['node_id']:
                 from skillsmap.services.agent_evidence import suggestion
                 snapshot['formal_evidence_suggestion']=suggestion(s,owner,goal.id,body['node_id'],self.settings)
+        from skillsmap.services.practice_turn import bind as bind_practice
+        bind_practice(snapshot, row)
         draft_id=row.data.get('goal_conversation_id')
         from skillsmap.services.active_diagnosis import history as diagnosis_history
         snapshot['diagnostic_history']=diagnosis_history(s,owner,row.goal_id,row.id)
@@ -358,9 +360,12 @@ class AgentConversationService:
             data['learner_map_nodes']=[{k:n[k] for k in ('node_id','title','kind','scope')} for n in (snapshot.get('graph') or {}).get('nodes',[])[:60]]
             data['algorithm_learning_context']=snapshot.get('algorithm_learning_context')
             data['formal_evidence_suggestion']=snapshot.get('formal_evidence_suggestion')
+            data['practice_turn']=deepcopy(body.get('practice_turn'))
             data['wiki_context']=snapshot.get('wiki_context',[])
             data['wiki_version']=snapshot.get('wiki_snapshot',{}).get('version',0)
             prompt=(ROOT/"content/prompts/agent-actions.md").read_text(encoding="utf-8")
+            if body.get('practice_turn'):
+                prompt += '\n本轮是独立练习面板：严格遵守 practice_turn。question 时保存一道简短 Markdown 题目（最多两个小问），不给答案；feedback 时仅批改绑定的 question_id，answer_quote 必须等于完整 message，help_used 使用请求值。先规划再复查，最终 action.kind=practice。只读工具可用于了解知识点，不调用写工具，不改图、目标、记忆、能力概况或学习安排，不用闲聊代替题目或反馈。'
             from skillsmap.services.graph_commands import GraphCommands
             edits=GraphCommands(snapshot['goal'],snapshot.get('graph')) if snapshot.get('goal') else None
             from skillsmap.services.private_wiki import WikiCommands,add_document,display
@@ -368,8 +373,29 @@ class AgentConversationService:
             data['wiki_command_schema']=inline(schema['PrivateWikiCommands'])
             data['graph_command_schema']=inline(schema['GraphCommands'])
             data['graph_tools']={'edit_graph':{'tool':'edit_graph','commands':'GraphCommands'},'read_graph':{'tool':'read_graph','query':'node_id, title or page:40'}}
+            if body.get('practice_turn'):
+                # Make the advertised format agree with the server permission,
+                # instead of asking the model to navigate irrelevant mutations.
+                for key in ('graph_tools','graph_command_schema','wiki_command_schema',
+                            'diagnostic_tools','diagnostic_question_schema','formal_evidence_suggestion'):
+                    data.pop(key,None)
+                action_schema=data['output_schema']['properties']['action']
+                action_schema['properties']={key:value for key,value in action_schema['properties'].items()
+                    if key in ('kind','instruction','target_graph_version','practice')}
+                action_schema['required']=['kind','instruction','target_graph_version','practice']
+                action_schema['properties']['kind']={'const':'practice'}
+                action_schema['properties']['target_graph_version']={'type':'null'}
+                practice_schema=action_schema['properties']['practice']['properties']
+                turn=body['practice_turn'];practice_schema['stage']={'const':turn['stage']}
+                if turn['stage']=='feedback':
+                    practice_schema['question_id']={'const':turn['question_id']}
+                    practice_schema['help_used']={'const':turn['help_used']}
             def tool(name,query=None):
                 nonlocal read_count,sources,materials,edits
+                if body.get('practice_turn'):
+                    from skillsmap.services.practice_turn import READ_TOOLS
+                    if name not in READ_TOOLS:
+                        return {'error':'practice_scope','instruction':'本轮只能出题或批改绑定题目；使用只读资料，不进行其他操作。'}
                 if name in ('plan_diagnosis','inspect_impact'):
                     from skillsmap.services.active_diagnosis import question_tool,impact_tool
                     try:return question_tool(query,snapshot) if name=='plan_diagnosis' else impact_tool(query,snapshot,edits)
@@ -523,6 +549,7 @@ class AgentConversationService:
 
     def prepare_goal(self,db,snapshot,output):
         """A rule-only field pass avoids a second hidden model invocation."""
+        if snapshot['body'].get('practice_turn'):return None
         if output["plan"]["action"]["kind"]!="goal_draft":return None
         service=GoalConversationService(replace(self.settings,algorithm_adapter="member_b_offline"))
         body=dict(message=snapshot["body"]["message"],draft_spec={})
@@ -578,6 +605,8 @@ class AgentConversationService:
         if output.get('context_checkpoint',{}).get('through_id'):
             row.data={**row.data,'_context':deepcopy(output['context_checkpoint'])}
         plan=output["plan"];proposal=plan["action"];kind=proposal["kind"]
+        from skillsmap.services.practice_turn import check_commit
+        check_commit(s, owner, snapshot, row, proposal)
         # Only server-staged, reviewed deltas reach finish; the prepared worker
         # snapshot predates tool execution and does not contain these changes.
         if kind=='edit_graph':
