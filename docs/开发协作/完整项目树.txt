@@ -56,6 +56,7 @@ skillsmap/
 │   │   ├── run_memory_benchmark.py
 │   │   ├── run_planning_benchmark.py
 │   │   ├── run_resource_benchmark.py
+│   │   ├── run_review_benchmark.py
 │   │   ├── run_workbuddy_algorithm_acceptance.py
 │   │   └── splits.py
 │   ├── experiments/
@@ -76,7 +77,8 @@ skillsmap/
 │   │   │   ├── assessment/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
-│   │   │   │   └── README.md
+│   │   │   │   ├── README.md
+│   │   │   │   └── review.py
 │   │   │   ├── experimental/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── common.py
@@ -173,6 +175,7 @@ skillsmap/
 │   │   ├── test_planning_api.py
 │   │   ├── test_planning_benchmark.py
 │   │   ├── test_planning_scope_version.py
+│   │   ├── test_practice_review.py
 │   │   ├── test_private_wiki_working.py
 │   │   ├── test_resource_access_eligibility.py
 │   │   ├── test_resource_benchmark.py
@@ -270,6 +273,7 @@ skillsmap/
 │   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
+│   │   │   │   │   ├── practice_review.py
 │   │   │   │   │   ├── practice_turn.py
 │   │   │   │   │   ├── private_wiki.py
 │   │   │   │   │   ├── README.md
@@ -314,6 +318,7 @@ skillsmap/
 │   │   │   ├── test_merge_migration.py
 │   │   │   ├── test_messages_stream.py
 │   │   │   ├── test_model_runtime.py
+│   │   │   ├── test_offline_delivery.py
 │   │   │   ├── test_personal_memory.py
 │   │   │   ├── test_practice_turn.py
 │   │   │   ├── test_private_wiki.py
@@ -390,6 +395,7 @@ skillsmap/
 │   │   │   │   │   ├── EvidenceWorkspace.tsx
 │   │   │   │   │   ├── practice-draft.ts
 │   │   │   │   │   ├── practice-labels.ts
+│   │   │   │   │   ├── PracticeReviewHint.tsx
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── rule-practice.css
 │   │   │   │   │   ├── RulePracticeDialog.tsx
@@ -888,6 +894,7 @@ skillsmap/
 │   │   ├── 设计优先与私有知识接入验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   ├── 账号目标导出验收.md
+│   │   ├── 错题复习与自动化修复验收.md
 │   │   ├── 首版验收清单.md
 │   │   └── 默认联网与DeepSeek午间验收.md
 │   ├── 算法设计/
@@ -912,6 +919,7 @@ skillsmap/
 │   │   ├── 算法设计交接模板.md
 │   │   ├── 能力记忆与检查算法交接.md
 │   │   ├── 能力记忆对照报告.md
+│   │   ├── 范围绑定复习建议与B交接.md
 │   │   ├── 规划与Wiki算法交接.md
 │   │   ├── 规则练习支持矩阵.md
 │   │   └── 规则题目来源与范围核验.md
@@ -1067,7 +1075,8 @@ skillsmap/
 │   ├── release/
 │   │   ├── check_delivery.py
 │   │   ├── database_backup.py
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── wait_frontend.py
 │   └── README.md
 ├── tests/
 │   ├── contracts/

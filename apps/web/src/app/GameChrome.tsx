@@ -21,6 +21,8 @@ type Props = {
   tab: Tab;
   busy: boolean;
   next?: Skill;
+  reviews?: {id:string;title:string}[];
+  onReview?: (id:string) => void;
   onTab: (tab: Tab) => void;
   onGoal: (id: string) => void;
   onNew: () => void;
@@ -151,6 +153,11 @@ export default function GameChrome(p: Props) {
           <ArrowUpRight size={16} />
           <span className="atlas-journey-line" />
         </button>
+        {Boolean(p.reviews?.length) && <section className="atlas-reviews" aria-label="待巩固知识点">
+          <div className="atlas-section-label"><span>待巩固</span></div>
+          {p.reviews?.map(item=><button key={item.id} disabled={p.busy} aria-label={`巩固 ${item.title}`}
+            onClick={()=>p.onReview?.(item.id)}><span>{item.title}</span><ArrowUpRight size={14}/></button>)}
+        </section>}
         <button
           className="atlas-plan"
           aria-label="与 AI 一起规划"

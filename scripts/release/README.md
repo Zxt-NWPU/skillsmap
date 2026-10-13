@@ -1,5 +1,7 @@
 # scripts/release
 
+2026-10-13：`--suite core` 与 `--suite web --browser` 分担同一29组检查，默认 all 保持兼容。core 不要求 Node；不合法分组组合直接拒绝。GitHub 两组并行、互不取消，同分支旧运行取消；新增PR触发、60秒就绪轮询、端口冲突拒绝、分组日志与Step Summary。默认仍不调用模型/搜索。云端结果需仓库连接授权后读取，不能用本地通过代替云CI成功。
+
 2026-10-13：固定离线门禁增加 `practice-draft-model.mjs`，共29组；刷新恢复在逐轮折叠浏览器夹具中验证。旧ai-assistant夹具改为先验证完成轮收起再手动展开阅读。
 
 2026-10-13：`check_delivery.py --browser` 纳入 `agent-round-folding.mjs`，通过Vite编译合成TSX夹具验证逐轮完成折叠、手动展开、终态去重、答题Markdown与失败保护。全部业务及外部请求拦截，不调用模型或主库。其他主Agent/学习/低配流程保留。

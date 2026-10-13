@@ -5067,6 +5067,9 @@
         },
         "learner_state": {
           "$ref": "#/$defs/AgentLearnerState"
+        },
+        "review_plan": {
+          "$ref": "#/$defs/PracticeReviewPlan"
         }
       },
       "required": [
@@ -8588,7 +8591,108 @@
           }
         }
       ]
+    },
+    "PracticeReviewItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "record_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "question_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "mode": {
+          "enum": [
+            "repair",
+            "clarify",
+            "review"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "due_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "due": {
+          "type": "boolean"
+        },
+        "interval_days": {
+          "enum": [
+            0,
+            1,
+            3,
+            7
+          ]
+        },
+        "successful_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence_status": {
+          "const": "unverified"
+        }
+      },
+      "required": [
+        "node_id",
+        "record_id",
+        "question_id",
+        "conversation_id",
+        "coverage",
+        "mode",
+        "reason",
+        "due_at",
+        "due",
+        "interval_days",
+        "successful_days",
+        "evidence_status"
+      ]
+    },
+    "PracticeReviewPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method_version": {
+          "const": "bound-feedback-spacing-v1"
+        },
+        "evaluated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PracticeReviewItem"
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "method_version",
+        "evaluated_at",
+        "items"
+      ]
     }
   },
-  "x-contract-version": "0.2.32"
+  "x-contract-version": "0.2.33"
 }

@@ -45,6 +45,7 @@ import { emptyGoal, emptySelection, workingGraph, workingPatchId } from "../feat
 import { currentTargetEvidence, currentTargetLabel, currentTargetState } from "../features/learner/learning-evidence";
 import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
 import AgentPracticeDialog, { type PracticeDraft } from "../features/assessment/AgentPracticeDialog";
+import PracticeReviewHint from "../features/assessment/PracticeReviewHint";
 import useRulePracticeHistory from "../features/assessment/useRulePracticeHistory";
 import EvidenceWorkspace from "../features/assessment/EvidenceWorkspace";
 import type {
@@ -1358,6 +1359,11 @@ export default function App() {
           tab={tab}
           busy={busy}
           next={nextSkill}
+          reviews={cloud ? learning.reviewPlan?.items.filter(item=>item.due)
+            .map(item=>goal.skills.find(skill=>skill.id===item.node_id)).filter((skill):skill is Skill=>Boolean(skill))
+            .slice(0,3).map(skill=>({id:skill.id,title:skill.title})) : undefined}
+          onReview={id=>{select(id);setTab("map");setRightOpen(true);setShowDetails(true);
+            assistant.dismissError();setModal(assistant.status.agent_mode ? "agent-check" : "rule-check");}}
           onTab={setTab}
           onGoal={switchGoal}
           onNew={() => {
@@ -2153,6 +2159,7 @@ export default function App() {
                         </button>
                         {cloud&&<button className="secondary" onClick={()=>setEvidenceOpen(true)}>范围检查</button>}
                       </div>
+                      {cloud && <PracticeReviewHint item={learning.value?.review_plan?.items.find(item=>item.node_id===selected.id)}/>}
                       {eventsFor(selected).length > 0 && (
                         <small className="evidence-note">
                           {eventsFor(selected).length} 条证据 ·

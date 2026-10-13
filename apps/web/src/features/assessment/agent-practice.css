@@ -15,6 +15,15 @@
 .practice-original p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;}
 .practice-notice {color:var(--theme-muted);font-size:14px;line-height:1.7;}
 .agent-practice .agent-execution {background:transparent;border:0;padding:0;margin-bottom:20px;}
+.practice-review-hint {margin:18px 0 8px;padding:2px 0 2px 12px;border-left:2px solid var(--theme-accent);color:var(--theme-text);}
+.practice-review-hint strong {font-size:14px;font-weight:500;color:var(--theme-accent);}
+.practice-review-hint p {margin:7px 0!important;font-size:14px;line-height:1.7;}
+.practice-review-hint small {color:var(--theme-muted);font-size:12px;}
+.atlas-reviews {margin-top:18px;}
+.atlas-reviews button {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 0;border:0;background:transparent;color:var(--theme-text);font:inherit;text-align:left;}
+.atlas-reviews button span {font-size:13px;line-height:1.5;overflow-wrap:anywhere;}
+.atlas-reviews button:hover {color:var(--theme-accent);}
+.atlas-reviews button:focus-visible {outline:2px solid var(--theme-accent);outline-offset:3px;}
 .agent-round-reasoning summary {gap:10px;justify-content:flex-start;}
 .agent-round-reasoning p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;max-height:380px;overflow:auto;border-left:1px solid var(--theme-stroke);padding-left:12px;}
 @media(max-width:760px){.agent-practice textarea{font-size:16px;}.agent-practice .modal-actions{flex-wrap:wrap;}}

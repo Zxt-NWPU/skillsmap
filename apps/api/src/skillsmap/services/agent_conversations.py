@@ -222,6 +222,9 @@ class AgentConversationService:
                  'decision_basis_id','agent_plan_stale','agent_plan_stale_reasons')}
             snapshot['algorithm_learning_context']['capability_targets']=deepcopy(context['ledger'].get('current_graph_targets',[]))
             snapshot['algorithm_learning_context']['working_patch_id']=working_patch_id
+            reviews=context.get('review_plan',{})
+            snapshot['algorithm_learning_context']['review_plan']={**reviews,
+                'items':[item for item in reviews.get('items',[]) if not node or item['node_id']==node['node_id']][:5]}
             snapshot['decision_basis_id']=context['decision_basis_id']
             snapshot['decision_basis_components']=deepcopy(context.get('decision_basis_components',{}))
             snapshot['agent_plan_stale']=context['agent_plan_stale']

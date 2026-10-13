@@ -1,5 +1,14 @@
 # assessment
 
+`review.review_plan(feedback, now=...)` computes `bound-feedback-spacing-v1`
+over server-authorized current-scope Agent feedback. Regrades replace the same
+question, distinct UTC days extend the interval (1/3/7 days), mistakes reset it,
+and assistance/uncertain feedback prompt clarification. Separate coverage groups
+cannot erase one another. Each node exposes its most urgent range; all outputs
+remain unverified. The method is a heuristic, with no calibrated recall probability
+or measured learning benefit. The API handles owner/version/scope filtering.
+Frozen policy comparison: `python algorithms/evaluation/run_review_benchmark.py`.
+
 Fixed-rule frontend checks, schema-shaped `AssessmentOutcome` values and
 rule-backed diagnostic candidates for REQ-011 and REQ-012. Check definitions
 and private scoring patterns live in `algorithms/configs/assessment-frontend.json`.

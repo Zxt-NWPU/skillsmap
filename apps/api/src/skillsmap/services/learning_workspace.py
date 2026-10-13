@@ -60,6 +60,8 @@ def learning_context(s, owner, goal_id, node_id=None, settings=None):
         agent_plan_stale_reasons=stale_reasons,
         agent_practices=artifacts["practices"],
         agent_abilities=ability_observations(s, owner))
+    from skillsmap.services.practice_review import current_reviews
+    result["review_plan"] = current_reviews(threads, goal, graph, patch_id, context['history_cutoff'])
     from skillsmap.services.learner_position import read
     result["learner_state"] = read(s, owner, goal, graph)
     validate(result, "LearningWorkspace")

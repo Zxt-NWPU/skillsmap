@@ -203,6 +203,11 @@ await page.route("**/*", async (route) => {
         outcome: "looks_correct",
       };
       workspace.agent_practices = [record, question];
+      workspace.review_plan = {method_version:"bound-feedback-spacing-v1",evaluated_at:stamp,items:[{
+        node_id:body.node_id,record_id:record.record_id,question_id:question.question_id,
+        conversation_id:conversation.conversation_id,coverage:record.coverage,mode:"review",
+        reason:"隔一段时间再练，看看能否换个场景完成。",due_at:"2026-10-01T00:00:00Z",
+        due:true,interval_days:1,successful_days:1,evidence_status:"unverified"}]};
       kind = "practice";
       data = { ...data, practice: record };
       answer = record.feedback;
@@ -391,10 +396,17 @@ try {
   for(const theme of ['game','water','galaxy','cosmos']) {
     await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
+    await page.getByRole('note',{name:'复习建议'}).getByText('适合现在巩固',{exact:true}).waitFor();
+    await page.getByRole('region',{name:'待巩固知识点'}).getByRole('button').first().waitFor();
     await page.getByRole('button',{name:'简单自查',exact:true}).click();
     await quiz.getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
     await page.screenshot({path:`${out}/quiz-${theme}.png`});
   }
+  await quiz.getByRole('button',{name:'继续学习',exact:true}).click();
+  const reviewWrites=writes.length;
+  await page.getByRole('region',{name:'待巩固知识点'}).getByRole('button').first().click();
+  await quiz.getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
+  assert.equal(writes.length,reviewWrites,'Review entry restores the exercise without inference');
   await quiz.getByRole('button',{name:'继续学习',exact:true}).click();
   await page.getByRole('button',{name:'简单自查',exact:true}).click();
   await page.locator('.agent-practice').getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
@@ -480,7 +492,7 @@ try {
     JSON.stringify(
       {
         passed: true,
-        groups: 14,
+        groups: 15,
         model_calls: 0,
         search_calls: 0,
         writes: writes.map((w) => w.path),

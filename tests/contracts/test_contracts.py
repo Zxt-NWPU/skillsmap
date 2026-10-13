@@ -9,6 +9,17 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_review_advice_cannot_claim_verified_mastery_or_carry_raw_answers(self):
+        item=dict(node_id='n',record_id='r',question_id='q',conversation_id='c',coverage=['列表'],
+            mode='repair',reason='先练这一处。',due_at='2026-10-13T00:00:00Z',due=True,
+            interval_days=0,successful_days=0,evidence_status='unverified')
+        plan=dict(method_version='bound-feedback-spacing-v1',evaluated_at='2026-10-13T00:00:00Z',items=[item])
+        validate(plan,'PracticeReviewPlan')
+        workspace=fixture('learning-workspace');validate({**workspace,'review_plan':plan},'LearningWorkspace')
+        for change in ({'evidence_status':'verified'},{'answer':'private raw answer'},{'interval_days':100}):
+            with self.subTest(change=change),self.assertRaises(ValidationError):
+                validate({**plan,'items':[{**item,**change}]},'PracticeReviewPlan')
+
     def test_dedicated_practice_request_is_optional_but_binding_is_required(self):
         body=fixture('agent-message-request');validate(body,'AgentMessageRequest')
         body['practice_turn']=dict(stage='question',question_id=None,help_used=False)

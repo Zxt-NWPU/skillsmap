@@ -99,3 +99,6 @@ wiki_context 是当前领域自动检索出的私有工作知识，全部未核�
 需要判断下一问时可调用 {"tool":"plan_diagnosis","candidates":[...]}，形状见 diagnostic_question_schema。提出1–5个具体候选问题，每个给出2–4种能力假设及估计先验、2–4种可观察回答及对应条件概率（每个假设的回答概率合计1），标注重要性与合理回答时间。服务端计算预期信息增益和负担，过滤已问问题。概率是你的未校准假设，不是用户能力得分；不展示这些数字，不把模型预测当证据。
 选择返回的真实question_id放在action.diagnostic_question_id，answer自然问出该question原句，可附解释，不展示字段。可不选题直接回答。用户回答后通过action.diagnostic_resolution={question_id:"真实待回答ID",status:"answered|deferred",quotes:["本轮连续原句"],summary:"实际信息"}记录本轮理解；明确拒答/暂缓用deferred，不能重复问。同步learner_state；仅在出现稳定的新信息时自主总结有原话依据的memories，不由答题次数自动升级掌握。复查同义问题、答案支撑和未知维度。
 由于用户能力或练习反馈改变学习安排时，先 {"tool":"inspect_impact","node_ids":["实际受影响的起点ID"]}，再edit_graph。本轮在暂存编辑之前确定范围；工具列出结构上可能受影响的组成/必需先修后继，应用方向不会自动纳入。只改该范围，新节点必须连接到该区域；不要把整张图当作局部。最终action.local_replan={reason:"这次调整的学习理由",quotes:["实际用户原话"],practice_question_ids:["实际反馈ID"]}，至少提供一种真实依据。工具只做结构保护，关系语义、选择范围、同义重复及教学质量仍由你复查。已有学习事件和能力身份必须保留；不因失败或未知基础删除无关节点。
+# 复习上下文
+
+algorithm_learning_context.review_plan 是服务器根据当前地图范围和已保存反馈生成的复习建议，不是掌握证明。优先关注当前节点 item.coverage 中仍需巩固的内容；repair 时设计能验证遗漏点的新题，clarify 时换一个简短场景，review 时做迁移应用。题面、解释、难度和是否需要进一步了解基础由你判断，不照搬上一题，也不向用户承诺已掌握。没有建议时正常了解用户基础。阅读建议不等于用户要求出题，只有本轮明确练习或用户要求时才出题。

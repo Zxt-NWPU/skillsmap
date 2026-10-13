@@ -56,6 +56,73 @@ class PracticeTurnTests(unittest.TestCase):
         self.assertEqual(record['answer'],text);self.assertEqual(record['independence'],'assisted')
         self.assertEqual(record['question'],q['question']);self.assertEqual(self.graph(g),before)
 
+    def reviewed_workspace(self):
+        g,c,node,q=self.question()
+        output=self.feedback(q,'3');output['plan']['action']['practice']['outcome']='needs_work'
+        result,_=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False),output,'3')
+        self.assertEqual(result.status_code,200,result.text)
+        return g,result.json(),node,q
+
+    def workspace(self,g):
+        response=self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace')
+        self.assertEqual(response.status_code,200,response.text)
+        return response.json()
+
+    def test_review_read_is_owned_current_scope_and_does_not_call_model(self):
+        g,c,node,q=self.reviewed_workspace()
+        with patch.object(self.app.state.agent,'reply') as reply:
+            value=self.workspace(g)
+        reply.assert_not_called();item=value['review_plan']['items'][0]
+        self.assertEqual(item['node_id'],node);self.assertEqual(item['mode'],'repair')
+        self.assertTrue(item['due']);self.assertEqual(item['question_id'],q['question_id'])
+        self.assertEqual(item['conversation_id'],c['conversation_id'])
+        self.assertEqual(item['evidence_status'],'unverified');self.assertNotIn('answer',item)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get('/api/v1/goals/'+g['goal_id']+'/learning-workspace').status_code,401)
+
+    def test_review_invalidated_by_goal_graph_patch_or_scope_change(self):
+        from skillsmap.services.practice_review import current_reviews
+        from skillsmap.services.agent_workspace import working_graph
+        g,c,node,q=self.reviewed_workspace()
+        with self.app.state.db.transaction() as s:
+            goal=s.get(Goal,g['goal_id']);thread=s.get(AgentConversation,c['conversation_id'])
+            graph,patch_id=working_graph(s,goal.owner_id,goal)
+            from types import SimpleNamespace
+            for owner,goal_id in [('someone-else',thread.goal_id),(thread.owner_id,'another-goal')]:
+                foreign=SimpleNamespace(id=thread.id,owner_id=owner,goal_id=goal_id,data=thread.data)
+                self.assertEqual(current_reviews([foreign],goal,graph,patch_id,'2099-01-01T00:00:00Z')['items'],[])
+            for key in ('goal_version','graph_version','working_patch_id','scope'):
+                data=copy.deepcopy(thread.data)
+                action=data['messages'][-1]['actions'][0];basis=action['data']['_practice_basis']
+                basis[key]=None if key=='scope' else 'stale'
+                stale=SimpleNamespace(id=thread.id,owner_id=thread.owner_id,goal_id=thread.goal_id,data=data)
+                with self.subTest(key=key):
+                    self.assertEqual(current_reviews([stale],goal,graph,patch_id,'2099-01-01T00:00:00Z')['items'],[])
+
+    def test_review_does_not_truncate_at_recent_40_records(self):
+        g,c,node,q=self.reviewed_workspace()
+        other=next(n for n in self.graph(g)['nodes'] if n['node_id']!=node)
+        with self.app.state.db.transaction() as s:
+            row=s.get(AgentConversation,c['conversation_id']);data=copy.deepcopy(row.data)
+            for i in range(45):
+                message=copy.deepcopy(data['messages'][-1]);message['message_id']='recent-'+str(i);message['node_id']=other['node_id']
+                action=message['actions'][0];action['data']['_practice_basis'].update(node_id=other['node_id'],scope=other['scope'])
+                action['data']['practice'].update(record_id='feedback-'+str(i),question_id='question-'+str(i))
+                data['messages'].append(message)
+            row.data=data
+        value=self.workspace(g)
+        self.assertEqual(len(value['agent_practices']),40)
+        self.assertIn(node,[i['node_id'] for i in value['review_plan']['items']])
+
+    def test_review_enters_selected_node_agent_context_without_raw_answers(self):
+        g,c,node,q=self.reviewed_workspace()
+        output=proposal('practice',practice=dict(stage='question',question='换个场景练习。',coverage=['列表']))
+        response,reply=self.request(c,node,dict(stage='question',question_id=None,help_used=False),output)
+        self.assertEqual(response.status_code,200,response.text)
+        review=reply.call_args.args[0]['algorithm_learning_context']['review_plan']
+        self.assertEqual([i['node_id'] for i in review['items']],[node])
+        self.assertNotIn('answer',review['items'][0])
+
     def test_wrong_question_node_or_thread_rejected_before_inference(self):
         g,c,node,q=self.question();text='3';output=self.feedback(q,text)
         for thread,selected,qid in [(c,node,'not-owned'),(c,self.graph(g)['nodes'][1]['node_id'],q['question_id']),

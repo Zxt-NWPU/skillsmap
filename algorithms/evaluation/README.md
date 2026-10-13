@@ -82,3 +82,4 @@ does not generate synthetic participant rows and reports aggregates only.
 收尾验收脚本：`run_b_closure_acceptance.py`；默认离线计划，显式live才有受限请求，来源与报告保留本地。
 
 `run_active_diagnosis_benchmark.py`：离线运行上述冻结问题；报告只能写artifacts/reports，不读取配置或调用模型。弱对照不能当真实效果提升。
+2026-10-13：`run_review_benchmark.py` 使用冻结六例，对比范围绑定复习与显式“每节点最新反馈、固定一天”。同一授权输入池，报告分别记录策略约束通过/失败；不是B规划对照或真实学习收益实验，默认0模型/搜索。当前运行结果及边界见[交接](../../docs/算法设计/范围绑定复习建议与B交接.md)。

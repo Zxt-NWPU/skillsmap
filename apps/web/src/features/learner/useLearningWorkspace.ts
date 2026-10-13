@@ -107,6 +107,7 @@ export default function useLearningWorkspace(
   return {
     value: snapshot?.key === key && loadingKey !== key && errorSnapshot?.key !== key ? snapshot.value : null,
     learnerState: snapshot?.contextKey === contextKey ? snapshot.value.learner_state : undefined,
+    reviewPlan: snapshot?.contextKey === contextKey ? snapshot.value.review_plan : undefined,
     error: errorSnapshot?.key === key ? errorSnapshot.message : "",
     loading: loadingKey === key,
     refresh,

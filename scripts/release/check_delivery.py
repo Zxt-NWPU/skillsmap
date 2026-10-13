@@ -13,14 +13,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--suite', choices=('all','core','web'), default='all', help='Partition identical checks for parallel CI jobs')
     parser.add_argument('--browser', action='store_true', help='Run intercepted browser fixtures against an existing Vite server')
     parser.add_argument('--postgres', action='store_true', help='Run synthetic flows on an explicit local dedicated _tests database')
     parser.add_argument('--experience', action='store_true', help='Run real HTTP + UI only against the isolated offline experience profile')
     args = parser.parse_args()
     node = shutil.which('node')
     npm = shutil.which('npm.cmd') if os.name == 'nt' else shutil.which('npm')
-    if not node or not npm:
+    if args.suite != 'core' and (not node or not npm):
         raise SystemExit('Node.js and npm must be on PATH')
+    if args.suite == 'core' and (args.browser or args.experience):
+        parser.error('Browser/experience checks require --suite web or all')
+    if args.suite == 'web' and args.postgres:
+        parser.error('PostgreSQL checks require --suite core or all')
     env = dict(os.environ)
     env['PYTHONPATH'] = os.pathsep.join(str(ROOT / p) for p in ('apps/api/src','apps/api/tests','algorithms/src','.'))
     if args.postgres:
@@ -42,6 +47,7 @@ def main():
         ('structure', [sys.executable,'scripts/dev/verify_structure.py'], ROOT),
         ('web-build', [npm,'run','build'], ROOT / 'apps/web'),
     ]
+    checks = checks[:7] if args.suite == 'core' else checks[7:] if args.suite == 'web' else checks
     if args.postgres:
         for name, pattern in [('postgres-api','*api.py'),('postgres-b','test_member_b_integration.py')]:
             checks.append((name,[sys.executable,'-m','unittest','discover','-s','tests/integration','-p',pattern],ROOT))
@@ -89,7 +95,11 @@ def main():
         (out/(name+'.log')).write_text(output,encoding='utf-8')
         results.append(dict(name=name,exit_code=code,command=command,log=name+'.log'))
         print(('PASS ' if code == 0 else 'FAIL ')+name,flush=True)
-    (out/'report.json').write_text(json.dumps(dict(offline=True,isolated_experience=args.experience,checks=results),ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'report.json').write_text(json.dumps(dict(offline=True,suite=args.suite,isolated_experience=args.experience,checks=results),ensure_ascii=False,indent=2),encoding='utf-8')
+    if env.get('GITHUB_STEP_SUMMARY'):
+        with open(env['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as summary:
+            summary.write('### Offline '+args.suite+'\n\n| Check | Result |\n| --- | --- |\n'+
+                ''.join('| '+r['name']+' | '+('PASS' if r['exit_code']==0 else 'FAIL ('+str(r['exit_code'])+')')+' |\n' for r in results))
     print('Report: '+str(out.relative_to(ROOT)))
     return int(any(r['exit_code'] for r in results))
 
