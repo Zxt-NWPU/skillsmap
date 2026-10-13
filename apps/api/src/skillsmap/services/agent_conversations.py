@@ -249,6 +249,11 @@ class AgentConversationService:
         s.add(AgentRun(id=run_id,owner_id=owner,conversation_id=id,request_hash=hash,status="running",data=saved,updated_at=now))
         user=dict(message_id=new_id(),role="user",content=body["message"],node_id=body["node_id"],
             context_title=node["title"] if node else None,created_at=now,actions=[])
+        turn=body.get('practice_turn') or {}
+        if turn.get('responses'):
+            from skillsmap.services.practice_forms import display_answer
+            question=next(q for q in snapshot['practice_questions'] if q['question_id']==turn['question_id'])
+            user['display_content']=display_answer(question,turn['responses'])
         row.data={**row.data,"messages":[*row.data["messages"],user]};row.version+=1;row.updated_at=now
         return snapshot,None
 
@@ -368,7 +373,7 @@ class AgentConversationService:
             data['wiki_version']=snapshot.get('wiki_snapshot',{}).get('version',0)
             prompt=(ROOT/"content/prompts/agent-actions.md").read_text(encoding="utf-8")
             if body.get('practice_turn'):
-                prompt += '\n本轮是独立练习面板：严格遵守 practice_turn。question 时保存一道简短 Markdown 题目（最多两个小问），不给答案；feedback 时仅批改绑定的 question_id，answer_quote 必须等于完整 message，help_used 使用请求值。先规划再复查，最终 action.kind=practice。只读工具可用于了解知识点，不调用写工具，不改图、目标、记忆、能力概况或学习安排，不用闲聊代替题目或反馈。'
+                prompt += '\n本轮是独立练习面板：严格遵守 practice_turn。question 时保存简短 Markdown 引导及1–2个结构化 items，自主选择单选、多选、判断或简答，不给答案；feedback 时结合绑定原题 items 和实际 responses 逐题批改，JSON是答题载荷而不是解答代码，answer_quote 必须等于完整 message，help_used 使用请求值。先规划再复查，最终 action.kind=practice。只读工具可用于了解知识点，不调用写工具，不改图、目标、记忆、能力概况或学习安排，不用闲聊代替题目或反馈。'
             from skillsmap.services.graph_commands import GraphCommands
             edits=GraphCommands(snapshot['goal'],snapshot.get('graph')) if snapshot.get('goal') else None
             from skillsmap.services.private_wiki import WikiCommands,add_document,display

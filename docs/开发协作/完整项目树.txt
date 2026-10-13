@@ -273,6 +273,7 @@ skillsmap/
 │   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
+│   │   │   │   │   ├── practice_forms.py
 │   │   │   │   │   ├── practice_review.py
 │   │   │   │   │   ├── practice_turn.py
 │   │   │   │   │   ├── private_wiki.py
@@ -394,7 +395,9 @@ skillsmap/
 │   │   │   │   │   ├── AgentPracticeDialog.tsx
 │   │   │   │   │   ├── EvidenceWorkspace.tsx
 │   │   │   │   │   ├── practice-draft.ts
+│   │   │   │   │   ├── practice-forms.ts
 │   │   │   │   │   ├── practice-labels.ts
+│   │   │   │   │   ├── PracticeFields.tsx
 │   │   │   │   │   ├── PracticeReviewHint.tsx
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── rule-practice.css
@@ -874,6 +877,7 @@ skillsmap/
 │   │   ├── 在线个性化闭环与A合并验收.md
 │   │   ├── 地图主界面与任务反馈验收.md
 │   │   ├── 增量地图与B合并验收.md
+│   │   ├── 多题型作答与精确绑定验收.md
 │   │   ├── 大图性能与显示验收.md
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习记录闭环验收.md

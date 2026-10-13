@@ -1,4 +1,5 @@
-export type PracticeDraft = {question_id: string; answer: string; help_used: boolean};
+import type { AgentPracticeResponse } from "../../../../../packages/contracts/api/contracts";
+export type PracticeDraft = {question_id: string; answer: string; help_used: boolean; responses?:AgentPracticeResponse[]};
 
 export function draftKey(owner: string, goal: string, node: string, conversation: string) {
   return owner && goal && node && conversation
@@ -11,7 +12,12 @@ export function readDraft(key: string): PracticeDraft | undefined {
   try {
     const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (value && typeof value.question_id === "string" && value.question_id.length <= 160
-      && typeof value.answer === "string" && typeof value.help_used === "boolean") return value;
+      && typeof value.answer === "string" && typeof value.help_used === "boolean") {
+      if(value.responses!==undefined && (!Array.isArray(value.responses) || value.responses.length>2
+        || value.responses.some((r:unknown)=>!r || typeof r!=="object" || !("item_id" in r) || typeof r.item_id!=="string"
+          || !("answer" in r) || !(typeof r.answer==="string" || typeof r.answer==="boolean" || Array.isArray(r.answer)&&r.answer.every(v=>typeof v==="string"))))) return;
+      return value;
+    }
   } catch { /* Storage may be disabled or cleared. */ }
 }
 

@@ -9,6 +9,18 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_typed_practice_forms_options_and_answers_are_bounded_without_keys(self):
+        choice=dict(item_id='p',kind='single_choice',prompt='选一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
+        validate(choice,'AgentPracticeItem')
+        for kind in ('boolean','text'):validate(dict(item_id='p',kind=kind,prompt='题面'),'AgentPracticeItem')
+        validate(dict(item_id='p',answer=False),'AgentPracticeResponse')
+        for bad in [{**choice,'correct_answer':'a'},{**choice,'options':choice['options'][:1]},
+                    dict(item_id='p',kind='boolean',prompt='题面',options=choice['options'])]:
+            with self.assertRaises(ValidationError):validate(bad,'AgentPracticeItem')
+        for response in [dict(item_id='p',answer=[]),dict(item_id='p',answer=['a','a']),dict(item_id='p',answer=1)]:
+            with self.assertRaises(ValidationError):validate(response,'AgentPracticeResponse')
+        with self.assertRaises(ValidationError):validate(dict(stage='question',question_id=None,help_used=False,responses=[dict(item_id='p',answer=True)]),'AgentPracticeTurn')
+
     def test_review_advice_cannot_claim_verified_mastery_or_carry_raw_answers(self):
         item=dict(node_id='n',record_id='r',question_id='q',conversation_id='c',coverage=['列表'],
             mode='repair',reason='先练这一处。',due_at='2026-10-13T00:00:00Z',due=True,

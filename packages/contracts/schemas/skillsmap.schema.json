@@ -4656,6 +4656,11 @@
           "type": "string",
           "maxLength": 2000000
         },
+        "display_content": {
+          "type": "string",
+          "maxLength": 2000000,
+          "description": "Server-built readable presentation of a bound practice submission; content retains the exact original answer."
+        },
         "node_id": {
           "type": [
             "string",
@@ -5603,6 +5608,14 @@
         },
         "help_used": {
           "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeItem"
+          }
         }
       },
       "required": [
@@ -5639,7 +5652,12 @@
               "feedback",
               "outcome",
               "answer_quote"
-            ]
+            ],
+            "not": {
+              "required": [
+                "items"
+              ]
+            }
           }
         }
       ]
@@ -5710,6 +5728,22 @@
         },
         "grading_mode": {
           "const": "ai_feedback"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeItem"
+          }
+        },
+        "responses": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeResponse"
+          }
         }
       },
       "required": [
@@ -8556,6 +8590,14 @@
         },
         "help_used": {
           "type": "boolean"
+        },
+        "responses": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/AgentPracticeResponse"
+          }
         }
       },
       "required": [
@@ -8580,6 +8622,11 @@
               "help_used": {
                 "const": false
               }
+            },
+            "not": {
+              "required": [
+                "responses"
+              ]
             }
           },
           "else": {
@@ -8692,7 +8739,124 @@
         "evaluated_at",
         "items"
       ]
+    },
+    "AgentPracticeOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "option_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "option_id",
+        "text"
+      ]
+    },
+    "AgentPracticeItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "kind": {
+          "enum": [
+            "single_choice",
+            "multiple_choice",
+            "boolean",
+            "text"
+          ]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentPracticeOption"
+          },
+          "minItems": 2,
+          "maxItems": 6
+        }
+      },
+      "required": [
+        "item_id",
+        "kind",
+        "prompt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "single_choice",
+                  "multiple_choice"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "options"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "options"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "AgentPracticeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        },
+        "answer": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3000
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,32}$"
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "uniqueItems": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "item_id",
+        "answer"
+      ]
     }
   },
-  "x-contract-version": "0.2.33"
+  "x-contract-version": "0.2.34"
 }

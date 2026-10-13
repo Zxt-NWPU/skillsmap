@@ -75,8 +75,55 @@ try{
   await quiz.getByRole('button',{name:'提交答案',exact:true}).click();
   await quiz.getByText('结果正确。',{exact:true}).waitFor();
   await page.screenshot({path:out+'/feedback.png'});
+  await page.evaluate(()=>{window.typedAttempts=0;window.openTypedQuiz('choice');});
+  await quiz.getByRole('radio',{name:'名单相加',exact:true}).waitFor();
+  const submit=()=>quiz.getByRole('button',{name:'提交答案',exact:true});
+  assert.equal(await submit().isDisabled(),true);
+  await quiz.getByRole('radio',{name:'名单相加',exact:true}).check();
+  assert.equal(await submit().isDisabled(),true,'Every part needs an answer');
+  await quiz.getByRole('radio',{name:'错误',exact:true}).check();
+  assert.equal(await submit().isEnabled(),true,'False is a valid boolean answer');
+  for(const theme of ['game','water','galaxy','cosmos']) {
+    await page.evaluate(theme=>{const d=document.documentElement.dataset;d.theme=theme;d.themeBase=theme==='cosmos'?'galaxy':theme;d.colorScheme=theme==='water'?'light':'dark';},theme);
+    const style=await quiz.locator('.practice-options label').first().evaluate(el=>{
+      const s=getComputedStyle(el);return {color:s.color,background:s.backgroundColor,width:el.getBoundingClientRect().width};});
+    assert(style.width>100);assert.notEqual(style.color,style.background);
+    await page.screenshot({path:out+'/typed-'+theme+'.png'});
+  }
+  await submit().click();
+  await quiz.getByText('这次没有完成，请稍后再试。你的答案已保留。',{exact:true}).waitFor();
+  assert(await quiz.getByRole('radio',{name:'名单相加',exact:true}).isChecked());
+  assert(await quiz.getByRole('radio',{name:'错误',exact:true}).isChecked());
+  assert.equal(await page.evaluate(()=>window.typedAttempts),1,'Typed failure does not retry');
+  await submit().click();await quiz.getByText('逐题核对完成。',{exact:true}).waitFor();
+  const choice=await page.evaluate(()=>window.typedSubmission);
+  assert.deepEqual(choice.turn.responses,[{item_id:'one',answer:'a'},{item_id:'truth',answer:false}]);
+  assert.equal(choice.text,JSON.stringify(choice.turn.responses));
+  await quiz.getByText('查看我的作答',{exact:true}).click();
+  await quiz.getByText('第1题：名单相加',{exact:true}).waitFor();
+  await quiz.getByText('第2题：错误',{exact:true}).waitFor();
+  assert.equal(await quiz.getByText(choice.text,{exact:true}).count(),0,'Internal JSON is not shown as the answer');
+  await page.evaluate(()=>{window.typedAttempts=0;window.openTypedQuiz('mixed');});
+  await quiz.getByRole('checkbox',{name:'保留重复',exact:true}).check();
+  await quiz.getByRole('checkbox',{name:'名单相加',exact:true}).check();
+  const code='  x = "你好"\n  print(x)  ';
+  await quiz.getByLabel('第 2 题答案',{exact:true}).fill(code);
+  await page.reload();await page.evaluate(()=>window.openTypedQuiz('mixed'));
+  await quiz.getByLabel('第 2 题答案',{exact:true}).waitFor();
+  assert.equal(await quiz.getByLabel('第 2 题答案',{exact:true}).inputValue(),code);
+  assert(await quiz.getByRole('checkbox',{name:'名单相加',exact:true}).isChecked());
+  assert(await quiz.getByRole('checkbox',{name:'保留重复',exact:true}).isChecked());
+  assert.equal(await page.evaluate(()=>window.typedAttempts||0),0,'Restoring selections does not call the Agent');
+  await page.setViewportSize({width:390,height:844});
+  assert(await quiz.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'The mobile form has no horizontal overflow');
+  await page.screenshot({path:out+'/typed-mobile.png'});
+  await submit().click();await quiz.getByText('这次没有完成，请稍后再试。你的答案已保留。',{exact:true}).waitFor();
+  await submit().click();await quiz.getByText('逐题核对完成。',{exact:true}).waitFor();
+  const mixed=await page.evaluate(()=>window.typedSubmission);
+  assert.deepEqual(mixed.turn.responses,[{item_id:'many',answer:['a','b']},{item_id:'explain',answer:code}]);
+  assert.equal(mixed.text,JSON.stringify(mixed.turn.responses),'Selection order is canonical; raw written text is intact');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question'],errors},null,2));
+  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','four themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding'],errors},null,2));
   console.log('PASS round folding, output ordering, Markdown quiz, failure preservation and wrong-question protection; 0 real model/search');
 }catch(error){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({error:String(error),errors,unexpected},null,2));throw error;}
 finally{await browser.close();}

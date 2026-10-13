@@ -44,6 +44,82 @@ class PracticeTurnTests(unittest.TestCase):
         c=response.json();q=c['messages'][-1]['actions'][0]['data']['practice']
         return g,c,node,q
 
+    def typed_question(self,items):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        output=proposal('practice',practice=dict(stage='question',question='做一道短练习。',coverage=['列表'],items=items))
+        result,_=self.request(c,node,dict(stage='question',question_id=None,help_used=False),output)
+        self.assertEqual(result.status_code,200,result.text)
+        c=result.json();return g,c,node,c['messages'][-1]['actions'][0]['data']['practice']
+
+    def test_four_typed_forms_roundtrip_preserves_selected_and_written_answers(self):
+        for kind,value in [('single_choice','a'),('multiple_choice',['a','b']),('boolean',False),('text','  x = "你好"\n  print(x)  ')]:
+            item=dict(item_id='part1',kind=kind,prompt='合成题面')
+            if 'choice' in kind:item['options']=[dict(option_id='a',text='第一项'),dict(option_id='b',text='第二项')]
+            with self.subTest(kind=kind):
+                g,c,node,q=self.typed_question([item]);responses=[dict(item_id='part1',answer=value)]
+                message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+                result,reply=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses),self.feedback(q,message),message)
+                self.assertEqual(result.status_code,200,result.text)
+                record=result.json()['messages'][-1]['actions'][0]['data']['practice']
+                self.assertEqual(record['responses'],responses);self.assertEqual(record['items'],[item])
+                self.assertEqual(record['answer'],message);self.assertEqual(record['independence'],'unknown')
+                submitted=result.json()['messages'][-2]
+                self.assertEqual(submitted['content'],message)
+                self.assertTrue(submitted['display_content'].startswith('第1题：'))
+                self.assertNotIn('item_id',submitted['display_content'])
+                self.assertEqual(self.get(result.json())['messages'][-2]['display_content'],submitted['display_content'])
+                self.assertEqual(reply.call_args.args[0]['practice_questions'][0]['items'],[item])
+
+    def test_typed_answers_reject_missing_foreign_duplicate_or_wrong_kind_before_model(self):
+        item=dict(item_id='p',kind='single_choice',prompt='选择一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
+        _,c,node,q=self.typed_question([item])
+        for responses in [None,[dict(item_id='other',answer='a')],[dict(item_id='p',answer=True)],
+                          [dict(item_id='p',answer='unknown')],[dict(item_id='p',answer='a')]*2]:
+            turn=dict(stage='feedback',question_id=q['question_id'],help_used=False)
+            if responses is not None:turn['responses']=responses
+            message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+            result,reply=self.request(c,node,turn,self.feedback(q,message),message)
+            with self.subTest(responses=responses):
+                self.assertEqual(result.status_code,422,result.text);reply.assert_not_called()
+
+    def test_typed_message_must_exactly_match_selected_answers(self):
+        item=dict(item_id='p',kind='boolean',prompt='这是一个判断题。')
+        _,c,node,q=self.typed_question([item]);responses=[dict(item_id='p',answer=False)]
+        message='这是我选择的答案：正确'
+        result,reply=self.request(c,node,dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses),self.feedback(q,message),message)
+        self.assertEqual(result.status_code,422,result.text);reply.assert_not_called()
+
+    def test_duplicate_item_or_option_ids_never_persist(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        item=dict(item_id='p',kind='single_choice',prompt='选一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
+        duplicate=copy.deepcopy(item);duplicate['options'][1]['option_id']='a'
+        for items in [[item,item],[duplicate]]:
+            output=proposal('practice',practice=dict(stage='question',question='题目',coverage=['列表'],items=items))
+            result,_=self.request(c,node,dict(stage='question',question_id=None,help_used=False),output)
+            self.assertEqual(result.status_code,422,result.text)
+            c=self.get(c)
+        self.assertFalse(any(a.get('data',{}).get('practice') for m in self.get(c)['messages'] for a in m['actions']))
+
+    def test_question_options_changed_during_inference_reject_late_grade(self):
+        item=dict(item_id='p',kind='single_choice',prompt='选择一项',options=[dict(option_id='a',text='甲'),dict(option_id='b',text='乙')])
+        _,c,node,q=self.typed_question([item]);responses=[dict(item_id='p',answer='a')]
+        message=json.dumps(responses,ensure_ascii=False,separators=(',',':'))
+        output=self.feedback(q,message);output['model_calls']=2
+        def reply(snapshot,*args,**kwargs):
+            with self.app.state.db.transaction() as s:
+                row=s.get(AgentConversation,c['conversation_id']);data=copy.deepcopy(row.data)
+                for m in data['messages']:
+                    for a in m['actions']:
+                        record=a.get('data',{}).get('practice',{})
+                        if record.get('stage')=='question' and record.get('question_id')==q['question_id']:
+                            record['items'][0]['options'][0]['text']='替换选项'
+                row.data=data
+            return output
+        with patch.object(self.app.state.agent.runtime,'status',return_value={**self.app.state.agent.runtime.status(),'text_ready':True}),patch.object(self.app.state.agent,'reply',side_effect=reply):
+            result=self.send(c,message,node_id=node,autonomous=True,practice_turn=dict(stage='feedback',question_id=q['question_id'],help_used=False,responses=responses))
+        self.assertEqual(result.status_code,409,result.text)
+        self.assertFalse(any(a.get('data',{}).get('practice',{}).get('stage')=='feedback' for m in self.get(c)['messages'] for a in m['actions']))
+
     def feedback(self, q, text, help_used=False):
         return proposal('practice',practice=dict(stage='feedback',question_id=q['question_id'],
             feedback='有三个元素。',outcome='looks_correct',answer_quote=text,help_used=help_used))
@@ -198,7 +274,8 @@ class PracticeTurnTests(unittest.TestCase):
         g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id'];before=self.graph(g)
         settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',
             deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'practice-budget.sqlite'))
-        plan=proposal('practice',practice=dict(stage='question',question='写出三个元素列表的长度。',coverage=['列表']))['plan']
+        items=[dict(item_id='p',kind='single_choice',prompt='列表长度是多少？',options=[dict(option_id='a',text='3'),dict(option_id='b',text='2')])]
+        plan=proposal('practice',practice=dict(stage='question',question='写出三个元素列表的长度。',coverage=['列表'],items=items))['plan']
         transport=Transport(*[completion(json.dumps(v)) for v in [
             {'tool':'edit_graph','commands':{'commands':[]}},
             {'tool':'edit_wiki','commands':{'commands':[]}},plan,plan]])
@@ -207,6 +284,7 @@ class PracticeTurnTests(unittest.TestCase):
             practice_turn=dict(stage='question',question_id=None,help_used=False))
         self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(len(transport.requests),4);self.assertEqual(self.graph(g),before)
+        self.assertEqual(response.json()['messages'][-1]['actions'][0]['data']['practice']['items'],items)
         payload=json.loads(transport.requests[0][1]['messages'][1]['content'])
         self.assertFalse(payload['learner_state_required']);self.assertEqual(payload['practice_turn']['stage'],'question')
         self.assertEqual(payload['output_schema']['properties']['action']['properties']['kind'],{'const':'practice'})

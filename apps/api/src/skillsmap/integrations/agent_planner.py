@@ -23,7 +23,8 @@ def preflight(plan, snapshot, *, details=None):
     from skillsmap.services.practice_turn import issues as practice_issues
     for issue in practice_issues(action, snapshot):
         issues.append(issue)
-        explain('action.practice', 'Follow practice_turn exactly: only a practice action, matching stage/question_id, full message as answer_quote, request help_used; no other mutations.')
+        explain('action.practice', 'Use unique item_id and option_id for practice items.' if issue=='practice_form' else
+            'Follow practice_turn exactly: only a practice action, matching stage/question_id, full message as answer_quote, request help_used; no other mutations.')
     from skillsmap.services.active_diagnosis import validate_final
     for path,requirement in validate_final(plan,snapshot):
         issues.append('learning_scope');explain(path,requirement)

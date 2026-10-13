@@ -1,4 +1,6 @@
-当前版本v0.2.33，2026-10-13：LearningWorkspace可选review_plan及PracticeReviewPlan/PracticeReviewItem；当前范围复习建议始终unverified，不携带原答案，不授予掌握。旧响应兼容，数据库0009不变。下方为历史记录。
+当前版本v0.2.34，2026-10-13：新增AgentPracticeItem/Option/Response，题目与记录可选items，反馈请求/记录可选responses；四题型、1–2分项、2–6选择项。出题不带答案，反馈绑定原题，AgentMessage可选display_content仅作展示，content保持原作答。旧Markdown题兼容，类型/OpenAPI/样例同步，无数据库迁移。
+
+历史版本v0.2.33，2026-10-13：LearningWorkspace可选review_plan及PracticeReviewPlan/PracticeReviewItem；当前范围复习建议始终unverified，不携带原答案，不授予掌握。旧响应兼容，数据库0009不变。下方为历史记录。
 
 历史版本v0.2.32，2026-10-13。AgentMessageRequest可选practice_turn（AgentPracticeTurn），明确question/feedback、question_id与help_used；反馈题号必须非空，出题不带题号和帮助标记。旧普通请求兼容，后端按题号/拥有者/节点/版本核对且禁止额外写操作。类型/OpenAPI/正负样例同步，数据库0009不变。
 

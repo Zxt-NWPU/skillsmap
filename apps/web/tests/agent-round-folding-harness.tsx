@@ -2,12 +2,16 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import AgentPane from "../src/features/tutor/AgentPane";
-import type { AgentAction, AgentConversation, AgentPracticeRecord, ExecutionTrace } from "../../../packages/contracts/api/contracts";
+import type { AgentAction, AgentConversation, AgentPracticeItem, AgentPracticeRecord, AgentPracticeTurn, ExecutionTrace } from "../../../packages/contracts/api/contracts";
 import AgentPracticeDialog from "../src/features/assessment/AgentPracticeDialog";
 import "../src/styles/base.css";
 import "../src/themes/index.css";
 import "../src/themes/game/tokens.css";
-declare global { interface Window { advanceRound: () => void; openQuizFailure: () => void; quizAttempts: number } }
+import "../src/themes/water/tokens.css";
+import "../src/themes/galaxy/tokens.css";
+import "../src/themes/cosmos/tokens.css";
+declare global { interface Window { advanceRound: () => void; openQuizFailure: () => void; quizAttempts: number;
+  openTypedQuiz:(kind:string)=>void; typedAttempts:number; typedSubmission?:{text:string;turn:AgentPracticeTurn} } }
 document.documentElement.dataset.theme = "game";
 document.documentElement.dataset.themeBase = "game";
 document.documentElement.dataset.themeLayout = "atlas";
@@ -15,6 +19,8 @@ document.documentElement.dataset.colorScheme = "dark";
 function Harness() {
   const [version, setVersion] = useState(0);
   const [quiz, setQuiz] = useState(false);
+  const [typed,setTyped]=useState("");
+  window.openTypedQuiz=kind=>setTyped(kind);
   window.openQuizFailure = () => setQuiz(true);
   window.advanceRound = () => setVersion(v => v + 1);
   const active = version < 3;
@@ -28,6 +34,7 @@ function Harness() {
   const action: AgentAction = {action_id:"synthetic-action",kind:"answer",status:active?"queued":"completed",
     job_id:"synthetic-job",data:{},title:"",node_id:null,patch_id:null,goal_conversation_id:null,instruction:""};
   const noop=()=>{};
+  if(typed)return <TypedQuiz key={typed} kind={typed}/>;
   if (quiz) return <QuizFailure/>;
   return <AgentPane title="" style="用直觉和类比" setStyle={noop}
     messages={[{id:"synthetic-reply",role:"assistant",text:active?"":"正式回答",execution,actions:[action]}]}
@@ -37,6 +44,36 @@ function Harness() {
     onCancel={noop} onSend={noop} onClose={noop} onNewGoal={noop}
     width={700} minWidth={400} maxWidth={1000} onWidth={noop} onReset={noop}
     execution={execution} executionJobId="synthetic-job"/>;
+}
+function TypedQuiz({kind}:{kind:string}) {
+  const options=[{option_id:"a",text:"名单相加"},{option_id:"b",text:"保留重复"}];
+  const items:AgentPracticeItem[]=kind==="choice" ? [
+    {item_id:"one",kind:"single_choice",prompt:"选择一个操作。",options},
+    {item_id:"truth",kind:"boolean",prompt:"列表只能存储一个元素。"}] : [
+    {item_id:"many",kind:"multiple_choice",prompt:"选择适合的操作。",options},
+    {item_id:"explain",kind:"text",prompt:"用一段代码解释。"}];
+  const q:AgentPracticeRecord={record_id:"typed-question-"+kind,question_id:"typed-q-"+kind,goal_id:"typed-goal",
+    stage:"question",question:"完成下面两个小问。",items,coverage:["列表"],created_at:"2026-10-13T00:00:00Z",
+    feedback:null,outcome:null,answer:null,independence:"unknown",grading_mode:"ai_feedback"};
+  const action=(record:AgentPracticeRecord):AgentAction=>({action_id:record.record_id,kind:"practice",status:"completed",title:"",
+    job_id:null,node_id:"typed-node",patch_id:null,goal_conversation_id:null,instruction:"",data:{practice:record}});
+  const [conversation,setConversation]=useState<AgentConversation>({conversation_id:"typed-thread-"+kind,goal_id:"typed-goal",
+    conversation_version:1,title:"分项练习",goal_conversation_id:null,runs:[],updated_at:q.created_at,
+    messages:[{message_id:q.record_id,role:"assistant",content:"",node_id:"typed-node",context_title:null,created_at:q.created_at,actions:[action(q)]}]});
+  const [busy,setBusy]=useState(false);
+  return <AgentPracticeDialog owner="typed-owner" goalId="typed-goal" nodeId="typed-node" title="列表" conversation={conversation}
+    ready busy={busy} error="" onClose={()=>{}} onRefresh={async()=>{}}
+    onSend={async(text,turn)=>{
+      window.typedAttempts=(window.typedAttempts||0)+1;window.typedSubmission={text,turn};setBusy(true);
+      try {
+        await new Promise(resolve=>setTimeout(resolve,150));
+        if(window.typedAttempts===1)throw new Error("Synthetic typed failure");
+        const feedback:AgentPracticeRecord={...q,record_id:"typed-feedback-"+kind,stage:"feedback",answer:text,responses:turn.responses,
+          feedback:"逐题核对完成。",outcome:"looks_correct"};
+        setConversation(c=>({...c,conversation_version:c.conversation_version+1,messages:[...c.messages,
+          {message_id:feedback.record_id,role:"assistant",content:"",node_id:"typed-node",context_title:null,created_at:q.created_at,actions:[action(feedback)]}]}));
+      }finally{setBusy(false);}
+    }}/>
 }
 function QuizFailure() {
   const [busy,setBusy]=useState(false);

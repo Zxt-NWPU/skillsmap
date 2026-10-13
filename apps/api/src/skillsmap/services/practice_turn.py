@@ -7,11 +7,12 @@ READ_TOOLS = frozenset(('read_goal', 'read_graph', 'learning_context', 'read_mem
 
 
 def issues(action, snapshot):
+    from skillsmap.services.practice_forms import form_issues
+    practice = action.get('practice') or {}
+    errors = form_issues(practice)
     turn = snapshot.get('body', {}).get('practice_turn')
     if not turn:
-        return []
-    practice = action.get('practice') or {}
-    errors = []
+        return errors
     if action.get('kind') != 'practice' or practice.get('stage') != turn['stage']:
         errors.append('practice_scope')
     # Empty legacy optional fields are inert; never allow an additional mutation.
@@ -60,6 +61,8 @@ def bind(snapshot, thread):
         raise ApiFailure('VERSION_CONFLICT', '知识点已经更新，请换一道题；你的作答仍可保留', 409)
     if snapshot.get('_bound_practice') and snapshot['_bound_practice'] != record:
         raise ApiFailure('VERSION_CONFLICT', '题目已经变化，请重新打开题目', 409)
+    from skillsmap.services.practice_forms import bind_responses
+    bind_responses(record,turn,snapshot['body']['message'])
     snapshot['_bound_practice'] = deepcopy(record)
     snapshot['practice_questions'] = [deepcopy(record)]
     snapshot['practice_bindings'] = {record['question_id']: deepcopy(basis)}

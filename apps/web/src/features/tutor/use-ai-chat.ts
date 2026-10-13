@@ -161,7 +161,7 @@ export default function useAIChat(p: {
       [...(cached?.items ?? []).filter(m => !next.messages.some(n => n.message_id===m.message_id)),...next.messages].map((m) => ({
         id: m.message_id,
         role: m.role,
-        text: m.content,
+        text: m.role === "user" ? m.display_content ?? m.content : m.content,
         contextTitle: m.context_title ?? undefined,
         result: m.result,
         mock: m.role === "assistant" && !m.result,

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, PenLine, RotateCcw } from "lucide-react";
-import type { AgentConversation, AgentPracticeRecord, AgentPracticeTurn, ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
+import type { AgentConversation, AgentPracticeRecord, AgentPracticeResponse, AgentPracticeTurn, ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
+import PracticeFields from "./PracticeFields";
+import { completeResponses, responseLabel, responseMessage } from "./practice-forms";
 import Modal from "../../shared/components/Modal";
 import ExecutionProgress from "../tutor/ExecutionProgress";
 import "./agent-practice.css";
@@ -27,6 +29,7 @@ export default function AgentPracticeDialog(p: {
   const [restored] = useState(() => p.initialDraft ?? readDraft(storageKey));
   const [questionId, setQuestionId] = useState<string | null>(restored?.question_id ?? null);
   const [answer, setAnswer] = useState(restored?.answer ?? "");
+  const [responses,setResponses]=useState<AgentPracticeResponse[]>(restored?.responses ?? []);
   const [helpUsed, setHelpUsed] = useState(restored?.help_used ?? false);
   const [phase, setPhase] = useState<"idle" | "question" | "feedback">("idle");
   const [settled, setSettled] = useState(false);
@@ -39,8 +42,9 @@ export default function AgentPracticeDialog(p: {
   const feedback = [...records].reverse().find(r => r.stage === "feedback" && r.question_id === questionId);
   useEffect(() => {
     if (feedback) writeDraft(storageKey);
-    else if (question) writeDraft(storageKey, {question_id:question.question_id,answer,help_used:helpUsed});
-  }, [storageKey, question, feedback, answer, helpUsed]);
+    else if (question) writeDraft(storageKey, {question_id:question.question_id,answer,help_used:helpUsed,
+      ...(question.items ? {responses} : {})});
+  }, [storageKey, question, feedback, answer, responses, helpUsed]);
 
   useEffect(() => {
     if (phase === "question") {
@@ -72,18 +76,24 @@ export default function AgentPracticeDialog(p: {
   };
   const start = () => {
     if (p.busy || lock.current) return;
-    setQuestionId(null); setAnswer(""); setHelpUsed(false); writeDraft(storageKey);
+    setQuestionId(null); setAnswer(""); setResponses([]); setHelpUsed(false); writeDraft(storageKey);
     void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。`,
       {stage:"question",question_id:null,help_used:false});
   };
   const submit = () => {
-    if (!question || !answer.trim()) return;
-    void run("feedback", answer,
-      {stage:"feedback",question_id:question.question_id,help_used:helpUsed});
+    if (!question) return;
+    const typed=question.items ? completeResponses(question.items,responses) : undefined;
+    if (question.items ? !typed : !answer.trim()) return;
+    if (typed && [...responseMessage(typed)].length>8000) return;
+    void run("feedback", typed ? responseMessage(typed) : answer,
+      {stage:"feedback",question_id:question.question_id,help_used:helpUsed,...(typed ? {responses:typed} : {})});
   };
+  const complete=question?.items ? completeResponses(question.items,responses) : undefined;
+  const tooLong=Boolean(complete && [...responseMessage(complete)].length>8000);
+  const canSubmit=question?.items ? Boolean(complete) && !tooLong : Boolean(answer.trim());
   const working = phase !== "idle" || p.busy;
   const close = () => p.onClose(question && !feedback
-    ? {question_id:question.question_id,answer,help_used:helpUsed} : undefined);
+    ? {question_id:question.question_id,answer,help_used:helpUsed,...(question.items ? {responses} : {})} : undefined);
   return <Modal title={`小练习 · ${p.title}`} onClose={close} className="agent-practice" wide>
     <div className="practice-heading"><PenLine size={17}/><span>{feedback ? "作答反馈" : question ? "独立作答" : "练一小步"}</span></div>
     <ExecutionProgress value={p.execution} active={working} compact/>
@@ -93,20 +103,27 @@ export default function AgentPracticeDialog(p: {
     {!question && <p className="practice-intro">围绕这个知识点，做一道适合你的短练习。</p>}
     {question && <section className="practice-question" aria-label="练习题目"><Suspense fallback={<p>{question.question}</p>}><MarkdownAnswer text={question.question}/></Suspense></section>}
     {question && !feedback && <form onSubmit={event => { event.preventDefault(); submit(); }}>
+      {question.items ? <PracticeFields items={question.items} responses={responses} disabled={working} onChange={setResponses}/> : <>
       <label className="practice-answer-label" htmlFor="practice-answer">你的答案</label>
       <textarea id="practice-answer" aria-label="练习答案" value={answer} rows={6}
         placeholder="写下你的解法、代码或推导…" disabled={working}
-        onChange={event => setAnswer(event.target.value)}/>
+        onChange={event => setAnswer(event.target.value)}/></>}
       <label className="practice-help"><input type="checkbox" checked={helpUsed}
         disabled={working} onChange={event => setHelpUsed(event.target.checked)}/>我使用了提示或资料</label>
+      {tooLong && <p className="practice-notice" role="alert">答案较长，请精简后再提交。已填写的内容会保留。</p>}
       <div className="modal-actions"><button className="secondary" type="button" onClick={close}>稍后作答</button>
-        <button className="primary" type="submit" disabled={working || !p.ready || !answer.trim()}>
+        <button className="primary" type="submit" disabled={working || !p.ready || !canSubmit}>
           {working && <LoaderCircle size={15} className="spin"/>}{phase === "feedback" ? "正在批改" : "提交答案"}
         </button></div>
     </form>}
     {feedback && <section className="practice-feedback" aria-label="作答反馈">
       <h3><CheckCircle2 size={18}/>{feedback.outcome === "looks_correct" ? "这次答得不错" : feedback.outcome === "needs_work" ? "还有一点需要巩固" : "一起再核对一下"}</h3>
-      <details className="practice-original"><summary>查看我的作答</summary><p>{answer || feedback.answer}</p></details>
+      <details className="practice-original"><summary>查看我的作答</summary>
+        {feedback.items && feedback.responses ? feedback.items.map((item,index)=>{
+          const response=feedback.responses?.find(r=>r.item_id===item.item_id);
+          return <p key={item.item_id}>第{index+1}题：{response ? responseLabel(item,response.answer) : ""}</p>;
+        }) : <p>{answer || feedback.answer}</p>}
+      </details>
       <Suspense fallback={<p>{feedback.feedback}</p>}><MarkdownAnswer text={feedback.feedback ?? ""}/></Suspense><small>AI 反馈，只反映本次题目范围。</small>
     </section>}
     {(!question || feedback) && <div className="modal-actions">

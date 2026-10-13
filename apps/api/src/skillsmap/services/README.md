@@ -1,5 +1,7 @@
 # apps/api/src/skillsmap/services
 
+0.2.34：practice_forms只验证分项/选项/作答与原题的精确一致性，并为绑定表单生成可读display_content；不规则评分或执行代码。practice_turn保持双次原题/版本核对，agent_workspace复制原题分项及实际作答，模型负责另轮复查与反馈；无迁移。
+
 0.2.32：`practice_turn.py` 在推理前绑定拥有者/会话/节点原题，预检与提交限制动作，写工具在暂存前拦截；提交时重新核对目标/图/工作草稿和题目。旧普通对话协议不受影响，无数据库迁移。
 
 0.2.31：personal_memory先相关性检索和整条出处预算；history_basis仅供内部删除/更正竞态校验，不送模型。Agent按需总结，摘要按查询筛选；goal_lifecycle在领域删除前提供记忆影响快照，并同事务处理用户选择与集合/版本变化。数据库0009不变。

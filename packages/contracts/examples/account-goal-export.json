@@ -1,7 +1,7 @@
 {
   "export_format": "skillsmap.account-goal",
   "export_version": "1.0",
-  "contract_version": "0.2.33",
+  "contract_version": "0.2.34",
   "exported_at": "2026-10-07T00:00:00Z",
   "snapshot_basis": "client_loaded",
   "learning_records_included": true,

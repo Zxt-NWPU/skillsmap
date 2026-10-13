@@ -306,12 +306,16 @@ def save_practice(proposal, snapshot):
         return dict(record_id=new_id(), question_id=new_id(), stage='question',
             question=proposal['question'], coverage=deepcopy(proposal['coverage']), created_at=now,
             goal_id=snapshot['goal']['goal_id'], feedback=None, outcome=None,
-            answer=None, independence='unknown', grading_mode='ai_feedback')
+            answer=None, independence='unknown', grading_mode='ai_feedback',
+            **({'items':deepcopy(proposal['items'])} if proposal.get('items') else {}))
     question = next(q for q in snapshot['practice_questions'] if q['question_id'] == proposal['question_id'])
     return dict(record_id=new_id(), question_id=question['question_id'], stage='feedback',
         question=question['question'], coverage=deepcopy(question['coverage']), created_at=now,
         goal_id=snapshot['goal']['goal_id'], feedback=proposal['feedback'], outcome=proposal.get('outcome', 'inconclusive'),
-        answer=snapshot['body']['message'], independence='assisted' if proposal.get('help_used') else 'unknown', grading_mode='ai_feedback')
+        answer=snapshot['body']['message'], independence='assisted' if proposal.get('help_used') else 'unknown', grading_mode='ai_feedback',
+        **({'items':deepcopy(question['items'])} if question.get('items') else {}),
+        **({'responses':deepcopy(snapshot['body']['practice_turn']['responses'])}
+           if (snapshot['body'].get('practice_turn') or {}).get('responses') else {}))
 
 
 def rollback_working(s, owner, goal, snapshot, target_id):
