@@ -2,7 +2,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Compass,
-  MessageCircle,
+  MessageCirclePlus,
   Trash2,
   Fingerprint,
   GitBranch,
@@ -26,7 +26,6 @@ type Props = {
   onNew: () => void;
   onAccount: () => void;
   onSettings: () => void;
-  onNewConversation: () => void;
   onDeleteGoal: (id: string) => void;
   onChat: () => void;
   onNext: () => void;
@@ -78,16 +77,13 @@ export default function GameChrome(p: Props) {
             title="打开对话"
             onClick={p.onChat}
           >
-            <MessageCircle size={19} />
+            <MessageCirclePlus size={21} />
           </button>
           <button aria-label="账号空间" onClick={p.onAccount}>
             <Fingerprint size={19} />
           </button>
           <button aria-label="显示设置" onClick={p.onSettings}>
             <Settings2 size={19} />
-          </button>
-          <button aria-label="新建对话" title="新建对话" onClick={p.onNewConversation}>
-            <Plus size={18} />
           </button>
         </div>
       </header>

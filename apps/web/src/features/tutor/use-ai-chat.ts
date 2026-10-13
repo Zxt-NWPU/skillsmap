@@ -388,7 +388,7 @@ export default function useAIChat(p: {
         setError(e instanceof Error ? e.message : "图片读取失败");
     }
   };
-  const send = async (requestedText?: string) => {
+  const send = async (requestedText?: string, turnPreference?: string) => {
     const direct = typeof requestedText === "string";
     const text = (direct ? requestedText : message).trim();
     if (
@@ -448,7 +448,7 @@ export default function useAIChat(p: {
             background: true,
             track_learner: true,
             use_search: searchThisTurn,
-            explanation_preference: p.style.slice(0, 500),
+            explanation_preference: (turnPreference ?? p.style).slice(0, 500),
           },
           crypto.randomUUID(),
           controller.signal,
@@ -475,7 +475,7 @@ export default function useAIChat(p: {
             images: attached ? [attached] : [],
             use_search: searchThisTurn,
             search_query: null,
-            explanation_preference: p.style.slice(0, 500),
+            explanation_preference: (turnPreference ?? p.style).slice(0, 500),
             goal_id: p.cloud && p.goalId ? p.goalId : null,
             node_id:
               p.cloud && p.goalId && p.selected.id ? p.selected.id : null,

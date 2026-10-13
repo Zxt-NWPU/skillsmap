@@ -367,11 +367,38 @@ try {
     .getByRole("button", { name: "技能地图", exact: true })
     .first()
     .click();
-  await send("来一道名单合并练习", question.question);
-  await send(
-    "我用a+b，保留所有重复名字",
-    "a+b可以合并且保留重复项。再试试extend。",
-  );
+  await page.getByRole("button", {name:"关闭 AI 对话",exact:true}).click();
+  await page.locator('.react-flow__node').first().click();
+  await page.getByRole("button", {name:"简单自查",exact:true}).click();
+  const quiz = page.locator('.agent-practice');
+  await quiz.waitFor();
+  const beforeQuiz = writes.length;
+  assert.equal(writes.length,beforeQuiz,'Opening the panel never calls a model');
+  await quiz.getByRole('button',{name:'开始练习',exact:true}).click();
+  await quiz.getByText(question.question,{exact:true}).waitFor();
+  assert.equal(await page.locator('.agent-pane').count(),0,'The quiz works independently of the chat UI');
+  assert.equal(await quiz.locator('textarea').count(),1);
+  await quiz.getByLabel('练习答案',{exact:true}).fill('我用a+b，保留所有重复名字');
+  await quiz.getByRole('button',{name:'稍后作答',exact:true}).click();
+  await page.getByRole('button',{name:'简单自查',exact:true}).click();
+  assert.equal(await quiz.getByLabel('练习答案',{exact:true}).inputValue(),'我用a+b，保留所有重复名字','An unsent answer survives closing the panel in this page');
+  assert.equal(writes.length,beforeQuiz+1,'Closing/reopening does not infer again');
+  await quiz.getByRole('button',{name:'提交答案',exact:true}).click();
+  await quiz.getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
+  assert.equal(writes.at(-1).body.message,'我用a+b，保留所有重复名字','Grading stores the actual answer, without UI instructions');
+  assert(writes.at(-1).body.explanation_preference.includes(question.question_id));
+  for(const theme of ['game','water','galaxy','cosmos']) {
+    await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
+    await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
+    await page.getByRole('button',{name:'简单自查',exact:true}).click();
+    await quiz.getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
+    await page.screenshot({path:`${out}/quiz-${theme}.png`});
+  }
+  await quiz.getByRole('button',{name:'继续学习',exact:true}).click();
+  await page.getByRole('button',{name:'简单自查',exact:true}).click();
+  await page.locator('.agent-practice').getByText('a+b可以合并且保留重复项。再试试extend。',{exact:true}).waitFor();
+  assert.equal(writes.length,beforeQuiz+2,'Reopening restores the question/feedback without inference');
+  await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
   await page
     .getByRole("button", { name: "对话管理", exact: true })
     .first()

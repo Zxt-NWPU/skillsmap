@@ -36,7 +36,7 @@ import AgentActionCard from "./AgentActionCard";
 import ExecutionProgress from "./ExecutionProgress";
 import ReplyActions from "./ReplyActions";
 import type { AssistantMessage } from "./use-ai-chat";
-import { mergeExecutionTraces } from "./execution-display";
+import { containsExecutionTrace, mergeExecutionTraces } from "./execution-display";
 import { BRAND } from "../../shared/lib/brand";
 import "./assistant.css";
 import type { RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
@@ -108,6 +108,9 @@ type Props = {
 export default function AgentPane(p: Props) {
   const activeJobAttached = Boolean(p.executionJobId && p.messages.some(m =>
     m.actions?.some(a => a.job_id === p.executionJobId && a.status === "queued")));
+  const executionAlreadyShown = p.messages.some(m => m.role === "assistant" &&
+    containsExecutionTrace(mergeExecutionTraces(m.execution,
+      ...(m.actions ?? []).map(a => a.data.execution as ExecutionTrace | undefined)), p.execution));
   const explanationStyles = [
     "用直觉和类比",
     "先看代码示例",
@@ -402,6 +405,10 @@ export default function AgentPane(p: Props) {
               aria-label={m.role === "user" ? "用户消息" : "助手回复"}
               key={m.id ?? i}
             >
+              {m.role === "assistant" && <ExecutionProgress value={mergeExecutionTraces(m.execution,
+                ...(m.actions ?? []).map(a => a.job_id === p.executionJobId && a.status === "queued" && p.execution
+                  ? p.execution : a.data.execution as ExecutionTrace | undefined))}
+                active={m.actions?.some(a => a.status === "queued")} compact />}
               {m.mock && (
                 <small className="assistant-image-name">演示回复</small>
               )}
@@ -455,10 +462,6 @@ export default function AgentPane(p: Props) {
                   )}
                 </>
               )}
-              <ExecutionProgress value={mergeExecutionTraces(m.execution,
-                ...(m.actions ?? []).map(a => a.job_id === p.executionJobId && a.status === "queued" && p.execution
-                  ? p.execution : a.data.execution as ExecutionTrace | undefined))}
-                active={m.actions?.some(a => a.status === "queued")} compact />
               {m.actions?.map((a) => (
                 <AgentActionCard
                   key={a.action_id}
@@ -487,7 +490,7 @@ export default function AgentPane(p: Props) {
             正在处理{(p.elapsed ?? 0) > 0 ? ` · ${p.elapsed} 秒` : "…"}
           </div>
         )}
-        {!activeJobAttached && <ExecutionProgress
+        {!activeJobAttached && !executionAlreadyShown && <ExecutionProgress
           value={p.execution}
           active={p.processing ?? p.busy}
           compact

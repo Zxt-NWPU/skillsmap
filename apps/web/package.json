@@ -1,7 +1,7 @@
 {
   "name": "skillsmap-web",
   "private": true,
-  "version": "0.13.4",
+  "version": "0.13.5",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
@@ -34,6 +34,7 @@
     "verify:rules": "node tests/rule-practice.mjs",
     "verify:handoff": "node tests/a-handoff.mjs",
     "verify:agent": "node tests/agent-workspace.mjs",
+    "verify:agent-rounds": "node tests/agent-round-folding.mjs",
     "verify:agent-autonomous": "node tests/agent-autonomous.mjs",
     "verify:blank-account": "node tests/blank-account-experience.mjs",
     "verify:agent-learning": "node tests/agent-learning.mjs",

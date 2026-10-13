@@ -364,10 +364,13 @@ try {
     );
     const trace = page.locator(".chat-bubble.assistant > .agent-execution").first();
     assert.equal(await page.locator('.agent-action-card .agent-execution').count(),0);
-    await trace.locator("summary").click();
+    await trace.locator(":scope > summary").click();
     await trace.getByText(/构建学习地图/).first().waitFor();
     assert.equal(await trace.getByText("目标标题", { exact: true }).count(), 0);
-    assert.equal(await trace.locator("summary").innerText(), "工作过程");
+    assert.equal(await trace.locator(":scope > summary").innerText(), "工作过程");
+    for (const round of await trace.locator('.agent-round-reasoning').all()) {
+      if (await round.getAttribute('open') === null) await round.locator(':scope > summary').click();
+    }
     assert.equal(await trace.getByText('合成返回第一轮：核对目标与地图范围。',{exact:true}).count(),1);
     assert.equal(await trace.getByText('合成返回第二轮：补全范围并检查先修关系。',{exact:true}).count(),1);
     const ratios = await trace.evaluate((box) => {
@@ -419,7 +422,7 @@ try {
       );
     contrast.push({ theme, samples: ratios });
     await page.screenshot({ path: `${out}/execution-${theme}.png` });
-    await trace.locator("summary").click();
+    await trace.locator(":scope > summary").click();
     assert(await page.locator(".agent-action-card").isVisible());
     await page.screenshot({ path: `${out}/${theme}.png` });
   }

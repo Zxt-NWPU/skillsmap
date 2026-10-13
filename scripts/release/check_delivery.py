@@ -56,6 +56,7 @@ def main():
             ('theme-surfaces-browser','theme-surfaces.mjs',False),
             ('handoff-browser','a-handoff.mjs',False),
             ('agent-browser','agent-workspace.mjs',False),
+            ('agent-round-folding-browser','agent-round-folding.mjs',False),
             ('execution-display-model','execution-display-model.mjs',True),
             ('learning-queue-model','learning-queue-model.mjs',True),
             ('agent-autonomous-browser','agent-autonomous.mjs',False),

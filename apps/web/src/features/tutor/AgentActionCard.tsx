@@ -55,7 +55,9 @@ export default function AgentActionCard({
   if (a.data.automatic && a.data.needs_input) return null;
   if (a.kind === "answer" && a.status === "completed" && !a.data.memories && !a.data.ability_observations && !a.data.learning_plan && !a.data.practice && !a.data.wiki_version &&
       (a.data.learner_state_updated || a.data.diagnostic_question || a.data.diagnostic_resolution)) return null;
-  if ((a.data.learning_plan || a.data.practice || a.data.ability_observations || a.data.memories) && a.status === "completed")
+  const hasObservations = Array.isArray(a.data.ability_observations) && a.data.ability_observations.length > 0;
+  const hasMemories = Array.isArray(a.data.memories) && a.data.memories.length > 0;
+  if ((a.data.learning_plan || a.data.practice || hasObservations || hasMemories) && a.status === "completed")
     return <RoundChanges action={a} patch={patch} />;
   if (a.data.agent_recommendation && a.status === "completed") return null;
   if (
@@ -64,6 +66,7 @@ export default function AgentActionCard({
     (a.patch_id || a.kind === "learning_report")
   )
     return <RoundChanges action={a} patch={patch} />;
+  if (a.kind === "answer" && a.status === "completed" && !a.data.wiki_version && !a.patch_id) return null;
   return (
     <section className="agent-action-card" data-status={a.status} aria-label={a.title}>
       <header>

@@ -5,7 +5,7 @@ import { goal,graph,events } from './candidate-review-fixture.mjs';
 import { learningAdviceFixture } from './learning-advice-fixture.mjs';
 // Intercept all account operations; never consumes model/search or daily data.
 const base=process.env.SKILLSMAP_TEST_URL||'http://127.0.0.1:5173/',origin=new URL(base).origin;
-const out='../../artifacts/reports/incremental-workspace-20261012';
+const out=process.env.SKILLSMAP_TEST_ARTIFACT_DIR||'../../artifacts/reports/incremental-workspace-20261012';
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.SKILLSMAP_BROWSER_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
 const p=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});
@@ -56,7 +56,8 @@ try{
  for(const theme of ['game','water','cosmos','galaxy']){
   await p.getByRole('combobox',{name:'界面主题',exact:true}).selectOption(theme);await p.waitForFunction(()=>!document.documentElement.dataset.themeSwitching);
   assert(await p.locator('.game-header-actions').getByRole('button',{name:'与 AI 一起规划',exact:true}).isVisible(),'Top chat button must replace the old export entry');
-  assert(await p.locator('.game-header-actions').getByRole('button',{name:'新建对话',exact:true}).isVisible());
+  assert.equal(await p.locator('.game-header-actions').getByRole('button',{name:'新建对话',exact:true}).count(),0,'A single combined chat-plus icon opens the conversation');
+  assert.equal(await p.locator('.game-header-actions .game-agent-toggle svg.lucide-message-circle-plus').count(),1);
   await p.locator('.game-header-actions').getByRole('button',{name:'与 AI 一起规划',exact:true}).first().click();
   await p.locator('.agent-pane').waitFor();await button('关闭 AI 对话').click();
   await button('层级结构').click();await p.locator('.app[data-layout="tree"]').waitFor();

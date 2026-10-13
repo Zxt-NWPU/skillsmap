@@ -1,5 +1,20 @@
 import type { ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
 import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+
+/** Streaming updates keep a manual fold; completing this round closes it once. */
+function RoundReasoning({ step, active }: { step: ExecutionTrace["steps"][number]; active: boolean }) {
+  const running = active && step.status === "running";
+  const [open, setOpen] = useState(running);
+  useEffect(() => setOpen(running), [running]);
+  if (!step.reasoning_text) return null;
+  return <details className="agent-round-reasoning" open={open}
+    onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{running ? "思考中" : "本轮思考"}<ChevronDown size={13}/></summary>
+    <p aria-label="模型返回的思考内容">{step.reasoning_text}</p>
+    {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
+  </details>;
+}
 
 const stages = {
   compression: "整理上下文",
@@ -37,6 +52,8 @@ export default function ExecutionProgress({
   active?: boolean;
   compact?: boolean;
 }) {
+  const [open, setOpen] = useState(active);
+  useEffect(() => setOpen(active), [active]);
   if (!value?.steps.length) return null;
   const latest = value.steps.at(-1)!;
   const label = (step: typeof latest) =>
@@ -56,7 +73,8 @@ export default function ExecutionProgress({
       ...value.steps,
     ];
     return (
-      <details className="agent-execution agent-activity" open={active || undefined}>
+      <details className="agent-execution agent-activity" open={open}
+        onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}>
         <summary>
           {active && <i className="agent-activity-dot" />}
           {active ? `正在${activity[latest.stage]}` : "工作过程"}
@@ -79,10 +97,7 @@ export default function ExecutionProgress({
               <span>{activity[step.stage]}{step.attempt > 1 ? ` · 第 ${step.attempt} 轮` : ""}
                 {step.status === "failed" && <small>待调整</small>}
                 {step.summary && <small>{step.summary}</small>}
-                {step.reasoning_text && <div className="agent-round-reasoning" aria-label="模型返回的思考内容">
-                  <p>{step.reasoning_text}</p>
-                  {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
-                </div>}
+                <RoundReasoning step={step} active={active}/>
               </span>
             </li>
           ))}
@@ -93,7 +108,8 @@ export default function ExecutionProgress({
   return (
     <details
       className="agent-execution"
-      open={active || latest.status === "failed"}
+      open={open}
+      onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}
     >
       <summary>
         {active
@@ -133,10 +149,7 @@ export default function ExecutionProgress({
                 </small>
               )}
               {step.summary && <small>{step.summary}</small>}
-              {step.reasoning_text && <details className="agent-round-reasoning">
-                <summary>本轮推理</summary><p>{step.reasoning_text}</p>
-                {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
-              </details>}
+              <RoundReasoning step={step} active={active}/>
             </span>
           </li>
         ))}

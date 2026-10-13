@@ -44,6 +44,7 @@ import AccountAccess, {
 import { emptyGoal, emptySelection, workingGraph, workingPatchId } from "../features/auth/account-workspace";
 import { currentTargetEvidence, currentTargetLabel, currentTargetState } from "../features/learner/learning-evidence";
 import RulePracticeDialog from "../features/assessment/RulePracticeDialog";
+import AgentPracticeDialog, { type PracticeDraft } from "../features/assessment/AgentPracticeDialog";
 import useRulePracticeHistory from "../features/assessment/useRulePracticeHistory";
 import EvidenceWorkspace from "../features/assessment/EvidenceWorkspace";
 import type {
@@ -207,6 +208,7 @@ export default function App() {
     | "edit"
     | "check"
     | "rule-check"
+    | "agent-check"
     | "manual"
     | "export"
     | "merge"
@@ -215,6 +217,7 @@ export default function App() {
   >(null);
   const [includeExportEvents, setIncludeExportEvents] = useState(true);
   const [includeExportPractices, setIncludeExportPractices] = useState(false);
+  const [practiceDraft, setPracticeDraft] = useState<(PracticeDraft & {owner:string;goalId:string;nodeId:string}) | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [agentGoalDraftId, setAgentGoalDraftId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -961,8 +964,8 @@ export default function App() {
   const startCheck = () => {
     if (cloud) {
       if (assistant.status.agent_mode) {
-        setChatOpen(true);
-        void assistant.send(`围绕${selected.title || goal.title}给我一道适合当前基础的练习，直接出题。`);
+        assistant.dismissError();
+        setModal("agent-check");
         return;
       }
       setModal("rule-check");
@@ -1378,7 +1381,6 @@ export default function App() {
             void account.open();
           }}
           onSettings={() => setModal("settings")}
-          onNewConversation={() => { setTab("map"); assistant.newConversation(); setChatOpen(true); }}
           onDeleteGoal={id => setDeletingGoal(workspace.goals.find(g => g.id === id) ?? null)}
           onChat={() => {
             setTab("map"); setChatOpen(true);
@@ -2850,6 +2852,17 @@ export default function App() {
           </form>
         </Modal>
       )}
+      {modal === "agent-check" && cloud && <AgentPracticeDialog
+        key={`${account.goalId}:${selected.id}`}
+        goalId={account.goalId} nodeId={selected.id} title={selected.title}
+        conversation={assistant.conversation}
+        ready={assistant.mode === "live" && Boolean(account.session?.user) && Boolean(account.goalId)}
+        busy={assistant.busy} error={assistant.error} execution={assistant.execution}
+        onSend={async (text, instruction) => { assistant.dismissError(); await assistant.send(text, instruction); }}
+        onRefresh={assistant.refreshConversation}
+        initialDraft={practiceDraft && practiceDraft.owner === account.session?.user?.user_id && practiceDraft.goalId === account.goalId && practiceDraft.nodeId === selected.id ? practiceDraft : undefined}
+        onClose={draft => { setPracticeDraft(draft ? {...draft,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,nodeId:selected.id} : null); setModal(null); }}
+      />}
       {modal === "rule-check" && cloud && (
         <RulePracticeDialog
           title={selected.title}

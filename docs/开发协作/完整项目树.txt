@@ -383,6 +383,8 @@ skillsmap/
 │   │   │   │   └── README.md
 │   │   │   ├── features/
 │   │   │   │   ├── assessment/
+│   │   │   │   │   ├── agent-practice.css
+│   │   │   │   │   ├── AgentPracticeDialog.tsx
 │   │   │   │   │   ├── EvidenceWorkspace.tsx
 │   │   │   │   │   ├── practice-labels.ts
 │   │   │   │   │   ├── README.md
@@ -538,6 +540,8 @@ skillsmap/
 │   │   │   ├── account-semantics.mjs
 │   │   │   ├── agent-autonomous.mjs
 │   │   │   ├── agent-learning.mjs
+│   │   │   ├── agent-round-folding-harness.tsx
+│   │   │   ├── agent-round-folding.mjs
 │   │   │   ├── agent-workbench.mjs
 │   │   │   ├── agent-workspace.mjs
 │   │   │   ├── ai-assistant.mjs
@@ -863,6 +867,7 @@ skillsmap/
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习记录闭环验收.md
 │   │   ├── 对话主入口与合并兼容验收.md
+│   │   ├── 对话入口逐轮折叠与模型小练习验收.md
 │   │   ├── 当前位置与能力探索验收.md
 │   │   ├── 当前质量审查与优化优先级.md
 │   │   ├── 持久Agent与上下文压缩验收.md

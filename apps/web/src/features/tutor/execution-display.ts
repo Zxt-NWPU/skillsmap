@@ -1,5 +1,12 @@
 import type { ExecutionTrace } from "../../../../../packages/contracts/api/contracts";
 
+/** A terminal run snapshot may arrive alongside the already-persisted reply. */
+export function containsExecutionTrace(displayed: ExecutionTrace | null | undefined, incoming: ExecutionTrace | null | undefined): boolean {
+  return Boolean(displayed?.steps.length && incoming?.steps.length && incoming.steps.every(step =>
+    displayed.steps.some(other => other.stage === step.stage && other.attempt === step.attempt &&
+      other.status === step.status && other.reasoning_text === step.reasoning_text && other.summary === step.summary)));
+}
+
 /** Merge a conversation round and its job without rendering copied traces twice. */
 export function mergeExecutionTraces(...traces: (ExecutionTrace | null | undefined)[]): ExecutionTrace | undefined {
   const values = traces.filter((t): t is ExecutionTrace => Boolean(t?.steps?.length));
