@@ -13,6 +13,8 @@ import AgentWorkbench from "../features/tutor/AgentWorkbench";
 
 import useAIChat from "../features/tutor/use-ai-chat";
 import useAgentWorkspaceSync from "../features/tutor/useAgentWorkspaceSync";
+import MapChangeReplay from "../features/graph-changes/MapChangeReplay";
+import ResourceEvidence from "../features/learner/ResourceEvidence";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -54,6 +56,7 @@ import type {
   ViewState,
   GraphPatch,
   GoalMemoryImpact,
+  AgentNodeResource,
 } from "../../../../packages/contracts/api/contracts";
 import { BusinessClient } from "../shared/api/business-client";
 import "../styles/account-workbench.css";
@@ -168,6 +171,7 @@ type LearningResourceCard = {
   rankingReasons: string[];
   rank: number | null;
   sourceKind: "ranked" | "reference";
+  evidence?: AgentNodeResource;
 };
 
 export default function App() {
@@ -277,11 +281,33 @@ export default function App() {
     style,
   });
   const [resourceType, setResourceType] = useState("全部");
+  const [resourceEvidence,setResourceEvidence]=useState<AgentNodeResource|null>(null);
+  const [replayOpen,setReplayOpen]=useState(false),[replayIds,setReplayIds]=useState<string[]>([]);
+  const focusReplay=useCallback((ids:string[])=>setReplayIds(old=>JSON.stringify(old)===JSON.stringify(ids)?old:ids),[]);
+  const [practiceActivity,setPracticeActivity]=useState<"exercise"|"project">("exercise");
+  const projectPending=useRef<{owner:string;goal:string;node:string;thread:string;question:string;known:Set<string>}|null>(null);
+  const replayPatches=useMemo(()=>account.tree?.patches.filter(p=>account.tree?.jobs.some(j=>
+    j.result_patch_id===p.patch_id && j.status==="succeeded") && (p.status==="proposed" || p.status==="accepted")) ?? [],[account.tree]);
+  useEffect(()=>{setReplayOpen(false);setReplayIds([]);setResourceEvidence(null);projectPending.current=null;},[account.goalId,account.session?.user?.user_id]);
+  useEffect(()=>setResourceEvidence(null),[selected.id]);
   const mapTaskRunning = Boolean(cloud && account.currentJob && ["queued", "running"].includes(account.currentJob.status));
   const [pendingThread, setPendingThread] = useState<{conversation_id:string;goal_id:string|null}|null>(null);
-  useAgentWorkspaceSync({enabled:cloud,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,
+  const mapSync=useAgentWorkspaceSync({enabled:cloud,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,
     conversation:assistant.conversation,busy:account.busy,
     reload:id=>account.goalId ? account.sync() : account.loadGoal(id)});
+  useEffect(()=>{
+    const pending=projectPending.current;
+    if(!pending || assistant.busy)return;
+    if(pending.owner!==account.session?.user?.user_id || pending.goal!==account.goalId || pending.node!==selected.id ||
+      pending.thread!==assistant.conversation?.conversation_id){projectPending.current=null;return;}
+    const record=assistant.conversation.messages.flatMap(m=>m.actions).filter(a=>a.status==="completed" && a.kind==="practice")
+      .map(a=>a.data.practice as import("../../../../packages/contracts/api/contracts").AgentPracticeRecord|undefined)
+      .find(r=>r?.activity==="project" && r.stage==="feedback" && r.question_id===pending.question && !pending.known.has(r.record_id));
+    if(!record){if(assistant.error)projectPending.current=null;return;}
+    projectPending.current=null;
+    if(record.validity?.status!=="current")return;
+    void assistant.send("根据作品反馈，继续调整学习路线。",`请读取已保存的小项目反馈 ${record.record_id}，按真实作品中表现出的薄弱范围检查当前路线，必要时只调整受影响的节点，给出下一步。不把AI反馈当作独立掌握，不重复出题。`).then(()=>refreshAccountLearning());
+  },[assistant.conversation,assistant.busy,assistant.error,account.goalId,account.session?.user?.user_id,selected.id]);
   useEffect(() => {
     if (!pendingThread || pendingThread.goal_id && pendingThread.goal_id !== goal.id) return;
     const id = pendingThread.conversation_id;
@@ -351,7 +377,9 @@ export default function App() {
       platform:"外部来源",difficulty:"",
       type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",
       quality:"地图或历史引用。",rankingReasons:[] as string[],rank:null,sourceKind:"reference" as const} as LearningResourceCard));
-    const sources = [...ranked, ...fallback];
+    const bound=(learning.value?.node_resources ?? []).filter(r=>r.node_id===selected.id);
+    const staleUrls=new Set(bound.filter(r=>r.validity?.status==="needs_update").map(r=>r.source.url));
+    const sources = [...ranked, ...fallback].filter(r=>!staleUrls.has(r.url)).map(r=>({...r,evidence:bound.find(b=>b.source.url===r.url)}));
     const unavailable=new Set(sources.filter(s=>s.verification_status==='unreachable').map(s=>s.url));
     const byUrl = new globalThis.Map<string, LearningResourceCard>();
     for (const source of sources)
@@ -646,6 +674,7 @@ export default function App() {
       visible.map((s) => ({
         id: s.id,
         type: "skill",
+        className: replayIds.includes(s.id) ? "change-focus" : undefined,
         position: positionFor(s),
         data: {
           skill: s,
@@ -678,6 +707,7 @@ export default function App() {
       arrivals,
       select,
       rendering.motion,
+      replayIds,
     ],
   );
   const skillById = useMemo(() => new globalThis.Map(goal.skills.map(n => [n.id, n])), [goal.skills]);
@@ -970,6 +1000,7 @@ export default function App() {
     setChecked(true);
   };
   const startCheck = () => {
+    setPracticeActivity("exercise");
     if (cloud) {
       if (assistant.status.agent_mode) {
         assistant.dismissError();
@@ -1679,6 +1710,14 @@ export default function App() {
         </section>
         <div className="content-layout">
           <section ref={mapRegion} className="map-region" aria-label="学习工作区">
+            {cloud && tab==="map" && <div className="map-status-tools">
+              {mapSync.pending && <button onClick={mapSync.refresh}>正在同步地图 · 刷新</button>}
+              {!chatOpen && account.error && !mapSync.pending && <button onClick={()=>setChatOpen(true)}>查看消息 <MessageSquare size={14}/></button>}
+              {replayPatches.length>0 && <button aria-label="查看路径变化" onClick={()=>setReplayOpen(v=>!v)}><GitBranch size={14}/>路径变化</button>}
+            </div>}
+            {cloud && replayOpen && tab==="map" && <MapChangeReplay goalId={account.goalId} patches={replayPatches}
+              conversation={assistant.conversation} motion={rendering.motion} busy={assistant.busy || account.busy}
+              onFocus={focusReplay} onUndo={rollback} onClose={()=>{setReplayOpen(false);setReplayIds([]);}}/>}
             <ThemeBackdrop
               economy={rendering.economy}
               reduced={
@@ -1698,13 +1737,13 @@ export default function App() {
                         ? "正在读取账号…"
                         : account.session?.user
                           ? account.tree
-                            ? "正在准备学习地图"
+                            ? mapSync.pending ? "正在同步学习地图" : "正在准备学习地图"
                             : "从一个学习目标开始"
                           : "登录你的账号空间"}
                     </h2>
                     <p>
                       {account.tree
-                        ? "继续和助手聊聊。"
+                        ? mapSync.pending ? "地图更新后会自动显示。" : "继续和助手聊聊。"
                         : "告诉助手你想学什么。"}
                     </p>
                     <button
@@ -2035,7 +2074,6 @@ export default function App() {
                 {cloud ? "地图更新中" : job}<ChevronRight size={14} />
               </button>
             )}
-            {!chatOpen && cloud && account.error && <button className="map-task-indicator" onClick={() => setChatOpen(true)}>查看消息 <MessageSquare size={15} /></button>}
           </section>
           {rightOpen && !chatOpen && Boolean(selected.id) && (
             <aside className="detail-panel">
@@ -2164,6 +2202,9 @@ export default function App() {
                           <CircleHelp size={15} />
                           简单自查
                         </button>
+                        {cloud && assistant.status.agent_mode && <button className="secondary" onClick={()=>{
+                          setPracticeActivity("project");assistant.dismissError();setModal("agent-check");
+                        }}><GitBranch size={15}/>项目实践</button>}
                         {cloud&&<button className="secondary" onClick={()=>setEvidenceOpen(true)}>范围检查</button>}
                       </div>
                       {cloud && <PracticeReviewHint item={learning.value?.review_plan?.items.find(item=>item.node_id===selected.id)}/>}
@@ -2200,8 +2241,7 @@ export default function App() {
                             resourceType === "全部" || r.type === resourceType,
                         )
                         .map((r, i) => (
-                          <a
-                            key={r.url}
+                          <div key={r.url} className="resource-entry"><a
                             className="resource-card"
                             onPointerMove={(event) => {
                               const box =
@@ -2239,12 +2279,17 @@ export default function App() {
                                 : r.quality}</p>
                             </div>
                             <ExternalLink size={13} />
-                          </a>
+                          </a>{r.evidence && <button className="text-button" onClick={()=>setResourceEvidence(r.evidence!)}>查看依据</button>}</div>
                         ))}
                       {cloud && selectedResources.length === 0 && <button className="text-button" disabled={assistant.busy || busy} onClick={() => {
                         setChatOpen(true);
                         void assistant.send(`给我找几份学习「${selected.title}」的具体资料，直接链接到具体章节、课程、文章或仓库。`).then(() => account.sync());
                       }}>帮我找学习资料 <Sparkles size={14} /></button>}
+                      {cloud && learning.value?.node_resources?.some(r=>r.node_id===selected.id && r.validity?.status==="needs_update") &&
+                        <details className="resource-notes"><summary>历史资料 · 需要重新匹配</summary>
+                          {learning.value.node_resources.filter(r=>r.node_id===selected.id && r.validity?.status==="needs_update").map(r=>
+                            <button className="text-button" key={r.source.url} onClick={()=>setResourceEvidence(r)}>{r.source.title}</button>)}
+                        </details>}
                       <button
                         className="text-button resource-info-toggle"
                         onClick={() => setResourceInfo((v) => !v)}
@@ -2866,14 +2911,21 @@ export default function App() {
           </form>
         </Modal>
       )}
+      {resourceEvidence && cloud && <ResourceEvidence resource={learning.value?.node_resources?.find(r=>r.node_id===resourceEvidence.node_id && r.source.url===resourceEvidence.source.url) ?? resourceEvidence} onClose={()=>setResourceEvidence(null)}/>}
       {modal === "agent-check" && cloud && <AgentPracticeDialog
-        key={`${account.session?.user?.user_id}:${account.goalId}:${selected.id}:${assistant.conversation?.conversation_id ?? ""}`}
+        key={`${account.session?.user?.user_id}:${account.goalId}:${selected.id}:${assistant.conversation?.conversation_id ?? ""}:${practiceActivity}`}
+        activity={practiceActivity}
         owner={account.session?.user?.user_id ?? ""}
         goalId={account.goalId} nodeId={selected.id} title={selected.title}
         conversation={assistant.conversation}
         ready={assistant.mode === "live" && Boolean(account.session?.user) && Boolean(account.goalId)}
         busy={assistant.busy} error={assistant.error} execution={assistant.execution}
-        onSend={async (text, turn) => { assistant.dismissError(); await assistant.send(text, undefined, turn); }}
+        onSend={async (text, turn) => { assistant.dismissError();
+          if(turn.stage==="feedback" && turn.activity==="project" && turn.question_id && assistant.conversation)
+            projectPending.current={owner:account.session?.user?.user_id ?? "",goal:account.goalId,node:selected.id,
+              thread:assistant.conversation.conversation_id,question:turn.question_id,
+              known:new Set(assistant.conversation.messages.flatMap(m=>m.actions).map(a=>(a.data.practice as {record_id?:string}|undefined)?.record_id ?? ""))};
+          await assistant.send(text, undefined, turn); }}
         onRefresh={assistant.refreshConversation}
         initialDraft={practiceDraft && practiceDraft.owner === account.session?.user?.user_id && practiceDraft.goalId === account.goalId && practiceDraft.nodeId === selected.id && practiceDraft.conversationId === assistant.conversation?.conversation_id ? practiceDraft : undefined}
         onClose={draft => { setPracticeDraft(draft ? {...draft,owner:account.session?.user?.user_id ?? "",goalId:account.goalId,nodeId:selected.id,conversationId:assistant.conversation?.conversation_id ?? ""} : null); setModal(null); }}

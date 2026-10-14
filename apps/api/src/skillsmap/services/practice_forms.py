@@ -58,5 +58,5 @@ def display_answer(question, responses):
         elif item['kind']=='single_choice':text=options[value]
         elif item['kind']=='multiple_choice':text='；'.join(options[id] for id in value)
         else:text=value
-        lines.append(f'第{index}题：{text}')
+        lines.append(f'交付{index}：{text}' if question.get('activity')=='project' else f'第{index}题：{text}')
     return '\n\n'.join(lines)

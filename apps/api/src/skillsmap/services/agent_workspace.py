@@ -317,11 +317,13 @@ def save_practice(proposal, snapshot):
             question=proposal['question'], coverage=deepcopy(proposal['coverage']), created_at=now,
             goal_id=snapshot['goal']['goal_id'], feedback=None, outcome=None,
             answer=None, independence='unknown', grading_mode='ai_feedback',
+            **({'activity':'project'} if (snapshot['body'].get('practice_turn') or {}).get('activity')=='project' else {}),
             **({'items':deepcopy(proposal['items'])} if proposal.get('items') else {}))
     question = next(q for q in snapshot['practice_questions'] if q['question_id'] == proposal['question_id'])
     return dict(record_id=new_id(), question_id=question['question_id'], stage='feedback',
         question=question['question'], coverage=deepcopy(question['coverage']), created_at=now,
         goal_id=snapshot['goal']['goal_id'], feedback=proposal['feedback'], outcome=proposal.get('outcome', 'inconclusive'),
+        **({'activity':'project'} if question.get('activity')=='project' else {}),
         answer=snapshot['body']['message'], independence='assisted' if proposal.get('help_used') else 'unknown', grading_mode='ai_feedback',
         **({'items':deepcopy(question['items'])} if question.get('items') else {}),
         **({'item_feedback':[{**deepcopy(f),'coverage':deepcopy(next(i for i in question['items'] if i['item_id']==f['item_id']).get('coverage') or question['coverage']),

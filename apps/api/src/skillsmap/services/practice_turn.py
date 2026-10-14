@@ -21,6 +21,9 @@ def issues(action, snapshot):
         errors.append('practice_scope')
     if action.get('target_graph_version') is not None:
         errors.append('practice_scope')
+    if turn.get('activity')=='project' and turn['stage']=='question':
+        if not practice.get('items') or any(i.get('kind')!='text' for i in practice['items']):
+            errors.append('project_deliverables')
     if turn['stage'] == 'feedback' and (
             practice.get('question_id') != turn['question_id'] or
             practice.get('answer_quote') != snapshot['body']['message'] or
@@ -60,6 +63,8 @@ def bind(snapshot, thread):
     if not match or match[0]['goal_id'] != snapshot['goal']['goal_id']:
         raise ApiFailure('NOT_FOUND', '找不到这道练习，请重新打开题目', 404)
     record, basis = match
+    if record.get('activity','exercise')!=turn.get('activity','exercise'):
+        raise ApiFailure('VALIDATION_FAILED','请从原任务继续提交，作品与练习不能混用',422)
     from types import SimpleNamespace
     from skillsmap.services.practice_evidence import EvidenceScope
     goal=SimpleNamespace(id=snapshot['goal']['goal_id'],owner_id=thread.owner_id,

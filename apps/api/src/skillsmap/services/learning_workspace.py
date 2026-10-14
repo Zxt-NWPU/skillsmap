@@ -41,7 +41,7 @@ def learning_context(s, owner, goal_id, node_id=None, settings=None):
         raise ApiFailure("NOT_FOUND", "找不到节点", 404)
     from skillsmap.services.agent_resources import node_resources
     threads = list(s.scalars(select(AgentConversation).where(AgentConversation.owner_id == owner, AgentConversation.goal_id == goal_id)))
-    links = node_resources(threads, graph, node_id)
+    links = node_resources(threads, graph, node_id, goal)
     artifacts = saved_artifacts(s, owner, goal_id)
     plan = artifacts["learning_plan"]
     from skillsmap.services.learning_algorithm_context import algorithm_context

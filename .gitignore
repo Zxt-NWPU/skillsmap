@@ -53,3 +53,7 @@ artifacts/**
 *.pth
 *.ckpt
 *.safetensors
+
+# Private unpacked release probes contain their own documentation; do not let
+# the directory skeleton README exceptions re-include these temporary copies.
+/runtime/cache/review-probe-*/

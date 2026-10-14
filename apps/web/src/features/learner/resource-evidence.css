@@ -1,0 +1,9 @@
+.resource-evidence {color:var(--theme-text);}
+.resource-evidence h3 {font-size:20px;line-height:1.6;}
+.resource-evidence-status {color:var(--theme-muted);font-size:14px;line-height:1.8;}
+.resource-evidence blockquote {margin:20px 0;padding:5px 0 5px 18px;border-left:2px solid var(--theme-accent);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.9;max-height:380px;overflow:auto;}
+.resource-evidence a {color:var(--theme-accent);}
+.resource-evidence .subtle {font-size:12px;line-height:1.7;}
+.resource-evidence details {margin-top:20px;color:var(--theme-muted);font-size:12px;}
+.resource-evidence summary {cursor:pointer;}
+.resource-evidence code {display:block;margin-top:12px;overflow-wrap:anywhere;}

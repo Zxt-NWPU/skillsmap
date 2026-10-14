@@ -1,9 +1,9 @@
 import type { AgentPracticeResponse } from "../../../../../packages/contracts/api/contracts";
-export type PracticeDraft = {question_id: string; answer: string; help_used: boolean; responses?:AgentPracticeResponse[]};
+export type PracticeDraft = {question_id: string; answer: string; help_used: boolean; responses?:AgentPracticeResponse[];activity?:"exercise"|"project"};
 
-export function draftKey(owner: string, goal: string, node: string, conversation: string) {
+export function draftKey(owner: string, goal: string, node: string, conversation: string, activity:"exercise"|"project"="exercise") {
   return owner && goal && node && conversation
-    ? `zhituvia:practice:v1:${JSON.stringify([owner, goal, node, conversation])}` : "";
+    ? `zhituvia:practice:v1:${JSON.stringify([owner, goal, node, conversation])}${activity==="project"?":project":""}` : "";
 }
 
 /** Private to this browser tab; blocked storage never prevents answering. */

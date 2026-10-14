@@ -26,6 +26,8 @@ def save_resources(s,owner,row,snapshot,action,proposal,output):
     graph,patch_id=working_graph(s,owner,goal)
     if patch_id!=snapshot.get('working_patch_id'):return
     nodes={n['node_id'] for n in (graph or {}).get('nodes',[])}
+    from skillsmap.services.practice_evidence import EvidenceScope
+    scope=EvidenceScope(goal,graph,patch_id)
     existing=deepcopy(row.data.get('_resources',[]))
     for node,refs in bindings.items():
         if node not in nodes:continue
@@ -37,15 +39,53 @@ def save_resources(s,owner,row,snapshot,action,proposal,output):
             item=dict(node_id=node,source={k:v for k,v in source.items() if k!='citation_id'},
                       content_basis='page_excerpt' if read_body else 'link_metadata',
                       read_at=document.get('retrieved_at') if read_body else None)
+            item['_resource_basis']=dict(owner_id=owner,goal_id=goal.id,**scope.fingerprints(node))
+            if read_body and document.get('text') and re.fullmatch('[0-9a-f]{64}',document.get('sha256','')):
+                item['document']=dict(excerpt=document['text'][:4000],sha256=document['sha256'],
+                    truncated=bool(document.get('truncated') or len(document['text'])>4000))
             existing=[r for r in existing if (r['node_id'],r['source']['url'])!=(node,source['url'])]
             existing.append(item)
     row.data={**row.data,'_resources':existing}
 
 
-def node_resources(threads,graph,node_id=None):
+def resource_reason(item,scope):
+    basis=item.get('_resource_basis')
+    if not basis:return 'missing_binding'
+    if basis.get('revoked'):return basis['revoked']['reason']
+    if basis.get('owner_id')!=scope.goal.owner_id or basis.get('goal_id')!=scope.goal.id:return 'missing_binding'
+    if scope.goal.status in ('archived','deleted'):return 'goal_unavailable'
+    values=scope.fingerprints(item['node_id'])
+    if values is None:return 'node_removed'
+    for field,reason in [('content','content_changed'),('requirements','prerequisites_changed'),('boundary','goal_boundary_changed')]:
+        if basis.get(field)!=values[field]:return reason
+    return None
+
+
+def revoke_resources(data,scope):
+    """Called in the same graph transaction; undo must not revive old readings."""
+    touched=False
+    for item in data.get('_resources',[]):
+        basis=item.get('_resource_basis')
+        if not basis or basis.get('revoked'):continue
+        reason=resource_reason(item,scope)
+        if reason:
+            from skillsmap.core.errors import timestamp
+            basis['revoked']=dict(reason=reason,at=timestamp());touched=True
+    return touched
+
+
+def node_resources(threads,graph,node_id=None,goal=None):
+    from skillsmap.services.practice_evidence import EvidenceScope
+    scope=EvidenceScope(goal,graph,None) if goal else None
     nodes={n['node_id'] for n in (graph or {}).get('nodes',[])};items={}
     for row in sorted(threads,key=lambda r:(r.updated_at,r.id)):
         for item in row.data.get('_resources',[]):
             if item['node_id'] in nodes and (not node_id or item['node_id']==node_id):
-                items[(item['node_id'],item['source']['url'])]=deepcopy(item)
+                value={k:deepcopy(v) for k,v in item.items() if not k.startswith('_')}
+                reason=resource_reason(item,scope) if scope else 'missing_binding'
+                value['validity']=dict(status='unknown' if reason=='missing_binding' else 'needs_update' if reason else 'current',reason=reason)
+                key=(item['node_id'],item['source']['url'])
+                previous=items.get(key)
+                if previous and previous['validity']['status']=='current' and value['validity']['status']!='current':continue
+                items[key]=value
     return list(items.values())

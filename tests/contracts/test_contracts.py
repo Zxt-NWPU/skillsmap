@@ -61,6 +61,17 @@ class ContractTests(unittest.TestCase):
         for turn in [dict(stage='feedback',question_id=None,help_used=False),dict(stage='question',question_id='q',help_used=False),
                      dict(stage='question',question_id=None,help_used=True),dict(stage='feedback',question_id='q',help_used=False,tool='edit_graph')]:
             with self.assertRaises(ValidationError):validate({**body,'practice_turn':turn},'AgentMessageRequest')
+    def test_resource_projection_keeps_private_proof_and_unbounded_body_out(self):
+        value=fixture('agent-node-resource');validate(value,'AgentNodeResource')
+        for change in ({'_resource_basis':{'owner_id':'private'}},{'validity':{'status':'verified','reason':None}},
+                       {'document':{'excerpt':'x'*4001,'sha256':'a'*64,'truncated':True}}):
+            with self.subTest(change=change),self.assertRaises(ValidationError):validate({**value,**change},'AgentNodeResource')
+
+    def test_project_activity_is_explicit_and_model_cannot_invent_record_metadata(self):
+        validate(dict(stage='question',question_id=None,help_used=False,activity='project'),'AgentPracticeTurn')
+        with self.assertRaises(ValidationError):validate(dict(stage='question',question_id=None,help_used=False,activity='execute_code'),'AgentPracticeTurn')
+        with self.assertRaises(ValidationError):validate(dict(stage='question',question='task',coverage=['list'],activity='project'),'AgentPracticeProposal')
+
     def test_capacity_chain_is_valid_but_cycle_and_overflow_are_rejected(self):
         graph=fixture('normal-graph');template=copy.deepcopy(graph['nodes'][0])
         graph['nodes']=[dict(copy.deepcopy(template),node_id=f'chain-{i}') for i in range(1000)]

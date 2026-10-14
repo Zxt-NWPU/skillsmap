@@ -34,6 +34,16 @@ class EvidenceScope:
         self.nodes={n['node_id']:n for n in self.graph.get('nodes',[])}
         self.edges=self.graph.get('edges',[])
         self.cache={}
+        self.dependencies={}
+        # Preserve exactly the same proof payload; index traversal, not semantics.
+        for edge in self.edges:
+            if edge['requirement']!='required':continue
+            if edge['relation']=='prerequisite':key,other=edge['target_id'],edge['source_id']
+            elif edge['relation']=='composition':key,other=edge['source_id'],edge['target_id']
+            else:continue
+            value={k:edge[k] for k in ('source_id','target_id','relation','requirement','prerequisite_group')}
+            self.dependencies.setdefault(key,[]).append((other,digest(value),value))
+        self.contents={id:self.content(node) for id,node in self.nodes.items()}
         boundary=deepcopy(goal.spec.get('boundary',{}))
         for key in ('included_topics','excluded_topics'):
             if key in boundary:boundary[key]=sorted(set(boundary[key]))
@@ -55,17 +65,11 @@ class EvidenceScope:
             if id in seen:continue
             seen.add(id)
             if id not in self.nodes:return None
-            for edge in self.edges:
-                if edge['requirement']!='required':continue
-                dependency=(edge['relation']=='prerequisite' and edge['target_id']==id)
-                component=(edge['relation']=='composition' and edge['source_id']==id)
-                if not dependency and not component:continue
-                other=edge['source_id'] if dependency else edge['target_id']
+            for other,key,value in self.dependencies.get(id,[]):
                 # any groups retain their alternatives; this does not require all.
-                value={k:edge[k] for k in ('source_id','target_id','relation','requirement','prerequisite_group')}
-                edges[digest(value)]=value;pending.append(other)
-        value=dict(content=digest(self.content(self.nodes[node_id])),
-            requirements=digest(dict(nodes=[self.content(self.nodes[id]) for id in sorted(seen-{node_id})],
+                edges[key]=value;pending.append(other)
+        value=dict(content=digest(self.contents[node_id]),
+            requirements=digest(dict(nodes=[self.contents[id] for id in sorted(seen-{node_id})],
                 edges=[edges[k] for k in sorted(edges)])),boundary=self.boundary)
         self.cache[node_id]=value
         return value
@@ -134,6 +138,8 @@ def finalize_changes(s,goal_ids):
         originals=question_index(rows)
         for row in rows:
             data=deepcopy(row.data);touched=False
+            from skillsmap.services.agent_resources import revoke_resources
+            touched=revoke_resources(data,scope)
             for m in data.get('messages',[]):
                 for action in m.get('actions',[]):
                     basis=action.get('data',{}).get('_practice_basis') or {}

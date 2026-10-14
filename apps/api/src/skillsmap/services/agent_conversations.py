@@ -397,6 +397,8 @@ class AgentConversationService:
             prompt=(ROOT/"content/prompts/agent-actions.md").read_text(encoding="utf-8")
             if body.get('practice_turn'):
                 prompt += '\n本轮是独立练习面板：严格遵守 practice_turn。question 时保存简短 Markdown 引导及1–2个结构化 items，自主选择单选、多选、判断或简答，不给答案；feedback 时结合绑定原题 items 和实际 responses 逐题批改，JSON是答题载荷而不是解答代码，answer_quote 必须等于完整 message，help_used 使用请求值。先规划再复查，最终 action.kind=practice。只读工具可用于了解知识点，不调用写工具，不改图、目标、记忆、能力概况或学习安排，不用闲聊代替题目或反馈。'
+                if body['practice_turn'].get('activity')=='project':
+                    prompt += '\n本轮为小项目实践：question应给一个与当前节点范围一致、适合实际基础的小作品任务，题面写明目标、交付物和检查标准；1–2个text分项让用户提交原始代码/数据片段或说明，不执行代码、不泄露参考答案。feedback按原任务、真实提交和帮助情况逐项检查，指出作品证据位置、具体薄弱范围和下一步；看不到执行结果时如实说明，不能宣称作品成功运行或独立掌握。'
             from skillsmap.services.graph_commands import GraphCommands
             edits=GraphCommands(snapshot['goal'],snapshot.get('graph')) if snapshot.get('goal') else None
             from skillsmap.services.private_wiki import WikiCommands,add_document,display

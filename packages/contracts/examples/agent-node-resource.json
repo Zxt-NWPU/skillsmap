@@ -8,5 +8,7 @@
     "checked_at": null
   },
   "content_basis": "page_excerpt",
-  "read_at": "2026-10-11T00:00:00Z"
+  "read_at": "2026-10-11T00:00:00Z",
+  "validity": {"status":"current","reason":null},
+  "document": {"excerpt":"合成正文，用于验证资料依据展示。","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","truncated":false}
 }

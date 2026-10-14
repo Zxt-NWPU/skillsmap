@@ -5768,6 +5768,12 @@
         },
         "validity": {
           "$ref": "#/$defs/PracticeValidity"
+        },
+        "activity": {
+          "enum": [
+            "exercise",
+            "project"
+          ]
         }
       },
       "required": [
@@ -7455,6 +7461,63 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "validity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "current",
+                "needs_update",
+                "unknown"
+              ]
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "missing_binding",
+                    "content_changed",
+                    "prerequisites_changed",
+                    "goal_boundary_changed",
+                    "goal_unavailable",
+                    "node_removed"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        },
+        "document": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "excerpt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "excerpt",
+            "sha256",
+            "truncated"
+          ]
         }
       },
       "required": [
@@ -8622,6 +8685,12 @@
           "items": {
             "$ref": "#/$defs/AgentPracticeResponse"
           }
+        },
+        "activity": {
+          "enum": [
+            "exercise",
+            "project"
+          ]
         }
       },
       "required": [
@@ -9060,5 +9129,5 @@
       ]
     }
   },
-  "x-contract-version": "0.2.36"
+  "x-contract-version": "0.2.37"
 }

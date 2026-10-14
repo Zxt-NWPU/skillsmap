@@ -207,7 +207,8 @@ skillsmap/
 │   │   │   │   ├── api/
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── application.py
-│   │   │   │   │   └── README.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   └── web_delivery.py
 │   │   │   │   ├── core/
 │   │   │   │   │   ├── __init__.py
 │   │   │   │   │   ├── config.py
@@ -300,6 +301,7 @@ skillsmap/
 │   │   │   ├── test_agent_workflow.py
 │   │   │   ├── test_agent_workspace.py
 │   │   │   ├── test_ai_integration.py
+│   │   │   ├── test_aic_learning_loop.py
 │   │   │   ├── test_candidate_review_workflow.py
 │   │   │   ├── test_checks_and_transfers.py
 │   │   │   ├── test_database_backup.py
@@ -331,6 +333,7 @@ skillsmap/
 │   │   │   ├── test_self_reports.py
 │   │   │   ├── test_self_test_profile.py
 │   │   │   ├── test_source_urls.py
+│   │   │   ├── test_web_delivery.py
 │   │   │   ├── test_workbuddy_agent_search.py
 │   │   │   ├── test_workbuddy_integration.py
 │   │   │   ├── test_workbuddy_search.py
@@ -426,6 +429,8 @@ skillsmap/
 │   │   │   │   │   ├── candidate-review.ts
 │   │   │   │   │   ├── CandidateReview.tsx
 │   │   │   │   │   ├── HumanReviewPanel.tsx
+│   │   │   │   │   ├── map-change-replay.css
+│   │   │   │   │   ├── MapChangeReplay.tsx
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   └── RuleReviewPanel.tsx
 │   │   │   │   ├── learner/
@@ -439,6 +444,8 @@ skillsmap/
 │   │   │   │   │   ├── learning-queue.ts
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── resource-evidence.css
+│   │   │   │   │   ├── ResourceEvidence.tsx
 │   │   │   │   │   ├── self-report.css
 │   │   │   │   │   ├── SelfReportDialog.tsx
 │   │   │   │   │   └── useLearningWorkspace.ts
@@ -741,8 +748,10 @@ skillsmap/
 │   ├── local/
 │   │   ├── configure-human-review.py
 │   │   ├── README.md
+│   │   ├── serve-compiled.py
 │   │   ├── start-api.ps1
 │   │   ├── start-experience.ps1
+│   │   ├── start-review.ps1
 │   │   ├── start-self-test.ps1
 │   │   ├── start-workbuddy-proxy.ps1
 │   │   └── upgrade-with-backup.py
@@ -776,6 +785,7 @@ skillsmap/
 │   │   ├── 账号主工作台接入.md
 │   │   └── 账号目标导出与隐私边界.md
 │   ├── 开发协作/
+│   │   ├── AIC学习闭环与B交接.md
 │   │   ├── A与B产品设计优先级与实现交接.md
 │   │   ├── A独立任务与B接入完成清单.md
 │   │   ├── Git协作规范.md
@@ -838,6 +848,7 @@ skillsmap/
 │   │   │   ├── 0045-active-diagnosis-and-bounded-replanning.md
 │   │   │   ├── 0046-memory-budget-and-learning-queue.md
 │   │   │   ├── 0047-node-content-practice-continuity.md
+│   │   │   ├── 0048-aic-learning-loop-and-evidence.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -862,6 +873,7 @@ skillsmap/
 │   │   ├── Agent持久化与DeepSeek离线接入验收.md
 │   │   ├── Agent自然对话与自动目标验收.md
 │   │   ├── AIC备赛项目深度审查.md
+│   │   ├── AIC学习闭环验收.md
 │   │   ├── AI回复Markdown渲染验收.md
 │   │   ├── AI请求控制与先修分组验收.md
 │   │   ├── A可靠性与B协议接入验收.md
@@ -956,6 +968,7 @@ skillsmap/
 │   │   ├── WorkBuddy反向代理接入与搜索实测.md
 │   │   ├── 个人真实测试使用指南.md
 │   │   ├── 本地全栈运行.md
+│   │   ├── 本地评审包与编译页面启动.md
 │   │   ├── 模型接入与本地测试.md
 │   │   ├── 空白账号体验与剩余任务.md
 │   │   └── 请求控制与备份演练.md
@@ -1086,6 +1099,7 @@ skillsmap/
 │   │   ├── serve_self_report_api.py
 │   │   └── verify_structure.py
 │   ├── release/
+│   │   ├── build_review_bundle.py
 │   │   ├── check_delivery.py
 │   │   ├── database_backup.py
 │   │   ├── README.md

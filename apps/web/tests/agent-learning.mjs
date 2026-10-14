@@ -70,6 +70,11 @@ const conversation = {
   runs: [],
 };
 const workspace = {
+  node_resources:[{node_id:graph.nodes[0].node_id,source:{source_id:'body-source',url:'https://example.com/concrete-chapter',title:'具体学习章节',verification_status:'unverified',checked_at:null},
+    content_basis:'page_excerpt',read_at:'2026-10-15T00:00:00Z',validity:{status:'current',reason:null},
+    document:{excerpt:'这是实际读取的合成正文，保留重复项。',sha256:'a'.repeat(64),truncated:false}},
+    {node_id:graph.nodes[0].node_id,source:{source_id:'old-source',url:'https://example.com/old-chapter',title:'过期章节',verification_status:'unverified',checked_at:null},
+    content_basis:'link_metadata',read_at:null,validity:{status:'needs_update',reason:'content_changed'}}],
   goal_id: goal.goal_id,
   goal_version: goal.goal_version,
   graph_version: 0,
@@ -151,7 +156,27 @@ await page.route("**/*", async (route) => {
     let kind = "answer",
       data = { automatic: true },
       answer = "可以，按你的目标继续。";
-    if (index === 1) {
+    if(body.practice_turn?.activity==='project') {
+      kind='practice';
+      const task={...question,activity:'project',record_id:'project-task',question_id:'project-question',
+        question:'## 合并名单的小作品\n提交代码并说明怎样保留重复项。',validity:{status:'current',reason:null,method:'node-content-v1'},
+        items:[{item_id:'code',kind:'text',prompt:'提交代码或说明',coverage:question.coverage}]};
+      if(body.practice_turn.stage==='question'){data={...data,practice:task};answer=task.question;}
+      else {const record={...task,record_id:'project-feedback',stage:'feedback',answer:body.message,responses:body.practice_turn.responses,
+        feedback:'作品中的循环处理需要再巩固。',outcome:'needs_work',independence:'unknown',item_feedback:[{
+          item_id:'code',feedback:'需要处理所有名单项。',outcome:'needs_work',coverage:question.coverage,evidence_status:'unverified',next_step:'先练循环。'}]};
+        data={...data,practice:record};answer=record.feedback;}
+    } else if(body.message==='根据作品反馈，继续调整学习路线。') {
+      const weak={...structuredClone(graph.nodes[0]),node_id:'project-weakness',title:'循环处理',description:'按作品反馈补充的合成练习',scope:{...structuredClone(graph.nodes[0].scope),coverage:['循环处理']}};
+      const relation={...structuredClone(graph.edges[0]),edge_id:'project-application',source_id:graph.nodes[0].node_id,target_id:weak.node_id,relation:'application',requirement:'optional'};
+      graph.nodes.push(weak);graph.edges.push(relation);
+      candidate.patch_id='project-working';candidate.created_at=stamp;
+      candidate.operations.push({op:'add_node',value:weak},{op:'add_edge',value:relation});
+      job.result_patch_id=candidate.patch_id;workspace.working_patch_id=candidate.patch_id;
+      workspace.node_titles[weak.node_id]=weak.title;
+      kind='edit_graph';answer='根据作品反馈，只补循环练习。';
+      data={...data,local_replan:{reason:'作品暴露了循环处理的薄弱点。'},round_operations:[{op:'add_node',value:weak},{op:'add_edge',value:relation}]};
+    } else if (index === 1) {
       assert.equal(
         body.node_id,
         graph.nodes[0].node_id,
@@ -258,6 +283,7 @@ await page.route("**/*", async (route) => {
         message_id: `u-${index}`,
         role: "user",
         content: body.message,
+        ...(body.practice_turn?.responses ? {display_content:body.practice_turn.responses.map((r,i)=>`交付${i+1}：${r.answer}`).join('\n\n')} : {}),
         node_id: body.node_id,
         context_title: null,
         created_at: stamp,
@@ -474,6 +500,48 @@ try {
   const cardCount=await page.locator('.agent-action-card').count();
   await send("继续了解我的基础", "你能独立用循环打印名单吗？");
   assert.equal(await page.locator('.agent-action-card').count(),cardCount,'Diagnostic records stay backstage, no extra status card');
+  await page.getByRole('button',{name:'关闭 AI 对话',exact:true}).click();
+  await page.locator('.react-flow__node').first().click();
+  const beforeEvidence=writes.length;
+  for(const theme of ['game','water','galaxy','cosmos']) {
+    await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
+    await page.getByRole('button',{name:'查看依据',exact:true}).click();
+    await page.getByRole('dialog',{name:'资料依据',exact:true}).getByText('这是实际读取的合成正文，保留重复项。',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'查看原始资料 ↗'}).getAttribute('href'),'https://example.com/concrete-chapter');
+    await page.screenshot({path:`${out}/source-${theme}.png`});await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
+  }
+  assert.equal(writes.length,beforeEvidence,'Reading evidence never invokes the Agent');
+  assert.equal(await page.getByRole('link',{name:'过期章节',exact:false}).count(),0,'Stale links are not recommended');
+  await page.getByRole('button',{name:'查看路径变化',exact:true}).click();
+  await page.getByRole('complementary',{name:'路径变更回放'}).waitFor();
+  await page.locator('.change-focus').first().waitFor();
+  assert((await page.locator('.map-replay').boundingBox()).x>=280,'Replay stays out of the desktop left introduction');
+  await page.setViewportSize({width:390,height:844});
+  const mobileReplay=await page.locator('.map-replay').boundingBox();
+  assert(mobileReplay.x>=0 && mobileReplay.x+mobileReplay.width<=391,'Replay fits a phone with node details open');
+  await page.screenshot({path:`${out}/change-replay-mobile.png`});
+  await page.setViewportSize({width:1600,height:1000});
+  await page.screenshot({path:`${out}/change-replay.png`});
+  await page.getByRole('button',{name:'关闭路径回放',exact:true}).click();
+  assert.equal(writes.length,beforeEvidence,'Replay never edits the map');
+  await page.getByRole('button',{name:'项目实践',exact:true}).click();
+  await quiz.getByRole('button',{name:'开始项目',exact:true}).click();
+  await quiz.getByText('合并名单的小作品',{exact:true}).waitFor();
+  await quiz.locator('textarea').fill('  result = a + b\n  print(result)  ');
+  await quiz.getByRole('button',{name:'稍后作答',exact:true}).click();
+  await page.getByRole('button',{name:'项目实践',exact:true}).click();
+  assert.equal(await quiz.locator('textarea').inputValue(),'  result = a + b\n  print(result)  ');
+  await quiz.getByRole('button',{name:'提交作品',exact:true}).click();
+  await quiz.getByText('作品中的循环处理需要再巩固。',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('.agent-practice')?.textContent?.includes('作品中的循环处理需要再巩固。'));
+  await page.getByRole('button',{name:'继续学习',exact:true}).click();
+  await page.getByRole('button',{name:'与 AI 一起规划',exact:true}).first().click();
+  await page.getByText('根据作品反馈，只补循环练习。',{exact:true}).waitFor();
+  assert.equal(await page.getByText('根据作品反馈，继续调整学习路线。',{exact:true}).count(),1,'Internal record references stay out of visible messages');
+  assert.equal(writes.filter(w=>w.body?.message==='根据作品反馈，继续调整学习路线。').length,1,'New project feedback initiates exactly one separate planning turn');
+  await page.locator('.react-flow__node').filter({hasText:'循环处理'}).waitFor();
+  assert.equal(await page.locator('.react-flow__node').count(),3,'Project feedback map appears without refresh or a third user turn');
+  await page.screenshot({path:`${out}/project-feedback.png`});
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("关闭 AI 对话", { exact: true }).click();
   await openLearning();
@@ -492,7 +560,7 @@ try {
     JSON.stringify(
       {
         passed: true,
-        groups: 15,
+        groups: 20,
         model_calls: 0,
         search_calls: 0,
         writes: writes.map((w) => w.path),
@@ -503,7 +571,7 @@ try {
     ),
   );
   console.log(
-    "PASS 14 groups: memory deletion/rename/archive/restore, immediate send reset/background/new draft, initial edges, Agent plan in chat/four themes, draft context, open practice/history, reload, round-only rollback changes, local replan reason, no diagnostic status card, mobile; 0 real model/search",
+    "PASS 20 groups: learning/history/recovery, four-theme source excerpts, stale source separation, read-only map replay, project form/draft/exact submission and one follow-up planning turn, mobile; 0 real model/search",
   );
 } catch (error) {
   await page.screenshot({path:`${out}/failure.png`});

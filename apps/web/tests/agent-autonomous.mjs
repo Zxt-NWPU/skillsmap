@@ -67,6 +67,7 @@ let ready = false,
   conversation = null,
   turn = 0;
 let projectionReadyAt=0,projectedVersion=null,projectionReads=0,failedSyncs=0;
+const expectedSyncFailures=Number(process.env.SKILLSMAP_TEST_SYNC_FAILURES ?? 1);
 let savedView={view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 const job = {
   job_id: "auto-job",
@@ -222,7 +223,7 @@ await page.route("**/*", async (route) => {
     return json(conversation);
   }
   if (path.endsWith("/patch-proposals")) {
-    if(job.status==='succeeded' && projectionReads>0 && failedSyncs===0) {
+    if(job.status==='succeeded' && projectionReads>0 && failedSyncs<expectedSyncFailures) {
       failedSyncs++;return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'SERVICE_UNAVAILABLE',message:'Synthetic read failure',retryable:true})});
     }
     return json(job.status==='succeeded' ? [candidate] : []);
@@ -295,12 +296,16 @@ try {
   await page.getByRole("button", { name: "发送问题", exact: true }).click();
   await page.getByText("目标已整理好，地图已展开。", { exact: true }).waitFor();
   await page.getByRole('button',{name:'关闭 AI 对话',exact:true}).click();
-  await page.locator(".react-flow__node").first().waitFor();
+  if(process.env.SKILLSMAP_TEST_SYNC_OFFLINE==='true') {
+    await page.context().setOffline(true);await page.waitForTimeout(2500);
+    await page.context().setOffline(false);
+  }
+  await page.locator(".react-flow__node").first().waitFor({timeout:30000});
   await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge-path').length>0);
   assert.equal(turn,2,'Map appears without another message');
   assert(projectionReads>0,'The delayed projection was actually read');
   assert.equal(conversation.conversation_version,projectedVersion,'Job completion did not increment the conversation version');
-  assert.equal(failedSyncs,1,'A failed workspace read was retried without model calls');
+  assert.equal(failedSyncs,expectedSyncFailures,'Failed workspace reads were retried without model calls');
   assert.equal(await page.locator('.agent-pane').count(),0,'Map synchronizes while chat is hidden');
   if(process.env.SKILLSMAP_TEST_MOTION==='true') {
     await page.locator('.node-arriving .skill-button').first().waitFor();

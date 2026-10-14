@@ -28,7 +28,7 @@ export default function RoundChanges({
     </details>
   );
   if (!patch && (action.data.learning_plan || action.data.practice)) {
-    const practice = action.data.practice as { stage?: string } | undefined;
+    const practice = action.data.practice as { stage?: string; activity?: string } | undefined;
     return (
       <details className="agent-round-changes agent-action-card">
         <summary>
@@ -36,7 +36,7 @@ export default function RoundChanges({
           <strong>本轮变更</strong>
           <small>
             {practice
-              ? practice.stage === "question"
+              ? practice.activity === "project" ? practice.stage === "question" ? "新增项目任务" : "保存作品反馈" : practice.stage === "question"
                 ? "新增练习"
                 : "保存练习反馈"
               : "更新学习安排"}
@@ -45,7 +45,7 @@ export default function RoundChanges({
         </summary>
         <p>
           {practice
-            ? "题目与作答保留在这段对话中。"
+            ? practice.activity === "project" ? "项目与作品已保存。" : "题目与作答保留在这段对话中。"
             : "学习安排已保留在这段对话中。"}
         </p>
         {practice && <small>AI反馈 · 尚未独立核验</small>}

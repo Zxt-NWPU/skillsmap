@@ -6,6 +6,12 @@ globalThis.sessionStorage={getItem:key=>storage.get(key)??null,setItem:(key,valu
 const key=draftKey('owner','goal','node','conversation');
 const draft={question_id:'q',answer:'  原始答案\n  缩进  ',help_used:true};
 writeDraft(key,draft);assert.deepEqual(readDraft(key),draft);
+const projectKey=draftKey('owner','goal','node','conversation','project');
+assert.notEqual(projectKey,key);
+assert.equal(readDraft(projectKey),undefined,'Exercise and project drafts are separate');
+writeDraft(projectKey,{...draft,activity:'project'});assert.deepEqual(readDraft(key),draft);
+assert.equal(draftKey('owner','goal','node','','project'),'','An unbound project never gets a global storage key');
+assert.equal(draftKey('','goal','node','conversation','project'),'','A project requires an owner');
 const options=[{option_id:'a',text:'甲'},{option_id:'b',text:'乙'}];
 const items=[{item_id:'p',kind:'multiple_choice',prompt:'选择',options},{item_id:'t',kind:'text',prompt:'解释'}];
 const responses=[{item_id:'t',answer:'  "你好"\n  保留缩进  '},{item_id:'p',answer:['b','a']}];
