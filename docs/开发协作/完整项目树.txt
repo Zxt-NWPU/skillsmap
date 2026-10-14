@@ -845,7 +845,9 @@ skillsmap/
 │   ├── 比赛材料/
 │   │   ├── 2026/
 │   │   │   ├── aic/
-│   │   │   │   └── README.md
+│   │   │   │   ├── README.md
+│   │   │   │   ├── 赛区评审功能与演示计划.md
+│   │   │   │   └── 赛题符合性与提交清单.md
 │   │   │   ├── software-innovation/
 │   │   │   │   └── README.md
 │   │   │   └── README.md
@@ -859,6 +861,7 @@ skillsmap/
 │   │   ├── Agent工具反馈与完整候选修正验收.md
 │   │   ├── Agent持久化与DeepSeek离线接入验收.md
 │   │   ├── Agent自然对话与自动目标验收.md
+│   │   ├── AIC备赛项目深度审查.md
 │   │   ├── AI回复Markdown渲染验收.md
 │   │   ├── AI请求控制与先修分组验收.md
 │   │   ├── A可靠性与B协议接入验收.md
