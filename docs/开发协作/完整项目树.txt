@@ -273,6 +273,7 @@ skillsmap/
 │   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
+│   │   │   │   │   ├── practice_evidence.py
 │   │   │   │   │   ├── practice_forms.py
 │   │   │   │   │   ├── practice_review.py
 │   │   │   │   │   ├── practice_turn.py
@@ -321,6 +322,7 @@ skillsmap/
 │   │   │   ├── test_model_runtime.py
 │   │   │   ├── test_offline_delivery.py
 │   │   │   ├── test_personal_memory.py
+│   │   │   ├── test_practice_content.py
 │   │   │   ├── test_practice_turn.py
 │   │   │   ├── test_private_wiki.py
 │   │   │   ├── test_request_reliability.py
@@ -835,6 +837,7 @@ skillsmap/
 │   │   │   ├── 0044-grounded-learner-position.md
 │   │   │   ├── 0045-active-diagnosis-and-bounded-replanning.md
 │   │   │   ├── 0046-memory-budget-and-learning-queue.md
+│   │   │   ├── 0047-node-content-practice-continuity.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -881,6 +884,7 @@ skillsmap/
 │   │   ├── 多题型作答与精确绑定验收.md
 │   │   ├── 大图性能与显示验收.md
 │   │   ├── 契约与后端准备验收.md
+│   │   ├── 学习依据持续有效验收.md
 │   │   ├── 学习记录闭环验收.md
 │   │   ├── 对话主入口与合并兼容验收.md
 │   │   ├── 对话入口逐轮折叠与模型小练习验收.md

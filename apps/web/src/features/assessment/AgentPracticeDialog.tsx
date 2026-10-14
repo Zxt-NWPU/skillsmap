@@ -40,6 +40,7 @@ export default function AgentPracticeDialog(p: {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const question = records.find(r => r.stage === "question" && r.question_id === questionId);
   const feedback = [...records].reverse().find(r => r.stage === "feedback" && r.question_id === questionId);
+  const stale=question?.validity?.status==="needs_recheck" || feedback?.validity?.status==="needs_recheck";
   useEffect(() => {
     if (feedback) writeDraft(storageKey);
     else if (question) writeDraft(storageKey, {question_id:question.question_id,answer,help_used:helpUsed,
@@ -77,11 +78,11 @@ export default function AgentPracticeDialog(p: {
   const start = () => {
     if (p.busy || lock.current) return;
     setQuestionId(null); setAnswer(""); setResponses([]); setHelpUsed(false); writeDraft(storageKey);
-    void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。${feedback ? "参考已经保存的逐题反馈，优先核对薄弱点，选择合适题型和难度，不重复照抄原题。" : ""}`,
+    void run("question", `请围绕「${p.title}」给我一道适合当前基础的简短练习，最多两个小问。${feedback && !stale ? "参考已经保存的逐题反馈，优先核对薄弱点，选择合适题型和难度，不重复照抄原题。" : ""}`,
       {stage:"question",question_id:null,help_used:false});
   };
   const submit = () => {
-    if (!question) return;
+    if (!question || stale) return;
     const typed=question.items ? completeResponses(question.items,responses) : undefined;
     if (question.items ? !typed : !answer.trim()) return;
     if (typed && [...responseMessage(typed)].length>8000) return;
@@ -90,13 +91,14 @@ export default function AgentPracticeDialog(p: {
   };
   const complete=question?.items ? completeResponses(question.items,responses) : undefined;
   const tooLong=Boolean(complete && [...responseMessage(complete)].length>8000);
-  const canSubmit=question?.items ? Boolean(complete) && !tooLong : Boolean(answer.trim());
+  const canSubmit=!stale && (question?.items ? Boolean(complete) && !tooLong : Boolean(answer.trim()));
   const working = phase !== "idle" || p.busy;
   const close = () => p.onClose(question && !feedback
     ? {question_id:question.question_id,answer,help_used:helpUsed,...(question.items ? {responses} : {})} : undefined);
   return <Modal title={`小练习 · ${p.title}`} onClose={close} className="agent-practice" wide>
     <div className="practice-heading"><PenLine size={17}/><span>{feedback ? "作答反馈" : question ? "独立作答" : "练一小步"}</span></div>
     <ExecutionProgress value={p.execution} active={working} compact/>
+    {stale && <p className="practice-review-hint" role="status">知识点已更新，原题与作答仍可查看。换一道题继续练习。</p>}
     {(p.error || localError) && <div className="practice-notice" role="alert">
       <p>{p.error || localError}</p><button className="text-button" onClick={() => void p.onRefresh()}>刷新进度</button>
     </div>}
@@ -137,11 +139,11 @@ export default function AgentPracticeDialog(p: {
         </section>;
       })}</div>}
     </section>}
-    {(!question || feedback) && <div className="modal-actions">
+    {(!question || feedback || stale) && <div className="modal-actions">
       <button className="secondary" onClick={close}>{feedback ? "继续学习" : "稍后再练"}</button>
       <button className="primary" disabled={working || !p.ready} onClick={start}>
         {working ? <LoaderCircle size={15} className="spin"/> : <RotateCcw size={15}/>}
-        {phase === "question" ? "正在准备题目" : feedback?.item_feedback?.some(f=>f.outcome!=="looks_correct") ? "巩固薄弱点" : feedback ? "换一道题" : "开始练习"}
+        {phase === "question" ? "正在准备题目" : stale ? "重新练习" : feedback?.item_feedback?.some(f=>f.outcome!=="looks_correct") ? "巩固薄弱点" : feedback ? "换一道题" : "开始练习"}
       </button></div>}
     {!p.ready && <p className="practice-notice">对话服务暂不可用，请稍后再试。</p>}
   </Modal>;

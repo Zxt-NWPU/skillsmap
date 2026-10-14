@@ -128,8 +128,22 @@ try{
   const mixed=await page.evaluate(()=>window.typedSubmission);
   assert.deepEqual(mixed.turn.responses,[{item_id:'many',answer:['a','b']},{item_id:'explain',answer:code}]);
   assert.equal(mixed.text,JSON.stringify(mixed.turn.responses),'Selection order is canonical; raw written text is intact');
+  await page.evaluate(()=>window.staleQuiz());
+  await quiz.getByText('知识点已更新，原题与作答仍可查看。换一道题继续练习。',{exact:true}).waitFor();
+  await quiz.getByRole('button',{name:'重新练习',exact:true}).waitFor();
+  await quiz.getByRole('button',{name:'提交答案',exact:true}).waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.typedAttempts),2,'Showing stale history never starts inference');
+  await page.screenshot({path:out+'/stale-practice-mobile.png'});
+  await page.evaluate(()=>{window.typedAttempts=0;window.openTypedQuiz('ungraded');});
+  await quiz.getByLabel('第 2 题答案',{exact:true}).fill('尚未提交的原答案');
+  await quiz.getByRole('checkbox',{name:'名单相加',exact:true}).check();
+  await page.evaluate(()=>window.staleQuiz());
+  await quiz.getByRole('button',{name:'重新练习',exact:true}).waitFor();
+  assert(await submit().isDisabled(),'A stale unanswered form cannot be submitted');
+  assert.equal(await quiz.getByLabel('第 2 题答案',{exact:true}).inputValue(),'尚未提交的原答案');
+  assert.equal(await page.evaluate(()=>window.typedAttempts),0,'Stale draft projection is read-only');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','four themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
-  console.log('PASS round folding, output ordering, Markdown quiz, failure preservation and wrong-question protection; 0 real model/search');
+  console.log('PASS round folding, output ordering, typed feedback, stale draft/feedback protection and wrong-question binding; 0 real model/search');
 }catch(error){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({error:String(error),errors,unexpected},null,2));throw error;}
 finally{await browser.close();}

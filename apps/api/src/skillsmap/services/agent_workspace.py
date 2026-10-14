@@ -177,11 +177,17 @@ def rebase_working_candidate(goal, formal, working, candidate):
 
 
 def saved_artifacts(s, owner, goal_id):
+    from skillsmap.repositories.database import owned_goal
+    from skillsmap.services.practice_evidence import EvidenceScope, project_records, question_index
+    goal=owned_goal(s,owner,goal_id);graph,patch_id=working_graph(s,owner,goal)
+    scope=EvidenceScope(goal,graph,patch_id)
     rows = list(s.scalars(select(AgentConversation).where(AgentConversation.owner_id == owner,
         AgentConversation.goal_id == goal_id).order_by(AgentConversation.updated_at.desc(), AgentConversation.id)))
     plans, practices, practice_bindings = [], [], {}
+    originals=question_index(rows)
     for row in rows:
-        for message in row.data['messages']:
+        projected=deepcopy(row.data);project_records(projected,scope,originals)
+        for message in projected['messages']:
             for action in message['actions']:
                 if action['status'] != 'completed':
                     continue
@@ -265,6 +271,7 @@ def validate_artifact_action(proposal, snapshot):
         match = next((q for q in questions if q['question_id'] == practice.get('question_id')), None)
         if not match or not practice.get('feedback') or not practice.get('answer_quote') or practice['answer_quote'] not in snapshot['body']['message']:
             issues.append('learning_scope')
+        if match and (match.get('validity') or {}).get('status')=='needs_recheck':issues.append('learning_scope')
         if match:
             from skillsmap.services.practice_forms import feedback_issues
             issues.extend(feedback_issues(practice,match))

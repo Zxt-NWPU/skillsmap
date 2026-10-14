@@ -5765,6 +5765,9 @@
           "items": {
             "$ref": "#/$defs/AgentPracticeItemFeedback"
           }
+        },
+        "validity": {
+          "$ref": "#/$defs/PracticeValidity"
         }
       },
       "required": [
@@ -8745,7 +8748,10 @@
       "additionalProperties": false,
       "properties": {
         "method_version": {
-          "enum": ["bound-feedback-spacing-v1", "bound-feedback-spacing-v2"]
+          "enum": [
+            "bound-feedback-spacing-v1",
+            "bound-feedback-spacing-v2"
+          ]
         },
         "evaluated_at": {
           "type": "string",
@@ -8982,7 +8988,77 @@
         "coverage",
         "evidence_status"
       ]
+    },
+    "PracticeValidity": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "current",
+            "needs_recheck"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "node-content-v1",
+            "legacy-version-v1"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "missing_binding",
+                "goal_unavailable",
+                "node_removed",
+                "legacy_version_changed",
+                "question_changed",
+                "content_changed",
+                "prerequisites_changed",
+                "goal_boundary_changed"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "method",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "current"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
     }
   },
-  "x-contract-version": "0.2.35"
+  "x-contract-version": "0.2.36"
 }

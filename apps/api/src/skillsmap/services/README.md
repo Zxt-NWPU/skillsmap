@@ -1,5 +1,7 @@
 # apps/api/src/skillsmap/services
 
+共享0.2.36：practice_evidence维护服务端内容适用性：自身语义字段、传递必需先修/组成、学习边界与完整原题绑定。新反馈可跨无关工作稿扩展保持，相关修改以私有失效标记持久保存；旧记录不回填，生成中的版本保护不放宽。practice_review、Agent/B普通反馈上下文和公开validity投影统一消费。不是掌握证明，正式证据和学习安排保持原保护。
+
 0.2.35：practice_forms核对分项覆盖子集及反馈题号/整体一致性，agent_workspace编译原分项范围/unverified；practice_review投影授权当前范围的分项观察给复习v2。语义评分仍由Agent完成，专用轮不额外写地图或掌握，无迁移。
 
 0.2.34：practice_forms只验证分项/选项/作答与原题的精确一致性，并为绑定表单生成可读display_content；不规则评分或执行代码。practice_turn保持双次原题/版本核对，agent_workspace复制原题分项及实际作答，模型负责另轮复查与反馈；无迁移。

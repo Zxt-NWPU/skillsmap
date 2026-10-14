@@ -67,7 +67,7 @@ def run_view(row):
     return {**deepcopy(row.data["public"]),"status":row.status,"updated_at":row.updated_at}
 
 
-def view(s,row,before=None,limit=120):
+def view(s,row,before=None,limit=120,*,register=True):
     result={k:deepcopy(v) for k,v in row.data.items() if not k.startswith('_')}
     messages=result['messages']
     end=len(messages)
@@ -85,6 +85,28 @@ def view(s,row,before=None,limit=120):
     result.update(conversation_version=row.version,updated_at=row.updated_at)
     runs=list(s.scalars(select(AgentRun).where(AgentRun.conversation_id==row.id).order_by(AgentRun.updated_at.desc(),AgentRun.id.desc()).limit(60)))
     result["runs"]=[run_view(r) for r in reversed(runs)]
+    if row.goal_id:
+        from skillsmap.models.entities import Goal
+        from skillsmap.services.practice_evidence import EvidenceScope
+        from skillsmap.services.agent_workspace import working_graph
+        goal=s.get(Goal,row.goal_id)
+        if goal and goal.owner_id==row.owner_id:
+            graph,patch_id=working_graph(s,row.owner_id,goal)
+            scope=EvidenceScope(goal,graph,patch_id)
+            # A question may be outside this message page. Resolve it from owned history.
+            from skillsmap.services.practice_evidence import questions, question_index
+            original=questions(row.data)
+            needed={r['question_id'] for m in result['messages'] for a in m['actions']
+                for r in [a.get('data',{}).get('practice') or {}] if r.get('stage')}
+            if needed-set(original):
+                original=question_index(s.scalars(select(AgentConversation).where(
+                    AgentConversation.owner_id==row.owner_id,AgentConversation.goal_id==row.goal_id)))
+            for m in result['messages']:
+                for a in m['actions']:
+                    record=a.get('data',{}).get('practice')
+                    if a.get('kind')=='practice' and record:
+                        if not a['data'].get('_practice_basis') and not m.get('node_id'):continue
+                        record['validity']=scope.validity(a['data'].get('_practice_basis'),original.get(record['question_id']))
     # Resolve authoritative job/patch outcomes without modifying saved messages.
     for message in result["messages"]:
         for action in message["actions"]:
@@ -113,6 +135,7 @@ def view(s,row,before=None,limit=120):
                             action['status']='completed' if job.status=='succeeded' and patch.data['validation']['structural']=='passed' and patch.data['validation']['semantic']!='failed' else 'failed'
                             action['title']='学习地图' if action['status']=='completed' else '地图构建未完成'
     validate(result,"AgentConversation")
+    if register:s.info.setdefault('_practice_views',[]).append((row,result,before,limit))
     return result
 
 
@@ -793,16 +816,19 @@ class AgentConversationService:
                 action['data']['_practice_basis']=dict(goal_id=goal.id,node_id=context_node['node_id'],
                     goal_version=goal.goal_version,graph_version=goal.graph_version,
                     working_patch_id=snapshot.get('working_patch_id'),scope=deepcopy(context_node['scope']))
+                from skillsmap.services.practice_evidence import EvidenceScope
+                action['data']['_practice_basis']['content_proof']=EvidenceScope(
+                    goal,snapshot['graph'],snapshot.get('working_patch_id')).issue(context_node['node_id'],record,action['data']['_practice_basis'])
             elif record['stage']=='feedback':
                 binding=snapshot.get('practice_bindings',{}).get(record['question_id'])
                 if binding:action['data']['_practice_basis']=deepcopy(binding)
-                if binding and proposal.get('learning_plan') and binding.get('working_patch_id')==snapshot.get('working_patch_id'):
+                if binding and proposal.get('learning_plan') and (binding.get('content_proof') or binding.get('working_patch_id')==snapshot.get('working_patch_id')):
                     from skillsmap.services.learning_algorithm_context import feedback_hint
                     current=algorithm_context(s,owner,goal,current_graph_snapshot,self.settings,
                         working_patch_id=current_patch_id)
                     if current['decision_basis_id']!=snapshot['decision_basis_id']:
                         raise ApiFailure('VERSION_CONFLICT','学习依据已变化；已忽略迟到的学习安排',409)
-                    feedback=[feedback_hint(record,binding)]
+                    feedback=[feedback_hint(record,{**binding,'goal_version':goal.goal_version,'graph_version':goal.graph_version})]
                     predicted=algorithm_context(s,owner,goal,current_graph_snapshot,self.settings,
                         working_patch_id=current_patch_id,additional_feedback=feedback)
                     snapshot={**snapshot,'_practice_feedback_proposal':feedback,

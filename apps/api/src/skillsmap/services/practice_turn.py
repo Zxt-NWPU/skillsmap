@@ -40,6 +40,8 @@ def bind(snapshot, thread):
         return
     if not snapshot.get('goal') or not snapshot.get('node') or not snapshot.get('autonomous'):
         raise ApiFailure('VALIDATION_FAILED', '请先选择需要练习的知识点', 422)
+    if snapshot['goal']['status'] in ('archived','deleted'):
+        raise ApiFailure('VERSION_CONFLICT','请先恢复这个领域，再继续练习',409)
     if snapshot['mode'] != 'live' or snapshot['body'].get('images'):
         raise ApiFailure('VALIDATION_FAILED', '练习服务暂不可用，请稍后再试', 422)
     snapshot['learner_state_required'] = False
@@ -58,10 +60,13 @@ def bind(snapshot, thread):
     if not match or match[0]['goal_id'] != snapshot['goal']['goal_id']:
         raise ApiFailure('NOT_FOUND', '找不到这道练习，请重新打开题目', 404)
     record, basis = match
-    expected = dict(goal_id=snapshot['goal']['goal_id'], node_id=snapshot['node']['node_id'],
-        goal_version=snapshot['goal']['goal_version'], graph_version=snapshot['goal']['graph_version'],
-        working_patch_id=snapshot.get('working_patch_id'), scope=snapshot['node']['scope'])
-    if not basis or any(basis.get(key) != value for key, value in expected.items()):
+    from types import SimpleNamespace
+    from skillsmap.services.practice_evidence import EvidenceScope
+    goal=SimpleNamespace(id=snapshot['goal']['goal_id'],owner_id=thread.owner_id,
+        spec=snapshot['goal']['spec'],status=snapshot['goal']['status'],
+        goal_version=snapshot['goal']['goal_version'],graph_version=snapshot['goal']['graph_version'])
+    if (not basis or basis.get('node_id')!=snapshot['node']['node_id']
+            or EvidenceScope(goal,snapshot['graph'],snapshot.get('working_patch_id')).reason(basis,record)):
         raise ApiFailure('VERSION_CONFLICT', '知识点已经更新，请换一道题；你的作答仍可保留', 409)
     if snapshot.get('_bound_practice') and snapshot['_bound_practice'] != record:
         raise ApiFailure('VERSION_CONFLICT', '题目已经变化，请重新打开题目', 409)

@@ -84,13 +84,20 @@ def _practice_feedback(s, owner, goal, graph, working_patch_id, threads):
             goal_version=data['goal_version'],graph_version=data['graph_version'],
             scope=deepcopy(data['public_template']['scope']),updated_at=row.updated_at,
             basis='rule_practice',outcome=deepcopy(data['outcome'])))
+    from skillsmap.services.practice_evidence import EvidenceScope, question_index
+    evidence_scope=EvidenceScope(goal,graph,working_patch_id)
+    original=question_index([t for t in threads if t.owner_id==owner and t.goal_id==goal.id])
     for thread in threads:
+        if thread.owner_id!=owner or thread.goal_id!=goal.id:continue
         for message in thread.data.get('messages',[]):
             for action in message.get('actions',[]):
                 data=action.get('data',{});record=data.get('practice');binding=data.get('_practice_basis')
                 if (action.get('status')!='completed' or not record or record.get('stage')!='feedback'
-                    or not binding or binding.get('working_patch_id')!=working_patch_id):continue
-                values.append(feedback_hint(record,binding))
+                    or not binding or evidence_scope.reason(binding,original.get(record.get('question_id')))):continue
+                # The server checked content continuity. Original records/bases remain
+                # unchanged; only this unverified adapter projection uses current versions.
+                values.append(feedback_hint(record,{**binding,'goal_version':goal.goal_version,
+                    'graph_version':goal.graph_version}))
     if len(values)>20000:
         raise ApiFailure('VALIDATION_FAILED','练习反馈过多，不能截断计算建议')
     return sorted(values,key=lambda item:(item['updated_at'],item['record_id']))

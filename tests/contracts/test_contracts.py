@@ -9,6 +9,17 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_practice_validity_is_unverified_applicability_and_never_model_supplied(self):
+        record=fixture('agent-practice-question')
+        for status,reason in [('current',None),('needs_recheck','content_changed')]:
+            validate({**record,'validity':dict(status=status,reason=reason,method='node-content-v1')},'AgentPracticeRecord')
+        for value in [dict(status='current',reason='content_changed',method='node-content-v1'),
+                dict(status='needs_recheck',reason=None,method='node-content-v1'),
+                dict(status='verified',reason=None,method='node-content-v1'),
+                dict(status='current',reason=None,method='node-content-v1',content_proof='private')]:
+            with self.assertRaises(ValidationError):validate(value,'PracticeValidity')
+        proposal=dict(stage='question',question='题面',coverage=['知识点'],validity=dict(status='current',reason=None,method='node-content-v1'))
+        with self.assertRaises(ValidationError):validate(proposal,'AgentPracticeProposal')
     def test_item_feedback_keeps_server_bound_coverage_and_unverified_status(self):
         part=dict(item_id='a',feedback='先核对长度。',outcome='needs_work',misconception='混淆索引',next_step='换一个列表。')
         validate(part,'AgentPracticeItemFeedbackProposal')

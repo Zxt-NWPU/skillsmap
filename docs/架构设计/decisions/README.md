@@ -92,3 +92,5 @@
 - [0043：私有工作Wiki与可信迁移证明](0043-private-working-wiki-and-transfer-proofs.md)。
 
 - [ADR0045：主动诊断与局部重规划](0045-active-diagnosis-and-bounded-replanning.md)：未校准信息增益选择、实际问题历史、结构影响闭包和依据竞态保护。
+
+- [ADR0047：节点内容与普通练习持续适用](0047-node-content-practice-continuity.md)：无关改图保留、同事务撤销及旧版本兼容，不授予掌握。

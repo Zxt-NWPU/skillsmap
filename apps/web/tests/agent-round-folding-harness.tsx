@@ -11,7 +11,7 @@ import "../src/themes/water/tokens.css";
 import "../src/themes/galaxy/tokens.css";
 import "../src/themes/cosmos/tokens.css";
 declare global { interface Window { advanceRound: () => void; openQuizFailure: () => void; quizAttempts: number;
-  openTypedQuiz:(kind:string)=>void; typedAttempts:number; typedSubmission?:{text:string;turn:AgentPracticeTurn} } }
+  openTypedQuiz:(kind:string)=>void; staleQuiz:()=>void; typedAttempts:number; typedSubmission?:{text:string;turn:AgentPracticeTurn} } }
 document.documentElement.dataset.theme = "game";
 document.documentElement.dataset.themeBase = "game";
 document.documentElement.dataset.themeLayout = "atlas";
@@ -61,6 +61,8 @@ function TypedQuiz({kind}:{kind:string}) {
     conversation_version:1,title:"分项练习",goal_conversation_id:null,runs:[],updated_at:q.created_at,
     messages:[{message_id:q.record_id,role:"assistant",content:"",node_id:"typed-node",context_title:null,created_at:q.created_at,actions:[action(q)]}]});
   const [busy,setBusy]=useState(false);
+  window.staleQuiz=()=>setConversation(c=>({...c,messages:c.messages.map(m=>({...m,actions:m.actions.map(a=>({...a,
+    data:{...a.data,practice:{...(a.data.practice as AgentPracticeRecord),validity:{status:'needs_recheck',reason:'content_changed',method:'node-content-v1'}}}}))}))}));
   return <AgentPracticeDialog owner="typed-owner" goalId="typed-goal" nodeId="typed-node" title="列表" conversation={conversation}
     ready busy={busy} error="" onClose={()=>{}} onRefresh={async()=>{}}
     onSend={async(text,turn)=>{

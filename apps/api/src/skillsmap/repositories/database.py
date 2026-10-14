@@ -1,7 +1,7 @@
 from contextlib import contextmanager
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import create_engine, event, select, inspect
 from sqlalchemy.orm import sessionmaker
-from skillsmap.models.entities import Goal
+from skillsmap.models.entities import Goal, Job, Patch, GraphVersion
 from skillsmap.core.errors import ApiFailure
 
 
@@ -28,12 +28,25 @@ class Database:
                 connection.exec_driver_sql("BEGIN" if connection.get_execution_options().get('read_only') else "BEGIN IMMEDIATE")
 
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
+        @event.listens_for(self.sessions, 'before_flush')
+        def track_graph_changes(session, context, instances):
+            ids=session.info.setdefault('_practice_changed_goals',set())
+            for row in [*session.new,*session.dirty,*session.deleted]:
+                if isinstance(row,Goal):ids.add(row.id)
+                elif isinstance(row,(Patch,GraphVersion)) or isinstance(row,Job) and row.result_patch_id:
+                    ids.add(row.goal_id)
 
     @contextmanager
     def transaction(self):
         with self.sessions() as session:
             with session.begin():
                 yield session
+                session.flush()
+                ids=session.info.get('_practice_changed_goals',set())
+                # Migration fixtures may legitimately predate Agent storage.
+                if ids and inspect(session.connection()).has_table('agent_conversations'):
+                    from skillsmap.services.practice_evidence import finalize_changes
+                    finalize_changes(session,ids)
 
     def close(self):
         self.engine.dispose()
