@@ -74,7 +74,9 @@ def parse_response(result, safe_url):
         url, title = normalize_source_url(item.get("url")), item.get("title")
         if url is None or not safe_url(url) or url in seen:
             continue
-        title = title.strip()[:300] if isinstance(title, str) and title.strip() else "网页搜索结果"
+        from skillsmap.integrations.resource_metadata import resource_title
+        title = resource_title(title) if title else "网页搜索结果"
+        if title is None:continue
         seen.add(url)
         source = dict(source_id="deepseek-search-" + hashlib.sha256(url.encode()).hexdigest()[:24],
                       url=url, title=title, verification_status="unverified", checked_at=None)

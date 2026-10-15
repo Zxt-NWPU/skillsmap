@@ -1,3 +1,5 @@
+当前版本v0.2.38，2026-10-15：新增GoalMergeRequest和账号同领域地图结构合并接口；ApiError.reason新增unavailable，来源/能力证据原契约不放宽。Web0.14.1，0009无迁移。下方为历史。
+
 当前版本v0.2.37，2026-10-15：AgentNodeResource可选validity与document（实际摘录/正文指纹/截断），私有绑定不出响应；AgentPracticeTurn/Record可选exercise/project活动，服务器复制项目身份、原任务/作品，不执行代码、不授予掌握。旧字段缺失仍兼容，类型/OpenAPI/样例同步，0009无迁移。详见AIC学习闭环验收。下方为历史。
 
 历史v0.2.36，2026-10-14：AgentPracticeRecord可选PracticeValidity（current/needs_recheck、方法和原因）。它是服务端内容适用投影，不是掌握或签名证明；模型提案不接受validity/私有指纹。旧无此字段记录兼容，生成类型/OpenAPI/样例同步，0009无迁移。

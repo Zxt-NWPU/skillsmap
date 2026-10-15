@@ -119,7 +119,7 @@ class RequestReliabilityTests(unittest.TestCase):
         self.assertEqual(self.read('/jobs/' + job['job_id']),done)
 
     def test_diagnostic_retry_after_bounds_and_no_raw_provider_data(self):
-        for code,reason,stage,header in [(429,'quota','text','9999'),(401,'auth','vision','private'),(500,'network','search','1')]:
+        for code,reason,stage,header in [(429,'quota','text','9999'),(401,'auth','vision','private'),(500,'unavailable','search','1')]:
             def opener(request,timeout):
                 raise HTTPError('private-endpoint',code,'private-key',{'Retry-After':header},io.BytesIO(b'private-response'))
             with self.assertRaises(ApiFailure) as caught:

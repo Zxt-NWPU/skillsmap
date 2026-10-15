@@ -17,7 +17,7 @@ import {
   BusinessClient,
   BusinessError,
 } from "../../shared/api/business-client";
-import { displayWorkspace, type AccountTree } from "./account-workspace";
+import { displayWorkspace, workingPatchId, type AccountTree } from "./account-workspace";
 
 const MODE_KEY = "skillsmap.ui.data-mode.v1";
 function preferredMode() {
@@ -218,7 +218,7 @@ export default function useAccountWorkspace() {
             setNotice(
               job.status === "degraded"
                 ? "仅保留目标骨架，请查看原因"
-                : job.automatic ? (job.automatic_publication === "published" ? "地图已更新" : "AI 草稿已展开") : "候选已准备好，仍需审阅",
+                : job.automatic ? (job.automatic_publication === "published" ? "地图已更新" : "地图已更新") : "候选已准备好，仍需审阅",
             );
             if (!job.automatic && job.goal_id === selected.current && job.result_patch_id) {
               const p = await api.read<GraphPatch>(
@@ -382,6 +382,20 @@ export default function useAccountWorkspace() {
         changeMode(false);
       }),
     goalMemoryImpact: (id: string) => api.read<GoalMemoryImpact>(`/goals/${id}/memory-impact`),
+    mergeGoal: (sourceId: string) => run(async () => {
+      const target = treesRef.current.find(t => t.goal.goal_id === selected.current);
+      const source = treesRef.current.find(t => t.goal.goal_id === sourceId);
+      if (!target || !source) throw new Error("地图已更新，请重新选择");
+      const targetId = target.goal.goal_id;
+      await api.write(`/goals/${targetId}/merge`, {
+        base_goal_version:target.goal.goal_version, base_graph_version:target.goal.graph_version,
+        working_patch_id:workingPatchId(target), source_goal_id:sourceId,
+        source_goal_version:source.goal.goal_version, source_graph_version:source.goal.graph_version,
+        source_working_patch_id:workingPatchId(source),
+      });
+      await load();
+      if (selected.current === targetId) setNotice("地图已合并");
+    }),
     deleteGoal: (id: string, impact?: GoalMemoryImpact, memoryHandling?: "keep_shared"|"delete") => run(async () => {
       const target=treesRef.current.find(t => t.goal.goal_id===id);
       if (!target) throw new Error("领域已更新，请刷新后重试");

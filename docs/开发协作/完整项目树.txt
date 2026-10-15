@@ -231,7 +231,9 @@ skillsmap/
 │   │   │   │   │   ├── mock_algorithm.py
 │   │   │   │   │   ├── model_runtime.py
 │   │   │   │   │   ├── process_permit.py
+│   │   │   │   │   ├── provider_failures.py
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── resource_metadata.py
 │   │   │   │   │   ├── source_reader.py
 │   │   │   │   │   ├── source_urls.py
 │   │   │   │   │   ├── workbuddy_proxy.py
@@ -264,6 +266,7 @@ skillsmap/
 │   │   │   │   │   ├── formal_checks.py
 │   │   │   │   │   ├── goal_conversations.py
 │   │   │   │   │   ├── goal_lifecycle.py
+│   │   │   │   │   ├── goal_merge.py
 │   │   │   │   │   ├── graph_commands.py
 │   │   │   │   │   ├── graph_service.py
 │   │   │   │   │   ├── human_reviews.py
@@ -332,6 +335,7 @@ skillsmap/
 │   │   │   ├── test_rule_practice.py
 │   │   │   ├── test_self_reports.py
 │   │   │   ├── test_self_test_profile.py
+│   │   │   ├── test_service_resources_merge.py
 │   │   │   ├── test_source_urls.py
 │   │   │   ├── test_web_delivery.py
 │   │   │   ├── test_workbuddy_agent_search.py
@@ -445,6 +449,7 @@ skillsmap/
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── resource-evidence.css
+│   │   │   │   │   ├── resource-metadata.ts
 │   │   │   │   │   ├── ResourceEvidence.tsx
 │   │   │   │   │   ├── self-report.css
 │   │   │   │   │   ├── SelfReportDialog.tsx
@@ -602,6 +607,7 @@ skillsmap/
 │   │   │   ├── self-reports.mjs
 │   │   │   ├── server-algorithm.mjs
 │   │   │   ├── server-workspace.mjs
+│   │   │   ├── service-resources-merge.mjs
 │   │   │   ├── smoke.mjs
 │   │   │   ├── test-api.mjs
 │   │   │   ├── theme-agent.mjs
@@ -795,7 +801,8 @@ skillsmap/
 │   │   ├── 完整项目树.txt
 │   │   ├── 目录职责清单.md
 │   │   ├── 需求变更记录.md
-│   │   └── 项目结构与命名规范.md
+│   │   ├── 项目结构与命名规范.md
+│   │   └── 领域结构合并与服务故障交接.md
 │   ├── 架构设计/
 │   │   ├── decisions/
 │   │   │   ├── 0001-frontend-prototype.md
@@ -857,6 +864,7 @@ skillsmap/
 │   │   ├── 2026/
 │   │   │   ├── aic/
 │   │   │   │   ├── README.md
+│   │   │   │   ├── 可展示功能下一轮计划.md
 │   │   │   │   ├── 赛区评审功能与演示计划.md
 │   │   │   │   └── 赛题符合性与提交清单.md
 │   │   │   ├── software-innovation/
@@ -907,6 +915,7 @@ skillsmap/
 │   │   ├── 当前质量审查与优化优先级.md
 │   │   ├── 持久Agent与上下文压缩验收.md
 │   │   ├── 星系前端验证记录.md
+│   │   ├── 服务故障资料呈现与领域合并验收.md
 │   │   ├── 模型接入与展示语义验收.md
 │   │   ├── 流式推理与地图失败排查验收.md
 │   │   ├── 测试成员从零完整操作手册.md

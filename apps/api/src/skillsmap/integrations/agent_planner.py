@@ -126,6 +126,7 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
     A completed action is checked once locally and reviewed by the model before
     dispatch. Answers also require review; invalid plans get concrete observations.
     """
+    prompt += '\n推荐学习资料前检查资料与当前节点的具体内容、学习难度及用户能否使用。优先官方具体章节、原作者教程、具体课程或仓库；网页表格片段、源码、无关论文和只有关键词相似的链接不能当作推荐。标题应是人能读懂的真实标题，保留原URL，不编造翻译标题或链接。已有来源不适用时不引用它，使用read_source了解正文或换一个查询。没有合适资料就自然说明，不能为了填满卡片勉强推荐。'
     history = [{"role": "system", "content": prompt},
                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     calls = 0

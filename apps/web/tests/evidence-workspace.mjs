@@ -120,7 +120,10 @@ try {
  await button(`查看节点 ${graph.nodes[0].title}`).click();
  await p.getByText('能力未知',{exact:true}).first().waitFor();
  assert.equal(await p.locator('.skill-node.checked').count(),0,'A new account starts with unknown ability');
- await p.locator('.resource-card').getByText('任务匹配第 1 位',{exact:false}).waitFor();
+ const course=p.getByRole('link',{name:'合成课程',exact:false});await course.waitFor();
+ assert.equal(await course.getAttribute('href'),'https://example.com/course');
+ assert((await course.textContent()).includes('入门'),'Known difficulty is readable Chinese');
+ assert(!(await course.textContent()).includes('任务匹配'),'Ranking metadata stays out of the resource card');
  const readsBeforeAnswer=learningReads.length;
  await button('账号空间').click();await p.locator('.advanced-tools summary').click();await button('记录与复用').click();
  await button('开始正式检查').click();await p.getByRole('textbox',{name:'正式检查答案'}).fill('11');

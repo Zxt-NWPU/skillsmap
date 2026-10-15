@@ -1582,7 +1582,8 @@
             "timeout",
             "invalid_output",
             "model_permission",
-            "model_name"
+            "model_name",
+            "unavailable"
           ]
         },
         "retry_after_seconds": {
@@ -9127,7 +9128,57 @@
           }
         }
       ]
+    },
+    "GoalMergeRequest": {
+      "type": "object",
+      "properties": {
+        "base_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "working_patch_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "source_goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source_goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_working_patch_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "base_goal_version",
+        "base_graph_version",
+        "working_patch_id",
+        "source_goal_id",
+        "source_goal_version",
+        "source_graph_version",
+        "source_working_patch_id"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.37"
+  "x-contract-version": "0.2.38"
 }

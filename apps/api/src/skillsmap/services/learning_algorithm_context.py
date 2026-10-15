@@ -303,6 +303,9 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
             source_id = source["source_id"]
             if (source not in bound_links and source_id not in references) or source["url"] in seen:
                 continue
+            from skillsmap.integrations.resource_metadata import display_source
+            source = display_source(source)
+            if source is None:continue
             seen.add(source["url"])
             candidates.append(dict(resource=dict(resource_id=source_id, url=source["url"],
                 type="other", platform="外部来源", title=source["title"], difficulty="unknown",

@@ -616,6 +616,12 @@ def create_app(settings=None, *, review_dependencies=None):
         from skillsmap.services.goal_lifecycle import delete
         return await mutate(request,'GoalDeleteRequest',f'DELETE /goals/{goal_id}',lambda s,u,b:delete(s,u,goal_id,b))
 
+    @app.post("/api/v1/goals/{goal_id}/merge")
+    async def merge_goal(goal_id: str, request: Request):
+        from skillsmap.services.goal_merge import merge
+        return await mutate(request, 'GoalMergeRequest', f'POST /goals/{goal_id}/merge',
+            lambda s, u, b: merge(s, u, goal_id, b), 201)
+
     @app.get("/api/v1/goals/{goal_id}/memory-impact")
     async def goal_memory_impact(goal_id: str, request: Request):
         from skillsmap.services.goal_lifecycle import memory_impact

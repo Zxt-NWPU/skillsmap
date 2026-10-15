@@ -69,6 +69,7 @@ def main():
             ('agent-autonomous-browser','agent-autonomous.mjs',False),
             ('agent-read-recovery-browser','agent-autonomous.mjs',False),
             ('agent-learning-browser','agent-learning.mjs',False),
+            ('service-resources-merge-browser','service-resources-merge.mjs',False),
             ('agent-low-power-browser','agent-workspace.mjs',False),
             ('agent-learning-low-power-browser','agent-learning.mjs',False),
             ('export-model','account-export-model.mjs',True),

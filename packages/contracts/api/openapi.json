@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "学有所程 / Zhituvia business API",
-    "version": "0.2.37",
+    "version": "0.2.38",
     "description": "持久Agent对话、增量地图命令、记忆与领域归档。模型自查后的工作地图可自动更新；正式发布和可信能力仍需服务端独立证据。"
   },
   "servers": [
@@ -444,6 +444,9 @@
       },
       "GoalMemoryImpact": {
         "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMemoryImpact"
+      },
+      "GoalMergeRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMergeRequest"
       }
     }
   },
@@ -7909,6 +7912,67 @@
           }
         },
         "operationId": "getGoalMemoryImpact"
+      }
+    },
+    "/goals/{goal_id}/merge": {
+      "post": {
+        "operationId": "mergeGoalMaps",
+        "summary": "Combine two owned maps as separate branches",
+        "x-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMergeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "操作完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/GraphCommandResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本冲突"
+          },
+          "422": {
+            "description": "结构或载荷无效"
+          }
+        }
       }
     }
   }

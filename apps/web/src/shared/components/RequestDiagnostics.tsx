@@ -7,6 +7,8 @@ export function publicRequestMessage(message: string, strict = false,
   fallback = "这次暂时没能完成，已有内容已保留。可以稍后再试。") {
   if (/敏感|隐私|content.?filter|moderation|safety|sensitive/i.test(message))
     return "这部分内容暂时无法处理，请去掉个人隐私或敏感信息后再试。";
+  if (/服务.*(?:不可用|无法连接)|暂时不可用|无法连接|unavailable|overload|bad gateway|HTTP\s*5\d\d/i.test(message))
+    return "AI服务暂不可用，请稍后再试。";
   if (/超时|timeout|网络|连接|network|限流|rate.?limit|生成|候选|检查|模型|搜索|检索/i.test(message))
     return fallback;
   return strict || /DeepSeek|GLM|智谱|共享契约|载荷|正式数据保留|节点或版本|provider|API Key|计费|请审查后/i.test(message)
@@ -15,6 +17,7 @@ export function publicRequestMessage(message: string, strict = false,
 }
 export type RequestDiagnostic = { detail: ApiError | null; transport?: string };
 const advice: Record<string, string> = {
+  unavailable: "AI服务暂不可用，请稍后再试。",
   busy: "其他请求结束后再手动发送。",
   quota: "等待额度或频率恢复后再发送。",
   budget: "本轮或本地测试预算已用完，先缩小范围或等待额度周期。",

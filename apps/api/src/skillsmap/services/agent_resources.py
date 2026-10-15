@@ -81,7 +81,11 @@ def node_resources(threads,graph,node_id=None,goal=None):
     for row in sorted(threads,key=lambda r:(r.updated_at,r.id)):
         for item in row.data.get('_resources',[]):
             if item['node_id'] in nodes and (not node_id or item['node_id']==node_id):
+                from skillsmap.integrations.resource_metadata import display_source
+                source = display_source(item['source'])
+                if source is None:continue
                 value={k:deepcopy(v) for k,v in item.items() if not k.startswith('_')}
+                value['source']=source
                 reason=resource_reason(item,scope) if scope else 'missing_binding'
                 value['validity']=dict(status='unknown' if reason=='missing_binding' else 'needs_update' if reason else 'current',reason=reason)
                 key=(item['node_id'],item['source']['url'])

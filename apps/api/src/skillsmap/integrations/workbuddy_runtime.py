@@ -195,6 +195,8 @@ class WorkBuddyRuntime(NativeRuntime):
                 if observer:
                     observer("search" if stage=="search" else "model")
             with self._opener(request, timeout=timeout or self.settings.ai_timeout_seconds) as response:
+                if getattr(response,'status',200)!=200:
+                    raise HTTPError(endpoint, response.status, 'Upstream unavailable', getattr(response,'headers',{}), None)
                 raw = response.read(2_000_001)
                 status = getattr(response, "status", 200)
             if status != 200 or len(raw) > 2_000_000:
@@ -203,6 +205,8 @@ class WorkBuddyRuntime(NativeRuntime):
             result = json.loads(raw.decode("utf-8"))
             if not isinstance(result, dict):
                 raise ValueError()
+            from skillsmap.integrations.provider_failures import check_error
+            check_error(result,stage)
             if budget:budget.check()
             return result
         except HTTPError as error:
@@ -212,7 +216,7 @@ class WorkBuddyRuntime(NativeRuntime):
                 detail = json.loads(error.read(65536).decode("utf-8")).get("detail")
                 if isinstance(detail, dict):
                     reason = detail.get("reason")
-                    if reason in ("auth", "quota", "busy", "model_permission", "network", "invalid_output", "timeout", "not_configured"):
+                    if reason in ("auth", "quota", "busy", "model_permission", "network", "invalid_output", "timeout", "not_configured", "unavailable"):
                         proxy_reason = reason
                     code = str(detail.get("provider_code", ""))
                     provider_code = code if re.fullmatch(r"[0-9]{4,6}", code) else None
@@ -220,7 +224,8 @@ class WorkBuddyRuntime(NativeRuntime):
                 pass
             def fail(code, message, status, retryable=False):
                 reason = proxy_reason or ("quota" if code == "RATE_LIMITED" else
-                          "auth" if error.code in (401, 403) else "network")
+                          "auth" if error.code in (401, 403) else
+                          "unavailable" if error.code >= 500 else "network")
                 retry = error.headers.get("Retry-After") if error.headers else None
                 retry = int(retry) if isinstance(retry, str) and retry.isascii() and retry.isdigit() and len(retry) <= 4 else None
                 retry = min(300, max(1, retry)) if retry is not None and retryable and status == 429 else None
@@ -250,7 +255,7 @@ class WorkBuddyRuntime(NativeRuntime):
                 fail("JOB_FAILED", label + "鉴权失败，请检查本地代理配置", 503)
             if error.code == 402:
                 fail("RATE_LIMITED", label + "账户使用额度受限，请检查桌面端账户", 429)
-            fail("JOB_FAILED", label + "暂时不可用，请重试", 502, True)
+            fail("JOB_FAILED", "AI服务暂不可用，请稍后再试。", 503, True)
         except (TimeoutError, socket.timeout):
             raise ApiFailure("ALGORITHM_TIMEOUT", label + "请求超时，请重试", 504, True, stage=stage, reason="timeout") from None
         except (URLError, OSError):
@@ -362,7 +367,9 @@ class WorkBuddyRuntime(NativeRuntime):
                 continue
             url = normalize_source_url(item.get("url"))
             title, content = item.get("title"), item.get("snippet")
-            if url is None or url in seen or not isinstance(title, str) or not title.strip() or not isinstance(content, str) or not content.strip():
+            from skillsmap.integrations.resource_metadata import resource_title
+            title = resource_title(title)
+            if url is None or url in seen or not title or not isinstance(content, str) or not content.strip():
                 continue
             host = urlsplit(url).hostname
             if domains and not any(host == domain or host.endswith('.' + domain) for domain in domains):

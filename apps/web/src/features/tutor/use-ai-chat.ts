@@ -86,6 +86,12 @@ export default function useAIChat(p: {
     locked = useRef(false),
     request = useRef<AbortController | null>(null);
   const key = `${p.cloud}:${p.owner}:${p.goalId}`;
+  const dismissedKey=p.cloud && p.owner ? `skillsmap.ui.dismissed-agent-runs.v1:${p.owner}` : "";
+  useEffect(()=>{
+    let ids:unknown=[];
+    try { ids=dismissedKey ? JSON.parse(localStorage.getItem(dismissedKey)||"[]") : []; } catch { /* Optional preference. */ }
+    dismissedRuns.current=new Set(Array.isArray(ids)?ids.filter((id):id is string=>typeof id==="string" && id.length<=160).slice(-100):[]);
+  },[dismissedKey]);
   const threadPreferenceKey = (goalId: string | null) => `skillsmap.ui.agent-thread.v1:${p.owner}:${goalId ?? ""}`;
   const savedThread = () => {
     try { return localStorage.getItem(threadPreferenceKey(p.goalId || null)); } catch { return null; }
@@ -651,7 +657,12 @@ export default function useAIChat(p: {
         ? "对话服务暂不可用。"
         : ""),
     diagnostic,
-    dismissError: () => { for(const r of conversationRef.current?.runs ?? [])if(r.status==="failed")dismissedRuns.current.add(r.run_id);setError(""); setDiagnostic(null); setServiceHintDismissed(true); },
+    dismissError: () => {
+      for(const r of conversationRef.current?.runs ?? [])if(r.status==="failed")dismissedRuns.current.add(r.run_id);
+      const ids=[...dismissedRuns.current].slice(-100);dismissedRuns.current=new Set(ids);
+      try { if(dismissedKey)localStorage.setItem(dismissedKey,JSON.stringify(ids)); } catch { /* Closing still works when storage is disabled. */ }
+      setError(""); setDiagnostic(null); setServiceHintDismissed(true);
+    },
     hasHistory:Boolean(historyCursor),historyLoading,loadHistory,
     contextCompacted:Boolean(conversation?.context_compaction),
     elapsed,

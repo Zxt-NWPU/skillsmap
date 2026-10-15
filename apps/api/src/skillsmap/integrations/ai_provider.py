@@ -215,7 +215,8 @@ class AIRuntime:
                     observer("search" if stage=="search" else "model")
             opener = self._native_opener if native else self._opener
             with opener(request, timeout=timeout or self.settings.ai_timeout_seconds) as response:
-                if getattr(response,'status',200)!=200:raise ValueError('Unexpected HTTP status')
+                if getattr(response,'status',200)!=200:
+                    raise HTTPError(endpoint, response.status, 'Upstream unavailable', getattr(response,'headers',{}), None)
                 if payload.get('stream') and 'text/event-stream' in str(getattr(response,'headers',{}).get('Content-Type','')):
                     if native:
                         from skillsmap.integrations.messages_stream import read_messages_stream
@@ -229,6 +230,8 @@ class AIRuntime:
             result = json.loads(raw.decode("utf-8"))
             if not isinstance(result, dict):
                 raise ValueError()
+            from skillsmap.integrations.provider_failures import check_error
+            check_error(result,stage)
             if budget:budget.check()
             return result
         except HTTPError as error:
@@ -249,7 +252,8 @@ class AIRuntime:
                           "model_permission" if provider_code == "1220" else
                           "model_name" if provider_code == "1211" else
                           "quota" if code == "RATE_LIMITED" else
-                          "auth" if error.code in (401, 403) else "network")
+                          "auth" if error.code in (401, 403) else
+                          "unavailable" if error.code >= 500 else "network")
                 retry = error.headers.get("Retry-After") if error.headers else None
                 retry = int(retry) if isinstance(retry, str) and retry.isascii() and retry.isdigit() and len(retry) <= 4 else None
                 retry = min(300, max(1, retry)) if retry is not None and retryable and status == 429 else None
@@ -275,7 +279,7 @@ class AIRuntime:
                 fail("JOB_FAILED", label + "鉴权失败，请检查本地 API Key", 503)
             if error.code in (432, 433):
                 fail("RATE_LIMITED", label + "免费额度或用量上限已达到", 429)
-            fail("JOB_FAILED", label + "暂时不可用，请重试", 502, True)
+            fail("JOB_FAILED", "AI服务暂不可用，请稍后再试。", 503, True)
         except (TimeoutError, socket.timeout):
             raise ApiFailure("ALGORITHM_TIMEOUT", label + "请求超时，请重试", 504, True, stage=stage, reason="timeout") from None
         except (URLError, OSError):
@@ -301,6 +305,8 @@ class AIRuntime:
             value = '\n'.join(lines)
             if value == '[DONE]':done=True;return
             chunk = json.loads(value)
+            from skillsmap.integrations.provider_failures import check_error
+            check_error(chunk,'text')
             if not isinstance(chunk,dict) or chunk.get('error'):raise ValueError('Invalid stream event')
             if isinstance(chunk.get('usage'),dict):usage=chunk['usage']
             choices=chunk.get('choices',[])
@@ -487,7 +493,9 @@ class AIRuntime:
                 continue
             url = normalize_source_url(item.get("url"))
             title, content = item.get("title"), item.get("content")
-            if url is None or url in seen or not isinstance(title, str) or not title.strip() or not isinstance(content, str) or not content.strip():
+            from skillsmap.integrations.resource_metadata import resource_title
+            title = resource_title(title)
+            if url is None or url in seen or not title or not isinstance(content, str) or not content.strip():
                 continue
             seen.add(url)
             source = dict(source_id="tavily-" + hashlib.sha256(url.encode()).hexdigest()[:24],

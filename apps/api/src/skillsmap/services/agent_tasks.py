@@ -94,7 +94,11 @@ def run_once(db, service, stop=None):
                 if failure.code=='RATE_LIMITED' and failure.stage=='admission' and failure.reason=='busy' and not (row.data['public']['model_calls'] or row.data['public']['search_calls']):
                     deferred=True
                     row.data={**row.data,'_task':{**row.data['_task'],'lease_until':time.time()+2}}
-                else:service.terminate(s,owner,id,'failed',failure.message[:500])
+                else:
+                    message = ('AI服务暂不可用，请稍后再试。' if failure.reason in
+                        ('unavailable','network','auth','not_configured','model_permission','model_name')
+                        else failure.message[:500])
+                    service.terminate(s,owner,id,'failed',message)
     finally:
         renewal_stop.set(); renewal.join(2)
         with db.transaction() as s:

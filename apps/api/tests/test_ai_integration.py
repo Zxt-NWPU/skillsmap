@@ -157,7 +157,7 @@ class ProviderTests(unittest.TestCase):
                 self.assertEqual(len(transport.requests), 1)
 
     def test_http_errors_are_sanitized_and_never_retried(self):
-        for code, status in ((401, 503), (429, 429), (500, 502), (432, 429)):
+        for code, status in ((401, 503), (429, 429), (500, 503), (432, 429)):
             with self.subTest(code=code):
                 transport = Transport(HTTPError("private-url", code, "synthetic-glm", {}, io.BytesIO(b"secret")))
                 with self.assertRaises(ApiFailure) as caught:

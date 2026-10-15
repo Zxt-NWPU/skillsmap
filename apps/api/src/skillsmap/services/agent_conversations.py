@@ -343,7 +343,7 @@ class AgentConversationService:
                     records,_,search_usage=self.runtime.search_with_usage(query,reasoning_observer=trace.reasoning)
                 except ApiFailure as error:
                     trace.record("search", search_calls, "failed", ["provider"],summary="这次检索没有得到可用资料，继续整理已有信息。")
-                    if error.stage=="search" and error.reason in ("invalid_output","timeout","network"):
+                    if error.stage=="search" and error.reason in ("invalid_output","timeout","network","unavailable"):
                         calls+=self.runtime.search_model_calls
                         return {"error":"search_unavailable","instruction":"Continue without new sources. Do not invent URLs, claim browsing succeeded, or abort the entire learning dialogue."}
                     raise

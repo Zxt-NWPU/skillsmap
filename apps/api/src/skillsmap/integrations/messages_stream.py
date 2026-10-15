@@ -39,7 +39,10 @@ def read_messages_stream(response, budget=None, observer=None):
         kind = event.get('type')
         if kind == 'ping':return
         if stopped:raise ValueError('Event after message_stop')
-        if kind == 'error':raise ValueError('Messages stream error')
+        if kind == 'error':
+            from skillsmap.integrations.provider_failures import check_error
+            check_error(event,'search')
+            raise ValueError('Messages stream error')
         if kind == 'message_start':
             if message is not None or not isinstance(event.get('message'), dict):raise ValueError('Invalid start')
             message = deepcopy(event['message'])

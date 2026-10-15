@@ -78,7 +78,9 @@ class GraphCommandTests(unittest.TestCase):
         c=self.f.start(self.goal['goal_id'])
         initial=self.client.get('/api/v1/patches/'+first['patch_id']).json()
         target=next(o['value']['node_id'] for o in initial['operations'] if o['op']=='add_node' and o['value']['kind']=='topic')
-        settings=replace(self.f.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True)
+        from pathlib import Path
+        settings=replace(self.f.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,
+                         ai_budget_path=str(Path(self.f.temp.name)/'graph-command-budget.sqlite'))
         plan=proposal('edit_graph','增加快门知识点',target_node_id=target)['plan']
         transport=Transport(completion(json.dumps({'tool':'edit_graph','commands':[self.add('快门')]})),completion(json.dumps(plan)),completion(json.dumps(plan)))
         self.f.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.f.app.state.db)

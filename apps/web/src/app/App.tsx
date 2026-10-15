@@ -58,6 +58,7 @@ import type {
   GoalMemoryImpact,
   AgentNodeResource,
 } from "../../../../packages/contracts/api/contracts";
+import { resourceTitle, resourceDifficulty } from "../features/learner/resource-metadata";
 import { BusinessClient } from "../shared/api/business-client";
 import "../styles/account-workbench.css";
 import {
@@ -382,8 +383,10 @@ export default function App() {
     const sources = [...ranked, ...fallback].filter(r=>!staleUrls.has(r.url)).map(r=>({...r,evidence:bound.find(b=>b.source.url===r.url)}));
     const unavailable=new Set(sources.filter(s=>s.verification_status==='unreachable').map(s=>s.url));
     const byUrl = new globalThis.Map<string, LearningResourceCard>();
-    for (const source of sources)
-      if (!byUrl.has(source.url) && !unavailable.has(source.url) && safeSourceUrl(source.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(source.url)) byUrl.set(source.url, source);
+    for (const source of sources) {
+      const title = resourceTitle(source.title);
+      if (title && !byUrl.has(source.url) && !unavailable.has(source.url) && safeSourceUrl(source.url) && !/search\.bilibili\.com|github\.com\/search|[?&](?:q|keyword)=/i.test(source.url)) byUrl.set(source.url, {...source, title, difficulty:resourceDifficulty(source.difficulty)});
+    }
     return [...byUrl.values()].map(s => ({
       ...s,
       platform:new URL(s.url).hostname,
@@ -1172,9 +1175,10 @@ export default function App() {
         "只恢复历史结构，所有自述与检查事件保留。历史中已移除节点的证据仍可查询。",
     });
   };
-  const merge = (other: Goal) => {
+  const merge = async (other: Goal) => {
     if (cloud) {
-      notify("账号树合并尚未接入，需要能力映射校验。");
+      const ok = await account.mergeGoal(other.id);
+      if (ok) { setModal(null); void learning.refresh(); }
       return;
     }
     const existingTitles = new Set(goal.skills.map((s) => s.title));
@@ -2170,7 +2174,6 @@ export default function App() {
                                 : "模拟检查通过"}
                         </span>
                       </div>
-                      <p>记录学过的内容，让下一步更贴合你。</p>
                       {cloud && (learning.loading || learning.error) && (
                         <p className="evidence-note" role="status">
                           {learning.error || "正在读取当前范围的学习状态…"}
@@ -2183,9 +2186,9 @@ export default function App() {
                       )}
                       {cloud && learning.value && (() => {
                         const evidence = currentTargetEvidence(learning.value, selected.id);
+                        if (!evidence?.event_refs.length && !evidence?.conflicts.length) return null;
                         return <small className="evidence-note">
-                          {currentTargetLabel(evidence, eventsFor(selected).length > 0)}
-                          {evidence?.event_refs.length ? ` · ${evidence.event_refs.length} 条关联记录` : ""}
+                          {evidence?.event_refs.length ? `${evidence.event_refs.length} 条关联记录` : ""}
                           {evidence?.conflicts.length ? " · 请先查看冲突记录" : ""}
                         </small>;
                       })()}
@@ -2264,19 +2267,7 @@ export default function App() {
                             </span>
                             <div>
                               <strong>{r.title}</strong>
-                              <small>
-                                {r.platform} · {r.difficulty}
-                                {r.sourceKind === "ranked" ? ` · 任务匹配第 ${r.rank} 位` : " · 地图或历史引用"}
-                              </small>
-                              <p>{r.rankingReasons.length
-                                ? `排序依据：${r.rankingReasons.map(reason => ({
-                                    explicit_node_match:"明确节点匹配",scope_term_match:"范围词匹配",target_scope_coverage_partial:"部分覆盖当前范围",
-                                    title_term_match_only:"只匹配标题词",no_explicit_scope_match:"没有明确范围匹配",foundations_verified:"先修证据已验证",
-                                    foundation_evidence_incomplete:"先修证据尚不完整",difficulty_unknown:"难度未知",difficulty_preference_match:"符合难度偏好",
-                                    difficulty_preference_mismatch:"与难度偏好不同",access_unverified:"访问状态未核验",quality_basis_unknown:"质量依据未知",
-                                    quality_basis_recorded_not_quality_score:"已记录质量依据，但不是质量评分",
-                                  } as Record<string,string>)[reason] ?? reason).join("；")}`
-                                : r.quality}</p>
+                              <small>{r.platform}{r.difficulty ? ` · ${r.difficulty}` : ""}</small>
                             </div>
                             <ExternalLink size={13} />
                           </a>{r.evidence && <button className="text-button" onClick={()=>setResourceEvidence(r.evidence!)}>查看依据</button>}</div>
@@ -2313,8 +2304,7 @@ export default function App() {
                         <GitBranch size={20} />
                       </span>
                       <div>
-                        <h3>把知识拆得更清楚</h3>
-                        <p>沿着这个主题，继续探索。</p>
+                        <h3>继续探索</h3>
                       </div>
                       <button
                         className="primary full"
@@ -2352,21 +2342,14 @@ export default function App() {
                     )}
                     <button
                       className="text-button merge-link"
-                      onClick={() =>
-                        cloud
-                          ? notify("账号树合并尚未接入，需要能力映射校验。")
-                          : setModal("merge")
-                      }
+                      onClick={() => setModal("merge")}
                     >
                       <Combine size={15} />
-                      预览同领域树合并
+                      合并同领域地图
                     </button>
                   </div>
                 ) : (
                   <div className="detail-scroll">
-                    <p className="muted">
-                      三类关系共同描述学习路径，不把可选方向当成必修。
-                    </p>
                     {(
                       ["prerequisite", "composition", "application"] as const
                     ).map((r) => (
@@ -2375,14 +2358,6 @@ export default function App() {
                           <i style={{ background: colors[r] }} />
                           {relationLabels[r]}
                         </h3>
-                        {r === "prerequisite" &&
-                          prerequisiteSections(goal.links, selected.id).filter(
-                            (g) => g.required,
-                          ).length > 1 && (
-                            <p className="prerequisite-summary">
-                              各必需组分别满足，组内按规则选择。
-                            </p>
-                          )}
                         {(r === "prerequisite"
                           ? [
                               ...prerequisiteSections(goal.links, selected.id),
@@ -3149,8 +3124,9 @@ export default function App() {
       )}
       {modal === "merge" && (
         <Modal title="合并同领域的目标树" onClose={() => setModal(null)}>
+          {cloud && account.error && <p role="alert">{publicRequestMessage(account.error)}</p>}
           <p className="modal-intro">
-            当前领域：{goal.domain}。不会删除原目标和学习记录。合并需先预览。
+            选择要加入当前地图的领域。原地图和学习记录保留。
           </p>
           {workspace.goals
             .filter((g) => g.id !== goal.id && g.domain === goal.domain)
@@ -3158,7 +3134,8 @@ export default function App() {
               <button
                 className="merge-choice"
                 key={g.id}
-                onClick={() => merge(g)}
+                disabled={busy || assistant.busy}
+                onClick={() => void merge(g)}
               >
                 <GitBranch size={18} />
                 <span>
@@ -3174,7 +3151,7 @@ export default function App() {
             <div className="empty-state">
               <Combine size={30} />
               <h3>还没有同领域的另一张树</h3>
-              <p>新建一个相同领域的目标后，就可以预览合并。</p>
+              <p>同领域的地图会出现在这里。</p>
             </div>
           )}
         </Modal>
