@@ -75,6 +75,7 @@ import {
   MarkerType,
   useReactFlow,
   type Edge,
+  type NodeChange,
   type Viewport,
 } from "@xyflow/react";
 import {
@@ -259,6 +260,21 @@ export default function App() {
     return () => {cancelled=true;};
   },[deletingGoal?.id,cloud]);
   const [dragPositions, setDragPositions] = useState<Record<string, {x: number; y: number}>>({});
+  const [nodeMeasurements, setNodeMeasurements] = useState<Record<string, {width: number; height: number}>>({});
+  const measureNodes = useCallback((changes: NodeChange<FlowSkillNode>[]) => {
+    setNodeMeasurements(previous => {
+      let next = previous;
+      for (const change of changes) {
+        if (change.type !== "dimensions" || !change.dimensions) continue;
+        const {width, height} = change.dimensions;
+        if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) continue;
+        if (next[change.id]?.width === width && next[change.id]?.height === height) continue;
+        if (next === previous) next = {...previous};
+        next[change.id] = {width, height};
+      }
+      return next;
+    });
+  }, []);
   const [asList, setAsList] = useState(false);
   const [query, setQuery] = useState("");
   const [rightOpen, setRightOpen] = useState(false);
@@ -708,6 +724,9 @@ export default function App() {
         draggable: layout === "map" && editingLayout,
         width: 180,
         height: 166,
+        // Controlled-node updates must retain real DOM measurements, otherwise
+        // React Flow clears cached handles even when the node has not resized.
+        measured: nodeMeasurements[s.id],
       })),
     [
       visible,
@@ -724,6 +743,7 @@ export default function App() {
       rendering.motion,
       replayIds,
       footprintsById,footprintFilter,openFootprint,
+      nodeMeasurements,
     ],
   );
   const skillById = useMemo(() => new globalThis.Map(goal.skills.map(n => [n.id, n])), [goal.skills]);
@@ -1859,6 +1879,7 @@ export default function App() {
                   key={`${cloud ? `account-${viewEpoch}` : "guest"}-${goal.id}-${layout}`}
                   nodes={nodes}
                   edges={edges}
+                  onNodesChange={measureNodes}
                   onlyRenderVisibleElements={rendering.virtualize}
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}

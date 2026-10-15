@@ -11,6 +11,20 @@ concurrency:
   group: offline-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  cloud-container:
+    name: cloud container (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build runtime whitelist image
+        run: docker build -f deploy/containers/api.Dockerfile -t skillsmap-cloud-test .
+      - name: Probe isolated cloud startup and restart
+        run: >-
+          docker run --rm --network none --tmpfs /data:rw,size=128m
+          -e SKILLSMAP_CLOUD_SMOKE_TEST=true
+          --mount type=bind,source=${{ github.workspace }}/scripts/release/probe_cloud_runtime.py,target=/tmp/probe.py,readonly
+          skillsmap-cloud-test python /tmp/probe.py
   offline:
     name: offline (${{ matrix.suite }})
     runs-on: ubuntu-latest
@@ -58,6 +72,10 @@ jobs:
       - name: Web and intercepted browser checks
         if: matrix.suite == 'web'
         run: python scripts/release/check_delivery.py --suite web --browser
+      - name: Compile Cloudflare Pages Functions
+        if: matrix.suite == 'web'
+        working-directory: apps/web
+        run: npx --yes wrangler@4.151.0 pages functions build functions --outdir ../../artifacts/reports/pages-functions
       - name: Preserve frontend log
         if: always() && matrix.suite == 'web'
         run: |

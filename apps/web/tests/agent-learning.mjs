@@ -363,6 +363,13 @@ try {
   const showDetails = page.getByRole("button", {name:/^显示(?:全部)?知识点$/});
   if (await showDetails.isVisible()) await showDetails.click();
   await page.locator(".react-flow__edge-path").first().waitFor();
+  // Node selection rebuilds controlled nodes after their first measurement.
+  // Connections must remain visible, including before any model request.
+  for (const node of [graph.nodes[1], graph.nodes[0]]) {
+    await page.getByRole("button", {name:`查看节点 ${node.title}`,exact:true}).click();
+    await page.locator(".react-flow__edge-path").first().waitFor();
+  }
+  assert.equal(writes.length,0,"Selecting a node does not call the model");
   assert.equal(await page.locator('.agent-header').getByText('DeepSeek',{exact:true}).count(),0);
   await input().fill("安排我下一步怎么学");
   await page.getByRole("button",{name:"发送问题",exact:true}).click();

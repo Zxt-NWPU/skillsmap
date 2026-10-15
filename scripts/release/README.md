@@ -1,5 +1,9 @@
 # scripts/release
 
+隔离前端回归端口可设置 `SKILLSMAP_TEST_URL`；门禁会补齐旧夹具使用的 `SKILLSMAP_WEB_TEST_URL` 别名，避免部分测试误连日常 5173 服务。
+
+2026-10-15 云适配：`probe_cloud_runtime.py` 只在禁外网、空白 tmpfs 的测试镜像运行，测试生产入口与完整进程重启；`check_delivery.py` 的 web/all 增加 `cloud-proxy`，core 自动发现生产与备份恢复测试。云账号和正式模型不在离线门禁中调用。
+
 2026-10-15：固定交付增加5次读取失败/断网恢复，core7/web23共30组。`build_review_bundle.py`从Git索引技术目录与编译dist生成本地ZIP、源码哈希/工作树状态，排除配置/运行数据/内部材料；生成前审查暂存新增源码。实际同机编译包验证与非开发机未验边界见[部署指引](../../docs/部署运维/本地评审包与编译页面启动.md)。
 
 2026-10-13：`--suite core` 与 `--suite web --browser` 分担同一29组检查，默认 all 保持兼容。core 不要求 Node；不合法分组组合直接拒绝。GitHub 两组并行、互不取消，同分支旧运行取消；新增PR触发、60秒就绪轮询、端口冲突拒绝、分组日志与Step Summary。默认仍不调用模型/搜索。云端结果需仓库连接授权后读取，不能用本地通过代替云CI成功。

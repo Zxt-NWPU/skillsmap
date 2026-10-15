@@ -60,6 +60,9 @@ class Settings:
     human_review_users: tuple[str, ...] = ()
     human_review_key: str = field(default="", repr=False)
     independent_review_enabled: bool = False
+    production: bool = False
+    proxy_secret: str = field(default="", repr=False)
+    data_dir: str = ""
 
     def __post_init__(self):
         from urllib.parse import urlsplit
@@ -98,9 +101,11 @@ class Settings:
     def environment(cls):
         env = local_environment()
         production = env.get("SKILLSMAP_ENV", "development") == "production"
+        data_dir = env.get("SKILLSMAP_DATA_DIR", "").strip()
         url = env.get(
             "SKILLSMAP_DATABASE_URL",
-            "sqlite:///" + (ROOT / "runtime/storage/skillsmap.local.db").as_posix(),
+            "sqlite:///" + ((Path(data_dir) / "skillsmap.db") if production and data_dir
+                             else ROOT / "runtime/storage/skillsmap.local.db").as_posix(),
         )
         mock = (
             env.get("SKILLSMAP_ENABLE_MOCK", "false" if production else "true")
@@ -109,21 +114,11 @@ class Settings:
         origins = tuple(
             env.get(
                 "SKILLSMAP_ORIGINS", "http://127.0.0.1:5173,http://127.0.0.1:8000"
-            ).split(",")
+            ).strip().split(",")
         )
+        origins = tuple(value.strip() for value in origins)
         adapter = env.get("SKILLSMAP_ALGORITHM_ADAPTER") or None
-        if production and (
-            url.startswith("sqlite")
-            or mock
-            or any(not x.startswith("https://") for x in origins)
-        ):
-            raise RuntimeError(
-                "Production requires PostgreSQL, HTTPS origins and a real algorithm adapter"
-            )
-        if production:
-            # Development model connectivity does not qualify a production deployment.
-            raise RuntimeError("A production algorithm provider is not configured")
-        return cls(
+        settings = cls(
             url,
             origins,
             production,
@@ -136,8 +131,10 @@ class Settings:
             ai_timeout_seconds=float(env.get("SKILLSMAP_AI_TIMEOUT_SECONDS", "45")),
             search_daily_limit=int(env.get("SKILLSMAP_SEARCH_DAILY_LIMIT", "30")),
             search_monthly_limit=int(env.get("SKILLSMAP_SEARCH_MONTHLY_LIMIT", "900")),
-            ai_budget_path=env.get("SKILLSMAP_AI_BUDGET_PATH") or None,
-            ai_lock_path=env.get("SKILLSMAP_AI_LOCK_PATH") or None,
+            ai_budget_path=env.get("SKILLSMAP_AI_BUDGET_PATH") or (
+                str(Path(data_dir) / "ai-budget.db") if production and data_dir else None),
+            ai_lock_path=env.get("SKILLSMAP_AI_LOCK_PATH") or (
+                str(Path(data_dir) / "ai-model.lock") if production and data_dir else None),
             ai_provider=env.get("SKILLSMAP_AI_PROVIDER", "glm").strip().lower(),
             deepseek_api_key=env.get("SKILLSMAP_DEEPSEEK_API_KEY", "").strip(),
             deepseek_allow_calls=env.get("SKILLSMAP_DEEPSEEK_ALLOW_CALLS", "false").lower() == "true",
@@ -155,4 +152,11 @@ class Settings:
             human_review_users=tuple(x.strip() for x in env.get("SKILLSMAP_HUMAN_REVIEW_USERS", "").split(",") if x.strip()),
             human_review_key=env.get("SKILLSMAP_HUMAN_REVIEW_KEY", ""),
             independent_review_enabled=env.get("SKILLSMAP_INDEPENDENT_REVIEW_ENABLED", "false").lower()=="true",
+            production=production,
+            proxy_secret=env.get("SKILLSMAP_PROXY_SECRET", "").strip(),
+            data_dir=data_dir,
         )
+        if production:
+            from skillsmap.core.cloud_deployment import validate_production
+            validate_production(settings, allow_sqlite=env.get("SKILLSMAP_PRODUCTION_SQLITE") == "true")
+        return settings

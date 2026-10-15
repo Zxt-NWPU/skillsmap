@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/verify-pages.mjs && tsc --noEmit && vite build && node scripts/verify-pages.mjs --built",
+    "verify:cloud-proxy": "node --test tests/cloud-proxy.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "smoke": "node tests/smoke.mjs",
     "verify:ui": "node tests/refinements.mjs",
