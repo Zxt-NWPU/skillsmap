@@ -53,6 +53,16 @@ class GoalRevision(Base):
     data: Mapped[dict] = mapped_column(JSON)
 
 
+class LearningSprint(Base):
+    __tablename__ = "learning_sprints"
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(160), ForeignKey("users.id"), index=True)
+    goal_id: Mapped[str] = mapped_column(String(160), ForeignKey("goals.id"), unique=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    data: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
 class GraphVersion(Base):
     __tablename__ = "graph_versions"
     id: Mapped[str] = mapped_column(String(200), primary_key=True)

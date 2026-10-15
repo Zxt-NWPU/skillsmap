@@ -57,7 +57,7 @@ class AgentEvidenceMergeMigrationTests(unittest.TestCase):
             originals = {table.name: connection.execute(select(table)).mappings().all()
                          for table in (User.__table__, Goal.__table__, LearnerEvent.__table__)}
             command.upgrade(self.config(connection), "head")
-            self.assertEqual(connection.scalar(text("SELECT version_num FROM alembic_version")), "0009")
+            self.assertEqual(connection.scalar(text("SELECT version_num FROM alembic_version")), "0010")
             for table in (User.__table__, Goal.__table__, LearnerEvent.__table__):
                 self.assertEqual(connection.execute(select(table)).mappings().all(), originals[table.name])
             a = connection.execute(select(AgentConversation.__table__)).mappings().all()

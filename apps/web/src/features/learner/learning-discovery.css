@@ -1,0 +1,10 @@
+.map-learning-tools{position:relative;color:var(--theme-text);font-size:12px}
+.map-learning-tools>summary{display:flex;align-items:center;gap:7px;list-style:none;cursor:pointer;border:1px solid var(--theme-stroke);border-radius:20px;padding:8px 12px;background:var(--theme-panel)}
+.map-learning-tools>summary::-webkit-details-marker{display:none}
+.map-learning-tools>div{position:absolute;bottom:calc(100% + 12px);right:0;min-width:170px;padding:8px;border:1px solid var(--theme-stroke);border-radius:14px;background:var(--theme-panel);box-shadow:0 12px 40px #0003;display:grid;gap:4px;z-index:20}
+.map-status-tools .map-learning-tools>div>button{border:0;border-radius:8px;background:none;text-align:left;white-space:nowrap;font-size:13px;padding:10px}
+.map-status-tools .map-learning-tools>div>button:hover{background:color-mix(in srgb,var(--theme-accent) 9%,transparent);color:var(--theme-accent)}
+.studio-route button:focus-visible,.blind-list button:focus-visible,.bridge-pair button:focus-visible{outline:2px solid var(--theme-accent);outline-offset:3px}
+.learning-studio button:disabled,.learning-insights button:disabled{opacity:.45;cursor:default}
+.learning-studio .text-button,.learning-insights .text-button{background:none!important;border:0!important;color:var(--theme-accent)!important;display:inline-flex;align-items:center;gap:6px;padding:4px 0;cursor:pointer}
+@media(max-width:760px){.map-learning-tools>div{right:auto;left:0}.studio-comparison{grid-template-columns:1fr!important}.studio-comparison>section+section{border-left:0!important;border-top:1px solid var(--theme-stroke);padding:20px 0 0!important}}

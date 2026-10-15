@@ -17,7 +17,7 @@ def _scope(scope):
     return {**scope, 'coverage': sorted(set(scope.get('coverage', [])))}
 
 
-def read(s, owner, goal_id, *, node_id=None, cursor=None, settings=None):
+def read(s, owner, goal_id, *, node_id=None, cursor=None, settings=None, _internal=False):
     goal = owned_goal(s, owner, goal_id)
     graph, patch = working_graph(s, owner, goal)
     nodes = {n['node_id']: n for n in (graph or {}).get('nodes', [])}
@@ -104,6 +104,10 @@ def read(s, owner, goal_id, *, node_id=None, cursor=None, settings=None):
         summaries.append(dict(node_id=id, status=status, counts=counts, total_count=len(items),
             active_count=len(active), stale_count=sum(r['status']=='needs_recheck' for r in relevant),
             replaced_count=len(items)-len(relevant), latest_at=items[0]['created_at'] if items else None))
+    # The learning studio needs the same full, validity-checked history. This
+    # internal result is never serialized by the public footprint route.
+    if _internal:
+        return goal, graph, patch, context, summaries, values
     binding = dict(owner=owner, goal=goal_id, goal_version=goal.goal_version,
         graph_version=goal.graph_version, working_patch_id=patch, records=values, nodes=summaries)
     snapshot = hashlib.sha256(json.dumps(binding, ensure_ascii=False, sort_keys=True, separators=(',',':')).encode()).hexdigest()

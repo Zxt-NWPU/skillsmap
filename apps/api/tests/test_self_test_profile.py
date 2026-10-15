@@ -50,7 +50,7 @@ class SelfTestProfileTests(unittest.TestCase):
                     self.assertEqual(client.get("/api/v1/health").status_code, 200)
                     status = client.get("/api/v1/self-test/status").json()
                     self.assertEqual(status["profile"], "isolated-live-self-test")
-                    self.assertEqual(status["database_revision"], "0009")
+                    self.assertEqual(status["database_revision"], "0010")
                     self.assertTrue(status["search_configured"])
                     self.assertEqual(status["search_provider"], "deepseek")
                     self.assertTrue(client.get("/api/v1/ai/status").json()["text_ready"])

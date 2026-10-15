@@ -675,6 +675,35 @@ def create_app(settings=None, *, review_dependencies=None):
         with db.transaction() as s:
             return read(s, user(s, request), goal_id, node_id=node_id, cursor=cursor, settings=settings)
 
+    @app.get('/api/v1/goals/{goal_id}/learning-studio')
+    def learning_studio(goal_id: str, request: Request):
+        from skillsmap.services.learning_studio import read
+        with db.read() as s:
+            return read(s,user(s,request),goal_id,settings)
+
+    @app.get('/api/v1/goals/{goal_id}/blind-spots')
+    def blind_spots(goal_id: str,request: Request):
+        from skillsmap.services.learning_insights import blind_spots
+        with db.read() as s:return blind_spots(s,user(s,request),goal_id,settings)
+
+    @app.get('/api/v1/goals/{goal_id}/knowledge-bridges')
+    def knowledge_bridges(goal_id: str,request: Request,source_goal_id: str | None=None,cursor: str | None=None):
+        from skillsmap.services.learning_insights import bridges
+        with db.read() as s:return bridges(s,user(s,request),goal_id,settings,source_goal_id,cursor)
+
+    @app.post('/api/v1/goals/{goal_id}/route-sandbox')
+    async def route_sandbox(goal_id: str, request: Request):
+        from skillsmap.services.learning_studio import preview
+        value=await body(request,'RouteSandboxRequest')
+        with db.read() as s:
+            return preview(s,user(s,request,True),goal_id,value,settings)
+
+    @app.post('/api/v1/goals/{goal_id}/learning-sprint')
+    async def learning_sprint(goal_id: str, request: Request):
+        from skillsmap.services.learning_studio import save
+        return await mutate(request,'LearningSprintRequest',f'POST /goals/{goal_id}/learning-sprint',
+            lambda s,u,b:save(s,u,goal_id,b,settings))
+
     @app.get("/api/v1/jobs/{job_id}")
     def job(job_id: str, request: Request):
         with db.transaction() as s:

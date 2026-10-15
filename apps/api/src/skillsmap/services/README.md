@@ -1,5 +1,7 @@
 # apps/api/src/skillsmap/services
 
+learning_studio.py负责账号冲刺与沙盘快照；learning_insights.py负责只读盲区与跨目标候选桥。二者复用learning_footprints完整历史和当前内容有效性，读取不调用模型。route_sandbox.py只负责导入纯规划算法。见[P0/P1交接](../../../../../docs/开发协作/P0P1学习探索接入交接.md)。
+
 共享0.2.36：practice_evidence维护服务端内容适用性：自身语义字段、传递必需先修/组成、学习边界与完整原题绑定。新反馈可跨无关工作稿扩展保持，相关修改以私有失效标记持久保存；旧记录不回填，生成中的版本保护不放宽。practice_review、Agent/B普通反馈上下文和公开validity投影统一消费。不是掌握证明，正式证据和学习安排保持原保护。
 
 0.2.35：practice_forms核对分项覆盖子集及反馈题号/整体一致性，agent_workspace编译原分项范围/unverified；practice_review投影授权当前范围的分项观察给复习v2。语义评分仍由Agent完成，专用轮不额外写地图或掌握，无迁移。

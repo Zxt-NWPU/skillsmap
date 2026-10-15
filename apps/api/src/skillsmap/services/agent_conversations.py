@@ -215,6 +215,11 @@ class AgentConversationService:
         snapshot['memory_basis']=history_basis(s,owner,[*history,*context['messages']],context['previous'].get('entries',[]))
         snapshot['learner_state_required']=bool(body.get('track_learner') and snapshot.get('autonomous') and snapshot['mode']=='live')
         snapshot.update(formal_graph=formal_graph,working_patch_id=working_patch_id)
+        if body.get('bridge_context'):
+            if not goal or body.get('practice_turn'):
+                raise ApiFailure('VALIDATION_FAILED','请从知识桥继续讨论，练习使用原题入口',422)
+            from skillsmap.services.learning_insights import bridges
+            snapshot['knowledge_bridge']=bridges(s,owner,goal.id,self.settings,body['bridge_context']['source_goal_id'],_context=body['bridge_context'])
         if goal:
             from skillsmap.services.agent_workspace import working_candidates,saved_artifacts
             from skillsmap.models.entities import LearnerEvent
@@ -236,6 +241,9 @@ class AgentConversationService:
                 wiki_context=retrieve_wiki(wiki,wiki_sources,body['message']+' '+(node['title'] if node else '')))
             context=learning_context(s,owner,goal.id,body['node_id'],self.settings)
             snapshot['learner_state']=context.get('learner_state')
+            from skillsmap.services.learning_studio import agent_context, version as sprint_version
+            snapshot['learning_sprint']=agent_context(s,owner,goal.id,self.settings)
+            snapshot['learning_sprint_version']=sprint_version(s,owner,goal.id)
             from skillsmap.services.learner_position import feedback_ids
             snapshot['learner_feedback_ids']=list(feedback_ids(s,owner,goal.id))
             # The Agent can search prerequisite experience when needed. Do not
@@ -382,6 +390,10 @@ class AgentConversationService:
             data['ability_observations']=snapshot.get('ability_observations',[])
             data['memories']=snapshot.get('memories',[])
             data['learner_state']=snapshot.get('learner_state')
+            if snapshot.get('knowledge_bridge'):
+                data['knowledge_bridge']=deepcopy(snapshot['knowledge_bridge'])
+            if snapshot.get('learning_sprint') and not body.get('practice_turn'):
+                data['learning_sprint']=deepcopy(snapshot['learning_sprint'])
             data['learner_state_required']=snapshot.get('learner_state_required',False)
             data['practice_records']=snapshot.get('practice_records',[])
             data['diagnostic_history']=snapshot.get('diagnostic_history',[])[-40:]
@@ -630,6 +642,16 @@ class AgentConversationService:
         run=s.scalar(select(AgentRun).where(AgentRun.id==snapshot["run_id"]).with_for_update())
         if run.status!="running":return view(s,row)
         if snapshot.get('_claim') and run.data.get('_task',{}).get('token')!=snapshot['_claim']:return view(s,row)
+        if snapshot.get('knowledge_bridge'):
+            from skillsmap.services.learning_insights import bridges
+            bridge=snapshot['body']['bridge_context']
+            for id in sorted({bridge['source_goal_id'],snapshot['goal']['goal_id']}):owned_goal(s,owner,id,True)
+            bridges(s,owner,snapshot['goal']['goal_id'],self.settings,bridge['source_goal_id'],_context=bridge)
+        if snapshot.get('goal') and 'learning_sprint_version' in snapshot:
+            from skillsmap.services.learning_studio import version as sprint_version
+            owned_goal(s,owner,snapshot['goal']['goal_id'],True)
+            if sprint_version(s,owner,snapshot['goal']['goal_id'])!=snapshot['learning_sprint_version']:
+                raise ApiFailure('VERSION_CONFLICT','学习节奏已更新，请继续对话',409)
         snapshot['context_summary']=deepcopy(output.get('context_checkpoint',{}).get('entries',snapshot.get('context_summary',[])))
         snapshot['memories']=deepcopy(output.get('retrieved_memories',snapshot.get('memories',[])))
         snapshot['history']=deepcopy(output.get('retrieved_history',snapshot.get('history',[])))
@@ -888,6 +910,9 @@ class AgentConversationService:
                 base_graph_version=snapshot['goal']['graph_version'],base_wiki_version=buffer.base_version),buffer)
             action['data']['wiki_version']=knowledge['wiki_version'];action['title']='整理学习知识'
         now=timestamp()
+        if proposal.get('sprint_update'):
+            from skillsmap.services.learning_studio import apply_agent_update
+            action['data']['learning_sprint']=apply_agent_update(s,owner,snapshot,proposal,self.settings)
         result=dict(answer=plan["answer"],model=self.runtime.text_model,vision_model=self.runtime.vision_model if snapshot["body"]["images"] else None,
             sources=output["sources"],warnings=output["warnings"],usage=dict(input_tokens=None,output_tokens=None,
                 model_calls=output["model_calls"],search_calls=output["search_calls"],search_credits=None),
@@ -895,7 +920,7 @@ class AgentConversationService:
             search_provider=self.runtime.search_provider if output["search_calls"] else None)
         message=dict(message_id=new_id(),role="assistant",content=plan["answer"],node_id=action["node_id"],
             context_title=context_node["title"] if context_node else None,created_at=now,
-            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state') or proposal.get('diagnostic_question_id') or proposal.get('diagnostic_resolution')) else [action])
+            actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state') or proposal.get('diagnostic_question_id') or proposal.get('diagnostic_resolution') or proposal.get('sprint_update')) else [action])
         if output.get("execution"):
             message["execution"] = output["execution"]
         if snapshot["mode"]=="live":message["result"]=result

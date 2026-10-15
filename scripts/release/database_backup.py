@@ -29,14 +29,16 @@ REVIEW_TABLES={"candidate_reviews","rule_practices"}
 
 EVIDENCE_TABLES={"formal_checks", "capability_transfers", "bounded_agent_conversations"}
 WIKI_TABLES={'wiki_documents','wiki_revisions'}
+SPRINT_TABLES={'learning_sprints'}
 
 
 def compatible_inventory(revision, names):
     expected=set(Base.metadata.tables)
     wiki=WIKI_TABLES
-    legacy=expected-EVIDENCE_TABLES-wiki
-    if revision=='0009':valid=names==expected
-    elif revision=="0008":valid=names==expected-wiki
+    legacy=expected-EVIDENCE_TABLES-wiki-SPRINT_TABLES
+    if revision=='0010':valid=names==expected
+    elif revision=='0009':valid=names==expected-SPRINT_TABLES
+    elif revision=="0008":valid=names==expected-wiki-SPRINT_TABLES
     elif revision=="0007":
         valid=names in (legacy, legacy-MEMORY_TABLES-{"agent_runs"}|{"formal_checks","capability_transfers"})
     elif revision=="0006":valid=names in (legacy-MEMORY_TABLES, legacy-MEMORY_TABLES-{"agent_runs"})
@@ -103,7 +105,7 @@ def snapshot_engine(engine):
 def validate_snapshot(value):
     if (not isinstance(value, dict) or set(value) != {"format", "version", "migration", "created_at", "tables", "sha256"}
             or value["format"] != "skillsmap.private-db" or value["version"] != 1
-            or value["migration"] not in {"0003","0004","0005","0006","0007","0008","0009"}):
+            or value["migration"] not in {"0003","0004","0005","0006","0007","0008","0009","0010"}):
         raise ValueError("Unsupported snapshot")
     tables = value["tables"]
     if not isinstance(tables, dict):

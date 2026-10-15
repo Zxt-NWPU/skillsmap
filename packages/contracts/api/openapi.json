@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "学有所程 / Zhituvia business API",
-    "version": "0.2.39",
+    "version": "0.2.41",
     "description": "持久Agent对话、增量地图命令、记忆与领域归档。模型自查后的工作地图可自动更新；正式发布和可信能力仍需服务端独立证据。"
   },
   "servers": [
@@ -459,6 +459,48 @@
       },
       "LearningFootprintMap": {
         "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintMap"
+      },
+      "StudyConstraints": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/StudyConstraints"
+      },
+      "StudyRouteStep": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/StudyRouteStep"
+      },
+      "StudyRoute": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/StudyRoute"
+      },
+      "RouteSandboxRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/RouteSandboxRequest"
+      },
+      "LearningSprintRequest": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningSprintRequest"
+      },
+      "LearningSprint": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningSprint"
+      },
+      "LearningStudio": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningStudio"
+      },
+      "AgentSprintUpdate": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentSprintUpdate"
+      },
+      "BlindSpotNode": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/BlindSpotNode"
+      },
+      "BlindSpotMap": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/BlindSpotMap"
+      },
+      "KnowledgeBridgeEndpoint": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/KnowledgeBridgeEndpoint"
+      },
+      "KnowledgeBridge": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/KnowledgeBridge"
+      },
+      "KnowledgeBridgeMap": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/KnowledgeBridgeMap"
+      },
+      "AgentBridgeContext": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/AgentBridgeContext"
       }
     }
   },
@@ -8038,6 +8080,252 @@
           },
           "422": {
             "description": "分页请求无效"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/learning-studio": {
+      "get": {
+        "operationId": "learning_studio",
+        "summary": "读取学习沙盘与冲刺成果",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前拥有者的学习投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningStudio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "学习快照变化"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/route-sandbox": {
+      "post": {
+        "operationId": "route_sandbox",
+        "summary": "预览专注时段下的路线，不写入",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前拥有者的学习投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningStudio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "学习快照变化"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/RouteSandboxRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency-exempt": true
+      }
+    },
+    "/goals/{goal_id}/learning-sprint": {
+      "post": {
+        "operationId": "learning_sprint",
+        "summary": "保存或暂停当前目标冲刺",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前拥有者的学习投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningStudio"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "学习快照变化"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningSprintRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/blind-spots": {
+      "get": {
+        "operationId": "blind_spots",
+        "summary": "读取能力盲区",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "只读学习投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/BlindSpotMap"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "分页快照已变化"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/knowledge-bridges": {
+      "get": {
+        "operationId": "knowledge_bridges",
+        "summary": "读取跨目标知识桥候选",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_goal_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "只读学习投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/KnowledgeBridgeMap"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "分页快照已变化"
           }
         }
       }

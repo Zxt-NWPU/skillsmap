@@ -9,6 +9,30 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_study_constraints_and_operations_cannot_carry_mastery(self):
+        config=dict(daily_minutes=30,days=14,focus_minutes=20)
+        validate(config,'StudyConstraints')
+        body=dict(snapshot_id='a'*64,operation='configure',constraints=config)
+        validate(body,'LearningSprintRequest')
+        validate(dict(snapshot_id='a'*64,operation='pause'),'LearningSprintRequest')
+        for bad in [{**body,'snapshot_id':'old'},{**body,'mastered':['node']},
+                    {**body,'operation':'pause'},{'snapshot_id':'a'*64,'operation':'configure'},
+                    {**body,'constraints':{**config,'days':0}},{**body,'constraints':{**config,'daily_minutes':True}}]:
+            with self.assertRaises(ValidationError):validate(bad,'LearningSprintRequest')
+        validate(dict(constraints=config,request_quote='每天半小时'),'AgentSprintUpdate')
+        with self.assertRaises(ValidationError):validate(dict(constraints=config,request_quote=''),'AgentSprintUpdate')
+
+    def test_bridge_context_is_only_owned_identifiers_and_a_snapshot(self):
+        context=dict(source_goal_id='source',bridge_id='c'*64,snapshot_id='a'*64)
+        validate(context,'AgentBridgeContext')
+        request=fixture('agent-message-request');request['bridge_context']=context
+        validate(request,'AgentMessageRequest')
+        for bad in [{**context,'owner_id':'another-user'},{**context,'snapshot_id':'old'},
+                    {**context,'source_goal_id':None},{**context,'verified':True}]:
+            with self.assertRaises(ValidationError):validate(bad,'AgentBridgeContext')
+        proposal=dict(kind='answer',instruction='回答',target_graph_version=None,blind_spots={'mastered':['n']})
+        with self.assertRaises(ValidationError):validate(proposal,'AgentActionProposal')
+
     def test_footprint_records_preserve_kind_and_unverified_feedback(self):
         q=fixture('agent-practice-question')
         feedback={**q,'stage':'feedback','feedback':'请检查长度。','answer':'3','outcome':'looks_correct'}

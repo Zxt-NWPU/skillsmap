@@ -29,7 +29,7 @@ function Answers({record}:{record:LearningFootprintRecord}){
     return <section key={item.item_id}><strong>{item.prompt}</strong><pre className="footprint-answer">{answer}</pre></section>;
   })}</>;
 }
-function Record(p:{record:LearningFootprintRecord}){
+export function FootprintRecord(p:{record:LearningFootprintRecord}){
   const r=p.record,q=r.practice;
   return <article className="footprint-record" data-kind={r.kind} data-state={r.status}>
     <header><strong>{footprintKinds[r.kind]}</strong><time dateTime={r.created_at}>{when(r.created_at)}</time>
@@ -49,7 +49,7 @@ export function FootprintHistory(p:{title:string;value:LearningFootprintMap|null
     {p.loading && <p role="status">正在读取…</p>}
     {p.error && <p role="alert">{p.error} <button className="text-button" onClick={p.onRefresh}>重新读取</button></p>}
     {!p.loading && !p.error && p.value?.records.length===0 && <p>这里还没有学习记录</p>}
-    {p.value?.records.map(r=><Record key={r.record_id} record={r}/>)}
+    {p.value?.records.map(r=><FootprintRecord key={r.record_id} record={r}/>)}
     {p.value?.next_cursor && <button className="text-button" disabled={p.loading} onClick={p.onMore}>查看更多</button>}
   </Modal>;
 }

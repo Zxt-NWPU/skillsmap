@@ -1,5 +1,7 @@
 # docs/架构设计/decisions
 
+- [0050：路线沙盘、冲刺与学习探索](0050-learning-sandbox-sprints-and-insights.md)：时段分配、原始作品、真实候选桥与离散盲区。
+
 - [0046：相关记忆预算与先修导航](0046-memory-budget-and-learning-queue.md)：先筛选再由Agent总结，删除选择与版本事务，正常空正文修正和未掌握节点导航。
 
 

@@ -62,6 +62,11 @@ export default function RoundChanges({
         <small>学习自述 · 尚未核验</small>
       </details>
     );
+  if (!patch && action.data.learning_sprint) {
+    const sprint=action.data.learning_sprint as {constraints:{daily_minutes:number;days:number;focus_minutes:number}};
+    return <details className="agent-round-changes agent-action-card"><summary><Check size={15}/><strong>本轮变更</strong><small>更新冲刺节奏</small><ChevronDown size={13}/></summary>
+      <p>每天 {sprint.constraints.daily_minutes} 分钟 · 本轮 {sprint.constraints.days} 天 · 每次专注 {sprint.constraints.focus_minutes} 分钟</p></details>;
+  }
   if (!patch || patch.patch_id !== action.patch_id) return null;
   const operations = (action.data.round_operations ??
     patch.operations) as GraphPatch["operations"];

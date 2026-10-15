@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {ConnectionMode,Position,getEdgePosition} from '@xyflow/system';
+import {initialHandles,skillNodeSize} from '../src/features/skill-map/node-handles.ts';
+const errors=[];
+const source={id:'source',position:{x:0,y:0},...skillNodeSize,measured:{},handles:initialHandles(false),internals:{positionAbsolute:{x:0,y:0}}};
+const target={...source,id:'target',handles:initialHandles(false),internals:{positionAbsolute:{x:400,y:0}}};
+const options={id:'edge',sourceNode:source,targetNode:target,sourceHandle:'source-right',targetHandle:'target-left',connectionMode:ConnectionMode.Strict,onError:(...args)=>errors.push(args)};
+const before=getEdgePosition(options);
+assert(before,'Named edge must have coordinates even before DOM/ResizeObserver supplies handle bounds');
+assert.equal(before.sourceX,180.5);assert.equal(before.sourceY,83);assert.equal(before.targetX,399.5);
+source.internals.handleBounds={source:[{id:'source-right',position:Position.Right,x:40,y:30,width:2,height:2}],target:[]};
+const after=getEdgePosition(options);assert(after);assert.equal(after.sourceX,42);assert.equal(after.sourceY,31,'Actual DOM bounds override initial anchors');
+const tree=initialHandles(true);assert.equal(tree.length,10);
+for(const side of Object.values(Position))for(const type of ['source','target'])assert(tree.some(h=>h.id===`${type}-${side}`));
+assert.equal(tree.find(h=>h.type==='source'&&h.id===null).position,Position.Bottom);
+assert.equal(tree.find(h=>h.type==='target'&&h.id===null).position,Position.Top);
+assert.deepEqual(errors,[]);console.log('PASS actual ReactFlow edge positions before DOM measurement, measured override and all map/tree ports');

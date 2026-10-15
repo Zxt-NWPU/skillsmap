@@ -4,6 +4,7 @@ import {
 } from "../features/auth/account-export";
 import { visibleSkills } from "../features/skill-map/visible-skills";
 import { treeLayout } from "../features/skill-map/tree-layout";
+import {initialHandles,skillNodeSize} from "../features/skill-map/node-handles";
 import useMapPerformance from "../shared/hooks/useMapPerformance";
 import { eventKey, indexEvents } from "../features/learner/event-index";
 import "../features/skill-map/map-performance.css";
@@ -17,8 +18,13 @@ import MapChangeReplay from "../features/graph-changes/MapChangeReplay";
 import ResourceEvidence from "../features/learner/ResourceEvidence";
 import useLearningFootprints from "../features/learner/useLearningFootprints";
 import { FootprintLayer, FootprintHistory } from "../features/learner/LearningFootprints";
+import LearningStudio, { StudioMapPreview, type StudioMode } from "../features/learner/LearningStudio";
+import useLearningStudio from "../features/learner/useLearningStudio";
+import LearningInsights, {BlindSpotLayer, type BlindFilter} from "../features/learner/LearningInsights";
+import useLearningInsights, {type InsightMode} from "../features/learner/useLearningInsights";
+import "../features/learner/learning-discovery.css";
 import { matchesFootprint, type FootprintFilter } from "../features/learner/footprint-model";
-import { Footprints } from "lucide-react";
+import { Footprints, Flag, Radar, GitCompareArrows } from "lucide-react";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -293,6 +299,20 @@ export default function App() {
   useEffect(()=>{setFootprintsOpen(false);setFootprintNode(null);setFootprintFilter("all");},[account.goalId,account.session?.user?.user_id]);
   const focusReplay=useCallback((ids:string[])=>setReplayIds(old=>JSON.stringify(old)===JSON.stringify(ids)?old:ids),[]);
   const [practiceActivity,setPracticeActivity]=useState<"exercise"|"project">("exercise");
+  const [studioMode,setStudioMode]=useState<StudioMode|null>(null),[studioMap,setStudioMap]=useState(false);
+  const [studioIntent,setStudioIntent]=useState<{owner:string;goal:string;node:string;message:string;bridge?:import("../../../../packages/contracts/api/contracts").AgentBridgeContext}|null>(null);
+  const [insightMode,setInsightMode]=useState<InsightMode|null>(null),[blindMap,setBlindMap]=useState(false);
+  const [blindFilter,setBlindFilter]=useState<BlindFilter>("all"),[blindNode,setBlindNode]=useState<string|null>(null);
+  const [bridgeNavigation,setBridgeNavigation]=useState<{owner:string;goal:string;node:string}|null>(null);
+  const openBlindNode=useCallback((id:string)=>{setBlindNode(id);setInsightMode("blind");},[]);
+  useEffect(()=>{setInsightMode(null);setBlindMap(false);setBlindNode(null);setBlindFilter("all");},[account.goalId,account.session?.user?.user_id]);
+  useEffect(()=>{
+    if(!bridgeNavigation || account.goalId!==bridgeNavigation.goal)return;
+    setBridgeNavigation(null);
+    if(bridgeNavigation.owner!==account.session?.user?.user_id)return;
+    setSelectedId(bridgeNavigation.node);setRightOpen(true);
+  },[bridgeNavigation,account.goalId,account.session?.user?.user_id]);
+  useEffect(()=>{setStudioMode(null);setStudioMap(false);setStudioIntent(null);},[account.goalId,account.session?.user?.user_id]);
   const projectPending=useRef<{owner:string;goal:string;node:string;thread:string;question:string;known:Set<string>}|null>(null);
   const replayPatches=useMemo(()=>account.tree?.patches.filter(p=>account.tree?.jobs.some(j=>
     j.result_patch_id===p.patch_id && j.status==="succeeded") && (p.status==="proposed" || p.status==="accepted")) ?? [],[account.tree]);
@@ -337,6 +357,21 @@ export default function App() {
     `${account.session?.user?.user_id ?? ""}:${account.restore}:${modal}`,
   );
   const [learnerRevision, setLearnerRevision] = useState(0);
+  const insights=useLearningInsights({mode:cloud ? insightMode ?? (blindMap?"blind":null) : null,
+    owner:account.session?.user?.user_id ?? "",goalId:account.goalId,goalVersion:account.tree?.goal.goal_version ?? 1,
+    graphVersion:account.tree?.goal.graph_version ?? 0,patchId:workingPatchId(account.tree),
+    revision:`${account.dataRevision}:${assistant.conversation?.conversation_version ?? 0}:${learnerRevision}`});
+  const blindById=useMemo(()=>new globalThis.Map((blindMap && !insights.error ? insights.blind?.nodes ?? []:[]).map(n=>[n.node_id,n])),[blindMap,insights.blind,insights.error]);
+  const studio=useLearningStudio({enabled:cloud && Boolean(studioMode || studioMap),owner:account.session?.user?.user_id ?? "",
+    goalId:account.goalId,goalVersion:account.tree?.goal.goal_version ?? 1,graphVersion:account.tree?.goal.graph_version ?? 0,
+    patchId:workingPatchId(account.tree),revision:`${account.dataRevision}:${assistant.conversation?.conversation_version ?? 0}:${learnerRevision}`});
+  const studioRoles=useMemo(()=>new globalThis.Map((studioMap && studio.preview ? studio.preview.route.steps : []).map(x=>[x.node_id,x.role])),[studioMap,studio.preview]);
+  useEffect(()=>{
+    if(!studioIntent || assistant.busy || selected.id!==studioIntent.node)return;
+    setStudioIntent(null);
+    if(studioIntent.owner!==account.session?.user?.user_id || studioIntent.goal!==account.goalId)return;
+    void assistant.send(studioIntent.message,undefined,undefined,studioIntent.bridge).then(()=>refreshAccountLearning());
+  },[studioIntent,selected.id,assistant.busy,account.goalId,account.session?.user?.user_id]);
   const footprints=useLearningFootprints({enabled:cloud && footprintsOpen,owner:account.session?.user?.user_id ?? "",
     goalId:account.goalId,nodeId:footprintNode,goalVersion:account.tree?.goal.goal_version ?? 1,
     graphVersion:account.tree?.goal.graph_version ?? 0,patchId:workingPatchId(account.tree),
@@ -686,7 +721,7 @@ export default function App() {
       visible.map((s) => ({
         id: s.id,
         type: "skill",
-        className: replayIds.includes(s.id) ? "change-focus" : undefined,
+        className: [replayIds.includes(s.id)?"change-focus":"",studioRoles.has(s.id)?`studio-${studioRoles.get(s.id)}`:""].filter(Boolean).join(" ") || undefined,
         position: positionFor(s),
         data: {
           skill: s,
@@ -703,11 +738,14 @@ export default function App() {
           footprint: footprintsById.get(s.id),
           footprintMatch: footprintsById.has(s.id) ? matchesFootprint(footprintsById.get(s.id)!,footprintFilter) : undefined,
           onFootprint: openFootprint,
+          blindSpot:blindById.get(s.id),
+          blindMatch:blindById.has(s.id)?blindFilter==="all"||blindById.get(s.id)?.status===blindFilter:undefined,
+          onBlindSpot:openBlindNode,
         },
         selected: s.id === selected.id,
         draggable: layout === "map" && editingLayout,
-        width: 180,
-        height: 166,
+        ...skillNodeSize,
+        handles:initialHandles(layout==="tree"),
       })),
     [
       visible,
@@ -723,6 +761,8 @@ export default function App() {
       select,
       rendering.motion,
       replayIds,
+      studioRoles,
+      blindById,blindFilter,openBlindNode,
       footprintsById,footprintFilter,openFootprint,
     ],
   );
@@ -1728,11 +1768,21 @@ export default function App() {
         <div className="content-layout">
           <section ref={mapRegion} className="map-region" aria-label="学习工作区">
             {cloud && tab==="map" && <div className="map-status-tools">
+              {!!goal.skills.length && <details className="map-learning-tools"><summary><Compass size={14}/>学习探索</summary><div>
+                <button aria-label="打开学习路线沙盘" onClick={()=>{setStudioMode("sandbox");setInsightMode(null);setBlindMap(false);setReplayOpen(false);setFootprintsOpen(false);setFootprintNode(null);setEditingLayout(false);setRightOpen(false);}}><Compass size={14}/>路线沙盘</button>
+                <button aria-label="打开目标冲刺" onClick={()=>{setStudioMode("sprint");setInsightMode(null);setBlindMap(false);setReplayOpen(false);setFootprintsOpen(false);setFootprintNode(null);setEditingLayout(false);setRightOpen(false);}}><Flag size={14}/>目标冲刺</button>
+                <button aria-label="打开能力盲区地图" onClick={()=>{setInsightMode("blind");setStudioMode(null);setStudioMap(false);setFootprintsOpen(false);setFootprintNode(null);setReplayOpen(false);setEditingLayout(false);setRightOpen(false);}}><Radar size={14}/>能力盲区</button>
+                <button aria-label="打开多目标知识桥" onClick={()=>{setInsightMode("bridges");setBlindMap(false);setStudioMode(null);setStudioMap(false);setFootprintsOpen(false);setFootprintNode(null);setReplayOpen(false);setRightOpen(false);}}><GitCompareArrows size={14}/>知识桥</button>
+              </div></details>}
               {mapSync.pending && <button onClick={mapSync.refresh}>正在同步地图 · 刷新</button>}
               {!chatOpen && account.error && !mapSync.pending && <button onClick={()=>setChatOpen(true)}>查看消息 <MessageSquare size={14}/></button>}
-              {!!goal.skills.length && <button aria-label="查看学习足迹" aria-pressed={footprintsOpen} onClick={()=>{setFootprintsOpen(v=>!v);setFootprintNode(null);setReplayOpen(false);setReplayIds([]);setEditingLayout(false);setRightOpen(false);}}><Footprints size={14}/>学习足迹</button>}
-              {replayPatches.length>0 && <button aria-label="查看路径变化" onClick={()=>{setReplayOpen(v=>!v);setFootprintsOpen(false);setFootprintNode(null);}}><GitBranch size={14}/>路径变化</button>}
+              {!!goal.skills.length && <button aria-label="查看学习足迹" aria-pressed={footprintsOpen} onClick={()=>{setStudioMap(false);setBlindMap(false);setInsightMode(null);setFootprintsOpen(v=>!v);setFootprintNode(null);setReplayOpen(false);setReplayIds([]);setEditingLayout(false);setRightOpen(false);}}><Footprints size={14}/>学习足迹</button>}
+              {replayPatches.length>0 && <button aria-label="查看路径变化" onClick={()=>{setStudioMap(false);setBlindMap(false);setInsightMode(null);setReplayOpen(v=>!v);setFootprintsOpen(false);setFootprintNode(null);}}><GitBranch size={14}/>路径变化</button>}
             </div>}
+            {cloud && studioMap && studio.preview && tab==="map" && <StudioMapPreview value={studio.preview}
+              onOpen={()=>setStudioMode("sandbox")} onClose={()=>{setStudioMap(false);studio.clearPreview();}}/>}
+            {cloud && blindMap && insights.blind && tab==="map" && <BlindSpotLayer value={insights.blind} filter={blindFilter} onFilter={setBlindFilter}
+              onOpen={()=>setInsightMode("blind")} onClose={()=>{setBlindMap(false);setInsightMode(null);}}/>}
             {cloud && footprintsOpen && tab==="map" && <FootprintLayer nodes={footprints.value?.nodes ?? []} loading={footprints.loading} error={footprints.error}
               filter={footprintFilter} onFilter={setFootprintFilter} onRefresh={footprints.refresh} onClose={()=>{setFootprintsOpen(false);setFootprintNode(null);}}/>}
             {cloud && footprintsOpen && footprintNode && <FootprintHistory title={goal.skills.find(n=>n.id===footprintNode)?.title ?? "知识点"}
@@ -2107,7 +2157,7 @@ export default function App() {
                   节点详情
                 </span>
                 {cloud && <button className="icon-button mobile-footprint" aria-label="查看学习足迹"
-                  onClick={()=>{setRightOpen(false);setFootprintsOpen(true);setFootprintNode(null);setEditingLayout(false);setReplayOpen(false);setReplayIds([]);}}><Footprints size={16}/></button>}
+                  onClick={()=>{setBlindMap(false);setStudioMap(false);setInsightMode(null);setRightOpen(false);setFootprintsOpen(true);setFootprintNode(null);setEditingLayout(false);setReplayOpen(false);setReplayIds([]);}}><Footprints size={16}/></button>}
                 <button
                   className="icon-button"
                   aria-label="收起节点详情"
@@ -2891,6 +2941,39 @@ export default function App() {
         </Modal>
       )}
       {resourceEvidence && cloud && <ResourceEvidence resource={learning.value?.node_resources?.find(r=>r.node_id===resourceEvidence.node_id && r.source.url===resourceEvidence.source.url) ?? resourceEvidence} onClose={()=>setResourceEvidence(null)}/>}
+      {studioMode && cloud && <LearningStudio mode={studioMode} value={studio.value} preview={studio.preview}
+        busy={studio.busy} error={studio.error} agentBusy={assistant.busy || account.busy} title={goal.title}
+        onMode={setStudioMode} onClose={()=>{setStudioMode(null);setStudioMap(false);studio.clearPreview();}}
+        onRefresh={studio.refresh} onSimulate={studio.simulate} onSave={studio.save}
+        onMap={()=>{setStudioMap(true);setStudioMode(null);setRightOpen(false);setFootprintsOpen(false);setReplayOpen(false);}}
+        onFocus={id=>{setSelectedId(id);setStudioMode(null);setRightOpen(true);}}
+        onHistory={id=>{setStudioMode(null);setStudioMap(false);setFootprintsOpen(true);setFootprintNode(id);}}
+        onContinue={(value,action)=>{
+          const node=(action==="project" ? goal.skills.find(n=>n.kind==="goal")?.id ?? value.next_node_id : value.next_node_id) ?? goal.skills.find(n=>n.kind==="goal")?.id ?? goal.skills[0]?.id;
+          if(!node)return;
+          setSelectedId(node);setStudioMode(null);setStudioMap(false);studio.clearPreview();setFootprintsOpen(false);setReplayOpen(false);
+          if(action==="exercise" || action==="project"){
+            setPracticeActivity(action==="project"?"project":"exercise");assistant.dismissError();setModal("agent-check");return;
+          }
+          setChatOpen(true);assistant.dismissError();
+          const message=action==="configure" ? `我想按每天 ${value.constraints.daily_minutes} 分钟、本轮 ${value.constraints.days} 天、每次专注 ${value.constraints.focus_minutes} 分钟的节奏继续。请根据已保存的目标冲刺安排，了解我的起点，调整受影响的学习路线，带我完成一个小作品。时间不够时分期安排，保留必要先修。` :
+            action==="diagnose" ? "开始目标冲刺，先用几个自然的问题了解我的实际基础，再带我继续。" : "按当前目标冲刺路线，带我学习下一步，结合我的基础进行讲解。";
+          setStudioIntent({owner:account.session?.user?.user_id ?? "",goal:account.goalId,node,message});
+        }}/>}
+      {insightMode && cloud && <LearningInsights mode={insightMode} title={goal.title} blind={insights.blind} bridges={insights.bridges}
+        busy={insights.busy} error={insights.error} agentBusy={assistant.busy || account.busy} selectedId={blindNode}
+        onSelect={setBlindNode} onClose={()=>setInsightMode(null)} onRefresh={insights.refresh} onSource={insights.setSource} onMore={()=>void insights.more()}
+        onMap={()=>{setBlindMap(true);setInsightMode(null);setStudioMap(false);setFootprintsOpen(false);setReplayOpen(false);}}
+        onPractice={id=>{setSelectedId(id);setPracticeActivity("exercise");assistant.dismissError();setInsightMode(null);setBlindMap(false);setModal("agent-check");}}
+        onHistory={id=>{setInsightMode(null);setBlindMap(false);setFootprintsOpen(true);setFootprintNode(id);}}
+        onNavigate={(id,node)=>{setInsightMode(null);setBlindMap(false);if(id===account.goalId){setSelectedId(node);setRightOpen(true);}else{
+          setBridgeNavigation({owner:account.session?.user?.user_id ?? "",goal:id,node});void account.loadGoal(id).catch(()=>setBridgeNavigation(null));}}}
+        onExplore={bridge=>{if(!insights.bridges || !bridge.target.node_id)return;
+          const binding={source_goal_id:bridge.source.goal_id,bridge_id:bridge.bridge_id,snapshot_id:insights.bridges.snapshot_id};
+          setSelectedId(bridge.target.node_id);setInsightMode(null);setBlindMap(false);setChatOpen(true);assistant.dismissError();
+          setStudioIntent({owner:account.session?.user?.user_id ?? "",goal:account.goalId,node:bridge.target.node_id,bridge:binding,
+            message:`帮我比较「${bridge.source.goal_title}」中的「${bridge.source.title}」和当前目标的「${bridge.target.title}」，说明可以怎样衔接，还需要补什么。`});
+        }}/>}
       {modal === "agent-check" && cloud && <AgentPracticeDialog
         key={`${account.session?.user?.user_id}:${account.goalId}:${selected.id}:${assistant.conversation?.conversation_id ?? ""}:${practiceActivity}`}
         activity={practiceActivity}

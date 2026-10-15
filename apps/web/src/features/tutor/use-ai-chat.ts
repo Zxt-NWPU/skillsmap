@@ -395,7 +395,7 @@ export default function useAIChat(p: {
         setError(e instanceof Error ? e.message : "图片读取失败");
     }
   };
-  const send = async (requestedText?: string, turnPreference?: string, practiceTurn?: AgentPracticeTurn) => {
+  const send = async (requestedText?: string, turnPreference?: string, practiceTurn?: AgentPracticeTurn, bridgeContext?: import("../../../../../packages/contracts/api/contracts").AgentBridgeContext) => {
     const direct = typeof requestedText === "string";
     const rawText = direct ? requestedText : message;
     const text = practiceTurn?.stage === "feedback" ? rawText : rawText.trim();
@@ -456,6 +456,7 @@ export default function useAIChat(p: {
             background: true,
             track_learner: !practiceTurn,
             ...(practiceTurn ? {practice_turn: practiceTurn} : {}),
+            ...(bridgeContext ? {bridge_context: bridgeContext} : {}),
             use_search: searchThisTurn,
             explanation_preference: (turnPreference ?? p.style).slice(0, 500),
           },

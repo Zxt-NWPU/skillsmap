@@ -20,6 +20,10 @@ def preflight(plan, snapshot, *, details=None):
                 item["actual"] = actual
             details.append(item)
     goal, graph = snapshot["goal"], snapshot.get("graph")
+    if action.get('sprint_update') and (not goal or not snapshot.get('autonomous') or
+            action['sprint_update']['request_quote'] not in snapshot['body']['message']):
+        issues.append('learning_scope')
+        explain('action.sprint_update','Only save explicitly requested study constraints with an exact quote from the current message; preserve unchanged settings.')
     from skillsmap.services.practice_turn import issues as practice_issues
     for issue in practice_issues(action, snapshot):
         issues.append(issue)

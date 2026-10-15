@@ -70,7 +70,7 @@ class DatabaseBackupTests(unittest.TestCase):
                                  ('0005',tool.AGENT_TABLES)]:
             with self.subTest(revision=revision,missing=missing):
                 old=copy.deepcopy(original);old['migration']=revision
-                for name in missing|tool.MEMORY_TABLES|tool.EVIDENCE_TABLES|tool.WIKI_TABLES:old['tables'].pop(name)
+                for name in missing|tool.MEMORY_TABLES|tool.EVIDENCE_TABLES|tool.WIKI_TABLES|tool.SPRINT_TABLES:old['tables'].pop(name)
                 old['sha256']=tool.checksum(old['tables'])
                 before=copy.deepcopy(old)
                 target=Path(self.directory.name)/('legacy-'+str(len(list(Path(self.directory.name).glob('legacy*'))))+'.sqlite')
@@ -79,13 +79,13 @@ class DatabaseBackupTests(unittest.TestCase):
                 engine=create_engine('sqlite:///'+target.as_posix())
                 try:
                     restored=tool.snapshot_engine(engine)
-                    self.assertEqual(restored['migration'],'0009')
+                    self.assertEqual(restored['migration'],'0010')
                     self.assertEqual(restored['tables']['users'],old['tables']['users'])
                 finally:engine.dispose()
 
     def test_ambiguous_0004_inventory_rejected(self):
         old=tool.snapshot_engine(self.db.engine);old['migration']='0004'
-        for name in tool.AGENT_TABLES|tool.REVIEW_TABLES|tool.MEMORY_TABLES|tool.EVIDENCE_TABLES|tool.WIKI_TABLES:old['tables'].pop(name)
+        for name in tool.AGENT_TABLES|tool.REVIEW_TABLES|tool.MEMORY_TABLES|tool.EVIDENCE_TABLES|tool.WIKI_TABLES|tool.SPRINT_TABLES:old['tables'].pop(name)
         old['sha256']=tool.checksum(old['tables'])
         with self.assertRaises(ValueError):tool.validate_snapshot(old)
 

@@ -1,8 +1,10 @@
 import { getTheme } from "../../themes/registry";
 import { Handle, Position, useUpdateNodeInternals, type NodeProps, type Node } from "@xyflow/react";
-import { Check, CircleDot, LocateFixed, Footprints } from "lucide-react";
+import { Check, CircleDot, LocateFixed, Footprints, Radar } from "lucide-react";
 import type { LearningFootprintNode } from "../../../../../packages/contracts/api/contracts";
 import { footprintLabels } from "../learner/footprint-model";
+import type {BlindSpotNode} from "../../../../../packages/contracts/api/contracts";
+import {blindLabels} from "../learner/insight-model";
 import SkillGlyph from "../../shared/components/SkillGlyph";
 import type { Skill } from "./skill-graph";
 import { useTheme } from "../../app/ThemeProvider";
@@ -23,6 +25,9 @@ export type SkillNodeData = {
   footprint?: LearningFootprintNode;
   footprintMatch?: boolean;
   onFootprint?: (id:string)=>void;
+  blindSpot?:BlindSpotNode;
+  blindMatch?:boolean;
+  onBlindSpot?:(id:string)=>void;
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
@@ -51,6 +56,8 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
       data-density={density}
       data-footprint={data.footprint?.status}
       data-footprint-match={data.footprint ? data.footprintMatch : undefined}
+      data-blind={data.blindSpot?.status}
+      data-blind-match={data.blindSpot?data.blindMatch:undefined}
       style={
         {
           "--float-delay": `${-(skill.title.length % 7) * 0.65}s`,
@@ -74,8 +81,8 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
         <Tooltip.Trigger asChild>
           <button
             className={`skill-button ${data.editing ? "" : "nodrag"}`}
-            onClick={event => { if (!data.editing) { if(data.footprint){event.stopPropagation();data.onFootprint?.(skill.id);}else onSelect(skill.id); } }}
-            aria-label={data.footprint ? `查看${skill.title}的学习足迹` : `查看节点 ${skill.title}`}
+            onClick={event => { if (!data.editing) { if(data.blindSpot){event.stopPropagation();data.onBlindSpot?.(skill.id);}else if(data.footprint){event.stopPropagation();data.onFootprint?.(skill.id);}else onSelect(skill.id); } }}
+            aria-label={data.blindSpot?`查看${skill.title}的能力探索`:data.footprint ? `查看${skill.title}的学习足迹` : `查看节点 ${skill.title}`}
             aria-pressed={active}
           >
             <span className="node-orb">
@@ -101,7 +108,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
             </span>
             <strong>{skill.title}</strong>
             {data.currentPosition && <span className="position-label"><LocateFixed size={11}/>{data.positionKnown ? "当前位置" : "起点待了解"}</span>}
-            {data.footprint ? <span className="footprint-badge"><Footprints size={11}/>{data.footprint.status==='unknown' && data.footprint.total_count ? '历史足迹' : footprintLabels[data.footprint.status]}{data.footprint.total_count ? ` · ${data.footprint.total_count}` : ""}</span> : <small>
+            {data.blindSpot ? <span className="blind-badge"><Radar size={11}/>{blindLabels[data.blindSpot.status]}</span> : data.footprint ? <span className="footprint-badge"><Footprints size={11}/>{data.footprint.status==='unknown' && data.footprint.total_count ? '历史足迹' : footprintLabels[data.footprint.status]}{data.footprint.total_count ? ` · ${data.footprint.total_count}` : ""}</span> : <small>
               {state === "checked"
                 ? "局部检查通过"
                 : state === "reported"
@@ -156,6 +163,7 @@ export default memo(SkillNode, (previous, next) => {
     a.footprint === b.footprint &&
     a.footprintMatch === b.footprintMatch &&
     a.onFootprint === b.onFootprint &&
+    a.blindSpot===b.blindSpot && a.blindMatch===b.blindMatch && a.onBlindSpot===b.onBlindSpot &&
     a.onSelect === b.onSelect
   );
 });
