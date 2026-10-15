@@ -96,7 +96,7 @@ export default function AccountLibrary(p: {
         <footer><time>{new Date(m.updated_at).toLocaleDateString("zh-CN")}</time>
           <button className="text-button" aria-label={`删除记忆：${m.content}`} disabled={Boolean(working)}
             onClick={() => void change(m.memory_id, `/memories/${m.memory_id}`, {base_memory_version: m.memory_version}, "DELETE")}><Trash2 size={15}/>删除</button></footer>
-        <details><summary>记忆来源</summary>{m.quotes.map((q,i) => <blockquote key={i}>{q}</blockquote>)}<small>来自交流，尚未独立核验。</small></details>
+        <details><summary>记忆来源</summary>{m.quotes.map((q,i) => <blockquote key={i}>{q}</blockquote>)}</details>
       </article>)}
     </div>}
     {!loading && p.view === "memory" && Boolean(p.learningEvents?.length) && (

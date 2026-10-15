@@ -59,7 +59,7 @@ const stateLabels: Record<State, string> = {
 };
 const eventLabel = (e: LearnerEvent) =>
   e.type === "self-report"
-    ? "自述 · 未独立验证"
+    ? "学习自述"
     : e.result
       ? e.gradingMode && e.gradingMode !== "mock"
         ? "检查 · 局部通过"
@@ -156,7 +156,7 @@ export default function JourneyViews(p: Props) {
       note: [
         r.answer && `作答：${r.answer}`,
         r.feedback,
-        "AI反馈 · 尚未独立核验",
+        "练习反馈",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -285,7 +285,7 @@ export default function JourneyViews(p: Props) {
             <div>
               <strong>
                 {p.learning?.agent_plan_stale
-                  ? "上次 AI 安排（已过期，仅供回看）"
+                  ? "上次安排 · 已过期"
                   : "当前 AI 安排说明"}
               </strong>
               {agentPlan.capability_notes.map((note, index) => (

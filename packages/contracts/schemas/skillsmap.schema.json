@@ -9178,7 +9178,318 @@
         "source_working_patch_id"
       ],
       "additionalProperties": false
+    },
+    "LearningFootprintCounts": {
+      "type": "object",
+      "properties": {
+        "self_report": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercise": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "project": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assessment": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "self_report",
+        "exercise",
+        "project",
+        "assessment"
+      ],
+      "additionalProperties": false
+    },
+    "LearningFootprintNode": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "reported",
+            "practiced",
+            "project",
+            "verified",
+            "needs_work",
+            "needs_recheck",
+            "conflicted"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/LearningFootprintCounts"
+        },
+        "total_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "replaced_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latest_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "node_id",
+        "status",
+        "counts",
+        "total_count",
+        "active_count",
+        "stale_count",
+        "replaced_count",
+        "latest_at"
+      ],
+      "additionalProperties": false
+    },
+    "LearningFootprintRecord": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "reference_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "node_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "self_report",
+            "exercise",
+            "project",
+            "assessment"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "current",
+            "needs_recheck",
+            "replaced",
+            "partial"
+          ]
+        },
+        "conversation_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "event": {
+          "$ref": "#/$defs/LearnerEvent"
+        },
+        "practice": {
+          "$ref": "#/$defs/AgentPracticeRecord",
+          "properties": {
+            "stage": {
+              "const": "feedback"
+            }
+          }
+        }
+      },
+      "required": [
+        "record_id",
+        "reference_id",
+        "node_id",
+        "kind",
+        "created_at",
+        "status"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "event"
+              ],
+              "not": {
+                "required": [
+                  "practice"
+                ]
+              },
+              "properties": {
+                "kind": {
+                  "const": "self_report"
+                },
+                "event": {
+                  "properties": {
+                    "kind": {
+                      "const": "self_report"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "event"
+              ],
+              "not": {
+                "required": [
+                  "practice"
+                ]
+              },
+              "properties": {
+                "kind": {
+                  "const": "assessment"
+                },
+                "event": {
+                  "properties": {
+                    "kind": {
+                      "const": "assessment"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "practice",
+                "conversation_id"
+              ],
+              "not": {
+                "required": [
+                  "event"
+                ]
+              },
+              "properties": {
+                "kind": {
+                  "const": "exercise"
+                },
+                "practice": {
+                  "properties": {
+                    "activity": {
+                      "const": "exercise"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "practice",
+                "conversation_id"
+              ],
+              "not": {
+                "required": [
+                  "event"
+                ]
+              },
+              "properties": {
+                "kind": {
+                  "const": "project"
+                },
+                "practice": {
+                  "required": [
+                    "activity"
+                  ],
+                  "properties": {
+                    "activity": {
+                      "const": "project"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "LearningFootprintMap": {
+      "type": "object",
+      "properties": {
+        "goal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "goal_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "graph_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "working_patch_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "nodes": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/LearningFootprintNode"
+          }
+        },
+        "node_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "records": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/LearningFootprintRecord"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "goal_id",
+        "goal_version",
+        "graph_version",
+        "working_patch_id",
+        "snapshot_id",
+        "nodes",
+        "node_id",
+        "records",
+        "next_cursor"
+      ],
+      "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.38"
+  "x-contract-version": "0.2.39"
 }

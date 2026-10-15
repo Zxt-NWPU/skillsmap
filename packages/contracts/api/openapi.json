@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "学有所程 / Zhituvia business API",
-    "version": "0.2.38",
+    "version": "0.2.39",
     "description": "持久Agent对话、增量地图命令、记忆与领域归档。模型自查后的工作地图可自动更新；正式发布和可信能力仍需服务端独立证据。"
   },
   "servers": [
@@ -447,6 +447,18 @@
       },
       "GoalMergeRequest": {
         "$ref": "../schemas/skillsmap.schema.json#/$defs/GoalMergeRequest"
+      },
+      "LearningFootprintCounts": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintCounts"
+      },
+      "LearningFootprintNode": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintNode"
+      },
+      "LearningFootprintRecord": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintRecord"
+      },
+      "LearningFootprintMap": {
+        "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintMap"
       }
     }
   },
@@ -7971,6 +7983,61 @@
           },
           "422": {
             "description": "结构或载荷无效"
+          }
+        }
+      }
+    },
+    "/goals/{goal_id}/learning-footprints": {
+      "get": {
+        "operationId": "readLearningFootprints",
+        "summary": "读取当前拥有者的学习足迹图层和分页原记录",
+        "x-status": "implemented",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "学习足迹",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../schemas/skillsmap.schema.json#/$defs/LearningFootprintMap"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "404": {
+            "description": "目标或节点不存在"
+          },
+          "409": {
+            "description": "分页依据已变化"
+          },
+          "422": {
+            "description": "分页请求无效"
           }
         }
       }

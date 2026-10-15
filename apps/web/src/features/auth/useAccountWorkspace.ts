@@ -44,6 +44,7 @@ export default function useAccountWorkspace() {
     [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<GraphPatch | null>(null);
   const [restore, setRestore] = useState(0);
+  const [dataRevision,setDataRevision]=useState(0);
   const treesRef = useRef(trees);
   treesRef.current = trees;
   const epoch = useRef(0),
@@ -126,6 +127,7 @@ export default function useAccountWorkspace() {
       setGoalId(id);
       setTrees(bundles);
       setEvents(records);
+      setDataRevision(n=>n+1);
       rememberGoal(freshContext ? "__new__" : id);
       if (restoreView) setRestore((v) => v + 1);
     },
@@ -338,6 +340,7 @@ export default function useAccountWorkspace() {
     preview,
     setPreview,
     restore,
+    dataRevision,
     saveViewAutomatically,
     workspace,
     job: pendingJob,

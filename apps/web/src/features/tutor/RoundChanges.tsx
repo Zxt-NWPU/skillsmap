@@ -43,12 +43,6 @@ export default function RoundChanges({
           </small>
           <ChevronDown size={13} className="agent-fold-glyph" />
         </summary>
-        <p>
-          {practice
-            ? practice.activity === "project" ? "项目与作品已保存。" : "题目与作答保留在这段对话中。"
-            : "学习安排已保留在这段对话中。"}
-        </p>
-        {practice && <small>AI反馈 · 尚未独立核验</small>}
       </details>
     );
   }

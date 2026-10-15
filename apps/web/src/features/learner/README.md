@@ -1,5 +1,7 @@
 # apps/web/src/features/learner
 
+学习足迹入口由App管理；LearningFootprints.tsx/footprint-model.ts/useLearningFootprints.ts与learning-footprints.css负责当前拥有者的只读图层、分页原记录、标签和主题。未开启不请求，不触发模型；权限/有效性以后端投影为准。详见学习足迹图层验收。
+
 `learning-queue.ts`计算主工作台下一站：未核验掌握节点的必需先修拓扑顺序，组内any/all、可选及循环/悬空分开处理；Agent位置只在合法同层优先，不认证能力。由全量结构读取，不改变存储图或学习证据。
 
 

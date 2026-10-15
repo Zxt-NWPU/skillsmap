@@ -511,9 +511,7 @@ export default function CandidateReview({
                   onUpdated={onReviewUpdated}
                 />
               )}
-            <p className="candidate-caption">
-              链接可访问性与内容复核分别记录；有链接不代表关系已经核验。
-            </p>
+
             {[...patch.warnings, ...patch.validation.issues].map((w, i) => (
               <p className="candidate-warning" key={i}>
                 {w}

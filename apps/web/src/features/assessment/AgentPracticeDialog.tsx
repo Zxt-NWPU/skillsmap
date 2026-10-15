@@ -128,7 +128,7 @@ export default function AgentPracticeDialog(p: {
           return <p key={item.item_id}>第{index+1}题：{response ? responseLabel(item,response.answer) : ""}</p>;
         }) : <p>{answer || feedback.answer}</p>}
       </details>
-      <Suspense fallback={<p>{feedback.feedback}</p>}><MarkdownAnswer text={feedback.feedback ?? ""}/></Suspense><small>AI 反馈，只反映本次题目范围。</small>
+      <Suspense fallback={<p>{feedback.feedback}</p>}><MarkdownAnswer text={feedback.feedback ?? ""}/></Suspense>
       {feedback.item_feedback && <div className="practice-item-feedback">{feedback.items?.map((item,index)=>{
         const part=feedback.item_feedback?.find(f=>f.item_id===item.item_id);
         if(!part)return null;

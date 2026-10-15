@@ -274,6 +274,7 @@ skillsmap/
 │   │   │   │   │   ├── learner_position.py
 │   │   │   │   │   ├── learning_advice.py
 │   │   │   │   │   ├── learning_algorithm_context.py
+│   │   │   │   │   ├── learning_footprints.py
 │   │   │   │   │   ├── learning_history.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
@@ -320,6 +321,7 @@ skillsmap/
 │   │   │   ├── test_independent_graph_reviewer.py
 │   │   │   ├── test_job_outcomes.py
 │   │   │   ├── test_learner_position.py
+│   │   │   ├── test_learning_footprints.py
 │   │   │   ├── test_live_acceptance_audit.py
 │   │   │   ├── test_member_b_adapter.py
 │   │   │   ├── test_merge_migration.py
@@ -442,10 +444,13 @@ skillsmap/
 │   │   │   │   │   ├── AccountLibrary.tsx
 │   │   │   │   │   ├── event-index.ts
 │   │   │   │   │   ├── evidence-state.ts
+│   │   │   │   │   ├── footprint-model.ts
 │   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   ├── LearnerPosition.tsx
 │   │   │   │   │   ├── learning-evidence.ts
+│   │   │   │   │   ├── learning-footprints.css
 │   │   │   │   │   ├── learning-queue.ts
+│   │   │   │   │   ├── LearningFootprints.tsx
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── resource-evidence.css
@@ -453,6 +458,7 @@ skillsmap/
 │   │   │   │   │   ├── ResourceEvidence.tsx
 │   │   │   │   │   ├── self-report.css
 │   │   │   │   │   ├── SelfReportDialog.tsx
+│   │   │   │   │   ├── useLearningFootprints.ts
 │   │   │   │   │   └── useLearningWorkspace.ts
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
@@ -589,6 +595,7 @@ skillsmap/
 │   │   │   ├── journey.mjs
 │   │   │   ├── learner-position.mjs
 │   │   │   ├── learning-advice-fixture.mjs
+│   │   │   ├── learning-footprints.mjs
 │   │   │   ├── learning-queue-model.mjs
 │   │   │   ├── live-agent-followup.mjs
 │   │   │   ├── live-agent-memory.mjs
@@ -798,6 +805,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── 两人任务分工.md
 │   │   ├── 团队同步检查记录.md
+│   │   ├── 学习足迹投影与前端简化交接.md
 │   │   ├── 完整项目树.txt
 │   │   ├── 目录职责清单.md
 │   │   ├── 需求变更记录.md
@@ -909,6 +917,7 @@ skillsmap/
 │   │   ├── 契约与后端准备验收.md
 │   │   ├── 学习依据持续有效验收.md
 │   │   ├── 学习记录闭环验收.md
+│   │   ├── 学习足迹图层与简洁呈现验收.md
 │   │   ├── 对话主入口与合并兼容验收.md
 │   │   ├── 对话入口逐轮折叠与模型小练习验收.md
 │   │   ├── 当前位置与能力探索验收.md

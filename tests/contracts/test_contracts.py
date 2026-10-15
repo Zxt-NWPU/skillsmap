@@ -9,6 +9,24 @@ from contract_validation import ROOT,SCHEMA,validate,validate_graph
 EXAMPLES=ROOT/'packages/contracts/examples'
 def fixture(name):return json.loads((EXAMPLES/(name+'.json')).read_text(encoding='utf-8'))
 class ContractTests(unittest.TestCase):
+    def test_footprint_records_preserve_kind_and_unverified_feedback(self):
+        q=fixture('agent-practice-question')
+        feedback={**q,'stage':'feedback','feedback':'请检查长度。','answer':'3','outcome':'looks_correct'}
+        record=dict(record_id='record',reference_id=q['record_id'],node_id='node',kind='exercise',
+            status='current',created_at=q['created_at'],conversation_id='conversation',practice=feedback)
+        validate(record,'LearningFootprintRecord')
+        validate({**record,'kind':'project','practice':{**feedback,'activity':'project'}},'LearningFootprintRecord')
+        for bad in [{**record,'kind':'project'},{**record,'kind':'self_report'},
+                    {**record,'practice':q},{**record,'content_proof':'private'},
+                    {**record,'practice':{**feedback,'independence':'independent'}}]:
+            with self.assertRaises(ValidationError):validate(bad,'LearningFootprintRecord')
+    def test_footprint_page_is_bounded_and_snapshot_typed(self):
+        page=dict(goal_id='goal',goal_version=1,graph_version=0,working_patch_id=None,
+            snapshot_id='a'*64,nodes=[],node_id=None,records=[],next_cursor=None)
+        validate(page,'LearningFootprintMap')
+        for bad in [{**page,'snapshot_id':'not-a-fingerprint'},{**page,'records':[{}]*21},
+                    {**page,'owner_id':'private'},{**page,'next_cursor':'x'*1025}]:
+            with self.assertRaises(ValidationError):validate(bad,'LearningFootprintMap')
     def test_practice_validity_is_unverified_applicability_and_never_model_supplied(self):
         record=fixture('agent-practice-question')
         for status,reason in [('current',None),('needs_recheck','content_changed')]:

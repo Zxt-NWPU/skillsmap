@@ -15,6 +15,10 @@ import useAIChat from "../features/tutor/use-ai-chat";
 import useAgentWorkspaceSync from "../features/tutor/useAgentWorkspaceSync";
 import MapChangeReplay from "../features/graph-changes/MapChangeReplay";
 import ResourceEvidence from "../features/learner/ResourceEvidence";
+import useLearningFootprints from "../features/learner/useLearningFootprints";
+import { FootprintLayer, FootprintHistory } from "../features/learner/LearningFootprints";
+import { matchesFootprint, type FootprintFilter } from "../features/learner/footprint-model";
+import { Footprints } from "lucide-react";
 import useAgentSplit from "../shared/hooks/useAgentSplit";
 import type { CSSProperties } from "react";
 import { resolveThemeLayout } from "../themes/theme-types";
@@ -168,7 +172,6 @@ type LearningResourceCard = {
   platform: string;
   difficulty: string;
   type: string;
-  quality: string;
   rankingReasons: string[];
   rank: number | null;
   sourceKind: "ranked" | "reference";
@@ -284,6 +287,10 @@ export default function App() {
   const [resourceType, setResourceType] = useState("全部");
   const [resourceEvidence,setResourceEvidence]=useState<AgentNodeResource|null>(null);
   const [replayOpen,setReplayOpen]=useState(false),[replayIds,setReplayIds]=useState<string[]>([]);
+  const [footprintsOpen,setFootprintsOpen]=useState(false),[footprintNode,setFootprintNode]=useState<string|null>(null);
+  const [footprintFilter,setFootprintFilter]=useState<FootprintFilter>("all");
+  const openFootprint=useCallback((id:string)=>setFootprintNode(id),[]);
+  useEffect(()=>{setFootprintsOpen(false);setFootprintNode(null);setFootprintFilter("all");},[account.goalId,account.session?.user?.user_id]);
   const focusReplay=useCallback((ids:string[])=>setReplayIds(old=>JSON.stringify(old)===JSON.stringify(ids)?old:ids),[]);
   const [practiceActivity,setPracticeActivity]=useState<"exercise"|"project">("exercise");
   const projectPending=useRef<{owner:string;goal:string;node:string;thread:string;question:string;known:Set<string>}|null>(null);
@@ -330,6 +337,11 @@ export default function App() {
     `${account.session?.user?.user_id ?? ""}:${account.restore}:${modal}`,
   );
   const [learnerRevision, setLearnerRevision] = useState(0);
+  const footprints=useLearningFootprints({enabled:cloud && footprintsOpen,owner:account.session?.user?.user_id ?? "",
+    goalId:account.goalId,nodeId:footprintNode,goalVersion:account.tree?.goal.goal_version ?? 1,
+    graphVersion:account.tree?.goal.graph_version ?? 0,patchId:workingPatchId(account.tree),
+    revision:`${account.dataRevision}:${assistant.conversation?.conversation_version ?? 0}:${learnerRevision}`});
+  const footprintsById=useMemo(()=>new globalThis.Map((footprintsOpen && !footprints.error ? footprints.value?.nodes ?? []:[]).map(n=>[n.node_id,n])),[footprintsOpen,footprints.value,footprints.error]);
   const learning = useLearningWorkspace(
     cloud && Boolean(account.session?.user) && goal.id !== emptyGoal.id,
     goal.id,
@@ -365,7 +377,6 @@ export default function App() {
         platform:typeof value.platform === "string" ? value.platform : "外部来源",
         difficulty:typeof value.difficulty === "string" ? value.difficulty : "",
         type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(value.url)?"视频检索":/github\.com/i.test(value.url)?"代码检索":"文档",
-        quality:"资料匹配不代表质量或学习效果已验证。",
         rankingReasons:Array.isArray(ranking.reasons) ? ranking.reasons.filter((reason):reason is string=>typeof reason === "string") : [],
         rank:index + 1, sourceKind:"ranked" as const}];
     });
@@ -377,7 +388,7 @@ export default function App() {
     ].map(s=>({title:s.title,url:s.url,verification_status:s.verification_status,
       platform:"外部来源",difficulty:"",
       type:/bilibili\.com\/video|youtube\.com\/watch|youtu\.be/i.test(s.url)?"视频检索":/github\.com/i.test(s.url)?"代码检索":"文档",
-      quality:"地图或历史引用。",rankingReasons:[] as string[],rank:null,sourceKind:"reference" as const} as LearningResourceCard));
+      rankingReasons:[] as string[],rank:null,sourceKind:"reference" as const} as LearningResourceCard));
     const bound=(learning.value?.node_resources ?? []).filter(r=>r.node_id===selected.id);
     const staleUrls=new Set(bound.filter(r=>r.validity?.status==="needs_update").map(r=>r.source.url));
     const sources = [...ranked, ...fallback].filter(r=>!staleUrls.has(r.url)).map(r=>({...r,evidence:bound.find(b=>b.source.url===r.url)}));
@@ -396,7 +407,6 @@ export default function App() {
     if (cloud && assistant.conversation && !assistant.busy)
       void assistant.refreshConversation();
   }, [cloud, goal.id, goal.version, workspace.events.length]);
-  const [resourceInfo, setResourceInfo] = useState(false);
   const [answer, setAnswer] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [manual, setManual] = useState("");
@@ -579,7 +589,6 @@ export default function App() {
       setSelectedId(id);
       setRightOpen(true);
       setDetailTab("learn");
-      setResourceInfo(false);
       if (cloud) setViewDirty(true);
     },
     [cloud],
@@ -691,6 +700,9 @@ export default function App() {
           onSelect: select,
           motion: rendering.motion,
           editing: editingLayout,
+          footprint: footprintsById.get(s.id),
+          footprintMatch: footprintsById.has(s.id) ? matchesFootprint(footprintsById.get(s.id)!,footprintFilter) : undefined,
+          onFootprint: openFootprint,
         },
         selected: s.id === selected.id,
         draggable: layout === "map" && editingLayout,
@@ -711,6 +723,7 @@ export default function App() {
       select,
       rendering.motion,
       replayIds,
+      footprintsById,footprintFilter,openFootprint,
     ],
   );
   const skillById = useMemo(() => new globalThis.Map(goal.skills.map(n => [n.id, n])), [goal.skills]);
@@ -1717,8 +1730,14 @@ export default function App() {
             {cloud && tab==="map" && <div className="map-status-tools">
               {mapSync.pending && <button onClick={mapSync.refresh}>正在同步地图 · 刷新</button>}
               {!chatOpen && account.error && !mapSync.pending && <button onClick={()=>setChatOpen(true)}>查看消息 <MessageSquare size={14}/></button>}
-              {replayPatches.length>0 && <button aria-label="查看路径变化" onClick={()=>setReplayOpen(v=>!v)}><GitBranch size={14}/>路径变化</button>}
+              {!!goal.skills.length && <button aria-label="查看学习足迹" aria-pressed={footprintsOpen} onClick={()=>{setFootprintsOpen(v=>!v);setFootprintNode(null);setReplayOpen(false);setReplayIds([]);setEditingLayout(false);setRightOpen(false);}}><Footprints size={14}/>学习足迹</button>}
+              {replayPatches.length>0 && <button aria-label="查看路径变化" onClick={()=>{setReplayOpen(v=>!v);setFootprintsOpen(false);setFootprintNode(null);}}><GitBranch size={14}/>路径变化</button>}
             </div>}
+            {cloud && footprintsOpen && tab==="map" && <FootprintLayer nodes={footprints.value?.nodes ?? []} loading={footprints.loading} error={footprints.error}
+              filter={footprintFilter} onFilter={setFootprintFilter} onRefresh={footprints.refresh} onClose={()=>{setFootprintsOpen(false);setFootprintNode(null);}}/>}
+            {cloud && footprintsOpen && footprintNode && <FootprintHistory title={goal.skills.find(n=>n.id===footprintNode)?.title ?? "知识点"}
+              value={footprints.value} loading={footprints.loading} error={footprints.error} onMore={()=>void footprints.more()}
+              onRefresh={footprints.refresh} onClose={()=>setFootprintNode(null)}/>}
             {cloud && replayOpen && tab==="map" && <MapChangeReplay goalId={account.goalId} patches={replayPatches}
               conversation={assistant.conversation} motion={rendering.motion} busy={assistant.busy || account.busy}
               onFocus={focusReplay} onUndo={rollback} onClose={()=>{setReplayOpen(false);setReplayIds([]);}}/>}
@@ -2087,6 +2106,8 @@ export default function App() {
                   <span className="live-dot" />
                   节点详情
                 </span>
+                {cloud && <button className="icon-button mobile-footprint" aria-label="查看学习足迹"
+                  onClick={()=>{setRightOpen(false);setFootprintsOpen(true);setFootprintNode(null);setEditingLayout(false);setReplayOpen(false);setReplayIds([]);}}><Footprints size={16}/></button>}
                 <button
                   className="icon-button"
                   aria-label="收起节点详情"
@@ -2281,23 +2302,6 @@ export default function App() {
                           {learning.value.node_resources.filter(r=>r.node_id===selected.id && r.validity?.status==="needs_update").map(r=>
                             <button className="text-button" key={r.source.url} onClick={()=>setResourceEvidence(r)}>{r.source.title}</button>)}
                         </details>}
-                      <button
-                        className="text-button resource-info-toggle"
-                        onClick={() => setResourceInfo((v) => !v)}
-                        aria-expanded={resourceInfo}
-                      >
-                        来源说明 <ChevronDown size={12} />
-                      </button>
-                      {resourceInfo && (
-                        <div className="resource-notes">
-                          {selectedResources.map((r) => (
-                            <p key={r.url}>
-                              <strong>{r.platform}</strong>
-                              {r.quality}
-                            </p>
-                          ))}
-                        </div>
-                      )}
                     </section>
                     <section className="expand-section">
                       <span className="feature-icon">
@@ -2662,7 +2666,7 @@ export default function App() {
             notify(
               body.supersedes_event_id
                 ? "自述已更正，原记录保留"
-                : "已保存自述，尚未独立验证",
+                : "已记录学习自述",
             );
             return true;
           }}

@@ -669,6 +669,12 @@ def create_app(settings=None, *, review_dependencies=None):
                 ).all()
             ]
 
+    @app.get("/api/v1/goals/{goal_id}/learning-footprints")
+    def learning_footprints(goal_id: str, request: Request, node_id: str | None = None, cursor: str | None = None):
+        from skillsmap.services.learning_footprints import read
+        with db.transaction() as s:
+            return read(s, user(s, request), goal_id, node_id=node_id, cursor=cursor, settings=settings)
+
     @app.get("/api/v1/jobs/{job_id}")
     def job(job_id: str, request: Request):
         with db.transaction() as s:

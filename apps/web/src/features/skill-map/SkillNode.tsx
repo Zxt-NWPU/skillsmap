@@ -1,6 +1,8 @@
 import { getTheme } from "../../themes/registry";
 import { Handle, Position, useUpdateNodeInternals, type NodeProps, type Node } from "@xyflow/react";
-import { Check, CircleDot, LocateFixed } from "lucide-react";
+import { Check, CircleDot, LocateFixed, Footprints } from "lucide-react";
+import type { LearningFootprintNode } from "../../../../../packages/contracts/api/contracts";
+import { footprintLabels } from "../learner/footprint-model";
 import SkillGlyph from "../../shared/components/SkillGlyph";
 import type { Skill } from "./skill-graph";
 import { useTheme } from "../../app/ThemeProvider";
@@ -18,6 +20,9 @@ export type SkillNodeData = {
   arrival?: number;
   motion?: boolean;
   editing?: boolean;
+  footprint?: LearningFootprintNode;
+  footprintMatch?: boolean;
+  onFootprint?: (id:string)=>void;
   onSelect: (id: string) => void;
 };
 export type FlowSkillNode = Node<SkillNodeData, "skill">;
@@ -44,6 +49,8 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
     <div
       className={`skill-node ${skill.kind} ${state} ${active ? "active" : ""} ${data.currentPosition ? "current-position" : ""} ${vertical ? "vertical" : ""} ${arrival !== undefined ? "node-arriving" : ""}`}
       data-density={density}
+      data-footprint={data.footprint?.status}
+      data-footprint-match={data.footprint ? data.footprintMatch : undefined}
       style={
         {
           "--float-delay": `${-(skill.title.length % 7) * 0.65}s`,
@@ -67,8 +74,8 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
         <Tooltip.Trigger asChild>
           <button
             className={`skill-button ${data.editing ? "" : "nodrag"}`}
-            onClick={() => { if (!data.editing) onSelect(skill.id); }}
-            aria-label={`查看节点 ${skill.title}`}
+            onClick={event => { if (!data.editing) { if(data.footprint){event.stopPropagation();data.onFootprint?.(skill.id);}else onSelect(skill.id); } }}
+            aria-label={data.footprint ? `查看${skill.title}的学习足迹` : `查看节点 ${skill.title}`}
             aria-pressed={active}
           >
             <span className="node-orb">
@@ -94,13 +101,13 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
             </span>
             <strong>{skill.title}</strong>
             {data.currentPosition && <span className="position-label"><LocateFixed size={11}/>{data.positionKnown ? "当前位置" : "起点待了解"}</span>}
-            <small>
+            {data.footprint ? <span className="footprint-badge"><Footprints size={11}/>{data.footprint.status==='unknown' && data.footprint.total_count ? '历史足迹' : footprintLabels[data.footprint.status]}{data.footprint.total_count ? ` · ${data.footprint.total_count}` : ""}</span> : <small>
               {state === "checked"
                 ? "局部检查通过"
                 : state === "reported"
                   ? "自述已学 · 未验证"
                   : skill.subtitle}
-            </small>
+            </small>}
             {density === "detail" && (
               <span className="node-context">
                 {skill.kind === "detail"
@@ -146,6 +153,9 @@ export default memo(SkillNode, (previous, next) => {
     a.arrival === b.arrival &&
     a.motion === b.motion &&
     a.editing === b.editing &&
+    a.footprint === b.footprint &&
+    a.footprintMatch === b.footprintMatch &&
+    a.onFootprint === b.onFootprint &&
     a.onSelect === b.onSelect
   );
 });

@@ -1,3 +1,5 @@
+当前版本v0.2.39，2026-10-15：LearningFootprintMap/Node/Record/Counts及只读learning-footprints接口；完整历史摘要、当前/部分/过期/历史状态和20条快照绑定分页。event与practice运行时互斥由allOf约束，TS形状不替代运行时规则。Web0.15.0，0009无迁移；下方为历史。
+
 当前版本v0.2.38，2026-10-15：新增GoalMergeRequest和账号同领域地图结构合并接口；ApiError.reason新增unavailable，来源/能力证据原契约不放宽。Web0.14.1，0009无迁移。下方为历史。
 
 当前版本v0.2.37，2026-10-15：AgentNodeResource可选validity与document（实际摘录/正文指纹/截断），私有绑定不出响应；AgentPracticeTurn/Record可选exercise/project活动，服务器复制项目身份、原任务/作品，不执行代码、不授予掌握。旧字段缺失仍兼容，类型/OpenAPI/样例同步，0009无迁移。详见AIC学习闭环验收。下方为历史。
