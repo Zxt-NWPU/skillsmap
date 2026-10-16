@@ -3,11 +3,28 @@ import hashlib
 import http.client
 import ipaddress
 import socket
+import re
 import time
 from html.parser import HTMLParser
-from urllib.parse import urlsplit, urljoin
+from urllib.parse import urlsplit, urljoin, unquote
 from skillsmap.core.errors import timestamp
 from skillsmap.integrations.source_urls import normalize_source_url
+
+
+def user_sources(message):
+    """Only literal current-message links enter the catalogue; no network I/O."""
+    result=[];seen=set()
+    for match in re.finditer(r'https?://[^\s<>"，。；！？、]+',message):
+        raw=match.group().rstrip('`\'.,;!?]')
+        while raw.endswith(')') and raw.count(')')>raw.count('('):raw=raw[:-1]
+        url=normalize_source_url(raw)
+        if not url or url in seen:continue
+        seen.add(url)
+        parts=urlsplit(url);label=unquote(parts.path.rstrip('/').rsplit('/',1)[-1]) or parts.hostname
+        result.append(dict(source_id='user-link-'+hashlib.sha256(url.encode()).hexdigest()[:24],url=url,
+            title=('用户提供 · '+label)[:300],verification_status='unverified',checked_at=None))
+        if len(result)==2:break
+    return result
 
 
 class TextParser(HTMLParser):

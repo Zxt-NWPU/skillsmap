@@ -45,6 +45,9 @@ data/private/**
 artifacts/**
 !artifacts/**/
 !artifacts/**/README.md
+/artifacts/reports/*-member-b-core-benchmark/
+/artifacts/reports/member-b-memory-*/
+/.vite/
 
 # Large media and local databases
 *.sqlite

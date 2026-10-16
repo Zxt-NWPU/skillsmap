@@ -301,6 +301,38 @@ class AgentReasoningTests(unittest.TestCase):
             with self.assertRaises(ApiFailure):plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:{},trace,budget)
         self.assertEqual(len(transport.requests),2)
 
+    def test_empty_repair_after_distinct_tool_observation_still_requires_review(self):
+        values=['',{'tool':'read_goal'},'',{'tool':'read_graph'},self.plan('answer'),self.plan('answer')]
+        transport=Transport(*[completion(json.dumps(v) if v else '') for v in values])
+        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)
+        inspected=[]
+        with runtime.operation(model_calls=trace.limit,search_calls=0) as budget:
+            plan,calls=plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:inspected.append(name) or {},trace,budget)
+        self.assertEqual(inspected,['read_goal','read_graph'])
+        self.assertEqual(calls,6);self.assertEqual(len(transport.requests),6)
+        self.assertEqual(trace.steps[-1]['stage'],'review')
+        self.assertEqual(plan['action']['kind'],'answer')
+
+    def test_duplicate_tool_does_not_enable_another_empty_repair(self):
+        values=['',{'tool':'read_goal'},'',{'tool':'read_goal'},'']
+        transport=Transport(*[completion(json.dumps(v) if v else '') for v in values])
+        runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)
+        inspected=[]
+        with runtime.operation(model_calls=trace.limit,search_calls=0) as budget:
+            with self.assertRaises(ApiFailure):
+                plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:inspected.append(name) or {},trace,budget)
+        self.assertEqual(inspected,['read_goal']);self.assertEqual(len(transport.requests),5)
+
+    def test_distinct_observations_still_have_three_empty_repairs_total(self):
+        from dataclasses import replace
+        values=['',{'tool':'read_goal'},'',{'tool':'read_graph'},'',{'tool':'read_memories'},'']
+        transport=Transport(*[completion(json.dumps(v) if v else '') for v in values])
+        runtime=AIRuntime(replace(self.settings,agent_max_rounds=6),opener=transport);trace=ExecutionTrace(8)
+        with runtime.operation(model_calls=8,search_calls=0) as budget:
+            with self.assertRaises(ApiFailure):
+                plan_with_tools(runtime,self.snapshot(),{},'合成指令',lambda name:{},trace,budget)
+        self.assertEqual(len(transport.requests),7)
+
     def test_missing_node_and_learning_scope_are_fed_back_before_dispatch(self):
         for kind,code in (("expand_node","no_node"),("learning_report","learning_scope")):
             snapshot=self.snapshot()

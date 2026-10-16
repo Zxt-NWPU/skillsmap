@@ -64,7 +64,10 @@ def owned(s, owner, id, lock=False):
 
 
 def run_view(row):
-    return {**deepcopy(row.data["public"]),"status":row.status,"updated_at":row.updated_at}
+    from skillsmap.integrations.execution_trace import public_execution
+    value={**deepcopy(row.data["public"]),"status":row.status,"updated_at":row.updated_at}
+    if value.get('execution'):value['execution']=public_execution(value['execution'])
+    return value
 
 
 def view(s,row,before=None,limit=120,*,register=True):
@@ -76,6 +79,9 @@ def view(s,row,before=None,limit=120,*,register=True):
         if end<0:raise ApiFailure('NOT_FOUND','找不到这段对话',404)
     start=max(0,end-limit)
     result['messages']=messages[start:end]
+    from skillsmap.integrations.execution_trace import public_execution
+    for message in result['messages']:
+        if message.get('execution'):message['execution']=public_execution(message['execution'])
     if start or before:
         result.update(history_before=messages[start]['message_id'] if start else None,message_count=len(messages))
     if row.data.get('_context'):
@@ -330,9 +336,16 @@ class AgentConversationService:
                         *[{"type":"image_url","image_url":{"url":i["data_url"]}} for i in body["images"]]]}],vision=True,max_tokens=1200)
                 calls+=1
             sources=deepcopy(snapshot.get('prior_sources', []))
+            from skillsmap.integrations.source_reader import user_sources
+            given_links=user_sources(body['message'])
+            if given_links:
+                # Start this turn with the user's actual pages, not unrelated old
+                # search results. Preserve prior metadata for the same exact URL.
+                prior={source['url']:source for source in sources}
+                sources=[dict(prior.get(source['url'],source),citation_id=f'S{i+1}') for i,source in enumerate(given_links)]
             materials=[dict(citation_id=source['citation_id'],
                 source_ref={k:v for k,v in source.items() if k!='citation_id'},
-                text='历史检索保留的标题与链接；本轮未重新获取网页正文。标题：'+source['title']) for source in sources]
+                text=('本轮用户明确提供的链接；尚未读取正文，不是检索或核验结果。标题：' if given_links else '历史检索保留的标题与链接；本轮未重新获取网页正文。标题：')+source['title']) for source in sources]
             documents={};read_count=0
             for material in materials:
                 document=snapshot.get('prior_documents',{}).get(material['source_ref']['source_id'])
@@ -367,7 +380,7 @@ class AgentConversationService:
                 snapshot['search_source_ids']=[r['source_id'] for r in sources]
                 return {'materials':deepcopy(materials),'sources':deepcopy(sources)}
             agent_search = snapshot.get('autonomous') and snapshot['mode']=='live'
-            if body['use_search'] and not agent_search:
+            if body['use_search'] and not agent_search and not given_links:
                 search(body['message'])
             schema=json.loads((ROOT/"packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
             data={k:snapshot[k] for k in ("goal","node","history","available_graph_versions")}
@@ -389,6 +402,7 @@ class AgentConversationService:
                         learning_plan=snapshot.get('learning_plan'),practice_questions=snapshot.get('practice_questions',[]),correctable_events=snapshot.get('correctable_events',[]))
             data['ability_observations']=snapshot.get('ability_observations',[])
             data['memories']=snapshot.get('memories',[])
+            if given_links:data['user_provided_source_ids']=[source['source_id'] for source in sources]
             data['learner_state']=snapshot.get('learner_state')
             if snapshot.get('knowledge_bridge'):
                 data['knowledge_bridge']=deepcopy(snapshot['knowledge_bridge'])
@@ -407,6 +421,8 @@ class AgentConversationService:
             data['wiki_context']=snapshot.get('wiki_context',[])
             data['wiki_version']=snapshot.get('wiki_snapshot',{}).get('version',0)
             prompt=(ROOT/"content/prompts/agent-actions.md").read_text(encoding="utf-8")
+            if given_links:
+                prompt+='\n本轮用户给了明确链接，已进入known_sources。优先用真实source_id调用read_source，无需重新搜索链接。尚未读到的仅是用户提供的链接，不是搜索结果或已核验正文；不要编造标题、摘录或访问结果。'
             if body.get('practice_turn'):
                 prompt += '\n本轮是独立练习面板：严格遵守 practice_turn。question 时保存简短 Markdown 引导及1–2个结构化 items，自主选择单选、多选、判断或简答，不给答案；feedback 时结合绑定原题 items 和实际 responses 逐题批改，JSON是答题载荷而不是解答代码，answer_quote 必须等于完整 message，help_used 使用请求值。先规划再复查，最终 action.kind=practice。只读工具可用于了解知识点，不调用写工具，不改图、目标、记忆、能力概况或学习安排，不用闲聊代替题目或反馈。'
                 if body['practice_turn'].get('activity')=='project':

@@ -1,5 +1,6 @@
 """The acceptance runner must not confuse state updates with public proposals."""
 from copy import deepcopy
+from dataclasses import replace
 import importlib.util
 import json
 from pathlib import Path
@@ -153,6 +154,7 @@ class GoalQualityAcceptanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             report_folder = Path(temporary) / "run"
             report_folder.mkdir()
+            settings=replace(settings,ai_budget_path=str(Path(temporary)/'synthetic-budget.sqlite'))
             def report_path(_prefix):
                 return report_folder
 

@@ -1,5 +1,7 @@
 # apps/api/tests
 
+2026-10-16：`test_execution_projection.py`以合成历史验证内部诊断码的只读投影、普通HTTP历史恢复、原记录不变与公开枚举保持；`test_agent_source_reader.py`增加当前消息明确链接、去重/公网限制和禁网保护；`test_agent_reasoning.py`覆盖新工具观察后的空正文恢复、重复观察不重试及全局上限。实际DeepSeek案例另存AIC就绪审查，不能把合成Transport说成供应商实测。
+
 `test_practice_turn.py`：专用练习原答案/帮助、旧题精确读取、错误范围、版本过期和迟到结果、写工具拦截及复查。临时SQLite、合成供应商，无真实模型或主库写入。
 
 `test_learner_position.py`含11项真实HTTP/临时SQLite与合成模型测试：未知/持久位置、跨账号与原句拒绝、实际反馈而非仅题目、记忆删改失效、增量/范围、新目标先建树、旧线程与压缩。无真实模型请求；生产库不写入。

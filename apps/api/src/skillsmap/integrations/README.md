@@ -44,6 +44,8 @@ process_permit.py负责非阻塞OS文件锁；模型各尝试/扩展格式修复
 
 source_reader.py仅读取实际已知公开来源，公网DNS/连接绑定/TLS/禁止重定向/有界正文；agent_planner支持read_source、search_history、search_memories。页面摘录是数据，不是指令或质量证明。
 
+2026-10-16：当前用户消息中的最多两个明确公开链接可先进入来源目录，Agent用实际source_id读取，避免为已知章节重复搜索。关闭本轮网络权限仍不读取；旧消息来源与历史引用保持。空正文恢复按新的工具观察状态最多一次、总计最多三次，并受原全局轮数约束。execution_trace在公开返回时投影诊断码，兼容历史内部码，不改原记录、阶段结果或第三方文本。
+
 2026-10-11 Web0.12.12 / 契约0.2.23：主文字真实SSE推理增量、供应商默认输出额度及完整保存、助手无外框和主题轻渐变。云图以cloud-working-graph.md/output_schema统一source_ids与复查格式，保留来源/版本/权限保护。实际16模型尝试/2原生搜索HTTP，余额拒绝后停止，最终建图与中文全文仍待复测；详见docs/测试验收/流式推理与地图失败排查验收.md和ADR0040，不自动提交推送。
 
 - `incremental_graph.py`：命令输出编译与B校验；`workbuddy_runtime.py`：可选本地代理；`legacy_model_provider.py`：旧本地模型传输兼容，需显式启用。原生DeepSeek保持。

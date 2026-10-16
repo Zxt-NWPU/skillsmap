@@ -1,5 +1,6 @@
 """Offline guarantees for explicit WorkBuddy acceptance and its request cap."""
 from pathlib import Path
+from dataclasses import replace
 from types import SimpleNamespace
 import importlib.util
 import json
@@ -93,6 +94,7 @@ class ExtendedAcceptanceTests(unittest.TestCase):
                             ai_enabled=True, ai_provider="workbuddy", workbuddy_api_key="synthetic")
         with tempfile.TemporaryDirectory() as temporary:
             report_root = Path(temporary) / "reports"
+            settings=replace(settings,ai_budget_path=str(Path(temporary)/'synthetic-budget.sqlite'))
 
             class FailingService:
                 def __init__(self, selected_settings):

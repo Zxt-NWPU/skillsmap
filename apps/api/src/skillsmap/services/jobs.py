@@ -62,7 +62,8 @@ def job_payload(job):
         warnings=job.payload.get("result_warnings", []) if job.status in ("succeeded", "degraded") else [],
     )
     if job.payload.get("execution"):
-        result["execution"] = job.payload["execution"]
+        from skillsmap.integrations.execution_trace import public_execution
+        result["execution"] = public_execution(job.payload["execution"])
     if job.payload.get('agent_automatic'):
         result['automatic']=True
         result['automatic_publication']=job.payload.get('automatic_publication','pending')

@@ -1,6 +1,22 @@
 """Small public execution facts, optional third-party API reasoning, never harness private state."""
 
 
+def public_codes(codes):
+    """Keep private validator details out of the versioned public code enum."""
+    from skillsmap.core.contracts import shared
+    allowed=shared.SCHEMA['$defs']['ExecutionStep']['properties']['codes']['items']['enum']
+    result=[]
+    for code in codes:
+        value=code if code in allowed else 'learning_scope' if str(code).startswith('practice_') else 'schema'
+        if value not in result:result.append(value)
+    return result[:8]
+
+
+def public_execution(value):
+    """Read-time compatibility for stored internal codes, without rewriting history."""
+    return {**value,'steps':[{**step,'codes':public_codes(step['codes'])} for step in value['steps']]}
+
+
 def check_codes(problems):
     result = []
     for problem in problems:
@@ -29,7 +45,7 @@ class ExecutionTrace:
     def record(self, stage, attempt, status, codes=(), *, summary=None):
         # One current record per stage/attempt; polling cannot grow it unbounded.
         previous=next((s for s in self.steps if (s['stage'],s['attempt'])==(stage,attempt)),{})
-        step = {**previous,**dict(stage=stage, attempt=attempt, status=status, codes=list(codes)[:8])}
+        step = {**previous,**dict(stage=stage, attempt=attempt, status=status, codes=public_codes(codes))}
         if summary is not None:step['summary']=summary[:500]
         self.steps = [s for s in self.steps if (s["stage"], s["attempt"]) != (stage, attempt)] + [step]
         self.steps = self.steps[-24:]
@@ -47,5 +63,5 @@ class ExecutionTrace:
         if self.on_step:self.on_step(self.public())
 
     def public(self, model_calls=0):
-        return dict(max_model_calls=self.limit, model_calls=model_calls,
-                    steps=[{**s, "codes": list(s["codes"])} for s in self.steps])
+        return public_execution(dict(max_model_calls=self.limit, model_calls=model_calls,
+                    steps=[{**s, "codes": list(s["codes"])} for s in self.steps]))

@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
-from skillsmap.integrations.source_reader import read_public,extract,discover_links
+from skillsmap.integrations.source_reader import read_public,extract,discover_links,user_sources
 from skillsmap.services.agent_conversations import AgentConversationService
 from skillsmap.integrations.ai_provider import AIRuntime
 from skillsmap.models.entities import AgentConversation
@@ -21,6 +21,37 @@ class SourceReaderTests(unittest.TestCase):
     start=fixtures.AgentConversationTests.start
     send=fixtures.AgentConversationTests.send
     get=fixtures.AgentConversationTests.get
+
+    def test_current_message_link_seeding_is_bounded_safe_and_deduplicated(self):
+        links=user_sources('读 [这一页](https://example.org/a.html)。 https://example.org/a.html '+
+            'http://127.0.0.1/private https://name:password@example.org/secret https://example.org/b.html https://example.org/c.html')
+        self.assertEqual([v['url'] for v in links],['https://example.org/a.html','https://example.org/b.html'])
+        for link in links:validate(link,'SourceRef');self.assertEqual(link['verification_status'],'unverified');self.assertIsNone(link['checked_at'])
+
+    def test_explicit_user_page_uses_real_reader_without_search_or_invented_source(self):
+        c=self.start();url='https://example.org/missing.html';source=user_sources(url)[0]
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'user-link.db'))
+        plan=fixtures.proposal()['plan'];plan['answer']='这页实际正文 [S1]'
+        transport=Transport(*[completion(json.dumps(v)) for v in [{'tool':'read_source','query':source['source_id']},plan,plan]])
+        self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
+        doc=dict(source_id=source['source_id'],url=url,text='合成实际正文',truncated=False,retrieved_at='2026-01-01T00:00:00Z',sha256='0'*64,basis='page_excerpt')
+        with patch('skillsmap.integrations.source_reader.read_public',return_value=doc) as reader:
+            response=self.send(c,'请读 '+url+'，不用搜索',autonomous=True,use_search=True)
+        self.assertEqual(response.status_code,200,response.text);reader.assert_called_once()
+        result=response.json()['messages'][-1]['result'];self.assertEqual(result['usage']['search_calls'],0)
+        self.assertEqual(result['sources'][0]['url'],url)
+        with self.app.state.db.read() as s:self.assertEqual(s.get(AgentConversation,c['conversation_id']).data['_documents'][source['source_id']],doc)
+
+    def test_explicit_page_does_not_bypass_network_permission(self):
+        c=self.start();url='https://example.org/a.html';source=user_sources(url)[0]
+        settings=replace(self.app.state.settings,ai_enabled=True,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True,ai_budget_path=str(Path(self.temp.name)/'no-user-network.db'))
+        plan=fixtures.proposal()['plan']
+        transport=Transport(*[completion(json.dumps(v)) for v in [{'tool':'read_source','query':source['source_id']},plan,plan]])
+        self.app.state.agent=AgentConversationService(settings,AIRuntime(settings,opener=transport),self.app.state.db)
+        with patch('skillsmap.integrations.source_reader.read_public',side_effect=AssertionError('must not read')) as reader:
+            response=self.send(c,'读 '+url,autonomous=True,use_search=False)
+        self.assertEqual(response.status_code,200,response.text);reader.assert_not_called()
+        self.assertNotIn('_documents',response.json())
 
     def test_html_extraction_and_private_dns_or_credentials_rejected(self):
         text,truncated=extract(b'<h1>Lists</h1><script>steal()</script><nav>menu</nav><p>append adds one.</p>','text/html')

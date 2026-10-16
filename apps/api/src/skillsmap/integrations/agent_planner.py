@@ -136,7 +136,11 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
     calls = 0
     observations = set()
     review_required = False
-    empty_repaired = False
+    # A new tool observation changes the next completion's input. Permit one
+    # empty-completion repair per observation state, with three total at most.
+    # Repeated empty output on the same input still stops immediately; the
+    # existing overall round/call budget and mandatory review remain unchanged.
+    empty_repaired_observations = set()
     planning_limit = runtime.settings.agent_max_rounds
     # Tool observations/format repairs cannot consume the two calls needed to
     # finish the answer and check it. These calls never open more tools.
@@ -152,8 +156,11 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
             trace.record(stage, attempt, "failed", ["provider"])
             # Only a completed, empty response is repairable here. Authentication,
             # quota, network truncation and cancellation still stop immediately.
-            if getattr(error,'empty_completion',False) and not empty_repaired and attempt<planning_limit+2:
-                empty_repaired=True
+            observation_state=len(observations)
+            if (getattr(error,'empty_completion',False)
+                    and observation_state not in empty_repaired_observations
+                    and len(empty_repaired_observations)<3 and attempt<planning_limit+2):
+                empty_repaired_observations.add(observation_state)
                 calls+=1
                 budget.check()
                 history.append({'role':'user','content':json.dumps({'response_feedback':
