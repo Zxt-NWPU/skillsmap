@@ -835,6 +835,8 @@ skillsmap/
 │   │   │   ├── 05-视频制作Skills与工具清单.md
 │   │   │   ├── 06-Vibe风格参考与镜头方案.md
 │   │   │   ├── 07-Vibe版试录与配音记录.md
+│   │   │   ├── 08-男声产品介绍与逐句音画记录.md
+│   │   │   ├── 09-真实界面连续录屏与男声版.md
 │   │   │   ├── README.md
 │   │   │   └── video-skills-catalog.json
 │   │   └── README.md
