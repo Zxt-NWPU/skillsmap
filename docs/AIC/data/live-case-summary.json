@@ -1,0 +1,264 @@
+{
+  "recorded_at": "2026-10-16T08:45:54.459993+00:00",
+  "case_type": "synthetic learner and CSV; real local product and authorized live model",
+  "turns": [
+    {
+      "turn": 1,
+      "thread": "main",
+      "status": "failed",
+      "model_calls": 2,
+      "search_calls": 0,
+      "observed_seconds": 27.515,
+      "error": {
+        "code": "FAILED",
+        "stage": null,
+        "reason": null
+      }
+    },
+    {
+      "turn": 2,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 3,
+      "search_calls": 0,
+      "observed_seconds": 343.672,
+      "error": null
+    },
+    {
+      "turn": 3,
+      "thread": "main",
+      "status": "failed",
+      "model_calls": 5,
+      "search_calls": 0,
+      "observed_seconds": 41.516,
+      "error": {
+        "code": "FAILED",
+        "stage": null,
+        "reason": null
+      }
+    },
+    {
+      "turn": 4,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 2,
+      "search_calls": 0,
+      "observed_seconds": 28.937,
+      "error": null
+    },
+    {
+      "turn": 5,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 3,
+      "search_calls": 0,
+      "observed_seconds": 63.812,
+      "error": null
+    },
+    {
+      "turn": 6,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 3,
+      "search_calls": 0,
+      "observed_seconds": 76.094,
+      "error": null
+    },
+    {
+      "turn": 7,
+      "thread": "main",
+      "status": "failed",
+      "model_calls": 4,
+      "search_calls": 0,
+      "observed_seconds": null,
+      "error": {
+        "code": "FAILED",
+        "stage": null,
+        "reason": null
+      }
+    },
+    {
+      "turn": 8,
+      "thread": "visual",
+      "status": "completed",
+      "model_calls": 4,
+      "search_calls": 0,
+      "observed_seconds": 316.078,
+      "error": null
+    },
+    {
+      "turn": 9,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 2,
+      "search_calls": 0,
+      "observed_seconds": 95.593,
+      "error": null
+    },
+    {
+      "turn": 10,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 10,
+      "search_calls": 2,
+      "observed_seconds": 184.594,
+      "error": null
+    },
+    {
+      "turn": 11,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 8,
+      "search_calls": 0,
+      "observed_seconds": 136.188,
+      "error": null
+    },
+    {
+      "turn": 12,
+      "thread": "visual",
+      "status": "completed",
+      "model_calls": 7,
+      "search_calls": 0,
+      "observed_seconds": 84.953,
+      "error": null
+    },
+    {
+      "turn": 13,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 3,
+      "search_calls": 0,
+      "observed_seconds": 83.391,
+      "error": null
+    },
+    {
+      "turn": 14,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 8,
+      "search_calls": 0,
+      "observed_seconds": 114.594,
+      "error": null
+    },
+    {
+      "turn": 15,
+      "thread": "main",
+      "status": "completed",
+      "model_calls": 2,
+      "search_calls": 0,
+      "observed_seconds": 49.922,
+      "error": null
+    }
+  ],
+  "jobs": [
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    },
+    {
+      "status": "failed",
+      "model_calls": 7,
+      "search_calls": 1
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 8,
+      "search_calls": 1
+    },
+    {
+      "status": "succeeded",
+      "model_calls": 0,
+      "search_calls": 0
+    }
+  ],
+  "parent_model_attempts": 66,
+  "parent_search_http": 2,
+  "job_model_attempts": 15,
+  "job_search_http": 2,
+  "accounting": "Issued request attempts, including failures; native search HTTP can also be included in model counts. Not server tool uses or tokens.",
+  "error_field_note": "FAILED is this audit script's placeholder for a server error stored as descriptive text, not an original public API code. All failed turns and request counts are retained; original text and raw records remain private on this machine.",
+  "goals": [
+    {
+      "label": "main",
+      "title": "两周用pandas清洗CSV成绩表",
+      "nodes": 8,
+      "blind_counts": {
+        "conflicted": 0,
+        "needs_recheck": 0,
+        "needs_work": 1,
+        "unknown": 4,
+        "reported": 2,
+        "practiced": 1,
+        "verified": 0
+      },
+      "portfolio": 1,
+      "portfolio_independence": [
+        "assisted"
+      ],
+      "node_resources": 2,
+      "knowledge_bridges": 0,
+      "sprint_status": "active"
+    },
+    {
+      "label": "visual",
+      "title": "用Python把CSV成绩表画成柱状图",
+      "nodes": 3,
+      "blind_counts": {
+        "conflicted": 0,
+        "needs_recheck": 0,
+        "needs_work": 0,
+        "unknown": 0,
+        "reported": 3,
+        "practiced": 0,
+        "verified": 0
+      },
+      "portfolio": 0,
+      "portfolio_independence": [],
+      "node_resources": 0,
+      "knowledge_bridges": 0,
+      "sprint_status": null
+    }
+  ],
+  "memories": 8,
+  "learner_events": 0,
+  "blank_account": {
+    "goals": 0,
+    "conversations": 0,
+    "memories": 0,
+    "events": 0
+  },
+  "human_corrections": [
+    {
+      "kind": "composition_direction",
+      "edges": 5,
+      "method": "ordinary graph command API; human verified"
+    }
+  ],
+  "limitations": [
+    "Not a learning effectiveness experiment",
+    "No independent semantic review",
+    "Failed attempts retained",
+    "No product code execution"
+  ]
+}

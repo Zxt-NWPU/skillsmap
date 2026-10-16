@@ -320,6 +320,7 @@ skillsmap/
 │   │   │   ├── test_deepseek_search.py
 │   │   │   ├── test_deepseek_window.py
 │   │   │   ├── test_evidence_proofs.py
+│   │   │   ├── test_execution_projection.py
 │   │   │   ├── test_experience_profile.py
 │   │   │   ├── test_goal_conversations.py
 │   │   │   ├── test_goal_field_workflow.py
@@ -804,6 +805,33 @@ skillsmap/
 │   │   └── upgrade-with-backup.py
 │   └── README.md
 ├── docs/
+│   ├── AIC/
+│   │   ├── data/
+│   │   │   ├── screenshots/
+│   │   │   │   └── README.md
+│   │   │   ├── benchmark-summary.json
+│   │   │   ├── grades-expected.csv
+│   │   │   ├── grades-input.csv
+│   │   │   ├── live-case-summary.json
+│   │   │   ├── prompts.md
+│   │   │   ├── README.md
+│   │   │   ├── reference_solution.py
+│   │   │   ├── resource-ranking-results.csv
+│   │   │   └── verify_demo_data.py
+│   │   ├── ppt/
+│   │   │   ├── 01-十二页答辩提纲.md
+│   │   │   └── README.md
+│   │   ├── report/
+│   │   │   ├── 01-当前就绪审查.md
+│   │   │   ├── 02-算法功能主张与证据.md
+│   │   │   ├── 03-技术方案写作稿.md
+│   │   │   ├── 04-真实录制准备与问题记录.md
+│   │   │   └── README.md
+│   │   ├── video/
+│   │   │   ├── 01-录制分镜与旁白.md
+│   │   │   ├── 02-账号数据与录制操作.md
+│   │   │   └── README.md
+│   │   └── README.md
 │   ├── assets/
 │   │   └── README.md
 │   ├── 前端设计/
@@ -838,6 +866,7 @@ skillsmap/
 │   │   ├── Git协作规范.md
 │   │   ├── P0P1学习探索接入交接.md
 │   │   ├── README.md
+│   │   ├── 上线后修改约束与AIC交接.md
 │   │   ├── 两人任务分工.md
 │   │   ├── 团队同步检查记录.md
 │   │   ├── 学习足迹投影与前端简化交接.md

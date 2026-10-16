@@ -1,0 +1,5 @@
+split,case_count,transparent_resource_ranker,simple_explicit_mapping_scope_match,transparent_without_scope_coverage,transparent_without_difficulty_preference
+development,2,0.86230493,0.81878793,0.79780332,0.84003245
+validation,2,0.88767669,0.70649178,0.73218149,0.88767669
+holdout,2,0.9039431,0.76158998,0.82843063,0.9039431
+all_author_synthetic_cases,6,0.88464157,0.7622899,0.78613848,0.87721741
