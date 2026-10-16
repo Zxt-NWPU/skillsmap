@@ -110,6 +110,7 @@ skillsmap/
 │   │   │   ├── planning/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── api.py
+│   │   │   │   ├── focus_slots.py
 │   │   │   │   └── README.md
 │   │   │   ├── resource_ranking/
 │   │   │   │   ├── __init__.py
@@ -198,6 +199,7 @@ skillsmap/
 │   │   │   │   ├── 0007_personal_memory.py
 │   │   │   │   ├── 0008_agent_evidence_compatibility.py
 │   │   │   │   ├── 0009_private_wiki.py
+│   │   │   │   ├── 0010_learning_sprints.py
 │   │   │   │   └── README.md
 │   │   │   ├── env.py
 │   │   │   ├── README.md
@@ -211,6 +213,7 @@ skillsmap/
 │   │   │   │   │   └── web_delivery.py
 │   │   │   │   ├── core/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── cloud_deployment.py
 │   │   │   │   │   ├── config.py
 │   │   │   │   │   ├── contracts.py
 │   │   │   │   │   ├── errors.py
@@ -276,6 +279,8 @@ skillsmap/
 │   │   │   │   │   ├── learning_algorithm_context.py
 │   │   │   │   │   ├── learning_footprints.py
 │   │   │   │   │   ├── learning_history.py
+│   │   │   │   │   ├── learning_insights.py
+│   │   │   │   │   ├── learning_studio.py
 │   │   │   │   │   ├── learning_workspace.py
 │   │   │   │   │   ├── personal_memory.py
 │   │   │   │   │   ├── practice_evidence.py
@@ -284,6 +289,7 @@ skillsmap/
 │   │   │   │   │   ├── practice_turn.py
 │   │   │   │   │   ├── private_wiki.py
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── route_sandbox.py
 │   │   │   │   │   ├── rule_practice.py
 │   │   │   │   │   └── transfer_proofs.py
 │   │   │   │   ├── __init__.py
@@ -308,6 +314,7 @@ skillsmap/
 │   │   │   ├── test_aic_learning_loop.py
 │   │   │   ├── test_candidate_review_workflow.py
 │   │   │   ├── test_checks_and_transfers.py
+│   │   │   ├── test_cloud_deployment.py
 │   │   │   ├── test_database_backup.py
 │   │   │   ├── test_deepseek_integration.py
 │   │   │   ├── test_deepseek_search.py
@@ -322,6 +329,8 @@ skillsmap/
 │   │   │   ├── test_job_outcomes.py
 │   │   │   ├── test_learner_position.py
 │   │   │   ├── test_learning_footprints.py
+│   │   │   ├── test_learning_insights.py
+│   │   │   ├── test_learning_studio.py
 │   │   │   ├── test_live_acceptance_audit.py
 │   │   │   ├── test_member_b_adapter.py
 │   │   │   ├── test_merge_migration.py
@@ -339,6 +348,7 @@ skillsmap/
 │   │   │   ├── test_self_test_profile.py
 │   │   │   ├── test_service_resources_merge.py
 │   │   │   ├── test_source_urls.py
+│   │   │   ├── test_sprint_migration.py
 │   │   │   ├── test_web_delivery.py
 │   │   │   ├── test_workbuddy_agent_search.py
 │   │   │   ├── test_workbuddy_integration.py
@@ -348,6 +358,11 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── requirements.txt
 │   ├── web/
+│   │   ├── functions/
+│   │   │   ├── api/
+│   │   │   │   ├── [[path]].js
+│   │   │   │   └── README.md
+│   │   │   └── README.md
 │   │   ├── public/
 │   │   │   ├── game-icons/
 │   │   │   │   ├── display/
@@ -386,12 +401,15 @@ skillsmap/
 │   │   │   │   ├── radix-tooltip.txt
 │   │   │   │   ├── README.md
 │   │   │   │   └── three-MIT.txt
+│   │   │   ├── _headers
+│   │   │   ├── _routes.json
 │   │   │   ├── credits.html
 │   │   │   └── README.md
 │   │   ├── scripts/
 │   │   │   ├── create-theme.mjs
 │   │   │   ├── README.md
-│   │   │   └── serve-acceptance.mjs
+│   │   │   ├── serve-acceptance.mjs
+│   │   │   └── verify-pages.mjs
 │   │   ├── src/
 │   │   │   ├── app/
 │   │   │   │   ├── App.tsx
@@ -445,12 +463,18 @@ skillsmap/
 │   │   │   │   │   ├── event-index.ts
 │   │   │   │   │   ├── evidence-state.ts
 │   │   │   │   │   ├── footprint-model.ts
+│   │   │   │   │   ├── insight-model.ts
 │   │   │   │   │   ├── JourneyViews.tsx
 │   │   │   │   │   ├── LearnerPosition.tsx
+│   │   │   │   │   ├── learning-discovery.css
 │   │   │   │   │   ├── learning-evidence.ts
 │   │   │   │   │   ├── learning-footprints.css
+│   │   │   │   │   ├── learning-insights.css
 │   │   │   │   │   ├── learning-queue.ts
+│   │   │   │   │   ├── learning-studio.css
 │   │   │   │   │   ├── LearningFootprints.tsx
+│   │   │   │   │   ├── LearningInsights.tsx
+│   │   │   │   │   ├── LearningStudio.tsx
 │   │   │   │   │   ├── prerequisites.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── resource-evidence.css
@@ -459,6 +483,8 @@ skillsmap/
 │   │   │   │   │   ├── self-report.css
 │   │   │   │   │   ├── SelfReportDialog.tsx
 │   │   │   │   │   ├── useLearningFootprints.ts
+│   │   │   │   │   ├── useLearningInsights.ts
+│   │   │   │   │   ├── useLearningStudio.ts
 │   │   │   │   │   └── useLearningWorkspace.ts
 │   │   │   │   ├── resources/
 │   │   │   │   │   └── README.md
@@ -466,6 +492,7 @@ skillsmap/
 │   │   │   │   │   ├── LuminousEdge.tsx
 │   │   │   │   │   ├── map-performance.css
 │   │   │   │   │   ├── map-performance.ts
+│   │   │   │   │   ├── node-handles.ts
 │   │   │   │   │   ├── organic-layout.ts
 │   │   │   │   │   ├── README.md
 │   │   │   │   │   ├── server-layout.ts
@@ -584,6 +611,7 @@ skillsmap/
 │   │   │   ├── candidate-review-fixture.mjs
 │   │   │   ├── candidate-review-model.mjs
 │   │   │   ├── candidate-review.mjs
+│   │   │   ├── cloud-proxy.mjs
 │   │   │   ├── evidence-workspace.mjs
 │   │   │   ├── execution-display-model.mjs
 │   │   │   ├── experience.mjs
@@ -595,6 +623,7 @@ skillsmap/
 │   │   │   ├── journey.mjs
 │   │   │   ├── learner-position.mjs
 │   │   │   ├── learning-advice-fixture.mjs
+│   │   │   ├── learning-discovery.mjs
 │   │   │   ├── learning-footprints.mjs
 │   │   │   ├── learning-queue-model.mjs
 │   │   │   ├── live-agent-followup.mjs
@@ -606,6 +635,7 @@ skillsmap/
 │   │   │   ├── map-performance-model.mjs
 │   │   │   ├── map-performance.mjs
 │   │   │   ├── map-rendering.mjs
+│   │   │   ├── node-handles-model.mjs
 │   │   │   ├── practice-draft-model.mjs
 │   │   │   ├── prerequisite-groups.mjs
 │   │   │   ├── README.md
@@ -754,9 +784,13 @@ skillsmap/
 │   └── README.md
 ├── deploy/
 │   ├── containers/
+│   │   ├── api.Dockerfile
 │   │   ├── compose.yaml
+│   │   ├── railway_start.py
 │   │   └── README.md
 │   ├── environments/
+│   │   ├── cloudflare.env.example
+│   │   ├── railway.env.example
 │   │   └── README.md
 │   ├── local/
 │   │   ├── configure-human-review.py
@@ -802,6 +836,7 @@ skillsmap/
 │   │   ├── A与B产品设计优先级与实现交接.md
 │   │   ├── A独立任务与B接入完成清单.md
 │   │   ├── Git协作规范.md
+│   │   ├── P0P1学习探索接入交接.md
 │   │   ├── README.md
 │   │   ├── 两人任务分工.md
 │   │   ├── 团队同步检查记录.md
@@ -864,6 +899,8 @@ skillsmap/
 │   │   │   ├── 0046-memory-budget-and-learning-queue.md
 │   │   │   ├── 0047-node-content-practice-continuity.md
 │   │   │   ├── 0048-aic-learning-loop-and-evidence.md
+│   │   │   ├── 0049-cloudflare-railway-sqlite.md
+│   │   │   ├── 0050-learning-sandbox-sprints-and-insights.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -895,6 +932,7 @@ skillsmap/
 │   │   ├── A可靠性与B协议接入验收.md
 │   │   ├── B收尾验收与A接线状态.md
 │   │   ├── B整改与Agent闭环验收.md
+│   │   ├── Cloudflare与Railway部署适配验收.md
 │   │   ├── DeepSeek从零完整体验实测报告.md
 │   │   ├── DeepSeek原生搜索接入验收.md
 │   │   ├── DeepSeek推理修正与全入口实测报告.md
@@ -936,6 +974,7 @@ skillsmap/
 │   │   ├── 设计优先与私有知识接入验收.md
 │   │   ├── 账号与业务持久化验收.md
 │   │   ├── 账号目标导出验收.md
+│   │   ├── 路线沙盘目标冲刺与能力探索验收.md
 │   │   ├── 逐题薄弱点与地图即时显示验收.md
 │   │   ├── 错题复习与自动化修复验收.md
 │   │   ├── 首版验收清单.md
@@ -981,6 +1020,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
+│   │   ├── Cloudflare与Railway部署.md
 │   │   ├── DeepSeek接入可行性与验收方案.md
 │   │   ├── README.md
 │   │   ├── WorkBuddy反向代理接入与搜索实测.md
@@ -1120,6 +1160,7 @@ skillsmap/
 │   │   ├── build_review_bundle.py
 │   │   ├── check_delivery.py
 │   │   ├── database_backup.py
+│   │   ├── probe_cloud_runtime.py
 │   │   ├── README.md
 │   │   └── wait_frontend.py
 │   └── README.md
@@ -1147,4 +1188,5 @@ skillsmap/
 │   │   └── README.md
 │   └── README.md
 ├── AGENTS.md
+├── railway.toml
 └── README.md

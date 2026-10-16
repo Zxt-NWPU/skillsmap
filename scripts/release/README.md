@@ -1,5 +1,9 @@
 # scripts/release
 
+隔离前端回归端口可设置 `SKILLSMAP_TEST_URL`；门禁会补齐旧夹具使用的 `SKILLSMAP_WEB_TEST_URL` 别名，避免部分测试误连日常 5173 服务。
+
+2026-10-15 云适配：`probe_cloud_runtime.py` 只在禁外网、空白 tmpfs 的测试镜像运行，测试生产入口与完整进程重启；`check_delivery.py` 的 web/all 增加 `cloud-proxy`，core 自动发现生产与备份恢复测试。云账号和正式模型不在离线门禁中调用。
+
 2026-10-15：固定交付增加5次读取失败/断网恢复，core7/web23共30组。`build_review_bundle.py`从Git索引技术目录与编译dist生成本地ZIP、源码哈希/工作树状态，排除配置/运行数据/内部材料；生成前审查暂存新增源码。实际同机编译包验证与非开发机未验边界见[部署指引](../../docs/部署运维/本地评审包与编译页面启动.md)。
 
 2026-10-13：`--suite core` 与 `--suite web --browser` 分担同一29组检查，默认 all 保持兼容。core 不要求 Node；不合法分组组合直接拒绝。GitHub 两组并行、互不取消，同分支旧运行取消；新增PR触发、60秒就绪轮询、端口冲突拒绝、分组日志与Step Summary。默认仍不调用模型/搜索。云端结果需仓库连接授权后读取，不能用本地通过代替云CI成功。
@@ -33,3 +37,5 @@ check_delivery.py --postgres显式要求本机专用_tests数据库，固定执�
 - Web0.13固定检查保留默认认证，API合成套件最多600秒，其余300秒；新增简化导航验收替换隐藏导出的主界面验收。旧失败报告保留。
 
 2026-10-12：固定`--browser`另加入Agent与学习安排的低配环境检查，合成2核/2GB浏览器提示，验证“显示全部知识点”路径。后台测试等待实际202响应后再刷新；每组证据写入本次交付报告子目录。历史GitHub失败日志已核对，远端修复结果需推送后验证。
+
+2026-10-16：学习探索新增沙盘/冲刺/盲区/知识桥、首次节点端口及低配回归。可将 `SKILLSMAP_TEST_URL` 和 `SKILLSMAP_WEB_TEST_URL` 同设为不可热更新的编译预览地址，以免开发热更新干扰长流程。仅 `handoff-browser` 和 `agent-round-folding-browser` 两个测试需要导入 TypeScript 源码，可另设 `SKILLSMAP_DEV_TEST_URL` 指向同一份源码的 Vite 开发服务；未设置时沿用默认地址，CI原行为不变。不得用其他版本的开发服务与编译产物混测。

@@ -3,10 +3,10 @@ from copy import deepcopy
 import hashlib
 import json
 
-from sqlalchemy import select
+from sqlalchemy import select, inspect
 
 from skillsmap.core.errors import ApiFailure, timestamp
-from skillsmap.models.entities import AgentConversation, CapabilityTransfer, Goal, LearnerEvent, RulePractice
+from skillsmap.models.entities import AgentConversation, CapabilityTransfer, Goal, LearnerEvent, RulePractice, LearningSprint
 from skillsmap.services.graph_service import goal_payload
 from skillsmap.integrations.member_b_algorithm import _modules
 
@@ -42,12 +42,16 @@ def _source_projection(graph, linked_resources=()):
                 key=lambda item: (item["node_id"], item["source"]["url"]))}
 
 
-def _explicit_preferences(goal):
-    """Only goal preferences saved in the server-side Goal spec are consumed."""
+def _explicit_preferences(goal, s=None):
+    """Only authenticated goal preferences and persisted sprint settings."""
     spec = getattr(goal, "spec", {}) or {}
-    return {"explanation_preference": deepcopy(spec.get("explanation_preference")),
+    value = {"explanation_preference": deepcopy(spec.get("explanation_preference")),
             # This codebase has no persistent server-side resource difficulty profile.
             "resource_difficulty": None}
+    if s is not None and inspect(s.connection()).has_table('learning_sprints'):
+        row=s.scalar(select(LearningSprint).where(LearningSprint.goal_id==goal.id,LearningSprint.owner_id==goal.owner_id))
+        if row:value['learning_sprint']=dict(sprint_id=row.id,version=row.version,status=row.data['status'],constraints=deepcopy(row.data['constraints']))
+    return value
 
 
 def _transfer_rows(s, owner, goal_id):
@@ -190,7 +194,7 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
                     "spec": deepcopy(source_goal.spec)})
         basis = _basis(goal, graph, owner, working_patch_id, basis_raw_rows, [], set(),
             transfers, transfer_validity, source_goal_snapshots, {"status": "no_graph"},
-            preferences=_explicit_preferences(goal))
+            preferences=_explicit_preferences(goal,s))
         result.update(basis)
         return result
 
@@ -340,7 +344,7 @@ def algorithm_context(s, owner, goal, graph, settings=None, *, working_patch_id=
         "budgets": {"max_actions": 5}}
     basis = _basis(goal, graph, owner, working_patch_id, basis_raw_rows, events, trusted,
         transfers, transfer_validity, source_goal_snapshots, methods,
-        preferences=_explicit_preferences(goal), linked_resources=linked_resources, practice_feedback=feedback)
+        preferences=_explicit_preferences(goal,s), linked_resources=linked_resources, practice_feedback=feedback)
     result.update(ledger=ledger, plan=plan, resources=resources, ranking=ranking,
         unmapped_events=[e for e in originals if e["event_id"] in unmapped],
         origins=origins, warnings=warnings + ["学习自述与独立验证分开；资料匹配不证明内容质量。"],

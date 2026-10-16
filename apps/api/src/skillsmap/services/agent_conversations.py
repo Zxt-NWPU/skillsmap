@@ -913,6 +913,13 @@ class AgentConversationService:
         if proposal.get('sprint_update'):
             from skillsmap.services.learning_studio import apply_agent_update
             action['data']['learning_sprint']=apply_agent_update(s,owner,snapshot,proposal,self.settings)
+            if proposal.get('learning_plan'):
+                # All other components were checked above. Only this turn's
+                # explicit sprint preference changed; preserve predicted feedback.
+                from skillsmap.services.learning_algorithm_context import _explicit_preferences,_fingerprint,DECISION_BASIS_VERSION
+                binding=action['data']['_learning_plan_basis']
+                binding['components']['preferences']=_fingerprint(_explicit_preferences(owned_goal(s,owner,row.goal_id),s))
+                binding['decision_basis_id']='db-'+_fingerprint(dict(version=DECISION_BASIS_VERSION,components=binding['components']))
         result=dict(answer=plan["answer"],model=self.runtime.text_model,vision_model=self.runtime.vision_model if snapshot["body"]["images"] else None,
             sources=output["sources"],warnings=output["warnings"],usage=dict(input_tokens=None,output_tokens=None,
                 model_calls=output["model_calls"],search_calls=output["search_calls"],search_credits=None),

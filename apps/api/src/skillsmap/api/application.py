@@ -153,6 +153,10 @@ def create_app(settings=None, *, review_dependencies=None):
     @app.middleware("http")
     async def trace(request, call_next):
         request.state.request_id = new_id()
+        if settings.production:
+            from skillsmap.core.cloud_deployment import proxy_client
+            if not proxy_client(request, settings):
+                return await failure_handler(request, ApiFailure("FORBIDDEN", "请通过网站入口访问", 403))
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"

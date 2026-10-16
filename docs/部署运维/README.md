@@ -1,5 +1,9 @@
 # 部署与运维
 
+- [Cloudflare Pages＋Railway＋SQLite](Cloudflare与Railway部署.md)：生产变量、同源 API/流式代理、持久卷、备份恢复及操作；Pages 已创建，后端全链路待验。
+
+- [Cloudflare 部署适配验收](../测试验收/Cloudflare与Railway部署适配验收.md)：首次部署代理缺失、远端合并、构建前后完整性与实际检查结果。用户现场问题记录另存 AIC 工作区，不引用仓库外的相对链接。
+
 当前公开代码支持DeepSeek、GLM和WorkBuddy三种提供者，选择与搜索组合见[当前路由矩阵](../../deploy/local/README.md)；本机实际配置由用户管理，不能从历史文档推断。WorkBuddy接入是可选路径，过去的“仅WorkBuddy”描述已经过时；各实测记录仅对应当时版本。
 
 - [本地评审包与编译页面启动](本地评审包与编译页面启动.md)：索引白名单/哈希、同源编译页面、显式Offline新库及同机实际验证；换机/真实模型待验。

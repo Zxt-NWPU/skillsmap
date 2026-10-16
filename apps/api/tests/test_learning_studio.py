@@ -164,5 +164,18 @@ class LearningStudioTests(unittest.TestCase):
         read=self.read(g);self.assertEqual(read.status_code,200,read.text);self.assertFalse(read.json()['graph_ready'])
         paused=self.save(g,read.json(),'pause');self.assertEqual(paused.status_code,409,paused.text)
 
+    def test_new_constraints_expire_old_plan_and_same_turn_new_plan_is_fresh(self):
+        g,c,_=self.f.map();node=self.f.graph(g)['nodes'][0]['node_id']
+        plan=dict(summary='从当前基础开始',capability_notes=[],steps=[dict(node_id=node,title='短练习',activity='整理名单',reason='目标所需',source_ids=[])])
+        response=self.f.act(c,'next_steps','安排一下',learning_plan=plan)
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertFalse(self.f.workspace(g)['agent_plan_stale'])
+        saved=self.save(g,self.read(g).json());self.assertEqual(saved.status_code,200,saved.text)
+        self.assertTrue(self.f.workspace(g)['agent_plan_stale'])
+        update=dict(constraints=dict(daily_minutes=30,days=14,focus_minutes=20),request_quote='每天半小时，两周')
+        response=self.f.act(self.f.get(c),'next_steps','改成每天半小时，两周，请重新安排',sprint_update=update,learning_plan=plan)
+        self.assertEqual(response.status_code,200,response.text)
+        workspace=self.f.workspace(g);self.assertFalse(workspace['agent_plan_stale'],workspace['agent_plan_stale_reasons'])
+
 
 if __name__=='__main__':unittest.main()

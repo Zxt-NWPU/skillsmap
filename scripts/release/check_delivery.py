@@ -27,6 +27,11 @@ def main():
     if args.suite == 'web' and args.postgres:
         parser.error('PostgreSQL checks require --suite core or all')
     env = dict(os.environ)
+    # Older browser fixtures use WEB_TEST_URL; keep both names on one isolated server.
+    test_url = env.get('SKILLSMAP_TEST_URL') or env.get('SKILLSMAP_WEB_TEST_URL')
+    if test_url:
+        env.setdefault('SKILLSMAP_TEST_URL', test_url)
+        env.setdefault('SKILLSMAP_WEB_TEST_URL', test_url)
     env['PYTHONPATH'] = os.pathsep.join(str(ROOT / p) for p in ('apps/api/src','apps/api/tests','algorithms/src','.'))
     if args.postgres:
         from sqlalchemy.engine import make_url
@@ -48,6 +53,8 @@ def main():
         ('web-build', [npm,'run','build'], ROOT / 'apps/web'),
     ]
     checks = checks[:7] if args.suite == 'core' else checks[7:] if args.suite == 'web' else checks
+    if args.suite != 'core':
+        checks.append(('cloud-proxy', [npm, 'run', 'verify:cloud-proxy'], ROOT / 'apps/web'))
     if args.postgres:
         for name, pattern in [('postgres-api','*api.py'),('postgres-b','test_member_b_integration.py')]:
             checks.append((name,[sys.executable,'-m','unittest','discover','-s','tests/integration','-p',pattern],ROOT))
@@ -93,6 +100,10 @@ def main():
         # Fixed command allowlist: no live-model tests, package install or deploy.
         try:
             check_env={**env,'SKILLSMAP_TEST_ARTIFACT_DIR':str(out/name)}
+            # These two component/API harnesses import TS source deliberately.
+            # Other browser checks can run against the immutable compiled preview.
+            if name in ('handoff-browser','agent-round-folding-browser') and env.get('SKILLSMAP_DEV_TEST_URL'):
+                check_env.update(SKILLSMAP_TEST_URL=env['SKILLSMAP_DEV_TEST_URL'],SKILLSMAP_WEB_TEST_URL=env['SKILLSMAP_DEV_TEST_URL'])
             if 'low-power' in name:check_env['SKILLSMAP_TEST_LOW_POWER']='true'
             if name=='agent-read-recovery-browser':
                 check_env.update(SKILLSMAP_TEST_SYNC_FAILURES='5',SKILLSMAP_TEST_SYNC_OFFLINE='true')
