@@ -831,7 +831,12 @@ skillsmap/
 │   │   │   ├── 01-录制分镜与旁白.md
 │   │   │   ├── 02-账号数据与录制操作.md
 │   │   │   ├── 03-自动录制与辅助审核.md
-│   │   │   └── README.md
+│   │   │   ├── 04-中文配音工具与试听方案.md
+│   │   │   ├── 05-视频制作Skills与工具清单.md
+│   │   │   ├── 06-Vibe风格参考与镜头方案.md
+│   │   │   ├── 07-Vibe版试录与配音记录.md
+│   │   │   ├── README.md
+│   │   │   └── video-skills-catalog.json
 │   │   └── README.md
 │   ├── assets/
 │   │   └── README.md
