@@ -1,7 +1,7 @@
 # Cloudflare Pages＋Railway＋SQLite 部署
 
 2026-10-15。本轮合并基线 `829dbf0`，Web 0.15.0/契约 0.2.39；正式前端 `apps/web`，保留本地原型及 WorkBuddy 配置。
-Pages 正式地址已确认为 `https://skillsmap-5ht.pages.dev`。当前线上仅静态前端，API 仍返回首页 HTML；部署适配待提交推送后重建，Railway 尚无可核验地址，不代表全链路已上线。
+Pages 正式地址为 `https://skillsmap-5ht.pages.dev`。部署适配已随 `5d6fc98` 推送；2026-10-16 真实只读确认 API 返回带 `X-SkillsMap-Edge: pages` 的 JSON 503，代理已生效。Railway 尚无可核验地址，仍需完成后端及平台变量配置，不能当全链路上线成功。
 
 ## 部署结构
 

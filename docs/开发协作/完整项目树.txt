@@ -211,6 +211,7 @@ skillsmap/
 │   │   │   │   │   └── web_delivery.py
 │   │   │   │   ├── core/
 │   │   │   │   │   ├── __init__.py
+│   │   │   │   │   ├── cloud_deployment.py
 │   │   │   │   │   ├── config.py
 │   │   │   │   │   ├── contracts.py
 │   │   │   │   │   ├── errors.py
@@ -308,6 +309,7 @@ skillsmap/
 │   │   │   ├── test_aic_learning_loop.py
 │   │   │   ├── test_candidate_review_workflow.py
 │   │   │   ├── test_checks_and_transfers.py
+│   │   │   ├── test_cloud_deployment.py
 │   │   │   ├── test_database_backup.py
 │   │   │   ├── test_deepseek_integration.py
 │   │   │   ├── test_deepseek_search.py
@@ -348,6 +350,11 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── requirements.txt
 │   ├── web/
+│   │   ├── functions/
+│   │   │   ├── api/
+│   │   │   │   ├── [[path]].js
+│   │   │   │   └── README.md
+│   │   │   └── README.md
 │   │   ├── public/
 │   │   │   ├── game-icons/
 │   │   │   │   ├── display/
@@ -386,12 +393,15 @@ skillsmap/
 │   │   │   │   ├── radix-tooltip.txt
 │   │   │   │   ├── README.md
 │   │   │   │   └── three-MIT.txt
+│   │   │   ├── _headers
+│   │   │   ├── _routes.json
 │   │   │   ├── credits.html
 │   │   │   └── README.md
 │   │   ├── scripts/
 │   │   │   ├── create-theme.mjs
 │   │   │   ├── README.md
-│   │   │   └── serve-acceptance.mjs
+│   │   │   ├── serve-acceptance.mjs
+│   │   │   └── verify-pages.mjs
 │   │   ├── src/
 │   │   │   ├── app/
 │   │   │   │   ├── App.tsx
@@ -584,6 +594,7 @@ skillsmap/
 │   │   │   ├── candidate-review-fixture.mjs
 │   │   │   ├── candidate-review-model.mjs
 │   │   │   ├── candidate-review.mjs
+│   │   │   ├── cloud-proxy.mjs
 │   │   │   ├── evidence-workspace.mjs
 │   │   │   ├── execution-display-model.mjs
 │   │   │   ├── experience.mjs
@@ -754,9 +765,13 @@ skillsmap/
 │   └── README.md
 ├── deploy/
 │   ├── containers/
+│   │   ├── api.Dockerfile
 │   │   ├── compose.yaml
+│   │   ├── railway_start.py
 │   │   └── README.md
 │   ├── environments/
+│   │   ├── cloudflare.env.example
+│   │   ├── railway.env.example
 │   │   └── README.md
 │   ├── local/
 │   │   ├── configure-human-review.py
@@ -864,6 +879,7 @@ skillsmap/
 │   │   │   ├── 0046-memory-budget-and-learning-queue.md
 │   │   │   ├── 0047-node-content-practice-continuity.md
 │   │   │   ├── 0048-aic-learning-loop-and-evidence.md
+│   │   │   ├── 0049-cloudflare-railway-sqlite.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -895,6 +911,7 @@ skillsmap/
 │   │   ├── A可靠性与B协议接入验收.md
 │   │   ├── B收尾验收与A接线状态.md
 │   │   ├── B整改与Agent闭环验收.md
+│   │   ├── Cloudflare与Railway部署适配验收.md
 │   │   ├── DeepSeek从零完整体验实测报告.md
 │   │   ├── DeepSeek原生搜索接入验收.md
 │   │   ├── DeepSeek推理修正与全入口实测报告.md
@@ -981,6 +998,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   └── 选题草案(1).md
 │   ├── 部署运维/
+│   │   ├── Cloudflare与Railway部署.md
 │   │   ├── DeepSeek接入可行性与验收方案.md
 │   │   ├── README.md
 │   │   ├── WorkBuddy反向代理接入与搜索实测.md
@@ -1120,6 +1138,7 @@ skillsmap/
 │   │   ├── build_review_bundle.py
 │   │   ├── check_delivery.py
 │   │   ├── database_backup.py
+│   │   ├── probe_cloud_runtime.py
 │   │   ├── README.md
 │   │   └── wait_frontend.py
 │   └── README.md
@@ -1147,4 +1166,5 @@ skillsmap/
 │   │   └── README.md
 │   └── README.md
 ├── AGENTS.md
+├── railway.toml
 └── README.md

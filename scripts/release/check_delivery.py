@@ -77,6 +77,7 @@ def main():
             ('agent-read-recovery-browser','agent-autonomous.mjs',False),
             ('agent-learning-browser','agent-learning.mjs',False),
             ('service-resources-merge-browser','service-resources-merge.mjs',False),
+            ('service-resources-merge-low-power-browser','service-resources-merge.mjs',False),
             ('learning-footprints-browser','learning-footprints.mjs',False),
             ('learning-footprints-low-power-browser','learning-footprints.mjs',False),
             ('agent-low-power-browser','agent-workspace.mjs',False),

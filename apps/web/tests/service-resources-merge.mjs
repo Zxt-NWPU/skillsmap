@@ -11,6 +11,11 @@ const out=process.env.SKILLSMAP_TEST_ARTIFACT_DIR||'../../artifacts/reports/serv
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.SKILLSMAP_BROWSER_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
 const page=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});
+const lowPower=process.env.SKILLSMAP_TEST_LOW_POWER==='true';
+await page.addInitScript(low=>{
+  Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>low?2:8});
+  Object.defineProperty(navigator,'deviceMemory',{get:()=>low?2:8});
+},lowPower);
 page.setDefaultTimeout(12000);
 const errors=[],external=[],writes=[];
 page.on('pageerror',error=>errors.push(error.stack||error.message));
@@ -90,7 +95,7 @@ try{
   await page.getByRole('button',{name:'合并同领域地图',exact:true}).click();
   await page.getByRole('dialog',{name:'合并同领域的目标树'}).getByRole('button',{name:/循环项目/}).click();
   await page.locator('.react-flow__node').getByText('循环项目',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'显示知识点',exact:true}).click();
+  await page.getByRole('button',{name:/^显示(?:全部)?知识点$/}).click();
   await page.waitForFunction(()=>document.querySelectorAll('.react-flow__node').length===6);
   assert.equal(writes.filter(w=>w.path.endsWith('/merge')).length,1);
   await page.screenshot({path:`${out}/merged-map.png`});
@@ -110,8 +115,8 @@ try{
   await page.getByText('AI服务暂不可用，请稍后再试。',{exact:true}).waitFor();
   assert.equal(writes.filter(w=>!w.path.endsWith('/view-state')).length,1,'Refresh/new error never replays a model request');
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:4,model_calls:0,search_calls:0,writes:writes.map(w=>w.path),errors},null,2));
-  console.log('PASS four-theme resource metadata, concise relations, merge entry/instant projection, restored outage without retry; 0 external requests');
+  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:4,low_power:lowPower,model_calls:0,search_calls:0,writes:writes.map(w=>w.path),errors},null,2));
+  console.log(`PASS four-theme resource metadata, concise relations, merge entry/instant projection, restored outage without retry; low_power=${lowPower}; 0 external requests`);
 }catch(error){
   await page.screenshot({path:`${out}/failure.png`});
   await writeFile(`${out}/failure.json`,JSON.stringify({error:String(error),errors,text:await page.locator('body').innerText()},null,2));
