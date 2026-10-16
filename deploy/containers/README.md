@@ -1,8 +1,9 @@
 # deploy/containers
 
-`api.Dockerfile` 是 Railway 后端镜像：只复制运行代码、公共契约、算法配置和提示词，不包含本地配置或用户数据。
+仓库根目录的 [Dockerfile](../../Dockerfile) 是 Railway 自动识别的后端镜像入口：只复制运行代码、公共契约、算法配置和提示词，不包含本地配置或用户数据。
 
-仓库根目录构建：`docker build -f deploy/containers/api.Dockerfile -t skillsmap-api .`。
+仓库根目录构建：`docker build -t skillsmap-api .`。
+`api.Dockerfile` 保留为旧路径兼容入口，与根 Dockerfile 内容一致，CI 检查两者不得漂移。
 默认 `railway_start.py` 校验生产变量和挂载卷、持独占锁、备份升级 SQLite，再启动单进程 API。
 `--backup-only` 在线备份后退出；`--restore-backup /data/backups/文件.db` 需要停服，恢复后退出。
 

@@ -17,8 +17,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check compatibility Dockerfile matches the default entrypoint
+        run: diff -u Dockerfile deploy/containers/api.Dockerfile
       - name: Build runtime whitelist image
-        run: docker build -f deploy/containers/api.Dockerfile -t skillsmap-cloud-test .
+        run: docker build -t skillsmap-cloud-test .
+      - name: Check build context retains Railway discovery files
+        run: |
+          docker build -t skillsmap-cloud-discovery-test -f - . <<'EOF'
+          FROM skillsmap-cloud-test
+          COPY Dockerfile railway.toml /tmp/deployment-discovery/
+          EOF
       - name: Probe isolated cloud startup and restart
         run: >-
           docker run --rm --network none --tmpfs /data:rw,size=128m

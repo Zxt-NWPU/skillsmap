@@ -54,10 +54,12 @@ Pages 与 Railway 使用独立共享密钥；除最小只读健康检查外，�
 3. 添加一个 Volume，挂载 `/data`。Railway 提供 `RAILWAY_VOLUME_MOUNT_PATH`，不要手工伪造这个变量来绕过挂载检查。
 4. 将 [Railway 变量模板](../../deploy/environments/railway.env.example) 填入服务 Variables，替换 Pages 正式地址并填写密钥。
 5. 保持一个副本。根部 `railway.toml` 指定 Dockerfile、健康路径和副本数；不另设 Gunicorn、多进程 Uvicorn 或重叠副本。
-6. 使用 `deploy/containers/api.Dockerfile`，启动沿用镜像 CMD，监听 `0.0.0.0` 和 Railway 注入的 `PORT`。
+6. 使用仓库根目录的 `Dockerfile`；默认发现和 `railway.toml` 都指向这一入口。启动沿用镜像 CMD，监听 `0.0.0.0` 和 Railway 注入的 `PORT`。
 7. Networking → Generate Domain，取得 `https://某服务.up.railway.app`。成功后 `/api/v1/health` 返回 `status=ok`、`storage=sqlite`、`algorithm_mode=member_b_live`。
 
 不要设置独立 Pre-deploy 迁移命令：该阶段无法使用业务卷，迁移已由持卷启动入口负责。
+
+如果构建日志出现 `using build driver railpack`、`Script start.sh not found` 或 `Railpack could not determine how to build the app`，说明平台没有选中后端 Dockerfile，尚未执行数据库或模型代码。根目录现提供标准 `Dockerfile`，`.dockerignore` 也保留它与 `railway.toml`，避免过滤构建快照时丢掉发现入口。检查服务 Root Directory 为仓库根、Railway Config File 指向根 `/railway.toml`，并应用配置变更后部署最新提交。若服务保留了自定义 Dockerfile 路径，使用 `Dockerfile` 或兼容的 `deploy/containers/api.Dockerfile`；必要时在 Railway Variables 设置 `RAILWAY_DOCKERFILE_PATH=Dockerfile`。不需要添加空 `start.sh` 或在仓库根伪造 Node/Python 项目来绕过识别错误。
 
 首次启动创建**新的空白云端库**并迁移，不复制本地账号、学习数据或真实 `.env`。
 升级既有云库时先原生备份旧版本，再迁移；无版本非空库、未知版本或完整性失败会阻止启动。

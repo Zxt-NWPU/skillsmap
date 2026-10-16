@@ -1,5 +1,15 @@
 # Cloudflare 与 Railway 部署适配验收
 
+## 2026-10-16 Railpack 误识别构建修复
+
+- 最新 `ef6c54c` 已快进合并，本地原有设计清理保留。读取真实 Actions `38846723500`，core/web/cloud-container 三项通过；另从 GitHub 部署状态确认 Railway 在 07:22 UTC 标记构建失败，两者不是同一检查。
+- 用户提供的失败日志来自部署 `b47e1640-3048-4028-b628-3eebf6588899`：`using build driver railpack-v0.42.0`、`Script start.sh not found`、`Railpack could not determine how to build the app`。平台仅看到多目录运行代码，尚未运行 API；不能归因为新学习算法、数据库损坏或模型调用失败。
+- 旧 CI 显式 `-f deploy/containers/api.Dockerfile` 构建，没有覆盖默认发现。原构建白名单未保留根 `railway.toml`，仓库也没有标准根 Dockerfile，平台未采用自定义路径时无法回退发现。
+- 新增根标准 Dockerfile，根配置改指向它；白名单仅补入两份公开发现文件。旧 Dockerfile 路径保留并检查内容一致；CI 改默认构建，另用真实 Docker COPY 验证发现文件未被上下文过滤，再执行原禁网运行探针。
+- 本地部署专项 7 项、0010 迁移专项 1 项通过；隔离空目录真实启动两次，数据库 0010、安全 Cookie/代理边界和同一合成账号重启后登录通过。初次误用未安装依赖的旧 `.venv` 导入失败，不计产品缺陷；改用项目现有 `runtime/cache/ai-api-venv` 后通过。
+- 修复后完整 core 7 组全通过，API 571 项、算法 606 项、契约 34 项；生成类型、主动诊断基准与目录检查通过，报告 `artifacts/reports/delivery-20261016T073829946977Z/report.json`。根/旧 Dockerfile 内容一致，Railway TOML 解析通过；本机 Docker Desktop 启动后仍不可用，未声称本地完成 Linux 镜像构建。
+- 本轮未读取或修改真实密钥/账号库，0 真实模型/搜索。默认 Linux 镜像与上下文检查以本次推送后的 CI 结果为准，Railway 实际重建结果须另验；不把本地启动通过当作公网与 AI 验收成功。
+
 2026-10-15。首次适配基线 `ff36ed5`；本轮已合并 `829dbf0`，Web 0.15.0/契约 0.2.39/迁移 0009。以下“首次适配”结果保留历史，本轮续验优先。
 
 ## 2026-10-16：已推送及真实 CI 复核

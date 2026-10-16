@@ -1,5 +1,7 @@
 # Explicit build context allowlist: private env, databases, logs and web prototypes excluded.
 **
+!Dockerfile
+!railway.toml
 !apps/
 !apps/api/
 !apps/api/requirements.txt
