@@ -66,3 +66,8 @@ artifacts/**
 # Keep them private despite the documented skeleton README exceptions above.
 /runtime/video-skills-review-20261016/
 /runtime/qwen-tts-venv/
+
+# Local competition deliveries and unpacked member packs may contain README
+# files; do not re-include them through the skeleton exceptions above.
+/contest_Commit/
+/artifacts/exports/*/

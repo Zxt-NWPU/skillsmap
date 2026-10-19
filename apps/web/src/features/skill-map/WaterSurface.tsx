@@ -5,7 +5,7 @@ export default function WaterSurface({ reduced }: { reduced: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
-    const host = canvas?.parentElement?.parentElement;
+    const host = canvas?.closest<HTMLElement>(".map-region,.server-map") ?? canvas?.parentElement?.parentElement;
     const ctx = canvas?.getContext("2d", { alpha: true });
     if (!canvas || !host || !ctx) return;
     const texture = document.createElement("canvas");

@@ -241,7 +241,7 @@ try {
     assert(ids.includes(href.slice(1)), "脚注需定位本条回复");
   results.push("多条回复的脚注拥有独立锚点，不碰撞");
   await mkdir(out, { recursive: true });
-  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await page
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption(theme);
@@ -274,7 +274,7 @@ try {
       fullPage: true,
     });
   }
-  results.push("四主题正文/代码/段落颜色同步，代码保留缩进");
+  results.push("五主题正文/代码/段落颜色同步，代码保留缩进");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
   const dimensions = await first.evaluate((el) => ({

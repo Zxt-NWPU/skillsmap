@@ -1,0 +1,551 @@
+/* Game showcase skin. Geometry, interaction and other skins stay shared. */
+:root[data-theme="game"] {
+  --bg: #111e1b;
+  --theme-panel: #172722f2;
+  --panel: #172722f2;
+  --theme-input: #12211de6;
+  --theme-text: #e2ddca;
+  --theme-heading: #f0dfb7;
+  --theme-accent: #d4b77d;
+  --muted: #acb8a7;
+  --theme-soft: #bca77410;
+  --theme-stroke: #bdac792e;
+  --border: #bdac792e;
+  --game-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[data-theme="game"] .water-theme.atlas-layout .map-region {
+  background:
+    radial-gradient(ellipse at 52% 50%, #30463725, transparent 68%), var(--bg);
+}
+:root[data-theme="game"] .theme-nebula {
+  filter: none;
+  opacity: 0.45;
+  background:
+    radial-gradient(ellipse at 25% 28%, #456d571e, transparent 48%),
+    radial-gradient(ellipse at 75% 70%, #a18c4a14, transparent 46%);
+}
+.game-focus-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.game-focus-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.game-focus-art {
+  animation: game-focus-reveal 650ms var(--game-ease) both;
+}
+.game-focus-seal,
+.game-focus-astrolabe,
+.game-focus-light {
+  position: absolute;
+  width: min(76vw, 880px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.game-focus-seal {
+  background: #d4be86;
+  opacity: 0.042;
+  mask: url("/game-icons/display/compass.svg") center / contain no-repeat;
+  animation: game-seal-orbit 240s linear infinite;
+}
+.game-focus-light {
+  width: min(95vw, 1100px);
+  background: radial-gradient(
+    circle,
+    #bfa2630d,
+    #8d9f7407 35%,
+    transparent 68%
+  );
+  animation: game-focus-wake 1.2s var(--game-ease) both;
+}
+.game-focus-astrolabe {
+  color: #cfbb8b;
+  opacity: 0.16;
+  stroke: currentColor;
+  stroke-width: 0.7;
+}
+.astrolabe-orbit {
+  opacity: 0.55;
+}
+.astrolabe-ticks {
+  stroke-dasharray: 0.7 17.26;
+  opacity: 0.8;
+}
+.astrolabe-arc {
+  stroke-dasharray: 150 997;
+  transform-origin: 400px 400px;
+  animation: game-seal-orbit 90s linear infinite reverse;
+}
+@keyframes game-seal-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes game-focus-wake {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes game-focus-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+:root[data-theme="game"] .game-header {
+  border-bottom-color: #b8a77a1c;
+  background: linear-gradient(180deg, #111f1cf5, #14231fd9);
+}
+:root[data-theme="game"] .game-brand {
+  letter-spacing: 2.5px;
+}
+:root[data-theme="game"] .game-brand > span {
+  border-color: #cbb17b55;
+  box-shadow: inset 0 0 15px #cfb37409;
+}
+:root[data-theme="game"] .game-workbench {
+  border: 0;
+  background: transparent;
+  gap: 12px;
+}
+:root[data-theme="game"] .game-workbench button {
+  position: relative;
+  border: 0;
+  padding: 12px;
+  border-radius: 6px;
+}
+:root[data-theme="game"] .game-workbench button.active {
+  background: linear-gradient(180deg, #cab7830c, transparent);
+}
+:root[data-theme="game"] .game-workbench button::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  right: 20%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--theme-accent),
+    transparent
+  );
+  scale: 0 1;
+  transition: scale 350ms var(--game-ease);
+}
+:root[data-theme="game"] .game-workbench button.active::after {
+  scale: 1 1;
+}
+:root[data-theme="game"] .game-intro h1 {
+  font-size: 29px;
+  line-height: 1.8;
+}
+:root[data-theme="game"] .atlas-domain-row > button:first-child {
+  border-color: transparent;
+  border-radius: 6px;
+}
+:root[data-theme="game"] .atlas-domain-row > button.active {
+  background: linear-gradient(90deg, #c2ab7714, transparent);
+  border-left-color: #c2ab7780;
+  border-radius: 0 6px 6px 0;
+}
+:root[data-theme="game"] .atlas-domain-icon {
+  border: 0;
+  background: transparent;
+}
+:root[data-theme="game"] .atlas-journey {
+  border: 1px solid #bcaa7426;
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 10% 0, #ac955318, transparent 80%);
+  box-shadow: inset 0 1px #e8d4a20a;
+}
+:root[data-theme="game"] .atlas-journey-line {
+  opacity: 0.6;
+}
+:root[data-theme="game"] .atlas-journey:hover {
+  border-color: #d4b77d65;
+}
+:root[data-theme="game"] .map-search {
+  background: #14231b88;
+  border-color: #b8a77a28;
+  box-shadow: inset 0 1px #e8d4a207;
+  border-radius: 6px;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .canvas-controls {
+  border-radius: 24px;
+  background: #172722d9;
+  border-color: #b8a77a30;
+  box-shadow:
+    0 8px 25px #0002,
+    inset 0 1px #e8d4a20a;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .view-options {
+  border-radius: 9px;
+  background: #14231be6;
+  border-color: #b8a77a26;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .node-context {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+  opacity: 0.7;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node strong {
+  color: #d9dcc9;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 8px #07110df2;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node[data-density="overview"]
+  strong {
+  font-size: 21px;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node
+  .skill-button:hover
+  .orb-halo {
+  border-color: #f1d49788;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .detail-panel .node-summary {
+  background: radial-gradient(ellipse at 50% 0, #d4b77d08, transparent 75%);
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  :is(.agent-pane, .detail-panel) {
+  box-shadow:
+    0 18px 56px #0003,
+    inset 0 1px #d8c18a0b;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node.active strong {
+  color: #f3dfb3;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-button:focus-visible {
+  outline:none;
+  box-shadow:none;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-button:focus-visible .node-orb {
+  outline:2px solid var(--theme-accent);
+  outline-offset:6px;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node small {
+  color: #9eac9c;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node .node-orb {
+  flex-shrink: 0;
+  background: radial-gradient(circle at 35% 25%, #8b815a26, #1b2b24 75%);
+  border-color: #bbab705e;
+  color: #cdb986;
+  box-shadow:
+    inset 0 1px 0 #f8e5b012,
+    0 5px 18px #0002;
+  transition:
+    color 350ms,
+    background 350ms,
+    border-color 350ms,
+    box-shadow 450ms;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node.active
+  .node-orb {
+  border-color: #ecd5a0;
+  background: radial-gradient(circle at 35% 25%, #b19b5b48, #25352a 80%);
+  color: #f5e3b5;
+  box-shadow:
+    0 0 40px #d1b56624,
+    0 0 9px #e6c78620,
+    inset 0 1px #f8e5b033;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node .orb-halo {
+  border-color: #c7ad6f24;
+  transition: border-color 350ms;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node.active
+  .orb-halo {
+  border-color: #e4c88b63;
+  animation: game-halo-breathe 4s ease-in-out infinite;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node.active
+  .node-orb::after {
+  content: "";
+  position: absolute;
+  inset: -19px;
+  border: 1px solid #d7bc7f8c;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: game-node-wake 850ms var(--game-ease) both;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .skill-node.goal .node-orb {
+  border-radius: 50%;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .skill-node.application
+  .node-orb {
+  color: #b0cbbb;
+  border-color: #8eac956b;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .react-flow__edge-path {
+  filter: none;
+  opacity: 0.52;
+  transition:
+    opacity 400ms,
+    stroke-width 400ms;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .react-flow__edge-path.edge-focused {
+  opacity: 0.95;
+  filter: drop-shadow(0 0 3px #d1b47235);
+}
+:root[data-theme="game"] .path-glimmer circle:first-child {
+  opacity: 0.14;
+}
+@keyframes game-halo-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes game-node-wake {
+  from {
+    opacity: 0.7;
+    scale: 0.7;
+  }
+  to {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+:root[data-theme="game"] .water-theme.atlas-layout .detail-panel {
+  border-radius: 12px;
+  border: 1px solid #b8a77a2b;
+  background: linear-gradient(155deg, #21332aeb, #14231fee);
+  box-shadow: 0 16px 44px #0002;
+}
+:root[data-theme="game"] .detail-panel .theme-frame {
+  display: none;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .node-summary h2 {
+  font-size: 24px;
+  line-height: 1.5;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .node-summary > p {
+  font-size: 12px;
+  color: #b6bfad;
+  line-height: 1.9;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .detail-panel
+  .resource-card {
+  border: 0;
+  border-top: 1px solid #b8a77a24;
+  border-radius: 0;
+  background: transparent;
+  padding-block: 16px;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .resource-card strong {
+  font-size: 12px;
+}
+:root[data-theme="game"] .water-theme.atlas-layout .resource-platform {
+  background: transparent;
+  border: 0;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .detail-panel
+  .filter-chips
+  button {
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .detail-panel
+  .filter-chips
+  button.active {
+  border-bottom-color: #d4b77d88;
+  border-radius: 0;
+}
+:root[data-theme="game"]
+  .water-theme.atlas-layout
+  .detail-panel
+  .learning-buttons
+  button {
+  background: #bca77408;
+  border-radius: 6px;
+}
+:root[data-theme="game"] .agent-pane {
+  border-color: #b8a77a35;
+  border-radius: 15px;
+  background: linear-gradient(160deg, #1d3029f5, #14231ff5);
+  box-shadow: -12px 8px 64px #0003;
+}
+:root[data-theme="game"] .agent-pane .agent-composer {
+  border-color: #b8a77a35;
+  background: #10201c7a;
+  box-shadow: inset 0 1px #e8d4a20a;
+}
+:root[data-theme="game"] .agent-pane .chat-bubble.user {
+  background: #a5bead0c;
+  border-color: #b5cab21c;
+}
+
+/* Animate local surfaces, never the React Flow camera/handle geometry. */
+:root[data-theme="game"] .app:not(.map-still) :is(.game-header, .game-intro) {
+  animation: game-chrome-enter 700ms var(--game-ease) both;
+}
+:root[data-theme="game"] .app:not(.map-still) .game-intro {
+  animation-delay: 80ms;
+}
+:root[data-theme="game"] .app:not(.map-still) :is(.detail-panel, .agent-pane) {
+  animation: game-panel-enter 500ms var(--game-ease) both;
+}
+:root[data-theme="game"]
+  .app:not(.map-still)
+  :is(.node-summary, .detail-scroll) {
+  animation: game-content-enter 420ms var(--game-ease) both;
+}
+:root[data-theme="game"]
+  .app:not(.map-still)
+  :is(
+    .game-workbench button,
+    .game-header-actions button,
+    .atlas-domain-row button,
+    .atlas-journey,
+    .resource-card,
+    .canvas-controls button
+  ) {
+  transition:
+    background 300ms,
+    color 300ms,
+    border-color 300ms,
+    box-shadow 300ms;
+}
+:root[data-theme="game"] .app:not(.map-still) .resource-card:hover {
+  background: linear-gradient(90deg, #cbb78009, transparent);
+}
+:root[data-theme="game"] .app:not(.map-still) .detail-scroll .resource-card {
+  animation: game-content-enter 420ms var(--game-ease) both;
+}
+:root[data-theme="game"]
+  .app:not(.map-still)
+  .detail-scroll
+  .resource-card:nth-of-type(2) {
+  animation-delay: 40ms;
+}
+:root[data-theme="game"]
+  .app:not(.map-still)
+  .detail-scroll
+  .resource-card:nth-of-type(3) {
+  animation-delay: 80ms;
+}
+:root[data-theme="game"] .app:not(.map-still) .canvas-controls button:hover {
+  background: #c7ad6f14;
+}
+:root[data-theme="game"] .app:not(.map-still) .detail-game-emblem {
+  animation: game-emblem-light 5s ease-in-out infinite;
+}
+@keyframes game-chrome-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes game-panel-enter {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes game-content-enter {
+  from {
+    opacity: 0.4;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes game-emblem-light {
+  50% {
+    box-shadow: 0 0 32px #ba984c0a;
+    border-color: #b89c663f;
+  }
+}
+
+.map-still .game-focus-field *,
+.map-still .game-focus-field *::after {
+  animation: none !important;
+}
+:root[data-theme="game"]
+  .map-still
+  :is(.node-orb, .orb-halo, .node-orb::after, .react-flow__edge-path) {
+  animation: none !important;
+  transition: none !important;
+}
+:root[data-theme="game"] .map-still .node-orb::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-focus-field *,
+  :root[data-theme="game"] .app *,
+  :root[data-theme="game"] .app *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme="game"] .game-intro h1 {
+    font-size: 22px;
+    line-height: 1.6;
+    letter-spacing: 1px;
+  }
+  :root[data-theme="game"] .game-intro h1 br {
+    display: none;
+  }
+  :root[data-theme="game"] .game-workbench {
+    gap: 0;
+  }
+  :root[data-theme="game"] .game-workbench button {
+    padding: 9px;
+  }
+  .game-focus-seal,
+  .game-focus-astrolabe {
+    width: 620px;
+  }
+}

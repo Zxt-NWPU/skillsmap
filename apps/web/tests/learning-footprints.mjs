@@ -58,7 +58,7 @@ await page.route('**/*',async route=>{
 try{
   await page.goto(url);await page.locator('.react-flow__node').first().waitFor();
   assert.equal(reads.filter(path=>path.endsWith('/learning-footprints')).length,0,'Closed layer does not read history');
-  for(const theme of ['game','water','galaxy','cosmos']){
+  for(const theme of ['game','water','galaxy','cosmos','lumen']){
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
     const expand=page.getByRole('button',{name:'显示知识点',exact:true});if(await expand.count())await expand.click();
     await page.getByRole('button',{name:'查看学习足迹',exact:true}).click();
@@ -104,7 +104,7 @@ try{
   await page.getByText('0 个知识点 · 0 条记录',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   assert(writes.every(path=>path.endsWith('/view-state')),'Footprints never write learning state or invoke the Agent');
-  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:4,model_calls:0,search_calls:0,errors,reads:reads.length,writes},null,2));
-  console.log('PASS four-theme footprint filters, actual code/feedback, 21-record paging, stale status, mobile and late cross-goal read protection; 0 external/model/search');
+  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:5,model_calls:0,search_calls:0,errors,reads:reads.length,writes},null,2));
+  console.log('PASS five-theme footprint filters, actual code/feedback, 21-record paging, stale status, mobile and late cross-goal read protection; 0 external/model/search');
 }catch(error){await page.screenshot({path:`${out}/failure.png`});await writeFile(`${out}/failure.json`,JSON.stringify({error:String(error),errors,text:await page.locator('body').innerText()},null,2));throw error;}
 finally{await browser.close();}

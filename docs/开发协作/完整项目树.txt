@@ -343,6 +343,7 @@ skillsmap/
 │   │   │   ├── test_practice_turn.py
 │   │   │   ├── test_private_wiki.py
 │   │   │   ├── test_request_reliability.py
+│   │   │   ├── test_review_launcher.py
 │   │   │   ├── test_rule_migration.py
 │   │   │   ├── test_rule_practice.py
 │   │   │   ├── test_self_reports.py
@@ -491,6 +492,7 @@ skillsmap/
 │   │   │   │   │   └── README.md
 │   │   │   │   ├── skill-map/
 │   │   │   │   │   ├── LuminousEdge.tsx
+│   │   │   │   │   ├── map-focus-geometry.ts
 │   │   │   │   │   ├── map-performance.css
 │   │   │   │   │   ├── map-performance.ts
 │   │   │   │   │   ├── node-handles.ts
@@ -501,6 +503,7 @@ skillsmap/
 │   │   │   │   │   ├── SkillNode.tsx
 │   │   │   │   │   ├── ThemeBackdrop.tsx
 │   │   │   │   │   ├── tree-layout.ts
+│   │   │   │   │   ├── useMapAnchor.ts
 │   │   │   │   │   ├── visible-skills.ts
 │   │   │   │   │   └── WaterSurface.tsx
 │   │   │   │   ├── tutor/
@@ -566,7 +569,21 @@ skillsmap/
 │   │   │   │   │   └── tokens.css
 │   │   │   │   ├── game/
 │   │   │   │   │   ├── atlas.css
+│   │   │   │   │   ├── FocusBackdrop.tsx
 │   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── showcase.css
+│   │   │   │   │   ├── theme.ts
+│   │   │   │   │   └── tokens.css
+│   │   │   │   ├── lumen/
+│   │   │   │   │   ├── assets/
+│   │   │   │   │   │   ├── Newsreader-Variable.ttf
+│   │   │   │   │   │   ├── OFL.txt
+│   │   │   │   │   │   ├── README.md
+│   │   │   │   │   │   └── source.json
+│   │   │   │   │   ├── Backdrop.tsx
+│   │   │   │   │   ├── DESIGN.md
+│   │   │   │   │   ├── README.md
+│   │   │   │   │   ├── styles.css
 │   │   │   │   │   ├── theme.ts
 │   │   │   │   │   └── tokens.css
 │   │   │   │   ├── shared/
@@ -616,6 +633,7 @@ skillsmap/
 │   │   │   ├── evidence-workspace.mjs
 │   │   │   ├── execution-display-model.mjs
 │   │   │   ├── experience.mjs
+│   │   │   ├── game-showcase.mjs
 │   │   │   ├── goal-conversation.mjs
 │   │   │   ├── goal-draft-review.mjs
 │   │   │   ├── handoff-account.mjs
@@ -632,10 +650,13 @@ skillsmap/
 │   │   │   ├── live-agent-natural.mjs
 │   │   │   ├── live-agent-reasoning.mjs
 │   │   │   ├── live-zero-account.mjs
+│   │   │   ├── lumen-showcase.mjs
 │   │   │   ├── map-performance-fixture.mjs
 │   │   │   ├── map-performance-model.mjs
 │   │   │   ├── map-performance.mjs
 │   │   │   ├── map-rendering.mjs
+│   │   │   ├── modal-layout.mjs
+│   │   │   ├── node-focus.mjs
 │   │   │   ├── node-handles-model.mjs
 │   │   │   ├── practice-draft-model.mjs
 │   │   │   ├── prerequisite-groups.mjs
@@ -800,6 +821,7 @@ skillsmap/
 │   │   ├── start-api.ps1
 │   │   ├── start-experience.ps1
 │   │   ├── start-review.ps1
+│   │   ├── start-review.py
 │   │   ├── start-self-test.ps1
 │   │   ├── start-workbuddy-proxy.ps1
 │   │   └── upgrade-with-backup.py
@@ -807,6 +829,14 @@ skillsmap/
 ├── docs/
 │   ├── AIC/
 │   │   ├── data/
+│   │   │   ├── figures/
+│   │   │   │   ├── 01-系统架构.svg
+│   │   │   │   ├── 02-学习过程.svg
+│   │   │   │   ├── 03-增量图操作.svg
+│   │   │   │   ├── 04-学习依据生命周期.svg
+│   │   │   │   ├── 05-相关记忆与上下文.svg
+│   │   │   │   ├── 06-资源排序对照.svg
+│   │   │   │   └── README.md
 │   │   │   ├── screenshots/
 │   │   │   │   └── README.md
 │   │   │   ├── benchmark-summary.json
@@ -820,12 +850,16 @@ skillsmap/
 │   │   │   └── verify_demo_data.py
 │   │   ├── ppt/
 │   │   │   ├── 01-十二页答辩提纲.md
+│   │   │   ├── 02-逐页制作与视觉指导.md
+│   │   │   ├── 03-五分钟讲稿与答辩追问.md
 │   │   │   └── README.md
 │   │   ├── report/
 │   │   │   ├── 01-当前就绪审查.md
 │   │   │   ├── 02-算法功能主张与证据.md
 │   │   │   ├── 03-技术方案写作稿.md
 │   │   │   ├── 04-真实录制准备与问题记录.md
+│   │   │   ├── 05-报告写作重点与可用段落.md
+│   │   │   ├── 06-算法机制与实验写法.md
 │   │   │   └── README.md
 │   │   ├── video/
 │   │   │   ├── 01-录制分镜与旁白.md
@@ -837,14 +871,22 @@ skillsmap/
 │   │   │   ├── 07-Vibe版试录与配音记录.md
 │   │   │   ├── 08-男声产品介绍与逐句音画记录.md
 │   │   │   ├── 09-真实界面连续录屏与男声版.md
+│   │   │   ├── 10-新版主题原生录屏与节点聚焦.md
+│   │   │   ├── 11-旁白删句与光迹主题审看.md
+│   │   │   ├── 12-光迹主题新版完整录屏.md
+│   │   │   ├── 13-声音候选与同文案试听.md
+│   │   │   ├── 14-高清录制与画质对比.md
+│   │   │   ├── 15-六号男声与200MB高清成片.md
 │   │   │   ├── README.md
 │   │   │   └── video-skills-catalog.json
+│   │   ├── 00-成员协作与素材使用指南.md
 │   │   └── README.md
 │   ├── assets/
 │   │   └── README.md
 │   ├── 前端设计/
 │   │   ├── 参考资料/
 │   │   │   ├── README.md
+│   │   │   ├── Vibe公开样本与展示主题研究.md
 │   │   │   ├── 交互示例与原型参考.md
 │   │   │   ├── 前端原型制作路线.md
 │   │   │   ├── 开源组件选型.md
@@ -864,6 +906,7 @@ skillsmap/
 │   │   ├── 对话驱动Agent工作台.md
 │   │   ├── 星系技能地图原型说明.md
 │   │   ├── 游戏主题与多主题实现.md
+│   │   ├── 游戏展示主题设计.md
 │   │   ├── 目标澄清与确认流程.md
 │   │   ├── 账号主工作台接入.md
 │   │   └── 账号目标导出与隐私边界.md
@@ -938,6 +981,7 @@ skillsmap/
 │   │   │   ├── 0048-aic-learning-loop-and-evidence.md
 │   │   │   ├── 0049-cloudflare-railway-sqlite.md
 │   │   │   ├── 0050-learning-sandbox-sprints-and-insights.md
+│   │   │   ├── 0051-lumen-knowledge-field-theme.md
 │   │   │   └── README.md
 │   │   ├── README.md
 │   │   ├── 业务后端实施方案.md
@@ -982,7 +1026,9 @@ skillsmap/
 │   │   ├── 云模型接入与搜索额度验收.md
 │   │   ├── 候选变更审阅验收.md
 │   │   ├── 充值后Agent主流程实测.md
+│   │   ├── 光迹知识剧场主题验收.md
 │   │   ├── 前端原型验收记录.md
+│   │   ├── 参赛交付整理与独立包验收.md
 │   │   ├── 图任务降级与失败恢复验收.md
 │   │   ├── 在线个性化闭环与A合并验收.md
 │   │   ├── 地图主界面与任务反馈验收.md
@@ -1004,6 +1050,7 @@ skillsmap/
 │   │   ├── 流式推理与地图失败排查验收.md
 │   │   ├── 测试成员从零完整操作手册.md
 │   │   ├── 渐进Agent与后台对话验收.md
+│   │   ├── 游戏展示主题聚焦与动效验收.md
 │   │   ├── 目标澄清与确认验收.md
 │   │   ├── 目标草稿独立保存与建议审阅验收.md
 │   │   ├── 相关记忆筛选与下一站验收.md
@@ -1062,6 +1109,7 @@ skillsmap/
 │   │   ├── README.md
 │   │   ├── WorkBuddy反向代理接入与搜索实测.md
 │   │   ├── 个人真实测试使用指南.md
+│   │   ├── 参赛代码包使用说明.md
 │   │   ├── 本地全栈运行.md
 │   │   ├── 本地评审包与编译页面启动.md
 │   │   ├── 模型接入与本地测试.md
@@ -1186,6 +1234,7 @@ skillsmap/
 │   │   ├── create_self_test_account.py
 │   │   ├── generate_contract_types.py
 │   │   ├── README.md
+│   │   ├── run_algorithm_tests.py
 │   │   ├── run_api_tests.py
 │   │   ├── run_experience.py
 │   │   ├── run_self_test.py
@@ -1194,6 +1243,7 @@ skillsmap/
 │   │   ├── serve_self_report_api.py
 │   │   └── verify_structure.py
 │   ├── release/
+│   │   ├── build_contest_bundle.py
 │   │   ├── build_review_bundle.py
 │   │   ├── check_delivery.py
 │   │   ├── database_backup.py
@@ -1206,6 +1256,7 @@ skillsmap/
 │   │   ├── contract_validation.py
 │   │   ├── README.md
 │   │   ├── requirements.txt
+│   │   ├── test_contest_packaging.py
 │   │   └── test_contracts.py
 │   ├── e2e/
 │   │   └── README.md

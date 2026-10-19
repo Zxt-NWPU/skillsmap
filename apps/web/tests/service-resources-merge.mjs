@@ -79,7 +79,7 @@ await page.route('**/*',async route=>{
 });
 try{
   await page.goto(url);await page.locator('.react-flow__node').first().waitFor();
-  for(const theme of ['game','water','galaxy','cosmos']){
+  for(const theme of ['game','water','galaxy','cosmos','lumen']){
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
     await page.locator('.react-flow__node').first().click();
     const card=page.getByRole('link',{name:'Learning How to Learn',exact:false});await card.waitFor();
@@ -115,8 +115,8 @@ try{
   await page.getByText('AI服务暂不可用，请稍后再试。',{exact:true}).waitFor();
   assert.equal(writes.filter(w=>!w.path.endsWith('/view-state')).length,1,'Refresh/new error never replays a model request');
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:4,low_power:lowPower,model_calls:0,search_calls:0,writes:writes.map(w=>w.path),errors},null,2));
-  console.log(`PASS four-theme resource metadata, concise relations, merge entry/instant projection, restored outage without retry; low_power=${lowPower}; 0 external requests`);
+  await writeFile(`${out}/result.json`,JSON.stringify({passed:true,themes:5,low_power:lowPower,model_calls:0,search_calls:0,writes:writes.map(w=>w.path),errors},null,2));
+  console.log(`PASS five-theme resource metadata, concise relations, merge entry/instant projection, restored outage without retry; low_power=${lowPower}; 0 external requests`);
 }catch(error){
   await page.screenshot({path:`${out}/failure.png`});
   await writeFile(`${out}/failure.json`,JSON.stringify({error:String(error),errors,text:await page.locator('body').innerText()},null,2));

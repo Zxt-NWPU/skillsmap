@@ -1,0 +1,865 @@
+@font-face {
+  font-family: "Lumen Newsreader";
+  src: url("./assets/Newsreader-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: #111e2b;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .map-region {
+  background:
+    radial-gradient(ellipse at 55% 46%, #203c4c70, transparent 67%), #111e2b;
+}
+:root[data-theme="lumen"] .lumen-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+:root[data-theme="lumen"] .lumen-light-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.9;
+}
+:root[data-theme="lumen"] .lumen-volume {
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(ellipse at 65% 28%, #53879815, transparent 43%),
+    radial-gradient(ellipse at 24% 77%, #ad92560c, transparent 45%);
+}
+:root[data-theme="lumen"] .lumen-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      #111e2b85,
+      transparent 25%,
+      transparent 88%,
+      #111e2b30
+    ),
+    linear-gradient(0deg, #111e2b55, transparent 18%);
+}
+:root[data-theme="lumen"] .lumen-focus-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+:root[data-theme="lumen"] .lumen-lens {
+  animation: lumen-lens-reveal 950ms var(--lumen-ease) both;
+}
+:root[data-theme="lumen"] .lumen-engraving,
+.lumen-caustic {
+  position: absolute;
+  width: min(75vw, 800px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+:root[data-theme="lumen"] .lumen-engraving {
+  stroke: #b3d4df;
+  stroke-width: 0.6;
+  opacity: 0.13;
+  animation: lumen-orbit 180s linear infinite;
+}
+:root[data-theme="lumen"] .lumen-calibration {
+  stroke-dasharray: 1 12;
+  stroke-width: 4;
+  opacity: 0.65;
+}
+:root[data-theme="lumen"] .lumen-minor-ticks {
+  stroke-dasharray: 160 1860;
+  stroke-width: 1.2;
+  stroke: #eed6aa;
+  opacity: 0.9;
+}
+:root[data-theme="lumen"] .lumen-aperture {
+  stroke-dasharray: 38 80 3 150;
+  opacity: 0.35;
+}
+:root[data-theme="lumen"] .lumen-caustic {
+  width: min(94vw, 1040px);
+  background: conic-gradient(
+    from 20deg,
+    transparent,
+    #8bc9dc06 15deg,
+    transparent 45deg,
+    transparent 175deg,
+    #e0c89606 190deg,
+    transparent 220deg
+  );
+  border-radius: 50%;
+  animation: lumen-caustic-turn 70s linear infinite;
+}
+:root[data-theme="lumen"]
+  .lumen-atmosphere[data-motion="still"]
+  :is(.lumen-lens, .lumen-engraving, .lumen-caustic) {
+  animation: none;
+}
+:root[data-theme="lumen"] .lumen-atmosphere[data-paused="true"] * {
+  animation-play-state: paused;
+}
+
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .game-header {
+  background: linear-gradient(180deg, #122332f5, #111e2bd9);
+  border-color: #a6cbdc14;
+  box-shadow: 0 1px 0 #0001;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .game-brand {
+  font:
+    500 25px "Lumen Newsreader",
+    Georgia,
+    "Songti SC",
+    serif;
+  letter-spacing: 2px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-brand
+  > span {
+  transform: none;
+  border-radius: 50%;
+  border-color: #d8bb7e66;
+  background: radial-gradient(circle at 35% 25%, #d8bb7e0f, transparent 65%);
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-brand
+  > span
+  svg {
+  transform: none;
+  width: 19px;
+  height: 19px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-brand
+  small {
+  font:
+    10px/2 "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 1px;
+  color: #aabcca;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .game-workbench {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  gap: 18px;
+  box-shadow: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-workbench
+  button {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  position: relative;
+  padding: 12px 5px;
+  color: #aabcca;
+  font-size: 12px;
+  transition: color 240ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-workbench
+  button::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 0;
+  height: 1px;
+  background: #dfbc83;
+  transform: scaleX(0);
+  transition: transform 420ms var(--lumen-ease);
+  box-shadow: 0 0 10px #dfbc8355;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-workbench
+  button.active {
+  color: #f2eadb;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-workbench
+  button.active::after {
+  transform: scaleX(1);
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-header-actions {
+  color: #bcd2de;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-header-actions
+  button:hover {
+  color: #f0d3a3;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .atlas-eyebrow {
+  display: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .journey-eyebrow {
+  display: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .account-library
+  > header
+  small {
+  display: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .account-library
+  > header
+  h1 {
+  font:
+    400 27px/1.5 Georgia,
+    "Songti SC",
+    SimSun,
+    serif;
+  letter-spacing: 1px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .account-library {
+  background: linear-gradient(145deg, #1930407a, transparent 50%), #142635f5;
+  border-radius: 14px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .memory-tags
+  span {
+  background: transparent;
+  border-color: #adc7d128;
+  color: #b5d2db;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .game-intro
+  > h1 {
+  font:
+    400 29px/1.45 Georgia,
+    "Songti SC",
+    SimSun,
+    serif;
+  letter-spacing: 3px;
+  color: #e5dece;
+  margin: 4px 0 38px;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .atlas-goal {
+  border: 0;
+  padding-bottom: 25px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-goal
+  > svg {
+  color: #dfbc83;
+  border: 0;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .atlas-goal h2 {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #e1e8eb;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-section-label {
+  font-size: 10px;
+  color: #a1b4c0;
+  border-color: #a6cbdc17;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-domain-row
+  > button:first-child {
+  background: transparent;
+  border-color: transparent;
+  border-left: 1px solid #a6cbdc20;
+  border-radius: 0;
+  padding: 15px 14px;
+  transition:
+    background 220ms,
+    border-color 220ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-domain-row
+  > button.active:first-child {
+  background: linear-gradient(90deg, #a6d9e00d, transparent);
+  border-left-color: #dfbc83;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-domain-icon {
+  background: transparent;
+  color: #9ec8d3;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .atlas-next {
+  background: linear-gradient(120deg, #a6d9e00c, transparent 80%);
+  border: 1px solid #9ab7c425;
+  border-radius: 10px;
+  box-shadow: none;
+  transition:
+    border-color 240ms,
+    background 240ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-next:hover {
+  border-color: #dfbc8355;
+}
+
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .react-flow__node {
+  filter: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node
+  .skill-button {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  gap: 12px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node
+  .node-orb {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  transform: none;
+  animation: none;
+  backdrop-filter: none;
+  background: radial-gradient(circle at 34% 23%, #2b4b5a, #142938 72%);
+  border: 1px solid #a6d9e063;
+  color: #c0dce3;
+  box-shadow:
+    inset 0 1px 1px #e4f5ff15,
+    0 4px 20px #07111c55,
+    0 0 18px #a6d9e007;
+  transition:
+    border-color 350ms,
+    color 350ms,
+    box-shadow 500ms,
+    background 350ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.goal
+  .node-orb {
+  width: 84px;
+  height: 84px;
+  border-color: #dfbc8399;
+  color: #ecd7b1;
+  background: radial-gradient(
+    circle at 32% 24%,
+    #514b3d55,
+    #1e3340 45%,
+    #152936
+  );
+  box-shadow:
+    inset 0 1px 3px #e8d3a81a,
+    0 0 0 7px #d9ba8310,
+    0 0 35px #dfbc830b;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.application
+  .node-orb {
+  width: 55px;
+  height: 55px;
+  color: #cfcaed;
+  border-color: #bbb5df66;
+  background: radial-gradient(circle at 35% 22%, #504c6b66, #172938 75%);
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.detail
+  .node-orb {
+  width: 43px;
+  height: 43px;
+  background: #172d3a;
+  color: #a8c7d2;
+  border-color: #9dbac94d;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .node-orb > svg {
+  width: 25px;
+  height: 25px;
+  transform: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.goal
+  .node-orb
+  > svg {
+  width: 33px;
+  height: 33px;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .orb-halo {
+  inset: -8px;
+  border: 1px solid #a6d9e024;
+  border-radius: 50%;
+  opacity: 0.65;
+  animation: none;
+  transform: none;
+  transition:
+    border-color 350ms,
+    opacity 350ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .orb-halo::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 1px dashed #a6d9e024;
+  border-radius: 50%;
+  opacity: 0.5;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .orb-shine {
+  inset: 4px;
+  background: linear-gradient(135deg, #dff4ff14, transparent 55%);
+  border-radius: 50%;
+  filter: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.active
+  .node-orb {
+  color: #fff0d6;
+  border-color: #f1d5a0;
+  background: radial-gradient(circle at 36% 22%, #927b3b45, #1a3343 70%);
+  box-shadow:
+    inset 0 0 15px #dfbc8315,
+    0 0 0 7px #dfbc8310,
+    0 0 28px #dfbc8315;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.active
+  .orb-halo {
+  border-color: #e9c99766;
+  opacity: 1;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.active
+  .orb-halo::after {
+  border-color: #dfbc8355;
+  animation: lumen-orbit 38s linear infinite;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-button:hover
+  .node-orb {
+  border-color: #e0ecf0;
+  box-shadow:
+    0 0 0 5px #b3dfe80a,
+    0 0 24px #b3dfe818;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-button:focus-visible {
+  outline: 0;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-button:focus-visible
+  .node-orb {
+  outline: 2px solid #e8d3aa;
+  outline-offset: 7px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node
+  strong {
+  font:
+    400 18px/1.6 "Microsoft YaHei",
+    "PingFang SC",
+    sans-serif;
+  letter-spacing: 0.35px;
+  color: #dbe7ed;
+  text-shadow: 0 2px 9px #0e1d2be0;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.goal
+  strong {
+  font:
+    400 21px/1.5 "Lumen Newsreader",
+    "Songti SC",
+    SimSun,
+    serif;
+  color: #f1e4c8;
+  letter-spacing: 0.5px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node.active
+  strong {
+  color: #f5e5c7;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .skill-node
+  small {
+  color: #a3b8c6;
+  font-size: 11px;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .node-state {
+  background: #193646;
+  color: #c3e7dc;
+  border-color: #9fcabf55;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .position-ring {
+  border-color: #a6d9e099;
+  box-shadow: 0 0 14px #a6d9e025;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .position-label {
+  color: #c1e2e5;
+  background: none;
+  border: 0;
+  font-size: 11px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .react-flow__edge-path {
+  stroke-width: 1.25;
+  opacity: 0.76;
+  filter: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .react-flow__edge-path.edge-focused {
+  stroke-width: 1.8;
+  opacity: 1;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .react-flow__edge-textbg {
+  fill: #162938;
+  fill-opacity: 0.8;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .path-glimmer {
+  filter: drop-shadow(0 0 3px #d8bc7880);
+}
+
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.detail-panel, .agent-pane, .modal, .studio-layer, .footprint-layer) {
+  clip-path: none;
+  border-color: #a6cbdc30;
+  border-radius: 14px;
+  background:
+    linear-gradient(145deg, #1a30416b, transparent 45%), var(--theme-panel);
+  box-shadow:
+    0 14px 60px #08152235,
+    inset 0 1px #d8edff08;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .detail-panel
+  .node-summary {
+  background: radial-gradient(ellipse at 50% 0, #a6d9e008, transparent 80%);
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .node-summary
+  h2 {
+  font:
+    400 26px/1.5 Georgia,
+    "Songti SC",
+    SimSun,
+    serif;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .theme-frame {
+  display: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .node-summary
+  > p {
+  font-size: 12px;
+  line-height: 1.85;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .resource-card
+  strong {
+  font-size: 12px;
+  line-height: 1.7;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .resource-card
+  small {
+  font-size: 11px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .atlas-domain-icon {
+  border: 0;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.resource-card, .relation-card, .memory-entry, .conversation-entry) {
+  border: 0;
+  border-bottom: 1px solid #a6cbdc20;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(
+    .resource-card,
+    .relation-card,
+    .memory-entry,
+    .conversation-entry
+  ):hover {
+  background: linear-gradient(90deg, #a6d9e009, transparent);
+  border-color: #a6cbdc38;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.primary, .secondary, .filter-chips button, .suggestions button) {
+  border-radius: 7px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .filter-chips
+  button {
+  background: transparent;
+  border-color: transparent;
+  color: #b4c6d0;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .filter-chips
+  button.active {
+  border-color: #dfbc8355;
+  color: #f0d3a3;
+  background: #dfbc8308;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .chat-bubble.assistant {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .chat-bubble.user {
+  background: #a6d9e009;
+  border-color: #a6d9e023;
+  border-radius: 10px;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .agent-composer {
+  background: linear-gradient(145deg, #a6d9e005, transparent 60%), #132432;
+  border-color: #aec8d13b;
+  border-radius: 12px;
+  transition:
+    border-color 250ms,
+    box-shadow 350ms;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .agent-composer:focus-within {
+  border-color: #d9bf8780;
+  box-shadow: 0 0 0 3px #d9bf8707;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .agent-composer
+  textarea {
+  background: transparent;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .agent-pane
+  .markdown-answer {
+  line-height: 1.9;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .markdown-answer
+  pre {
+  border-color: #99b9cb28;
+  background: #0f202deb;
+  border-radius: 8px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .markdown-answer
+  :not(pre)
+  > code {
+  background: #a6d9e00b;
+  border-color: #a6d9e01c;
+  color: #d1e6ea;
+}
+:root[data-theme="lumen"] :is(.node-tooltip, .radix-tooltip) {
+  background: #183044;
+  color: #edf1eb;
+  border-color: #a6cbdc45;
+  box-shadow: 0 10px 30px #07121c55;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.view-switch, .search-control, .canvas-controls, .react-flow__controls) {
+  border-color: #adc7d129;
+  background: #142735c9;
+  border-radius: 9px;
+  box-shadow: 0 4px 18px #05101b20;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .canvas-controls {
+  color: #b8d6df;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.canvas-controls, .react-flow__controls)
+  button {
+  background: transparent;
+  color: #b8d6df;
+  border-color: #adc7d124;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.canvas-controls, .react-flow__controls)
+  button:is(:hover, :focus-visible) {
+  background: #a6d9e018;
+  color: #f0d3a3;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme input,
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme textarea {
+  caret-color: #f0d3a3;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme ::selection {
+  background: #a6d9e03d;
+  color: #fff5e0;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme * {
+  scrollbar-color: #7896a75c transparent;
+  scrollbar-width: thin;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  .theme-switcher
+  select {
+  background: #172b3b;
+  border-color: #adc7d136;
+  color: #e0d5bf;
+  border-radius: 7px;
+}
+:root[data-theme="lumen"]
+  .water-theme.atlas-layout.game-theme
+  :is(.agent-pane, .detail-panel) {
+  animation: lumen-panel-enter 430ms var(--lumen-ease) both;
+}
+:root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .resource-card {
+  transition:
+    background 220ms,
+    border-color 220ms;
+}
+
+@keyframes lumen-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes lumen-caustic-turn {
+  to {
+    rotate: -360deg;
+  }
+}
+@keyframes lumen-lens-reveal {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes lumen-panel-enter {
+  from {
+    opacity: 0;
+    translate: 8px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme="lumen"] .water-theme.atlas-layout.game-theme .game-brand {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+  :root[data-theme="lumen"]
+    .water-theme.atlas-layout.game-theme
+    .game-workbench {
+    gap: 4px;
+    padding: 0;
+  }
+  :root[data-theme="lumen"]
+    .water-theme.atlas-layout.game-theme
+    .game-workbench
+    button {
+    padding: 10px 7px;
+  }
+  :root[data-theme="lumen"]
+    .water-theme.atlas-layout.game-theme
+    .skill-node
+    strong {
+    font-size: 17px;
+  }
+  :root[data-theme="lumen"] .lumen-engraving {
+    width: 650px;
+    opacity: 0.1;
+  }
+  :root[data-theme="lumen"] .lumen-caustic {
+    width: 760px;
+  }
+}
+:root[data-theme="lumen"]
+  .water-theme:is(.reduced-motion, .map-still, .map-economy)
+  .orb-halo::after {
+  animation: none;
+}
+:root[data-theme="lumen"]
+  .water-theme:is(.reduced-motion, .map-still, .map-economy)
+  :is(.detail-panel, .agent-pane) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="lumen"] .lumen-atmosphere * {
+    animation: none !important;
+  }
+  :root[data-theme="lumen"]
+    .water-theme.atlas-layout.game-theme
+    :is(.detail-panel, .agent-pane, .orb-halo::after) {
+    animation: none;
+  }
+}

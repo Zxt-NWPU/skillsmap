@@ -332,7 +332,7 @@ try {
   assert.equal(await page.locator('.account-bar,.account-status-stack,.job-status').count(), 0);
   assert.equal(await page.locator('.account-empty .job-outcome').count(), 0);
   assert.equal(await button('刷新账号').count(), 0);
-  assert.equal(await page.title(), '学有所程 · Zhituvia');
+  assert.equal(await page.title(), '学有所“程” · Zhituvia');
   await openAgent();
   await page.getByRole("heading", { name: "已保存的对话" }).waitFor();
   assert.equal(await page.locator(".chat-bubble.user strong").count(), 0);
@@ -355,7 +355,7 @@ try {
   const pane=await page.locator('.agent-pane').boundingBox();assert(bounds.x+bounds.width<=pane.x);
   assert.equal(writes.length,0);
   pass('无已保存视图时初始地图与分屏缩放适配，节点未藏在对话后且不写业务数据');
-  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await page
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption(theme);
@@ -426,7 +426,7 @@ try {
     assert(await page.locator(".agent-action-card").isVisible());
     await page.screenshot({ path: `${out}/${theme}.png` });
   }
-  pass("四主题会话历史和待审卡保持布局与主题变量");
+  pass("五主题会话历史和待审卡保持布局与主题变量");
   assert.equal(await page.getByRole('button',{name:/^保存视图/}).count(),0);
   const viewWrites=()=>writes.filter(w=>w.path.endsWith('/view-state'));
   const firstFocus=savedView.focused_node_id==='foundation'?'goal-node':'foundation';
@@ -646,7 +646,7 @@ try {
   pass("空账号使用未绑定会话，占位目标/节点不外传");
   const writesBeforeMobile = writes.length;
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await page
       .getByRole("combobox", { name: "界面主题", exact: true })
       .selectOption(theme);
@@ -666,7 +666,7 @@ try {
   }
   assert.equal(writes.length, writesBeforeMobile);
   await page.setViewportSize({ width: 1600, height: 1000 });
-  pass("四主题手机空账号关闭后可重新打开Agent，输入框不溢出且不隐式调用");
+  pass("五主题手机空账号关闭后可重新打开Agent，输入框不溢出且不隐式调用");
   blocked = true;
   await page.reload();
   await openAgent();

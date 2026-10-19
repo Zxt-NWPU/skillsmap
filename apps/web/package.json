@@ -20,6 +20,8 @@
     "verify:theme-extension": "node tests/theme-extension.mjs",
     "verify:theme-agent": "node tests/theme-agent.mjs",
     "verify:theme-surfaces": "node tests/theme-surfaces.mjs",
+    "verify:game-showcase": "node tests/game-showcase.mjs",
+    "verify:node-focus": "node tests/node-focus.mjs",
     "verify:goal-conversation": "node tests/goal-conversation.mjs",
     "verify:prerequisite-groups": "node tests/prerequisite-groups.mjs",
     "verify:job-outcomes": "node tests/job-outcomes.mjs",
@@ -39,7 +41,8 @@
     "verify:agent-autonomous": "node tests/agent-autonomous.mjs",
     "verify:blank-account": "node tests/blank-account-experience.mjs",
     "verify:agent-learning": "node tests/agent-learning.mjs",
-    "verify:learning-loop": "node tests/evidence-workspace.mjs"
+    "verify:learning-loop": "node tests/evidence-workspace.mjs",
+    "verify:lumen-showcase": "node tests/lumen-showcase.mjs"
   },
   "dependencies": {
     "@arwes/frames": "1.0.0-alpha.23",

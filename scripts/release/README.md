@@ -39,3 +39,11 @@ check_delivery.py --postgres显式要求本机专用_tests数据库，固定执�
 2026-10-12：固定`--browser`另加入Agent与学习安排的低配环境检查，合成2核/2GB浏览器提示，验证“显示全部知识点”路径。后台测试等待实际202响应后再刷新；每组证据写入本次交付报告子目录。历史GitHub失败日志已核对，远端修复结果需推送后验证。
 
 2026-10-16：学习探索新增沙盘/冲刺/盲区/知识桥、首次节点端口及低配回归。可将 `SKILLSMAP_TEST_URL` 和 `SKILLSMAP_WEB_TEST_URL` 同设为不可热更新的编译预览地址，以免开发热更新干扰长流程。仅 `handoff-browser` 和 `agent-round-folding-browser` 两个测试需要导入 TypeScript 源码，可另设 `SKILLSMAP_DEV_TEST_URL` 指向同一份源码的 Vite 开发服务；未设置时沿用默认地址，CI原行为不变。不得用其他版本的开发服务与编译产物混测。
+
+## 2026-10-19 参赛代码打包
+
+`python scripts/release/build_contest_bundle.py --output artifacts/exports/review.zip`：先构建前端并将新增公开文件加入Git索引；打包器只收技术白名单，附编译前端、依赖许可和逐文件SHA256。输出已存在则拒绝覆盖。真实.env、密钥、数据库、依赖目录、模型权重、视频及内部协作文档不进入包。索引只定义收录范围，实际读取当前工作树；应在测试冻结、提交后的干净工作区生成最终包。
+
+跨平台评审入口：`python deploy/local/start-review.py --offline`，仅监听本机，新建独立评审库，已有旧库不自动迁移。配置自己的key后显式`--ai`；启动本身不请求模型。包内README独立说明完整流程。
+
+固定前端门禁新增光迹展示、聚焦徽章、游戏展示及弹窗滚动/手机布局；主要Agent、记忆和历史测试覆盖五主题。离线门禁不调用真实模型；实际解压包的真实验证另见[交付验收](../../docs/测试验收/参赛交付整理与独立包验收.md)。

@@ -3,6 +3,9 @@ import { memo, useEffect, useRef } from "react";
 import { useTheme } from "../../app/ThemeProvider";
 import WaterSurface from "./WaterSurface";
 import ParticleBackdrop from "../../themes/cosmos/Backdrop";
+import FocusBackdrop from "../../themes/game/FocusBackdrop";
+import KnowledgeField from "../../themes/lumen/Backdrop";
+import useMapAnchor from "./useMapAnchor";
 
 function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -75,23 +78,63 @@ function Stars({ reduced, warm }: { reduced: boolean; warm: boolean }) {
 function ThemeBackdrop({
   reduced,
   economy = false,
+  nodeId,
+  geometryKey = "",
 }: {
   reduced: boolean;
   economy?: boolean;
+  nodeId?: string;
+  geometryKey?: string;
 }) {
+  const field = useRef<HTMLDivElement>(null);
+  const anchor = useMapAnchor(nodeId, geometryKey, field);
   const { theme } = useTheme();
   const definition = getTheme(theme);
   const skin = definition.base;
   const backdrop =
     definition.backdrop ?? (skin === "water" ? "water" : "stars");
-  if (backdrop === "particle-galaxy")
-    return <ParticleBackdrop reduced={reduced} economy={economy} />;
-  if (backdrop === "water") return <WaterSurface reduced={reduced} />;
   return (
-    <div className="theme-backdrop" aria-hidden="true" data-reduced={reduced}>
-      <Stars reduced={reduced} warm={skin === "game"} />
-      <div className="theme-nebula" />
-      <div className="theme-seal" />
+    <div
+      ref={field}
+      className="map-ambient"
+      aria-hidden="true"
+      data-focus-node={anchor.point ? nodeId : undefined}
+    >
+      {backdrop === "knowledge-field" ? (
+        <KnowledgeField point={anchor.point} nodeId={nodeId} reduced={reduced} economy={economy}/>
+      ) : backdrop === "particle-galaxy" ? (
+        <ParticleBackdrop
+          reduced={reduced}
+          economy={economy}
+          anchor={anchor.point}
+        />
+      ) : backdrop === "water" ? (
+        <WaterSurface reduced={reduced} />
+      ) : (
+        <>
+          <div
+            className="theme-backdrop"
+            aria-hidden="true"
+            data-reduced={reduced}
+          >
+            <Stars reduced={reduced} warm={skin === "game"} />
+            <div className="theme-nebula" />
+            {theme !== "game" && (
+              <div
+                className="theme-seal"
+                style={
+                  anchor.point
+                    ? { left: anchor.point.x, top: anchor.point.y }
+                    : undefined
+                }
+              />
+            )}
+          </div>
+          {theme === "game" && anchor.point && nodeId && (
+            <FocusBackdrop nodeId={nodeId} point={anchor.point} />
+          )}
+        </>
+      )}
     </div>
   );
 }

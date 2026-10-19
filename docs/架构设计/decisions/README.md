@@ -98,3 +98,4 @@
 - [ADR0047：节点内容与普通练习持续适用](0047-node-content-practice-continuity.md)：无关改图保留、同事务撤销及旧版本兼容，不授予掌握。
 
 - [ADR0049：Cloudflare 同源代理与 Railway SQLite](0049-cloudflare-railway-sqlite.md)：正式 DeepSeek、持久卷、单实例与备份恢复，公网待验。
+- [ADR0051：光迹主题与知识光场](0051-lumen-knowledge-field-theme.md)：第五主题、背景能力、焦点几何、静态降级与字体授权。

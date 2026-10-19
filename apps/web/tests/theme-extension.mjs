@@ -84,7 +84,8 @@ try {
     ),
     "#87d6ca",
   );
-  for (const name of ["学习路线", "个人记忆", "对话管理"]) {
+  assert.equal(await page.getByRole("button", { name: "学习路线", exact: true }).count(), 0);
+  for (const name of ["个人记忆", "对话管理"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await page.locator(".journey-view").waitFor();
   }

@@ -3,6 +3,7 @@ import { Archive, ArrowUpRight, MessageSquare, Pencil, Trash2 } from "lucide-rea
 import type { AgentMemory, ConversationSummary, MemoryPage, ConversationPage } from "../../../../../packages/contracts/api/contracts";
 import type { LearnerEvent } from "../skill-map/skill-graph";
 import { BusinessClient } from "../../shared/api/business-client";
+import { BRAND } from "../../shared/lib/brand";
 import "./account-library.css";
 
 export default function AccountLibrary(p: {
@@ -81,7 +82,7 @@ export default function AccountLibrary(p: {
   const filteredThreads = threads.filter(t => (!legacyPage || matches(t.title + " " + t.preview)) &&
     (filter === "已归档" ? t.archived : !t.archived && (filter !== "当前目标" || t.goal_id === p.goalId)));
   return <section className="account-library" aria-label={p.view === "memory" ? "个人记忆" : "对话管理"}>
-    <header><div><small>ZHITUVIA · 学有所程</small><h1>{p.view === "memory" ? "个人记忆" : "对话管理"}</h1></div>
+    <header><div><small>{BRAND.wordmark} · {BRAND.name}</small><h1>{p.view === "memory" ? "个人记忆" : "对话管理"}</h1></div>
       <button className="secondary" disabled={p.busy} onClick={p.onNew}><MessageSquare size={16}/>新对话</button></header>
     <div className="library-toolbar"><input aria-label={p.view === "memory" ? "搜索记忆" : "搜索对话"} placeholder="搜索…" value={query} onChange={e => setQuery(e.target.value)}/>
       <select aria-label="筛选内容" value={filter} onChange={e => setFilter(e.target.value)}>

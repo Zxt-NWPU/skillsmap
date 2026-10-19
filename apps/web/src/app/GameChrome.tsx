@@ -91,12 +91,7 @@ export default function GameChrome(p: Props) {
       </header>
       <section className="game-intro">
         <div className="atlas-eyebrow">PERSONAL SKILL ATLAS</div>
-        <h1>
-          每一步，
-          <br />
-          都通向更远。
-        </h1>
-        <p>循着自己的起点，探索下一种可能。</p>
+        <h1>学习版图</h1>
         <div className="atlas-goal">
           <Compass size={20} />
           <div>

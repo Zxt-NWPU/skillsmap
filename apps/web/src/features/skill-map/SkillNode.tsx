@@ -41,7 +41,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => updateInternals(id));
     return () => cancelAnimationFrame(frame);
-  }, [id, vertical, density, skin, updateInternals]);
+  }, [id, vertical, density, theme, skin, updateInternals]);
   useEffect(() => {
     if (state === previousState.current) return;
     previousState.current = state;
@@ -81,7 +81,7 @@ function SkillNode({ id, data }: NodeProps<FlowSkillNode>) {
         <Tooltip.Trigger asChild>
           <button
             className={`skill-button ${data.editing ? "" : "nodrag"}`}
-            onClick={event => { if (!data.editing) { if(data.blindSpot){event.stopPropagation();data.onBlindSpot?.(skill.id);}else if(data.footprint){event.stopPropagation();data.onFootprint?.(skill.id);}else onSelect(skill.id); } }}
+            onClick={event => { if (!data.editing) { event.stopPropagation();if(data.blindSpot){data.onBlindSpot?.(skill.id);}else if(data.footprint){data.onFootprint?.(skill.id);}else onSelect(skill.id); } }}
             aria-label={data.blindSpot?`查看${skill.title}的能力探索`:data.footprint ? `查看${skill.title}的学习足迹` : `查看节点 ${skill.title}`}
             aria-pressed={active}
           >

@@ -53,7 +53,7 @@ try{
  for(const name of ['学习路线','导出','刷新账号','保存视图'])assert.equal(await button(name).count(),0);
  assert.equal(await p.locator('.account-bar,.account-status-stack').count(),0);
  passed.push('默认地图、聊天收起；空路线和导出无主入口');
- for(const theme of ['game','water','cosmos','galaxy']){
+ for(const theme of ['game','water','cosmos','galaxy','lumen']){
   await p.getByRole('combobox',{name:'界面主题',exact:true}).selectOption(theme);await p.waitForFunction(()=>!document.documentElement.dataset.themeSwitching);
   assert(await p.locator('.game-header-actions').getByRole('button',{name:'与 AI 一起规划',exact:true}).isVisible(),'Top chat button must replace the old export entry');
   assert.equal(await p.locator('.game-header-actions').getByRole('button',{name:'新建对话',exact:true}).count(),0,'A single combined chat-plus icon opens the conversation');

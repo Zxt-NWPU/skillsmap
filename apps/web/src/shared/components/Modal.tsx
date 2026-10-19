@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 export default function Modal({
   title,
@@ -45,7 +46,8 @@ export default function Modal({
       before?.focus();
     };
   }, []);
-  return (
+  return createPortal(
+    <div className="water-theme modal-root">
     <div
       className="modal-backdrop"
       onClick={(e) => {
@@ -61,7 +63,6 @@ export default function Modal({
       >
         <header>
           <div>
-            <span className="eyebrow">学有所程 工作台</span>
             <h2>{title}</h2>
           </div>
           <button
@@ -72,8 +73,10 @@ export default function Modal({
             <X size={20} />
           </button>
         </header>
-        {children}
+        <div className="modal-content">{children}</div>
       </div>
     </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,0 +1,28 @@
+:root[data-theme="lumen"] {
+  --bg: #111e2b;
+  --panel: #172a3bf5;
+  --border: #8eb6ca35;
+  --muted: #aabcca;
+  --mint: #a6d9e0;
+  --purple: #b6b3da;
+  --theme-text: #dce6ec;
+  --theme-heading: #f2eadb;
+  --theme-accent: #dfbc83;
+  --theme-panel: #162838f5;
+  --theme-input: #122331ee;
+  --theme-soft: #a6d9e00c;
+  --theme-stroke: #a6cbdc30;
+  --theme-positive: #abdcc7;
+  --theme-warning: #eac28b;
+  --theme-danger: #f0aaa5;
+  --theme-control-text: #f0d3a3;
+  --agent-copy: #e6edf2;
+  --agent-secondary: #b1c4d0;
+  --agent-assistant-bg: transparent;
+  --agent-user-bg: #a6d9e00b;
+  --lumen-ice: #a6d9e0;
+  --lumen-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+  color: var(--theme-text);
+  background: var(--bg);
+}

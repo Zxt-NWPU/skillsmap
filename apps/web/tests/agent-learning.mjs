@@ -108,6 +108,8 @@ const question = {
   grading_mode: "ai_feedback",
 };
 const libraryChanges=[];
+let injectedViewConflict=false;
+const acceptedViewVersions=[];
 let savedView={view_version:0,layout:'map',positions:[],viewport:{x:0,y:0,zoom:.65},focused_node_id:null};
 let memories=[{memory_id:"memory-fixture",memory_version:1,status:"active",content:"循环还需要加强",tags:["Python","循环"],kind:"ability",quotes:["我会一点列表，但是循环还不太会"],created_at:conversation.updated_at,updated_at:conversation.updated_at,evidence_status:"unverified",origin:"agent",conversation_id:conversation.conversation_id,goal_id:goal.goal_id}];
 await page.addInitScript(() =>
@@ -129,7 +131,12 @@ await page.route("**/*", async (route) => {
       body: JSON.stringify(value),
     });
   if (req.method()==='PUT' && path.endsWith('/view-state')) {
-    const body=req.postDataJSON();assert.equal(body.base_view_version,savedView.view_version);
+    const body=req.postDataJSON();
+    // Exercise the real server's CAS protocol, including a concurrent tab save.
+    if(!injectedViewConflict){injectedViewConflict=true;savedView={...savedView,view_version:savedView.view_version+1};}
+    if(body.base_view_version!==savedView.view_version)return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({code:'VERSION_CONFLICT',message:'合成视图冲突',retryable:false,request_id:'fixture-learning-view'})});
+    assert.equal(body.base_view_version,savedView.view_version);
+    acceptedViewVersions.push(body.base_view_version);
     savedView={...body.state,view_version:savedView.view_version+1};return json(savedView);
   }
   if (req.method()==="DELETE" && path==="/memories/memory-fixture") {
@@ -383,7 +390,7 @@ try {
   await input().fill("");
   assert.equal(await page.getByRole("button", {name:"学习路线",exact:true}).count(),0);
   await page.getByText("更新学习安排",{exact:true}).first().waitFor();
-  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await page.getByLabel("界面主题").selectOption(theme);
     await page.waitForTimeout(800);
     await page.getByText("先整理名单，再练习读写文件。",{exact:true}).first().waitFor();
@@ -393,7 +400,7 @@ try {
   await page.locator('.memory-entry').getByText('循环还需要加强',{exact:true}).waitFor();
   await page.locator('.memory-entry summary').click();
   await page.getByText('我会一点列表，但是循环还不太会',{exact:true}).last().waitFor();
-  for (const theme of ["game","water","galaxy","cosmos"]) {
+  for (const theme of ["game","water","galaxy","cosmos","lumen"]) {
     await page.getByLabel("界面主题").selectOption(theme);await page.waitForTimeout(750);
     await page.locator(".memory-entry").waitFor();await page.screenshot({path:`${out}/memory-${theme}.png`});
   }
@@ -426,7 +433,7 @@ try {
   assert.equal(writes.at(-1).body.message,'我用a+b，保留所有重复名字','Grading stores the actual answer, without UI instructions');
   assert.deepEqual(writes.at(-1).body.practice_turn,{stage:"feedback",question_id:question.question_id,help_used:false});
   assert.equal(writes.at(-1).body.track_learner,false);
-  for(const theme of ['game','water','galaxy','cosmos']) {
+  for(const theme of ['game','water','galaxy','cosmos','lumen']) {
     await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
     await page.getByRole('note',{name:'复习建议'}).getByText('适合现在巩固',{exact:true}).waitFor();
@@ -510,7 +517,7 @@ try {
   await page.getByRole('button',{name:'关闭 AI 对话',exact:true}).click();
   await page.locator('.react-flow__node').first().click();
   const beforeEvidence=writes.length;
-  for(const theme of ['game','water','galaxy','cosmos']) {
+  for(const theme of ['game','water','galaxy','cosmos','lumen']) {
     await page.getByLabel('界面主题').selectOption(theme);await page.waitForTimeout(750);
     await page.getByRole('button',{name:'查看依据',exact:true}).click();
     await page.getByRole('dialog',{name:'资料依据',exact:true}).getByText('这是实际读取的合成正文，保留重复项。',{exact:true}).waitFor();
@@ -561,6 +568,8 @@ try {
   );
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
+  assert(injectedViewConflict && acceptedViewVersions.length>0,'A stale view must be rejected and then saved with the current server version');
+  assert(acceptedViewVersions.every((value,index)=>index===0||value>acceptedViewVersions[index-1]),'Accepted view versions increase strictly');
   await page.screenshot({ path: `${out}/mobile.png` });
   await writeFile(
     `${out}/result.json`,
@@ -578,7 +587,7 @@ try {
     ),
   );
   console.log(
-    "PASS 20 groups: learning/history/recovery, four-theme source excerpts, stale source separation, read-only map replay, project form/draft/exact submission and one follow-up planning turn, mobile; 0 real model/search",
+    "PASS 20 groups: learning/history/recovery, five-theme source excerpts, stale source separation, read-only map replay, project form/draft/exact submission and one follow-up planning turn, mobile; 0 real model/search",
   );
 } catch (error) {
   await page.screenshot({path:`${out}/failure.png`});

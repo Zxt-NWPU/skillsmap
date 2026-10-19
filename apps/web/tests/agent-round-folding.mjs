@@ -83,7 +83,7 @@ try{
   assert.equal(await submit().isDisabled(),true,'Every part needs an answer');
   await quiz.getByRole('radio',{name:'错误',exact:true}).check();
   assert.equal(await submit().isEnabled(),true,'False is a valid boolean answer');
-  for(const theme of ['game','water','galaxy','cosmos']) {
+  for(const theme of ['game','water','galaxy','cosmos','lumen']) {
     await page.evaluate(theme=>{const d=document.documentElement.dataset;d.theme=theme;d.themeBase=theme==='cosmos'?'galaxy':theme;d.colorScheme=theme==='water'?'light':'dark';},theme);
     const style=await quiz.locator('.practice-options label').first().evaluate(el=>{
       const s=getComputedStyle(el);return {color:s.color,background:s.backgroundColor,width:el.getBoundingClientRect().width};});
@@ -143,7 +143,7 @@ try{
   assert.equal(await quiz.getByLabel('第 2 题答案',{exact:true}).inputValue(),'尚未提交的原答案');
   assert.equal(await page.evaluate(()=>window.typedAttempts),0,'Stale draft projection is read-only');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','four themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
+  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','five themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
   console.log('PASS round folding, output ordering, typed feedback, stale draft/feedback protection and wrong-question binding; 0 real model/search');
 }catch(error){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({error:String(error),errors,unexpected},null,2));throw error;}
 finally{await browser.close();}

@@ -19,7 +19,7 @@ export const themes = Object.entries(modules)
       (definition.layout !== undefined &&
         !["atlas", "workbench"].includes(definition.layout)) ||
       (definition.backdrop !== undefined &&
-        !["stars", "water", "particle-galaxy"].includes(definition.backdrop)) ||
+        !["stars", "water", "particle-galaxy", "knowledge-field"].includes(definition.backdrop)) ||
       (definition.nodeIcons !== undefined &&
         !["game", "glyph"].includes(definition.nodeIcons)) ||
       !definition.relations?.prerequisite ||

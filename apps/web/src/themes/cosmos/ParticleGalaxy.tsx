@@ -18,6 +18,10 @@ export interface GalaxyCanvasProps {
   focus: { x: number; y: number } | null;
   /** Screen anchor in 0–1 viewport fractions; defaults to the overview-map anchor. */
   center?: { x: number; y: number };
+  /** Pixel anchor relative to the map background; independent of canvas width. */
+  anchorPixels?: { x: number; y: number };
+  /** Graph-linked centre must not lag behind camera motion or pointer parallax. */
+  lockCenter?: boolean;
   /** Viewport coordinates: x rightwards, y downwards, one unit = half the viewport. */
   pan?: { x: number; y: number };
   paused?: boolean;
@@ -30,6 +34,8 @@ interface ViewState {
   zoom: number;
   focus: { x: number; y: number } | null;
   center: { x: number; y: number } | undefined;
+  anchorPixels: { x: number; y: number } | undefined;
+  lockCenter: boolean;
   pan: { x: number; y: number };
   paused: boolean;
   reducedMotion: boolean;
@@ -222,6 +228,8 @@ export function GalaxyCanvas({
   zoom,
   focus,
   center,
+  anchorPixels,
+  lockCenter = false,
   pan = { x: 0, y: 0 },
   paused = false,
   reducedMotion = false,
@@ -234,15 +242,35 @@ export function GalaxyCanvas({
     zoom,
     focus,
     center,
+    anchorPixels,
+    lockCenter,
     pan,
     paused,
     reducedMotion,
   });
 
   useEffect(() => {
-    viewRef.current = { zoom, focus, center, pan, paused, reducedMotion };
+    viewRef.current = {
+      zoom,
+      focus,
+      center,
+      anchorPixels,
+      lockCenter,
+      pan,
+      paused,
+      reducedMotion,
+    };
     wakeRef.current?.();
-  }, [zoom, focus, center, pan, paused, reducedMotion]);
+  }, [
+    zoom,
+    focus,
+    center,
+    anchorPixels,
+    lockCenter,
+    pan,
+    paused,
+    reducedMotion,
+  ]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -294,10 +322,15 @@ export function GalaxyCanvas({
     let previousTime = 0;
     let elapsed = 0;
     let currentZoom = viewRef.current.zoom;
-    const initialAnchor = viewRef.current.center ?? {
-      x: width < 700 ? 0.5 : 0.59,
-      y: 0.49,
-    };
+    const initialAnchor = viewRef.current.anchorPixels
+      ? {
+          x: viewRef.current.anchorPixels.x / width,
+          y: viewRef.current.anchorPixels.y / height,
+        }
+      : (viewRef.current.center ?? {
+          x: width < 700 ? 0.5 : 0.59,
+          y: 0.49,
+        });
     let currentX =
       (initialAnchor.x * 2 - 1 + viewRef.current.pan.x) * (width / height) * 5;
     let currentY = -(initialAnchor.y * 2 - 1 + viewRef.current.pan.y) * 5;
@@ -427,7 +460,9 @@ export function GalaxyCanvas({
       const activeMotion = !view.paused && !quiet;
       if (activeMotion) elapsed += delta;
       const targetZoom = Math.max(0.4, Math.min(3.4, view.zoom));
-      const anchor = view.center ?? { x: width < 700 ? 0.5 : 0.59, y: 0.49 };
+      const anchor = view.anchorPixels
+        ? { x: view.anchorPixels.x / width, y: view.anchorPixels.y / height }
+        : (view.center ?? { x: width < 700 ? 0.5 : 0.59, y: 0.49 });
       const targetX =
         (anchor.x * 2 -
           1 +
@@ -444,15 +479,23 @@ export function GalaxyCanvas({
         ) * 5;
       const easing = quiet ? 1 : 1 - Math.exp(-delta * 5.2);
       currentZoom += (targetZoom - currentZoom) * easing;
-      currentX += (targetX - currentX) * easing;
-      currentY += (targetY - currentY) * easing;
+      currentX += (targetX - currentX) * (view.lockCenter ? 1 : easing);
+      currentY += (targetY - currentY) * (view.lockCenter ? 1 : easing);
       pointerX += ((activeMotion ? pointerTarget.x : 0) - pointerX) * easing;
       pointerY += ((activeMotion ? pointerTarget.y : 0) - pointerY) * easing;
       galaxy.position.set(
-        currentX + pointerX * 0.035,
-        currentY - pointerY * 0.035,
+        currentX + (view.lockCenter ? 0 : pointerX * 0.035),
+        currentY - (view.lockCenter ? 0 : pointerY * 0.035),
         0,
       );
+      const renderedX = String(
+          0.5 + (galaxy.position.x * height) / (width * 10),
+        ),
+        renderedY = String(0.5 - galaxy.position.y / 10);
+      if (host!.dataset.centerX !== renderedX)
+        host!.dataset.centerX = renderedX;
+      if (host!.dataset.centerY !== renderedY)
+        host!.dataset.centerY = renderedY;
       galaxy.scale.setScalar(currentZoom);
       galaxy.rotation.x = GALAXY_TILT + pointerY * 0.017;
       galaxy.rotation.y = -0.1 + pointerX * 0.017;

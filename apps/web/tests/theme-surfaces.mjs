@@ -114,7 +114,7 @@ async function readable(locator, label) {
 try {
   await page.goto(process.env.SKILLSMAP_TEST_URL || "http://127.0.0.1:5173");
   await page.locator(".react-flow__node").first().waitFor();
-  for (const id of ["cosmos", "galaxy", "water", "game"]) {
+  for (const id of ["cosmos", "galaxy", "water", "game", "lumen"]) {
     const before = await read();
     await select(id);
     assert.equal(await read(), before);
@@ -221,7 +221,7 @@ try {
     .click();
   await page.getByRole("button", { name: "知识关系", exact: true }).click();
   const relationSnapshot = await read();
-  for (const id of ["game", "water", "galaxy", "cosmos"]) {
+  for (const id of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await select(id);
     await readable(
       page.locator(".relation-group h3"),
@@ -237,7 +237,7 @@ try {
     );
     assert.equal(await read(), relationSnapshot);
   }
-  results.push("打开的知识关系面板实时跟随四主题切换，业务数据不变");
+  results.push("打开的知识关系面板实时跟随五主题切换，业务数据不变");
   await page.setViewportSize({ width: 390, height: 844 });
   await readable(
     page.locator(".relation-group button > span"),
@@ -268,7 +268,7 @@ try {
   results.push("手机知识关系无横向溢出，卡片可导航且不改写学习记录");
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.getByRole("button", { name: "显示设置", exact: true }).click();
-  for (const id of ["water", "galaxy", "cosmos", "game"]) {
+  for (const id of ["water", "galaxy", "cosmos", "game", "lumen"]) {
     const before = await read();
     await page
       .getByRole("dialog")
@@ -288,7 +288,7 @@ try {
     }
   }
   await close();
-  results.push("打开的弹窗及原生表单实时跟随四主题切换，业务数据不变");
+  results.push("打开的弹窗及原生表单实时跟随五主题切换，业务数据不变");
   assert.deepEqual(errors, []);
   await writeFile(
     out + "/theme-surface-results.json",

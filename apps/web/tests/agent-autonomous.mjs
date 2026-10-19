@@ -341,7 +341,7 @@ try {
   assert.equal(await changes.getByRole("button").count(), 0);
   await page.screenshot({ path: out + "/02-draft-map.png" });
   const colors = [];
-  for (const theme of ["game", "water", "galaxy", "cosmos"]) {
+  for (const theme of ["game", "water", "galaxy", "cosmos", "lumen"]) {
     await page.getByLabel("界面主题").selectOption(theme);
     await page
       .locator(".theme-transition-overlay")
@@ -547,7 +547,7 @@ try {
     ),
   );
   console.log(
-    "PASS: 13 groups: same-version delayed map, failed read retry and hidden chat, dialogue, menus, folded sources, no developer notes, actual changes, four-theme contrast/typography, mobile, auto binding, read-only reload, full reply copy, growing composer, pinned history scrolling",
+    "PASS: 13 groups: same-version delayed map, failed read retry and hidden chat, dialogue, menus, folded sources, no developer notes, actual changes, five-theme contrast/typography, mobile, auto binding, read-only reload, full reply copy, growing composer, pinned history scrolling",
   );
 } finally {
   await browser.close();

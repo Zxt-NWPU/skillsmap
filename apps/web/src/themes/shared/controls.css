@@ -261,6 +261,39 @@
 :root[data-theme] .water-theme .atlas-domains .atlas-domain-row > button.active { border-left-color: var(--theme-accent); background: linear-gradient(90deg, var(--theme-soft), transparent); }
 :root[data-theme] .water-theme .atlas-domains .domain-delete { position: absolute; right: 5px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); opacity: 0; transition: opacity 150ms, color 150ms; }
 .atlas-domain-row:hover .domain-delete, .atlas-domain-row:focus-within .domain-delete { opacity: 1 !important; }
+@media (max-width: 760px) {
+  :root[data-theme-layout="atlas"] .water-theme.atlas-layout .atlas-reviews {
+    display: none;
+  }
+  :root[data-theme-layout="atlas"] .water-theme.atlas-layout .atlas-domains {
+    max-width: calc(100vw - 190px);
+  }
+  :root[data-theme-layout="atlas"][data-theme] .water-theme.atlas-layout .atlas-domains .atlas-domain-row {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+  :root[data-theme-layout="atlas"][data-theme] .water-theme.atlas-layout .atlas-domains .atlas-domain-row > button:first-child {
+    margin: 0;
+    padding: 7px 30px 7px 8px;
+    max-width: 100%;
+    min-height: 32px;
+  }
+  :root[data-theme-layout="atlas"][data-theme] .water-theme.atlas-layout .atlas-domains .atlas-domain-row > button:first-child > div {
+    min-width: 0;
+    overflow: hidden;
+  }
+  :root[data-theme-layout="atlas"] .atlas-domains button strong {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :root[data-theme-layout="atlas"] .water-theme .atlas-domains .domain-delete {
+    opacity: 1;
+    width: 24px;
+    height: 28px;
+  }
+}
 :root[data-theme] .water-theme .atlas-domains .domain-delete:hover { color: var(--theme-heading); }
 :root[data-theme] .water-theme :is(.atlas-journey,.resource-card,.memory-entry,.conversation-entry) { border-radius: 12px; background: linear-gradient(120deg, color-mix(in srgb,var(--theme-accent) 5%,transparent), transparent 75%); box-shadow: none; }
 :root[data-theme] .water-theme .expansion-card { border-radius: 12px; border: 1px solid var(--theme-stroke); background: linear-gradient(140deg,color-mix(in srgb,var(--theme-accent) 4%,transparent),transparent); box-shadow: none; }

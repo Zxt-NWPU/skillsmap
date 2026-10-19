@@ -176,6 +176,7 @@ export default function AgentPane(p: Props) {
     if (event.button !== 0) return;
     event.preventDefault();
     drag.current = { x: event.clientX, width: p.width };
+    event.currentTarget.dataset.resizing="true";
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const keyboard = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -238,11 +239,13 @@ export default function AgentPane(p: Props) {
         }}
         onPointerUp={(e) => {
           drag.current = null;
+          delete e.currentTarget.dataset.resizing;
           if (e.currentTarget.hasPointerCapture(e.pointerId))
             e.currentTarget.releasePointerCapture(e.pointerId);
         }}
-        onLostPointerCapture={() => {
+        onLostPointerCapture={(e) => {
           drag.current = null;
+          delete e.currentTarget.dataset.resizing;
         }}
       >
         <GripVertical size={15} />

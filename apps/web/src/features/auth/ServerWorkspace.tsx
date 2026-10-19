@@ -1,4 +1,5 @@
 import { visibleSkills } from "../skill-map/visible-skills";
+import { BRAND } from "../../shared/lib/brand";
 import useMapPerformance from "../../shared/hooks/useMapPerformance";
 import { indexEvents } from "../learner/event-index";
 import "../skill-map/map-performance.css";
@@ -508,7 +509,7 @@ function Workspace({ onClose }: { onClose: () => void }) {
           返回原型
         </button>
         <strong>
-          学有所程 <span>账号空间</span>
+          {BRAND.name} <span>账号空间</span>
         </strong>
         <small>{algorithmLabel} · 服务器保存</small>
         {session?.user && (

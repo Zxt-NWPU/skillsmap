@@ -151,6 +151,7 @@ import {
 import SkillNode, { type FlowSkillNode } from "../features/skill-map/SkillNode";
 import Modal from "../shared/components/Modal";
 import ThemeBackdrop from "../features/skill-map/ThemeBackdrop";
+import {orbOffset,visibleMapRect,focusEase} from "../features/skill-map/map-focus-geometry";
 import { useTheme, ThemeSwitcher } from "./ThemeProvider";
 import ThemeFrame from "../shared/components/ThemeFrame";
 import GameIcon from "../shared/components/GameIcon";
@@ -634,15 +635,17 @@ export default function App() {
     () => new Set(visible.map((s) => s.id)),
     [visible],
   );
+  const focusIntent=useRef<{goalId:string;nodeId:string}|null>(null);
   const select = useCallback(
     (id: string) => {
+      focusIntent.current={goalId:goal.id,nodeId:id};
       setSelectionRevision(value=>value+1);
       setSelectedId(id);
       setRightOpen(true);
       setDetailTab("learn");
       if (cloud) setViewDirty(true);
     },
-    [cloud],
+    [cloud,goal.id],
   );
   const { view: guestThemeView, updateView: updateThemeView } = useThemeView(
     goal.id,
@@ -715,23 +718,6 @@ export default function App() {
       cloudView?.layout,
     ],
   );
-  useEffect(() => {
-    if (!atlasLayout || layout !== "map" || tab !== "map" || asList) return;
-    const focus = () => {
-      if (window.innerWidth > 760) return;
-      const position = positionFor(selected);
-      void flow.setCenter(position.x + 90, position.y + 43, {
-        zoom: 0.7,
-        duration: 0,
-      });
-    };
-    const timer = setTimeout(focus, 100);
-    window.addEventListener("resize", focus);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("resize", focus);
-    };
-  }, [theme, layout, tab, asList, selected, positionFor, flow, atlasLayout]);
   const nodes = useMemo<FlowSkillNode[]>(
     () =>
       visible.map((s) => ({
@@ -887,6 +873,7 @@ export default function App() {
     previousMapFitKey.current = mapFitKey;
     if (!paneChanged && !unsavedMapChanged && !initialMapExpanded) return;
     if (tab !== "map" || asList) return;
+    if (focusIntent.current?.goalId === goal.id) return;
     fittingTheme.current = true;
     geometryGuardUntil.current = Date.now() + 600;
     const fitTicket = ++autoFitEpoch.current;
@@ -907,6 +894,43 @@ export default function App() {
       fittingTheme.current = false;
     };
   }, [chatOpen, agentSplit.width, cloud, cloudView?.view_version, mapFitKey, tab, asList, fitCurrentCanvas, rendering.motion]);
+  const focusPoint=positionFor(selected);
+  useEffect(()=>{
+    const intent=focusIntent.current;
+    if(!intent || intent.goalId!==goal.id || intent.nodeId!==selected.id || tab!=="map" || asList || editingLayout)return;
+    if(chatOpen && innerWidth<=760)return;
+    const ticket=++autoFitEpoch.current;
+    fittingTheme.current=true;
+    geometryGuardUntil.current=Date.now()+900;
+    let first=0,second=0;
+    const finish=()=>{
+      if(ticket!==autoFitEpoch.current)return;
+      fittingTheme.current=false;geometryGuardUntil.current=0;
+      updateViewport(null,flow.getViewport());
+    };
+    first=requestAnimationFrame(()=>{
+      second=requestAnimationFrame(()=>{
+        if(ticket!==autoFitEpoch.current)return;
+        const surface=mapRegion.current?.querySelector<HTMLElement>(":scope > .react-flow");
+        const node=surface?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(intent.nodeId)}"]`);
+        const orb=node?.querySelector<HTMLElement>(".node-orb");
+        const internal=flow.getInternalNode(intent.nodeId);
+        if(!surface || !internal){finish();return;}
+        const offset=node&&orb?orbOffset(node,orb):{x:90,y:selected.kind==="goal"?44:28};
+        const rect=visibleMapRect(surface,Array.from(document.querySelectorAll<HTMLElement>(".detail-panel,.agent-pane")));
+        if(rect.width<80 || rect.height<60){finish();return;}
+        const position=internal.internals.positionAbsolute,viewport=flow.getViewport();
+        const next={x:rect.x-(position.x+offset.x)*viewport.zoom,y:rect.y-(position.y+offset.y)*viewport.zoom,zoom:viewport.zoom};
+        const resizing=Boolean(document.querySelector('.agent-resizer[data-resizing="true"]'));
+        void flow.setViewport(next,{duration:rendering.motion&&!resizing?620:0,ease:focusEase,interpolate:"linear"}).then(finish,finish);
+      });
+    });
+    return ()=>{
+      cancelAnimationFrame(first);cancelAnimationFrame(second);
+      if(ticket===autoFitEpoch.current){autoFitEpoch.current++;fittingTheme.current=false;geometryGuardUntil.current=0;}
+    };
+  },[selectionRevision,selected.id,goal.id,tab,asList,layout,theme,chatOpen,rightOpen,agentSplit.width,editingLayout,
+    focusPoint.x,focusPoint.y,nodeMeasurements[selected.id]?.height,rendering.motion,flow]);
   const recordHistory = (text: string, goalId = goal.id) =>
     !cloud &&
     setWorkspace((w) => ({
@@ -1304,10 +1328,10 @@ export default function App() {
     if (!selected.id) return;
     if (!rendering.economy) setShowDetails(true);
     setQuery("");
-    const p = positionFor(selected);
-    moveCanvas(() => flow.setCenter(p.x + 90, p.y + 60, { zoom: 1.1, duration }));
+    select(selected.id);
   };
   const moveCanvas = (action: () => Promise<boolean>) => {
+    focusIntent.current=null;
     autoFitEpoch.current++;
     geometryGuardUntil.current = 0;
     fittingTheme.current = false;
@@ -1742,7 +1766,7 @@ export default function App() {
             </button>
           </div>
           {cloud && goal.skills.length > 0 && tab === "map" && <LearnerPosition state={learnerState} title={currentSkill?.title} busy={assistant.busy}
-            onLocate={() => { if (currentSkill) { setQuery(""); select(currentSkill.id); const point=positionFor(currentSkill); void flow.setCenter(point.x+90, point.y+70, {zoom:Math.max(.7,flow.getZoom()),duration:reduced?0:350}); } }}
+            onLocate={() => { if (currentSkill) { setQuery(""); select(currentSkill.id); } }}
             onExplore={() => {
               setChatOpen(true);
               void assistant.send("结合你已经记住的基础和我的学习目标，继续了解我的实际能力、做过的任务和困难，一次问一个最关键的问题，并更新我的学习位置。");
@@ -1812,6 +1836,8 @@ export default function App() {
               conversation={assistant.conversation} motion={rendering.motion} busy={assistant.busy || account.busy}
               onFocus={focusReplay} onUndo={rollback} onClose={()=>{setReplayOpen(false);setReplayIds([]);}}/>}
             <ThemeBackdrop
+              nodeId={tab==="map" && !asList ? (visibleIds.has(selected.id) ? selected.id : visible[0]?.id) : undefined}
+              geometryKey={`${layout}:${chatOpen}:${agentSplit.width}:${rightOpen}`}
               economy={rendering.economy}
               reduced={
                 !rendering.motion ||
@@ -1908,12 +1934,6 @@ export default function App() {
                               select(node.id);
                               if (!rendering.economy) setShowDetails(true);
                               setQuery("");
-                              const position = positionFor(node);
-                              void flow.setCenter(
-                                position.x + 90,
-                                position.y + 60,
-                                { zoom: 1.1, duration },
-                              );
                             }}
                           >
                             定位 {node.title}
@@ -1962,10 +1982,10 @@ export default function App() {
                   }
                   onMoveEnd={updateViewport}
                   onMoveStart={event => {
-                    if (event) { autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }
+                    if (event) { focusIntent.current=null;autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }
                   }}
                   onNodeClick={(_, n) => { if (!editingLayout) select(n.id); }}
-                  onNodeDragStart={() => { if (layout === "tree") return; autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }}
+                  onNodeDragStart={() => { if (layout === "tree") return; focusIntent.current=null;autoFitEpoch.current++; fittingTheme.current = false; geometryGuardUntil.current = 0; }}
                   onNodeDrag={(_, n) => setDragPositions(current => ({...current, [n.id]: n.position}))}
                   onNodeDragStop={(_, n) => {
                     if (layout === "tree") return;
@@ -2188,7 +2208,7 @@ export default function App() {
                 </button>
               </div>
               <>
-                <div className="node-summary">
+                <div className="node-summary" key={selected.id}>
                   {atlasLayout && (
                     <div
                       className={

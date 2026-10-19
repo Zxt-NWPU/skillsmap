@@ -1,4 +1,5 @@
 /* Approved atlas geometry shared independently of the visual skin. */
+.map-ambient { position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none; }
 .game-header {
   position: absolute;
   inset: 0 0 auto;
@@ -706,7 +707,7 @@
     width: auto;
     top: auto;
     bottom: 85px;
-    max-height: 55dvh;
+    max-height: 36dvh;
   }
   :root[data-theme-layout="atlas"] .water-theme.atlas-layout .node-summary {
     padding: 12px 19px;

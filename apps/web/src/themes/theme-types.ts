@@ -8,7 +8,7 @@ export type ThemeDefinition = {
   colorScheme: "light" | "dark";
   /** Page geometry is independent from the visual skin. */
   layout?: "atlas" | "workbench";
-  backdrop?: "stars" | "water" | "particle-galaxy";
+  backdrop?: "stars" | "water" | "particle-galaxy" | "knowledge-field";
   nodeIcons?: "game" | "glyph";
   relations: {
     prerequisite: string;
