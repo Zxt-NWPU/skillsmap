@@ -800,6 +800,9 @@
   mix-blend-mode: screen;
 }
 .water-theme .skill-node.active .node-orb {
+  /* Keep the selected orb on the layout anchor used by camera and backdrop.
+     Idle nodes still float; glow and halo animations live on child elements. */
+  animation: none;
   border-color: #fbffef;
   color: #326e44;
   box-shadow:

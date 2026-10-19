@@ -138,6 +138,27 @@ try {
     await page.screenshot({ path: `${out}/${theme}-focused.png` });
     await closeDetails();
     await centred(theme + "-detail-closed");
+    if (theme === "water" || theme === "galaxy") {
+      // Sample both extremes rather than occasionally passing as the floating
+      // orb crosses its layout centre. Advancing time must not move the focus.
+      for (const progress of [0, 0.5]) {
+        await node("机器学习").evaluate((button, progress) => {
+          for (const animation of button.querySelector(".node-orb").getAnimations()) {
+            if (animation.animationName !== "node-buoy") continue;
+            const timing = animation.effect.getTiming();
+            animation.pause();
+            animation.currentTime = Number(timing.duration) * (1 + progress) + timing.delay;
+          }
+        }, progress);
+        await centred(`${theme}-buoy-${progress}`);
+      }
+      assert(
+        await node("深度学习").evaluate((button) =>
+          button.querySelector(".node-orb").getAnimations().some((animation) =>
+            animation.animationName === "node-buoy" && animation.playState === "running")),
+        "Unselected nodes retain their floating decoration",
+      );
+    }
     const pane = await page.locator(".react-flow__pane").boundingBox();
     await page.mouse.move(pane.x + 12, pane.y + 12);
     await page.mouse.down();
