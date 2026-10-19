@@ -17,6 +17,7 @@ import {
 import { publicRequestMessage, type RequestDiagnostic } from "../../shared/components/RequestDiagnostics";
 import { explain } from "../../shared/api/mock-service";
 import type { Skill } from "../skill-map/skill-graph";
+import { assistantAnswerText } from "./answer-text";
 
 export type AssistantMessage = {
   id?: string;
@@ -28,6 +29,7 @@ export type AssistantMessage = {
   contextTitle?: string;
   actions?: AgentAction[];
   execution?: ExecutionTrace;
+  omitFromContext?: boolean;
 };
 
 const unavailable: AIStatus = {
@@ -79,6 +81,7 @@ export default function useAIChat(p: {
   const [image, setImage] = useState<AIChatImage | null>(null);
   // Search is available for every live turn; the Agent decides when to use it.
   const [busy, setBusy] = useState(false);
+  const [replyExecution, setReplyExecution] = useState<ExecutionTrace>();
   const [error, setError] = useState("");
   const [serviceHintDismissed, setServiceHintDismissed] = useState(false);
   const sentDraft = useRef<{text:string;image:AIChatImage|null}|null>(null);
@@ -125,6 +128,7 @@ export default function useAIChat(p: {
     request.current = null;
     locked.current = false;
     setBusy(false);
+    setReplyExecution(undefined);
     sentDraft.current=null;
     setMessage("");
     setMessages([]);
@@ -167,7 +171,7 @@ export default function useAIChat(p: {
       [...(cached?.items ?? []).filter(m => !next.messages.some(n => n.message_id===m.message_id)),...next.messages].map((m) => ({
         id: m.message_id,
         role: m.role,
-        text: m.role === "user" ? m.display_content ?? m.content : m.content,
+        text: m.role === "user" ? m.display_content ?? m.content : assistantAnswerText(m.content),
         contextTitle: m.context_title ?? undefined,
         result: m.result,
         mock: m.role === "assistant" && !m.result,
@@ -471,11 +475,17 @@ export default function useAIChat(p: {
         return next.goal_id;
       }
       let assistant: AssistantMessage;
+      const localMessageId = crypto.randomUUID();
+      setMessages(old => [...old, {
+        id: localMessageId, role: "user", text, omitFromContext: true,
+        imageName: attached?.name, contextTitle: p.selected.title,
+      }]);
       if (mode === "live") {
+        setReplyExecution(undefined);
         const result = await api.assist(
           {
             message: text,
-            history: messages.slice(-10).map((m) => ({
+            history: messages.filter(m => !m.omitFromContext).slice(-10).map((m) => ({
               role: m.role,
               content: (
                 (m.contextTitle ? `[讨论节点：${m.contextTitle}]\n` : "") +
@@ -497,10 +507,11 @@ export default function useAIChat(p: {
                 },
           },
           controller.signal,
+          value => { if (ticket === epoch.current && !controller.signal.aborted) setReplyExecution(value); },
         );
         assistant = {
           role: "assistant",
-          text: result.answer,
+          text: assistantAnswerText(result.answer),
           result, execution: result.execution,
           contextTitle: p.selected.title,
         };
@@ -515,13 +526,7 @@ export default function useAIChat(p: {
       if (ticket !== epoch.current)
         return;
       setMessages((old) => [
-        ...old,
-        {
-          role: "user",
-          text,
-          imageName: attached?.name,
-          contextTitle: p.selected.title,
-        },
+        ...old.map(m => m.id === localMessageId ? {...m, omitFromContext: false} : m),
         assistant,
       ]);
     } catch (e) {
@@ -671,7 +676,7 @@ export default function useAIChat(p: {
       conversation?.runs.find((r) => r.status === "running")?.execution ??
       (error && conversation?.runs.at(-1)?.status === "failed"
         ? conversation.runs.at(-1)?.execution
-        : undefined),
+        : busy ? replyExecution : undefined),
     cooldown,
     statusFailed,
     refreshStatus: () => {

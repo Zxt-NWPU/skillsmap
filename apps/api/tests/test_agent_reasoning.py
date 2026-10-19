@@ -284,6 +284,23 @@ class AgentReasoningTests(unittest.TestCase):
         self.assertIn("preflight",transport.requests[2][1]["messages"][-1]["content"])
         self.assertTrue(any(s["stage"]=="review" for s in trace.steps))
 
+    def test_nested_answer_is_text_only_and_outer_action_still_requires_review(self):
+        value=self.plan('answer')
+        value['answer']=json.dumps({'answer':'八神的练习\n\n先稳定输入','action':{'kind':'edit_graph'}})
+        plan,calls,trace,transport=self.run_planner([value,value])
+        self.assertEqual(plan['answer'],'八神的练习\n\n先稳定输入')
+        self.assertEqual(plan['action']['kind'],'answer')
+        self.assertEqual(calls,2)
+        self.assertEqual(trace.steps[-1]['stage'],'review')
+        self.assertEqual(json.loads(transport.requests[1][1]['messages'][-3]['content'])['answer'],plan['answer'])
+
+    def test_incomplete_answer_envelope_gets_schema_feedback_and_then_review(self):
+        value=self.plan('answer');value['answer']='{"answer":"未结束'
+        plan,calls,trace,transport=self.run_planner([value,self.plan('answer'),self.plan('answer')])
+        self.assertEqual(calls,3)
+        self.assertIn('schema_feedback',transport.requests[1][1]['messages'][-1]['content'])
+        self.assertEqual(trace.steps[-1]['stage'],'review')
+
     def test_completed_empty_response_gets_one_feedback_round_then_review(self):
         transport=Transport(completion(''),completion(json.dumps(self.plan('answer'))),completion(json.dumps(self.plan('answer'))))
         runtime=AIRuntime(self.settings,opener=transport);trace=ExecutionTrace(self.settings.agent_max_rounds+2)

@@ -106,7 +106,7 @@ await page.route("**/*", async (route) => {
     requests.push(req.postDataJSON());
     return route.fulfill({
       json: {
-        answer,
+        answer: JSON.stringify({answer}),
         model: "glm-4.7-flash",
         vision_model: null,
         sources: [

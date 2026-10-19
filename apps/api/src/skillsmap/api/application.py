@@ -250,6 +250,9 @@ def create_app(settings=None, *, review_dependencies=None):
                     context["topic"] = node["title"]
         elif value["node_id"] is not None:
             raise ApiFailure("VALIDATION_FAILED", "账号节点必须同时指定所属目标")
+        if 'text/event-stream' in request.headers.get('accept', ''):
+            from skillsmap.services.ai_chat_stream import stream_reply
+            return stream_reply(request, app.state.ai, value, context)
         try:
             result = await reply_to_request(request, app.state.ai, value, context)
         except AIRequestCancelled:

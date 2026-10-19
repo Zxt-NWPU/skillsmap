@@ -5,6 +5,7 @@ import re
 from skillsmap.core.contracts import validate
 from skillsmap.core.errors import ApiFailure
 from skillsmap.integrations.execution_trace import ExecutionTrace
+from skillsmap.integrations.answer_text import answer_text, PROSE_POLICY
 
 TOOLS = ("read_goal", "read_graph", "learning_context", "read_memories", "evidence_next_step", "read_wiki")
 
@@ -131,6 +132,7 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
     dispatch. Answers also require review; invalid plans get concrete observations.
     """
     prompt += '\n推荐学习资料前检查资料与当前节点的具体内容、学习难度及用户能否使用。优先官方具体章节、原作者教程、具体课程或仓库；网页表格片段、源码、无关论文和只有关键词相似的链接不能当作推荐。标题应是人能读懂的真实标题，保留原URL，不编造翻译标题或链接。已有来源不适用时不引用它，使用read_source了解正文或换一个查询。没有合适资料就自然说明，不能为了填满卡片勉强推荐。'
+    prompt += '\n最终AgentPlan的answer字段只装回答正文。'+PROSE_POLICY+'外层仍严格遵守AgentPlan和工具协议。'
     history = [{"role": "system", "content": prompt},
                {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     calls = 0
@@ -177,7 +179,9 @@ def plan_with_tools(runtime, snapshot, data, prompt, tools, trace, budget):
             edit_tool = isinstance(value,dict) and set(value)=={'tool','commands'} and value['tool'] in ('edit_graph','edit_wiki')
             diagnosis_tool = isinstance(value,dict) and set(value)=={'tool','candidates'} and value['tool']=='plan_diagnosis'
             impact_tool = isinstance(value,dict) and set(value)=={'tool','node_ids'} and value['tool']=='inspect_impact'
-            if not (read_tool or search_tool or edit_tool or diagnosis_tool or impact_tool):validate(value, "AgentPlan")
+            if not (read_tool or search_tool or edit_tool or diagnosis_tool or impact_tool):
+                validate(value, "AgentPlan")
+                value = {**value, 'answer': answer_text(value['answer'])}
         except (ValueError, TypeError, ApiFailure) as error:
             trace.record(stage, attempt, "failed", ["schema"])
             cause = error.__cause__

@@ -224,6 +224,7 @@ skillsmap/
 │   │   │   │   │   ├── agent_planner.py
 │   │   │   │   │   ├── ai_provider.py
 │   │   │   │   │   ├── algorithm_adapter.py
+│   │   │   │   │   ├── answer_text.py
 │   │   │   │   │   ├── deepseek_search.py
 │   │   │   │   │   ├── execution_trace.py
 │   │   │   │   │   ├── incremental_graph.py
@@ -260,6 +261,7 @@ skillsmap/
 │   │   │   │   │   ├── agent_resources.py
 │   │   │   │   │   ├── agent_tasks.py
 │   │   │   │   │   ├── agent_workspace.py
+│   │   │   │   │   ├── ai_chat_stream.py
 │   │   │   │   │   ├── ai_service.py
 │   │   │   │   │   ├── bounded_agent_conversations.py
 │   │   │   │   │   ├── business.py
@@ -310,8 +312,10 @@ skillsmap/
 │   │   │   ├── test_agent_tasks_context.py
 │   │   │   ├── test_agent_workflow.py
 │   │   │   ├── test_agent_workspace.py
+│   │   │   ├── test_ai_chat_stream.py
 │   │   │   ├── test_ai_integration.py
 │   │   │   ├── test_aic_learning_loop.py
+│   │   │   ├── test_answer_text.py
 │   │   │   ├── test_candidate_review_workflow.py
 │   │   │   ├── test_checks_and_transfers.py
 │   │   │   ├── test_cloud_deployment.py
@@ -511,6 +515,7 @@ skillsmap/
 │   │   │   │   │   ├── AgentActionCard.tsx
 │   │   │   │   │   ├── AgentPane.tsx
 │   │   │   │   │   ├── AgentWorkbench.tsx
+│   │   │   │   │   ├── answer-text.ts
 │   │   │   │   │   ├── assistant.css
 │   │   │   │   │   ├── execution-display.ts
 │   │   │   │   │   ├── ExecutionProgress.tsx
@@ -625,6 +630,8 @@ skillsmap/
 │   │   │   ├── ai-assistant.mjs
 │   │   │   ├── ai-live-text.mjs
 │   │   │   ├── ai-markdown.mjs
+│   │   │   ├── answer-text-model.mjs
+│   │   │   ├── assistant-wire.mjs
 │   │   │   ├── blank-account-experience.mjs
 │   │   │   ├── candidate-review-fixture.mjs
 │   │   │   ├── candidate-review-model.mjs
@@ -1041,6 +1048,7 @@ skillsmap/
 │   │   ├── 学习足迹图层与简洁呈现验收.md
 │   │   ├── 对话主入口与合并兼容验收.md
 │   │   ├── 对话入口逐轮折叠与模型小练习验收.md
+│   │   ├── 对话正文解包与实时过程验收.md
 │   │   ├── 当前位置与能力探索验收.md
 │   │   ├── 当前质量审查与优化优先级.md
 │   │   ├── 持久Agent与上下文压缩验收.md

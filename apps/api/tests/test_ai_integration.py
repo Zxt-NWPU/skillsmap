@@ -201,6 +201,24 @@ class ProviderTests(unittest.TestCase):
         self.assertIsNone(result["search_depth"])
         self.assertEqual(result["usage"]["search_credits"], 0)
 
+    def test_reply_unwraps_both_draft_and_review_without_adopting_inner_sources(self):
+        draft=json.dumps({'answer':'先练输入\n\n再练连段'})
+        final=json.dumps({'answer':'## 八神\n\n先练输入 [S99]','sources':[{'citation_id':'S99','url':'https://invented.invalid'}]})
+        transport=Transport(completion(draft),completion(final))
+        response=AIService(self.runtime(transport)).reply({**REQUEST,'message':'我想学习拳皇97八神的高阶操作'}, {'topic':'状态与数据'})
+        self.assertEqual(response['answer'],'## 八神\n\n先练输入 [来源未提供]')
+        self.assertEqual(response['sources'],[])
+        self.assertEqual(len(transport.requests),2)
+        self.assertEqual(transport.requests[1][1]['messages'][-2]['content'],'先练输入\n\n再练连段')
+        self.assertIn('本轮用户问题',transport.requests[0][1]['messages'][0]['content'])
+
+    def test_incomplete_final_envelope_fails_without_hidden_retry(self):
+        transport=Transport(completion('草稿'),completion('{"answer":"未结束'))
+        with self.assertRaises(ApiFailure) as caught:AIService(self.runtime(transport)).reply(REQUEST,{})
+        self.assertEqual(caught.exception.reason,'invalid_output')
+        self.assertNotIn('answer',caught.exception.message)
+        self.assertEqual(len(transport.requests),2)
+
     def test_review_corrects_answer_and_both_calls_use_high_reasoning(self):
         transport = Transport(completion("len([1,2])是3"), completion("len([1,2])是2"))
         settings=replace(self.settings,ai_provider='deepseek',deepseek_api_key='synthetic',deepseek_allow_calls=True)
@@ -490,6 +508,28 @@ class AIHTTPTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.csrf = response.json()["csrf_token"]
         return response.json()["user"]["user_id"]
+
+    def test_stream_negotiation_retains_csrf_and_one_inference_operation(self):
+        denied=self.send(headers={'Accept':'text/event-stream','Origin':'http://127.0.0.1:5173'})
+        self.assertEqual(denied.status_code,403)
+        self.assertEqual(self.transport.requests,[])
+        self.transport.responses=[completion(json.dumps({'answer':'草稿\n第二行'})),completion(json.dumps({'answer':'## 完整回答\n\n第一步'}))]
+        result=self.send(headers={'Accept':'text/event-stream','Origin':'http://127.0.0.1:5173','X-CSRF-Token':self.csrf})
+        self.assertEqual(result.status_code,200)
+        self.assertIn('text/event-stream',result.headers['content-type'])
+        self.assertEqual(result.headers['x-accel-buffering'],'no')
+        final=next(s for s in result.text.split('\n\n') if s.startswith('event: result'))
+        value=json.loads(final.split('data: ',1)[1]);validate(value,'AIChatResponse')
+        self.assertEqual(value['answer'],'## 完整回答\n\n第一步')
+        self.assertEqual(len(self.transport.requests),2)
+
+    def test_stream_errors_do_not_return_a_broken_answer_or_replay(self):
+        self.transport.responses=[completion('草稿'),completion('{"answer":"incomplete-private')]
+        result=self.send(headers={'Accept':'text/event-stream','Origin':'http://127.0.0.1:5173','X-CSRF-Token':self.csrf})
+        self.assertIn('event: error',result.text)
+        self.assertNotIn('event: result',result.text)
+        self.assertNotIn('incomplete-private',result.text)
+        self.assertEqual(len(self.transport.requests),2)
 
     def test_guest_reply_requires_origin_and_csrf_and_never_writes_mastery(self):
         for headers in ({"Origin": "http://127.0.0.1:5173"}, {"X-CSRF-Token": self.csrf}, {"Origin": "https://other.example", "X-CSRF-Token": self.csrf}):

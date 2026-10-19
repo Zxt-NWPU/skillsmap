@@ -384,6 +384,8 @@ class AgentConversationService:
                 search(body['message'])
             schema=json.loads((ROOT/"packages/contracts/schemas/skillsmap.schema.json").read_text(encoding="utf-8"))["$defs"]
             data={k:snapshot[k] for k in ("goal","node","history","available_graph_versions")}
+            from skillsmap.integrations.answer_text import assistant_history
+            data['history']=assistant_history(data['history'])
             def inline(value):
                 if isinstance(value,dict):
                     if "$ref" in value:return inline(schema[value["$ref"].split("/")[-1]])

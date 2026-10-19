@@ -75,6 +75,8 @@ def main():
             ('agent-browser','agent-workspace.mjs',False),
             ('agent-round-folding-browser','agent-round-folding.mjs',False),
             ('execution-display-model','execution-display-model.mjs',True),
+            ('answer-text-model','answer-text-model.mjs',True),
+            ('assistant-wire-browser','assistant-wire.mjs',False),
             ('practice-draft-model','practice-draft-model.mjs',True),
             ('learning-queue-model','learning-queue-model.mjs',True),
             ('node-handles-model','node-handles-model.mjs',True),
