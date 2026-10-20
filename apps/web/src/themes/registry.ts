@@ -34,9 +34,9 @@ export const themes = Object.entries(modules)
     return definition;
   })
   .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-export const DEFAULT_THEME = "game";
+export const DEFAULT_THEME = "lumen";
 if (!ids.has(DEFAULT_THEME))
-  throw new Error("The default game theme is required");
+  throw new Error(`The default theme is required: ${DEFAULT_THEME}`);
 export const isTheme = (value: unknown): value is Theme =>
   typeof value === "string" && ids.has(value);
 export const getTheme = (id: Theme): ThemeDefinition =>
