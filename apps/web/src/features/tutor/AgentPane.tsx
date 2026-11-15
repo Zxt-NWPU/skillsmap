@@ -80,6 +80,8 @@ type Props = {
   busy: boolean;
   processing?: boolean;
   canCancel: boolean;
+  mapTaskRunning?: boolean;
+  onStopMap?: () => void;
   onCancel: () => void;
   onSend: () => void;
   onClose: () => void;
@@ -437,9 +439,9 @@ export default function AgentPane(p: Props) {
                   {m.result.sources.length > 0 && (
                     <details
                       className="assistant-sources"
-                      aria-label="本次搜索资料来源"
+                      aria-label={m.result.usage.search_calls === 0 && !/\[S\d+\]/.test(m.text) ? "可用资料" : "参考资料"}
                     >
-                      <summary>参考资料 · {displayedSources(m.text, m.result.sources).length}</summary>
+                      <summary>{m.result.usage.search_calls === 0 && !/\[S\d+\]/.test(m.text) ? "可用资料" : "参考资料"} · {displayedSources(m.text, m.result.sources).length}</summary>
                       {displayedSources(m.text, m.result.sources).map((source) => (
                         <a
                           key={source.citation_id}
@@ -552,6 +554,7 @@ export default function AgentPane(p: Props) {
             </button>
           </div>
         )}
+        {p.mapTaskRunning && <p role="status">地图生成中，可继续发送；新消息将在地图完成后处理。</p>}
         <textarea
           ref={input}
           aria-label="向 AI 提问"
@@ -570,6 +573,7 @@ export default function AgentPane(p: Props) {
           }}
         />
         <footer>
+          {p.mapTaskRunning && <button className="text-button" type="button" onClick={p.onStopMap}>停止建图</button>}
           {p.mode === "live" && <details className="agent-attachment-menu">
             <summary aria-label="添加附件" title="添加附件"><Plus size={19} /></summary>
             <label className="assistant-upload" aria-disabled={!p.visionReady || p.busy}>

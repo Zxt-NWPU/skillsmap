@@ -41,6 +41,7 @@ try{
   assert.equal(await rounds.nth(1).getAttribute('open'),null,'Finishing a round automatically folds it');
   await rounds.nth(1).locator('summary').click();
   assert.equal(await rounds.first().getAttribute('open'),'','Previously reopened history remains readable');
+  await page.locator('.chat-bubble.assistant .markdown-answer').waitFor();
   const before=await page.locator('.chat-bubble.assistant').evaluate(el=>Boolean(el.querySelector('.agent-activity').compareDocumentPosition(el.querySelector('.markdown-answer'))&Node.DOCUMENT_POSITION_FOLLOWING));
   assert(before,'Work process precedes the final answer');
   assert.equal(await page.locator('.agent-action-card').count(),0,'An answer without changes has no empty status card');
@@ -142,6 +143,12 @@ try{
   assert(await submit().isDisabled(),'A stale unanswered form cannot be submitted');
   assert.equal(await quiz.getByLabel('第 2 题答案',{exact:true}).inputValue(),'尚未提交的原答案');
   assert.equal(await page.evaluate(()=>window.typedAttempts),0,'Stale draft projection is read-only');
+  await page.evaluate(()=>window.searchCase('failed'));
+  await page.getByText('这次没有取得新资料，已有内容已保留。',{exact:true}).waitFor();
+  await page.evaluate(()=>window.searchCase('partial'));
+  await page.getByText('部分资料检索未完成，已有内容已保留。',{exact:true}).waitFor();
+  await page.evaluate(()=>window.searchCase('recovered'));
+  await page.waitForFunction(()=>!document.querySelector('[role="status"]'));
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','five themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
   console.log('PASS round folding, output ordering, typed feedback, stale draft/feedback protection and wrong-question binding; 0 real model/search');

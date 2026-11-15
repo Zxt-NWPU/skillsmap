@@ -18,6 +18,7 @@ import { publicRequestMessage, type RequestDiagnostic } from "../../shared/compo
 import { explain } from "../../shared/api/mock-service";
 import type { Skill } from "../skill-map/skill-graph";
 import { assistantAnswerText } from "./answer-text";
+import { agentRequestRunId } from "./agent-request-id";
 
 export type AssistantMessage = {
   id?: string;
@@ -63,6 +64,7 @@ export default function useAIChat(p: {
   const started = useRef(0),
     retryUntil = useRef(0);
   const [message, setMessage] = useState("");
+  const draftRevision = useRef(0);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [conversation, setConversation] = useState<AgentConversation | null>(
     null,
@@ -85,6 +87,7 @@ export default function useAIChat(p: {
   const [error, setError] = useState("");
   const [serviceHintDismissed, setServiceHintDismissed] = useState(false);
   const sentDraft = useRef<{text:string;image:AIChatImage|null}|null>(null);
+  const uncertainAgent = useRef(new Map<string, {owner:string; conversationId:string; key:string; runId:string; fingerprint:string; payload:unknown}>());
   const epoch = useRef(0),
     locked = useRef(false),
     request = useRef<AbortController | null>(null);
@@ -420,6 +423,8 @@ export default function useAIChat(p: {
       sentContextKey = contextKey,
       attached = direct ? null : image,
       searchThisTurn = mode === "live" && status.search_ready;
+    let agentAttempt: {owner:string; conversationId:string; key:string; runId:string; fingerprint:string; payload:unknown} | null = null;
+    const sentRevision = draftRevision.current;
     locked.current = true;
     stopAfterAck.current=false;
     setBusy(true);
@@ -449,9 +454,7 @@ export default function useAIChat(p: {
           if (ticket !== epoch.current) return;
           adoptConversation(current);
         }
-        const next = await api.agentMessage<AgentConversation>(
-          current.conversation_id,
-          {
+        const freshPayload = {
             base_conversation_version: current.conversation_version,
             message: text,
             node_id: current.goal_id ? (p.nodeId ?? null) : null,
@@ -463,10 +466,26 @@ export default function useAIChat(p: {
             ...(bridgeContext ? {bridge_context: bridgeContext} : {}),
             use_search: searchThisTurn,
             explanation_preference: (turnPreference ?? p.style).slice(0, 500),
-          },
-          crypto.randomUUID(),
+          };
+        const fingerprint = JSON.stringify({message:freshPayload.message,images:freshPayload.images,
+          practice_turn:practiceTurn ?? null,bridge_context:bridgeContext ?? null});
+        const pending = [...uncertainAgent.current.values()].find(item => item.owner === p.owner &&
+          item.conversationId === current.conversation_id && item.fingerprint === fingerprint);
+        const payload = pending ? pending.payload : freshPayload;
+        const requestKey = pending ? pending.key : crypto.randomUUID();
+        const runId = await agentRequestRunId(p.owner,current.conversation_id,requestKey);
+        if (ticket !== epoch.current || controller.signal.aborted) return;
+        agentAttempt = {owner:p.owner, conversationId:current.conversation_id, key:requestKey,
+          runId, fingerprint, payload};
+        const attemptKey = `${p.owner}:${current.conversation_id}:${requestKey}`;
+        uncertainAgent.current.set(attemptKey,agentAttempt);
+        const next = await api.agentMessage<AgentConversation>(
+          current.conversation_id,
+          payload,
+          requestKey,
           controller.signal,
         );
+        if (uncertainAgent.current.get(attemptKey) === agentAttempt) uncertainAgent.current.delete(attemptKey);
         if (ticket !== epoch.current)
           return;
         adoptConversation(next);
@@ -530,9 +549,13 @@ export default function useAIChat(p: {
         assistant,
       ]);
     } catch (e) {
+      const knownRejected = e instanceof BusinessError && e.httpStatus !== undefined &&
+        e.httpStatus >= 400 && e.httpStatus < 500 && e.httpStatus !== 408;
+      if (knownRejected && agentAttempt && uncertainAgent.current.get(`${p.owner}:${agentAttempt.conversationId}:${agentAttempt.key}`) === agentAttempt)
+        uncertainAgent.current.delete(`${p.owner}:${agentAttempt.conversationId}:${agentAttempt.key}`);
       if (ticket === epoch.current) {
         if (!direct) {
-          setMessage(old => old || text);
+          setMessage(old => old || (draftRevision.current === sentRevision ? text : ""));
           setImage(old => old ?? attached);
         }
         setError(e instanceof Error ? publicRequestMessage(e.message, true) : "这次没有完成，请稍后再试。");
@@ -557,9 +580,33 @@ export default function useAIChat(p: {
           const restored = await api.read<AgentConversation>(
             "/agent-conversations/" + conversationRef.current.conversation_id,
           );
-          if (ticket === epoch.current) adoptConversation(restored);
+          if (ticket === epoch.current) {
+            const accepted = !knownRejected && agentAttempt && restored.conversation_id === agentAttempt.conversationId &&
+              restored.runs.find(run => run.run_id === agentAttempt!.runId);
+            if (accepted && agentAttempt) {
+              if (uncertainAgent.current.get(`${p.owner}:${agentAttempt.conversationId}:${agentAttempt.key}`) === agentAttempt) uncertainAgent.current.delete(`${p.owner}:${agentAttempt.conversationId}:${agentAttempt.key}`);
+              if (accepted.status !== "failed" && accepted.status !== "cancelled") {
+                if (!direct) {
+                  setMessage(old => draftRevision.current === sentRevision && old === text ? "" : old);
+                  setImage(old => old === attached ? null : old);
+                }
+                setError(""); setDiagnostic(null);
+              }
+            } else if (agentAttempt && !knownRejected && e instanceof BusinessError && (e.transport !== "cancelled" || stopAfterAck.current)) {
+              setError("发送状态尚未确认。再次发送相同内容会检查这次请求，不会重复创建任务。");
+              setDiagnostic(null);
+            }
+            adoptConversation(restored);
+            if (accepted && stopAfterAck.current) {
+              stopAfterAck.current = false;
+              if (accepted.status === "running") await stopRun(accepted.run_id);
+            }
+          }
         } catch {
-          /* Explicit recovery remains available. */
+          if (ticket === epoch.current && agentAttempt && !knownRejected && e instanceof BusinessError && (e.transport !== "cancelled" || stopAfterAck.current)) {
+            setError("发送状态尚未确认。再次发送相同内容会检查这次请求，不会重复创建任务。");
+            setDiagnostic(null);
+          }
         }
       }
       // Draft and attachment remain available for an explicit retry.
@@ -647,7 +694,7 @@ export default function useAIChat(p: {
     dismissAction,
     status,
     message,
-    setMessage,
+    setMessage: (value: string) => { draftRevision.current++; setMessage(value); },
     messages,
     image,
     clearImage: () => setImage(null),
@@ -656,6 +703,7 @@ export default function useAIChat(p: {
     setUseSearch: (_value: boolean) => {},
     busy: busy || checking || restoring || activeRun,
     canCancel: Boolean(busy || activeRun || hasQueuedAction),
+    canCancelTurn: Boolean(busy || activeRun),
     cancel,
     error:
       error ||

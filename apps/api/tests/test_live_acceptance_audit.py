@@ -74,6 +74,21 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         self.assertEqual(self.audit.report["model_calls"], 1)
         self.assertEqual(self.audit.report["requests"][0]["error_type"], "TimeoutError")
 
+    def test_stream_response_preserves_headers_lines_and_safe_usage(self):
+        response = io.BytesIO(b'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":3},"private":"hidden"}\n\ndata: {"delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":4}}\n\ndata: [DONE]\n\n')
+        response.headers = {"Content-Type": "text/event-stream"}
+        self.audit.opener = lambda request, timeout: response
+        with self.audit(self.request(), timeout=1) as wrapped:
+            self.assertEqual(wrapped.headers["Content-Type"], "text/event-stream")
+            self.assertIn(b'private', wrapped.readline())
+            self.assertEqual(wrapped.readline(), b'\n')
+            self.assertIn(b'end_turn', wrapped.readline())
+            self.assertEqual(wrapped.readline(), b'\n')
+            self.assertEqual(wrapped.readline(), b'data: [DONE]\n')
+        self.assertEqual(self.audit.report["requests"][0]["usage"], {"prompt_tokens": 10, "completion_tokens": 3, "output_tokens": 4})
+        self.assertEqual(self.audit.report["requests"][0]["stop_reason"], "end_turn")
+        self.assertNotIn("hidden", Path(self.temp.name, "network-audit.json").read_text())
+
     def test_lower_ceiling_and_zero_search_are_hard_limits(self):
         bounded = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=8, search_limit=0)
         for _ in range(8):
@@ -111,6 +126,16 @@ class LiveAcceptanceAuditTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): audit(request, timeout=1)
         self.assertEqual((audit.report["model_calls"], audit.report["search_calls"]), (0, 0))
         self.assertEqual(self.sent, [])
+
+    def test_resume_search_ceiling_increase_keeps_and_records_counts(self):
+        audit = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=3, search_limit=1)
+        with audit(self.request(TAVILY_ENDPOINT, search_depth="basic"), timeout=1) as response:
+            response.read()
+        resumed = acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=3, search_limit=2, resume=True)
+        self.assertEqual(resumed.report["search_calls"], 1)
+        self.assertEqual(resumed.report["ceiling_changes"], [{"search_from": 1, "search_to": 2}])
+        with self.assertRaises(ValueError):
+            acceptance.AcceptanceAudit(self.temp.name, opener=self.open, model_limit=3, search_limit=0, resume=True)
 
 
 if __name__ == "__main__": unittest.main()

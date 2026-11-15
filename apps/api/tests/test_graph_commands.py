@@ -152,6 +152,32 @@ class GraphCommandTests(unittest.TestCase):
         self.assertNotIn('nodes',requests[0]['output_schema']['properties'])
         self.assertEqual(wrapped.successful_drafts,1)
 
+    def test_final_valid_generation_gets_one_bounded_mandatory_review(self):
+        from skillsmap_algorithms.graph_generation.provider import ModelOutputError
+        goal={k:v for k,v in self.goal.items() if k!='graph_version'}
+        topic=self.goal['spec']['boundary']['included_topics'][0]
+        for mode in ('valid_review','invalid_review','all_invalid'):
+            requests=[]
+            class Provider:
+                incremental_output=True
+                method_version='synthetic-incremental-v1'
+                max_attempts=2
+                def generate(inner,request):
+                    requests.append(deepcopy(request))
+                    if len(requests)==1 or mode=='all_invalid' or (len(requests)==3 and mode=='invalid_review'):
+                        return {'commands':[], 'reason':''}
+                    root=request['current_graph']['nodes'][0]['node_id']
+                    return dict(commands=[dict(op='add_node',key='chapter',title=topic,description='合成章节',kind='topic'),
+                        dict(op='add_edge',source_id=root,target_id='chapter',relation='composition')],reason='建立章节')
+            wrapped=ContractJSONProvider(Provider(),max_attempts=2)
+            if mode=='valid_review':
+                self.assertEqual(len(wrapped.generate(dict(goal=goal,current_graph=None,materials=[]))['nodes']),2)
+                self.assertTrue(requests[2]['self_review'])
+                self.assertEqual(wrapped.trace.limit,3)
+            else:
+                with self.assertRaises(ModelOutputError):wrapped.generate(dict(goal=goal,current_graph=None,materials=[]))
+            self.assertEqual(len(requests),2 if mode=='all_invalid' else 3)
+
     def test_cloud_revision_changes_one_node_without_full_graph_output(self):
         base=GraphCommands(self.goal,None);base.apply([self.add()]);graph=base.graph
         graph['working_patch_id']='synthetic-working-patch'

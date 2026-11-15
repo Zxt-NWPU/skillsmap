@@ -297,6 +297,10 @@ try {
   await send("普通文本");
   await replies().nth(2).locator("p").nth(1).waitFor();
   assert.equal(await replies().nth(2).locator("p").count(), 2);
+  const priorOnly = page.getByRole('article',{name:'助手回复'}).nth(2);
+  await priorOnly.getByText('可用资料 · 3',{exact:true}).waitFor();
+  assert.equal(await priorOnly.getByText('参考资料 · 3',{exact:true}).count(),0,
+    'Uncited, reused sources must not appear to be evidence for this answer');
   answer = "```python\nprint(1)";
   await send("未闭合代码块");
   await replies().nth(3).locator("pre").waitFor();

@@ -11,6 +11,7 @@ export class BusinessError extends Error {
     message: string,
     public readonly transport?:
       "network" | "timeout" | "cancelled" | "invalid_output",
+    public readonly httpStatus?: number,
   ) {
     super(message);
   }
@@ -162,6 +163,8 @@ export class BusinessClient {
       throw new BusinessError(
         data?.code ? data : null,
         data?.message ?? "服务暂时不可用",
+        undefined,
+        response.status,
       );
     return data as T;
   }

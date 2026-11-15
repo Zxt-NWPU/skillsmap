@@ -2560,7 +2560,7 @@ export default function App() {
           patches={cloud ? account.tree?.patches : undefined}
           message={assistant.message}
           setMessage={assistant.setMessage}
-          busy={busy || assistant.busy}
+          busy={assistant.busy || (cloud ? account.busy : Boolean(job))}
           processing={assistant.canCancel || mapTaskRunning}
           mode={assistant.mode}
           model={assistant.status.text_model}
@@ -2593,11 +2593,10 @@ export default function App() {
               if (cloud) { if (id && id !== account.goalId) void account.loadGoal(id); else void account.sync(); }
             });
           }}
-          canCancel={assistant.canCancel || mapTaskRunning}
-          onCancel={() => {
-            if (assistant.canCancel) assistant.cancel();
-            else if (mapTaskRunning && account.currentJob) void account.cancelJob(account.currentJob.job_id);
-          }}
+          canCancel={assistant.canCancelTurn}
+          onCancel={assistant.cancel}
+          mapTaskRunning={mapTaskRunning}
+          onStopMap={() => { if (account.currentJob) void account.cancelJob(account.currentJob.job_id); }}
           onNewGoal={() => {
             setAgentGoalDraftId(null);
             if (cloud && !account.session?.user) {

@@ -259,7 +259,7 @@ try {
   await page.reload();
   await page.locator('.app[data-storage="account"]').waitFor();
   await button('查看地图更新进度').click();
-  await button("停止").click();
+  await button("停止建图").click();
   await button("关闭 AI 对话").click();
   await page.waitForFunction(()=>!document.querySelector('button[aria-label="查看地图更新进度"]'));
   const cancel = writes.filter((w) => w.path.endsWith("/cancel"));

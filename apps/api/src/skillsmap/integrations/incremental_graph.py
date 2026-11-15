@@ -26,8 +26,14 @@ def generate_commands(wrapper, request, initial=False):
         output_schema={'type':'object','properties':{'commands':inline(schema['GraphCommands']),
             'reason':{'type':'string','minLength':1,'maxLength':2000}},'required':['commands','reason'],'additionalProperties':False},
         size_guidance='只描述本轮变化。返回commands与reason，不输出nodes、edges或完整地图。后端生成节点和关系ID、补充结构并删除关联关系。新增节点key可作为同批次关系的端点。目标节点由后端保留；根节点ID在current_graph中。首版按目标创建合适分支，后续只扩展相关分支。每批最多100个操作。已有节点仅修改title/description/资料，范围变化用新节点替换并保留旧学习记录。资料仅引用source_catalog中的source_ids。')
-    prior=None;review=False
-    for attempt in range(1,wrapper.max_attempts+1):
+    prior=None;review=False;final_review_reserved=False
+    # A first valid draft on the final generation attempt still needs its
+    # mandatory review. Reserve at most one extra call solely for that case.
+    if type(getattr(wrapper.provider,'max_attempts',None)) is int:
+        wrapper.provider.max_attempts=max(wrapper.provider.max_attempts,wrapper.max_attempts+1)
+    wrapper.trace.limit=max(wrapper.trace.limit,wrapper.max_attempts+1)
+    for attempt in range(1,wrapper.max_attempts+2):
+        if attempt>wrapper.max_attempts and not final_review_reserved:break
         if wrapper.cancelled and wrapper.cancelled.is_set():raise AIRequestCancelled()
         stage='review' if review else 'generation';wrapper.trace.record(stage,attempt,'running')
         try:
@@ -65,5 +71,6 @@ def generate_commands(wrapper, request, initial=False):
             wrapper.successful_drafts+=1
             return result
         review=True;prior=deepcopy(value)
+        final_review_reserved=attempt==wrapper.max_attempts
         context.update(self_review=True,previous_draft=prior)
     raise ModelOutputError('Incremental graph commands invalid after bounded repair')

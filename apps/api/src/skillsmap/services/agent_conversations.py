@@ -169,21 +169,7 @@ class AgentConversationService:
         row.version+=1;row.updated_at=timestamp()
         return view(s,row)
 
-    def begin(self,s,owner,id,body,key):
-        row=owned(s,owner,id,True)
-        run_id,hash=idempotency_identity(owner,"POST /agent-conversations/"+id+"/messages",key,body)
-        previous=s.get(AgentRun,run_id)
-        if previous:
-            if previous.request_hash!=hash:raise ApiFailure("IDEMPOTENCY_CONFLICT","相同标识不能用于不同消息",409)
-            return None,view(s,row)
-        if row.version!=body["base_conversation_version"]:
-            raise ApiFailure("VERSION_CONFLICT","对话已更新，请恢复后继续",409)
-        if not body["message"].strip() and not body["images"]:
-            raise ApiFailure("VALIDATION_FAILED","请输入消息或上传图片")
-        active=s.scalar(select(AgentRun).where(AgentRun.conversation_id==id,AgentRun.status=="running"))
-        if active:raise ApiFailure("RATE_LIMITED","当前对话正在处理，请停止或恢复",429,True)
-        if 'autonomous' in body:
-            row.data={**row.data,'autonomous':body['autonomous']}
+    def _prepare_snapshot(self,s,owner,id,row,body,run_id,history_messages):
         goal=owned_goal(s,owner,row.goal_id) if row.goal_id else None
         graph=current_graph(s,goal) if goal else None
         formal_graph=deepcopy(graph)
@@ -201,7 +187,7 @@ class AgentConversationService:
         public=dict(run_id=run_id,conversation_id=id,status="running",created_at=now,updated_at=now,
             error=None,job_id=None,mode=mode,model_calls=0,search_calls=0)
         from skillsmap.services.agent_context import context_input
-        context=context_input(s,owner,row.data['messages'],row.data.get('_context'))
+        context=context_input(s,owner,history_messages,row.data.get('_context'))
         history=context['history']
         snapshot=dict(run_id=run_id,conversation_id=id,owner=owner,body=deepcopy(body),
             goal=goal_payload(goal) if goal else None,graph=deepcopy(graph),node=deepcopy(node),
@@ -209,7 +195,7 @@ class AgentConversationService:
             available_graph_versions=list(s.scalars(select(GraphVersion.version).where(GraphVersion.goal_id==goal.id).order_by(GraphVersion.version.desc()).limit(30))) if goal else [])
         # Reuse the latest actual retrieval in this owned thread. Link metadata
         # is not a new search, a page excerpt, or a new permission grant.
-        previous_sources=next((m['result']['sources'] for m in reversed(row.data['messages'])
+        previous_sources=next((m['result']['sources'] for m in reversed(history_messages)
             if m['role']=='assistant' and m.get('result') and m['result'].get('sources')), [])
         snapshot['prior_sources']=deepcopy(previous_sources[:10])
         snapshot['prior_documents']=deepcopy(row.data.get('_documents',{}))
@@ -278,13 +264,37 @@ class AgentConversationService:
         snapshot['diagnostic_history']=diagnosis_history(s,owner,row.goal_id,row.id)
         draft=s.get(GoalConversation,draft_id) if draft_id else None
         snapshot['goal_draft']=deepcopy(draft.data) if draft and draft.owner_id==owner and draft.status=='draft' else None
+        return snapshot,public,status,now
+
+    def begin(self,s,owner,id,body,key):
+        row=owned(s,owner,id,True)
+        run_id,hash=idempotency_identity(owner,"POST /agent-conversations/"+id+"/messages",key,body)
+        previous=s.get(AgentRun,run_id)
+        if previous:
+            if previous.request_hash!=hash:raise ApiFailure("IDEMPOTENCY_CONFLICT","相同标识不能用于不同消息",409)
+            return None,view(s,row)
+        if row.version!=body["base_conversation_version"]:
+            raise ApiFailure("VERSION_CONFLICT","对话已更新，请恢复后继续",409)
+        if not body["message"].strip() and not body["images"]:
+            raise ApiFailure("VALIDATION_FAILED","请输入消息或上传图片")
+        active=s.scalar(select(AgentRun).where(AgentRun.conversation_id==id,AgentRun.status=="running"))
+        if active:raise ApiFailure("RATE_LIMITED","当前对话正在处理，请停止或恢复",429,True)
+        if 'autonomous' in body:
+            row.data={**row.data,'autonomous':body['autonomous']}
+        snapshot,public,status,now=self._prepare_snapshot(s,owner,id,row,body,run_id,row.data['messages'])
+        node=snapshot['node']
+        user_message_id=new_id()
         # Queued attachments live privately until completion/cancellation. Returned
         # reasoning stays in owned traces, outside future inference history.
         saved={**snapshot,"body":{**snapshot["body"],"images":deepcopy(body['images']) if body.get('background') else []},"public":public}
-        if body.get('background'):saved['_task']=dict(token=None,lease_until=0,output=None,
-            provider=self.settings.ai_provider,text_model=status['text_model'],vision_model=status['vision_model'])
+        if body.get('background'):
+            pending_map = bool(row.goal_id and s.scalar(select(Job.id).where(
+                Job.owner_id==owner,Job.goal_id==row.goal_id,Job.status.in_(['queued','running'])).limit(1)))
+            saved['_task']=dict(token=None,lease_until=0,output=None,
+                provider=self.settings.ai_provider,text_model=status['text_model'],vision_model=status['vision_model'],
+                waiting_for_map=pending_map,message_id=user_message_id)
         s.add(AgentRun(id=run_id,owner_id=owner,conversation_id=id,request_hash=hash,status="running",data=saved,updated_at=now))
-        user=dict(message_id=new_id(),role="user",content=body["message"],node_id=body["node_id"],
+        user=dict(message_id=user_message_id,role="user",content=body["message"],node_id=body["node_id"],
             context_title=node["title"] if node else None,created_at=now,actions=[])
         turn=body.get('practice_turn') or {}
         if turn.get('responses'):
@@ -293,6 +303,28 @@ class AgentConversationService:
             user['display_content']=display_answer(question,turn['responses'])
         row.data={**row.data,"messages":[*row.data["messages"],user]};row.version+=1;row.updated_at=now
         return snapshot,None
+
+    def refresh_waiting_snapshot(self,s,owner,run_id):
+        """Refresh an undispatched turn after its goal's existing map work settles."""
+        run=s.get(AgentRun,run_id)
+        if not run or run.owner_id!=owner or run.status!='running':return False
+        row=owned(s,owner,run.conversation_id,True)
+        run=s.scalar(select(AgentRun).where(AgentRun.id==run_id).with_for_update())
+        if not run or run.status!='running':return False
+        task=run.data.get('_task',{})
+        if not task.get('waiting_for_map'):return True
+        if task.get('output') or run.data['public']['model_calls'] or run.data['public']['search_calls']:
+            return True  # Never rebuild a dispatched or checkpointed attempt.
+        if row.goal_id and s.scalar(select(Job.id).where(Job.owner_id==owner,Job.goal_id==row.goal_id,
+                Job.status.in_(['queued','running'])).limit(1)):
+            return False
+        messages=row.data['messages']; message_id=task.get('message_id')
+        if not messages or messages[-1].get('message_id')!=message_id:
+            raise ApiFailure('VERSION_CONFLICT','对话已更新，请恢复后继续',409)
+        snapshot,_,_,_=self._prepare_snapshot(s,owner,row.id,row,run.data['body'],run_id,messages[:-1])
+        run.data={**snapshot,'public':run.data['public'],
+                  '_task':{**task,'waiting_for_map':False}}
+        return True
 
     def reply(self,snapshot,context=None,*,cancelled=None):
         """Inference / read-only tools / preflight / review outside write transactions."""

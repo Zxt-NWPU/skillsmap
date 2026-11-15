@@ -72,7 +72,10 @@ export default function ExecutionProgress({
     const steps = [
       ...value.steps,
     ];
+    const searches = steps.filter(step => step.stage === "search");
+    const lastSearch = searches.at(-1);
     return (
+      <>
       <details className="agent-execution agent-activity" open={open}
         onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }}>
         <summary>
@@ -103,6 +106,11 @@ export default function ExecutionProgress({
           ))}
         </ol>
       </details>
+      {!active && lastSearch?.status === "failed" &&
+        <p role="status">{searches.some(step => step.status === "passed")
+          ? "部分资料检索未完成，已有内容已保留。"
+          : "这次没有取得新资料，已有内容已保留。"}</p>}
+      </>
     );
   }
   return (

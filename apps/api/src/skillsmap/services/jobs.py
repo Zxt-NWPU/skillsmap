@@ -146,7 +146,7 @@ def run_once(db, adapter=None, settings=None, review_dependencies=None):
             if mode == "member_b_live" and runtime:
                 # The queued request's effective search authorization is already
                 # captured in execution_settings. Native retrieval is a model turn.
-                wrapped.trace.limit = wrapped.max_attempts + runtime.search_model_calls * int(runtime.settings.graph_search_enabled)
+                wrapped.trace.limit = wrapped.max_attempts + int(bool(getattr(wrapped.provider,'incremental_output',False))) + runtime.search_model_calls * int(runtime.settings.graph_search_enabled)
                 selected.execution_guard = lambda: runtime.operation(
                     model_calls=wrapped.trace.limit, search_calls=1, cancelled=cancellation)
             def save_trace(execution):

@@ -582,6 +582,10 @@ try {
   await page.getByRole('button',{name:'查看地图更新进度',exact:true}).click();
   assert.equal(await page.locator('.agent-execution').count(),1,'Parent, child and active job must share one trace');
   assert.equal(await page.getByText('合成返回第一轮：核对目标与地图范围。',{exact:true}).count(),1);
+  await input().fill('地图生成期间继续提问');
+  assert(await button('发送问题').isEnabled(),'A running map must not block the composer');
+  await button('停止建图').waitFor();
+  await input().fill('');
   activeMapJob = {...activeMapJob,status:'failed',error:{code:'INVALID_GRAPH',message:'模型候选检查失败 DEVELOPER_ONLY',retryable:true}};
   restored.messages[1].actions[0].status='failed';
   restored.messages[1].actions[0].data={automatic:true,execution,job_error:activeMapJob.error};

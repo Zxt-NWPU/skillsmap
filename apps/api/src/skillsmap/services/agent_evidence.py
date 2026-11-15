@@ -94,9 +94,19 @@ def proposal(s, owner, goal_id, node_id, settings):
         Job.status.in_(['queued', 'running'])).limit(1001)))
     if len(jobs) > 1000:
         raise ApiFailure('VALIDATION_FAILED', '待处理任务过多，不能截断判断')
-    pending = [dict(goal_id=goal_id, node_id=j.payload.get('node_id'),
-        goal_version=j.payload['base_goal_version'], graph_version=j.payload['base_graph_version'],
-        kind='graph_job', status=j.status) for j in jobs]
+    pending = []
+    for job in jobs:
+        # Queue payloads preserve the actual goal snapshot; older payloads may
+        # instead carry the two base fields directly.
+        captured = job.payload.get('goal') or {}
+        if not isinstance(captured,dict):
+            raise ApiFailure('VALIDATION_FAILED', '地图任务版本不完整，请恢复任务后继续')
+        goal_version = captured.get('goal_version', job.payload.get('base_goal_version'))
+        graph_version = captured.get('graph_version', job.payload.get('base_graph_version'))
+        if type(goal_version) is not int or type(graph_version) is not int:
+            raise ApiFailure('VALIDATION_FAILED', '地图任务版本不完整，请恢复任务后继续')
+        pending.append(dict(goal_id=goal_id,node_id=job.payload.get('node_id'),
+            goal_version=goal_version,graph_version=graph_version,kind='graph_job',status=job.status))
     targets = [{k:deepcopy(t.get(k)) for k in ('goal_id','node_id','scope','capability_id',
         'matched_scope','evidence_status','event_refs','conflicts','coverage_status')}
         for t in ledger.get('current_graph_targets', [])]

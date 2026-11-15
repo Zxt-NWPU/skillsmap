@@ -242,7 +242,9 @@ class NativeSearchTests(unittest.TestCase):
             self.assertEqual(len(records), 1)
             for _ in range(4):provider.generate({})
         self.assertEqual(len(transport.requests), 5)
-        self.assertEqual(adapter.generation_provider.trace.limit, 5)
+        # One additional slot is reserved solely for review if the first valid
+        # incremental draft arrives on the last generation attempt.
+        self.assertEqual(adapter.generation_provider.trace.limit, 6)
 
     def test_auth_quota_and_redirect_errors_are_safe_single_attempts(self):
         for status in (401, 402, 429, 302):

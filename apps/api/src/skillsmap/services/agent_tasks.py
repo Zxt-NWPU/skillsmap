@@ -3,8 +3,8 @@ from copy import deepcopy
 from threading import Event, Thread
 from datetime import datetime,timedelta,timezone
 import time
-from sqlalchemy import select
-from skillsmap.models.entities import AgentRun
+from sqlalchemy import and_, exists, func, select
+from skillsmap.models.entities import AgentRun, Job
 from skillsmap.core.errors import ApiFailure, new_id, timestamp
 from skillsmap.integrations.ai_provider import AIRequestCancelled
 
@@ -23,8 +23,11 @@ def run_once(db, service, stop=None):
     token = new_id()
     uncertain=False
     with db.transaction() as s:
+        waiting_for_map=and_(func.coalesce(AgentRun.data['_task']['waiting_for_map'].as_boolean(),False),
+            exists(select(Job.id).where(Job.owner_id==AgentRun.owner_id,
+                Job.goal_id==AgentRun.data['goal']['goal_id'].as_string(),Job.status.in_(['queued','running']))))
         row = s.scalar(select(AgentRun).where(AgentRun.status == 'running',
-                       AgentRun.data['_task']['lease_until'].as_float() <= time.time())
+                       AgentRun.data['_task']['lease_until'].as_float() <= time.time(),~waiting_for_map)
                        .order_by(AgentRun.updated_at,AgentRun.id).limit(1).with_for_update(skip_locked=True))
         if not row:
             # Old synchronous runs have no lease; only expire clearly stale work.
@@ -40,6 +43,25 @@ def run_once(db, service, stop=None):
             snapshot=row
     if legacy_id:
         with db.transaction() as s:service.terminate(s,legacy_owner,legacy_id,'failed','上次处理已中断，已有内容已保留。你可以继续发送消息。')
+        return True
+    # A turn accepted during map generation is durable immediately. Wait for
+    # the existing map job, then rebuild its context before any external call.
+    try:
+        with db.transaction() as s:
+            ready=service.refresh_waiting_snapshot(s,snapshot.owner_id,snapshot.id)
+        if not ready:return False
+    except Exception as error:
+        failure=error if isinstance(error,ApiFailure) else ApiFailure('JOB_FAILED','这次处理未完成，已有内容已保留。请稍后再试。',503,True)
+        with db.transaction() as s:
+            from skillsmap.services.agent_conversations import owned
+            owned(s,snapshot.owner_id,snapshot.conversation_id,True)
+            current=s.scalar(select(AgentRun).where(AgentRun.id==snapshot.id).with_for_update())
+            if current and current.status=='running':
+                task=current.data.get('_task',{})
+                if (task.get('waiting_for_map') and task.get('lease_until',0)<=time.time()
+                        and not task.get('output') and not current.data['public']['model_calls']
+                        and not current.data['public']['search_calls']):
+                    service.terminate(s,snapshot.owner_id,snapshot.id,'failed',failure.message[:500])
         return True
     # Claim again under the transactional lock; another worker may have won.
     with db.transaction() as s:

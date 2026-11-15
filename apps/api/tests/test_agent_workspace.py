@@ -192,6 +192,62 @@ class AgentWorkspaceTests(unittest.TestCase):
         second=self.act(response.json(),'expand_node','再细分',target_node_id=node)
         self.assertEqual(second.status_code,429,second.text)
 
+    def test_background_turn_waits_for_map_and_uses_completed_snapshot(self):
+        from skillsmap.services.agent_tasks import run_once as run_agent
+        g,c,_=self.map(); node=self.graph(g)['nodes'][0]['node_id']
+        queued=self.act(c,'expand_node','细分目标',target_node_id=node)
+        job=queued.json()['messages'][-1]['actions'][0]['job_id']
+        accepted=self.send(queued.json(),'请安排下一步',background=True,autonomous=True,node_id=node)
+        self.assertEqual(accepted.status_code,202,accepted.text)
+        output=proposal('next_steps',learning_plan=self.plan(node))
+        with patch.object(self.app.state.agent,'reply',return_value=output) as reply:
+            self.assertFalse(run_agent(self.app.state.db,self.app.state.agent))
+            reply.assert_not_called()
+            self.pending_worker(job)
+            current=self.graph(g)
+            self.assertTrue(run_agent(self.app.state.db,self.app.state.agent))
+            snapshot=reply.call_args.args[0]
+            self.assertEqual(snapshot['graph'],current)
+        result=self.get(accepted.json())
+        self.assertEqual(result['runs'][-1]['status'],'completed')
+        self.assertEqual(sum(m['content']=='请安排下一步' for m in result['messages']),1)
+
+    def test_waiting_turn_can_be_stopped_without_inference(self):
+        from skillsmap.services.agent_tasks import run_once as run_agent
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        queued=self.act(c,'expand_node','细分目标',target_node_id=node)
+        job=queued.json()['messages'][-1]['actions'][0]['job_id']
+        accepted=self.send(queued.json(),'等待中的问题',background=True,autonomous=True).json()
+        run_id=accepted['runs'][-1]['run_id']
+        self.assertEqual(self.write('/agent-runs/'+run_id+'/stop',{}).status_code,200)
+        self.pending_worker(job)
+        with patch.object(self.app.state.agent,'reply',side_effect=AssertionError('stopped turn must not run')):
+            self.assertFalse(run_agent(self.app.state.db,self.app.state.agent))
+        self.assertEqual(self.get(accepted)['runs'][-1]['status'],'cancelled')
+
+    def test_waiting_map_does_not_block_other_conversations(self):
+        from skillsmap.services.agent_tasks import run_once as run_agent
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        queued=self.act(c,'expand_node','细分目标',target_node_id=node)
+        waiting=self.send(queued.json(),'等待地图',background=True,autonomous=True).json()
+        other=self.start()
+        other=self.send(other,'另一领域的问题',background=True,autonomous=True).json()
+        with patch.object(self.app.state.agent,'reply',return_value=proposal()) as reply:
+            self.assertTrue(run_agent(self.app.state.db,self.app.state.agent))
+            self.assertEqual(reply.call_args.args[0]['conversation_id'],other['conversation_id'])
+        self.assertEqual(self.get(other)['runs'][-1]['status'],'completed')
+        self.assertEqual(self.get(waiting)['runs'][-1]['status'],'running')
+
+    def test_pending_job_with_missing_version_is_reported_without_a_server_error(self):
+        g,c,_=self.map();node=self.graph(g)['nodes'][0]['node_id']
+        queued=self.act(c,'expand_node','细分目标',target_node_id=node)
+        job_id=queued.json()['messages'][-1]['actions'][0]['job_id']
+        with self.app.state.db.transaction() as s:
+            row=s.get(Job,job_id);payload=copy.deepcopy(row.payload);payload.pop('goal');row.payload=payload
+        response=self.send(queued.json(),'继续',background=True,autonomous=True,node_id=node)
+        self.assertEqual(response.status_code,422,response.text)
+        self.assertIn('地图任务版本不完整',response.json()['message'])
+
     def test_agent_plan_persists_without_graph_or_rule_ranking_or_reload_inference(self):
         g=self.goal();c=self.start(g['goal_id'])
         response=self.act(c,'next_steps','安排一下下一步',learning_plan=self.plan())

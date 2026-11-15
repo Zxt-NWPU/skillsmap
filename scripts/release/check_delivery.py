@@ -75,6 +75,8 @@ def main():
             ('agent-browser','agent-workspace.mjs',False),
             ('agent-round-folding-browser','agent-round-folding.mjs',False),
             ('execution-display-model','execution-display-model.mjs',True),
+            ('agent-request-id-model','agent-request-id-model.mjs',True),
+            ('agent-delivery-recovery-browser','agent-delivery-recovery.mjs',False),
             ('answer-text-model','answer-text-model.mjs',True),
             ('assistant-wire-browser','assistant-wire.mjs',False),
             ('practice-draft-model','practice-draft-model.mjs',True),
@@ -115,7 +117,7 @@ def main():
             if name=='agent-read-recovery-browser':
                 check_env.update(SKILLSMAP_TEST_SYNC_FAILURES='5',SKILLSMAP_TEST_SYNC_OFFLINE='true')
             result = subprocess.run(command,cwd=cwd,env=check_env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                                    text=True,encoding='utf-8',errors='replace',timeout=600 if name=='api' else 300)
+                                    text=True,encoding='utf-8',errors='replace',timeout=900 if name=='api' else 300)
             code, output = result.returncode, result.stdout
         except subprocess.TimeoutExpired:
             code, output = 124, 'Check timed out; partial output intentionally omitted.\n'

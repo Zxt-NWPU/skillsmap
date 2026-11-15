@@ -26,7 +26,8 @@ def create_adapter(mode, *, enable_mock, settings=None, cancelled=None, allow_se
             from skillsmap.integrations.ai_provider import WorkBuddyGraphProvider
             provider = WorkBuddyGraphProvider(provider.runtime)
         wrapped = ContractJSONProvider(provider, cancelled=cancelled, max_attempts=provider.max_attempts)
-        wrapped.trace.limit += provider.runtime.search_model_calls * int(allow_search and provider.runtime.settings.graph_search_enabled)
+        extra_review=int(bool(getattr(provider,'incremental_output',False)))
+        wrapped.trace.limit += extra_review + provider.runtime.search_model_calls * int(allow_search and provider.runtime.settings.graph_search_enabled)
         resolver=provider.materials
         if not allow_search:
             resolver=lambda _: []
@@ -35,6 +36,6 @@ def create_adapter(mode, *, enable_mock, settings=None, cancelled=None, allow_se
                                        clarification_provider=wrapped,
                                        materials_resolver=resolver,
                                        execution_guard=lambda: provider.runtime.operation(
-                                           model_calls=provider.max_attempts + provider.runtime.search_model_calls * int(allow_search and provider.runtime.settings.graph_search_enabled),
+                                           model_calls=wrapped.trace.limit,
                                            search_calls=1, cancelled=cancelled))
     raise ApiFailure("JOB_FAILED", "算法模式未配置或当前环境禁止演示算法", 503)

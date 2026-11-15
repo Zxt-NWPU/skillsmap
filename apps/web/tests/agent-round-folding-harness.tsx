@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import AgentPane from "../src/features/tutor/AgentPane";
+import ExecutionProgress from "../src/features/tutor/ExecutionProgress";
 import type { AgentAction, AgentConversation, AgentPracticeItem, AgentPracticeRecord, AgentPracticeTurn, ExecutionTrace } from "../../../packages/contracts/api/contracts";
 import AgentPracticeDialog from "../src/features/assessment/AgentPracticeDialog";
 import "../src/styles/base.css";
@@ -10,7 +11,7 @@ import "../src/themes/game/tokens.css";
 import "../src/themes/water/tokens.css";
 import "../src/themes/galaxy/tokens.css";
 import "../src/themes/cosmos/tokens.css";
-declare global { interface Window { advanceRound: () => void; openQuizFailure: () => void; quizAttempts: number;
+declare global { interface Window { advanceRound: () => void; openQuizFailure: () => void; quizAttempts: number; searchCase: (value:string) => void;
   openTypedQuiz:(kind:string)=>void; staleQuiz:()=>void; typedAttempts:number; typedSubmission?:{text:string;turn:AgentPracticeTurn} } }
 document.documentElement.dataset.theme = "game";
 document.documentElement.dataset.themeBase = "game";
@@ -20,6 +21,8 @@ function Harness() {
   const [version, setVersion] = useState(0);
   const [quiz, setQuiz] = useState(false);
   const [typed,setTyped]=useState("");
+  const [search,setSearch]=useState("");
+  window.searchCase=setSearch;
   window.openTypedQuiz=kind=>setTyped(kind);
   window.openQuizFailure = () => setQuiz(true);
   window.advanceRound = () => setVersion(v => v + 1);
@@ -34,6 +37,11 @@ function Harness() {
   const action: AgentAction = {action_id:"synthetic-action",kind:"answer",status:active?"queued":"completed",
     job_id:"synthetic-job",data:{},title:"",node_id:null,patch_id:null,goal_conversation_id:null,instruction:""};
   const noop=()=>{};
+  if(search) {
+    const statuses: ExecutionTrace["steps"][number]["status"][] = search === "failed" ? ["failed"] : search === "partial" ? ["passed", "failed"] : ["failed", "passed"];
+    return <ExecutionProgress compact value={{max_model_calls:3,model_calls:2,
+      steps:statuses.map((status,i)=>({stage:"search",attempt:i+1,status,codes:status === "failed" ? ["source"] : []}))}}/>;
+  }
   if(typed)return <TypedQuiz key={typed} kind={typed}/>;
   if (quiz) return <QuizFailure/>;
   return <AgentPane title="" style="用直觉和类比" setStyle={noop}
