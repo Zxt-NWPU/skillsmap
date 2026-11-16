@@ -1,5 +1,5 @@
-# GitHub 自动检查
+# GitHub 配置
 
-`workflows/offline-quality.yml` 在 main 提交和手动触发时运行固定离线验收。只使用临时数据库和合成模型响应，不读取或配置模型密钥，不触发付费测试或部署。
+已按用户要求移除 GitHub Actions 自动检查工作流及其报告上传配置。
 
-所有失败日志作为 Actions artifact 保留；本机通过不能替代首次干净环境运行结果。
+`scripts/release/check_delivery.py` 等手动测试入口继续保留。手动运行测试时可能重新生成本地报告，但不会自动触发 GitHub Actions 或上传报告。
