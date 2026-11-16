@@ -42,6 +42,7 @@ function Harness() {
     return <ExecutionProgress compact value={{max_model_calls:3,model_calls:2,
       steps:statuses.map((status,i)=>({stage:"search",attempt:i+1,status,codes:status === "failed" ? ["source"] : []}))}}/>;
   }
+  if(typed.startsWith("project-"))return <ProjectQuiz key={typed} mode={typed}/>;
   if(typed)return <TypedQuiz key={typed} kind={typed}/>;
   if (quiz) return <QuizFailure/>;
   return <AgentPane title="" style="用直觉和类比" setStyle={noop}
@@ -52,6 +53,28 @@ function Harness() {
     onCancel={noop} onSend={noop} onClose={noop} onNewGoal={noop}
     width={700} minWidth={400} maxWidth={1000} onWidth={noop} onReset={noop}
     execution={execution} executionJobId="synthetic-job"/>;
+}
+const projectInstructions = "## 项目目标\n读取响应时间，比较填充前后的均值。\n\n## 样例数据\n```csv\ncase_id,latency_ms\nTC-01,120\nTC-02,\nTC-03,150\n```\n\n## 检查标准\n保留原列，说明缺失值和两种均值的差异。";
+function ProjectQuiz({mode}:{mode:string}) {
+  const preparing=mode==="project-preparing";
+  const q:AgentPracticeRecord={record_id:"project-record",question_id:"project-question",goal_id:"project-goal",
+    stage:"question",question:"请清洗qa_latency.csv。",coverage:["缺失值"],created_at:"2026-11-16T00:00:00Z",
+    feedback:null,outcome:null,answer:null,independence:"unknown",grading_mode:"ai_feedback",activity:"project",
+    items:[{item_id:"code",kind:"text",prompt:"提交代码和结果。"}],
+    ...(mode==="project-current"?{instructions:projectInstructions}:{} )};
+  const action:AgentAction={action_id:"project-action",kind:"practice",status:"completed",title:"项目任务",job_id:null,
+    node_id:"project-node",patch_id:null,goal_conversation_id:null,instruction:"",data:{practice:q}};
+  const conversation:AgentConversation={conversation_id:"project-thread",goal_id:q.goal_id,conversation_version:1,
+    title:"项目",goal_conversation_id:null,runs:[],updated_at:q.created_at,messages:preparing?[]:[
+      {message_id:"project-message",role:"assistant",content:mode==="project-current"?"旧摘要":projectInstructions,
+        node_id:"project-node",context_title:null,created_at:q.created_at,actions:[action]},
+      {message_id:"later-message",role:"assistant",content:"UNRELATED_LATER_ANSWER",node_id:"project-node",
+        context_title:null,created_at:q.created_at,actions:[]}]};
+  const execution:ExecutionTrace={max_model_calls:6,model_calls:1,steps:[{stage:"planning",attempt:1,status:"running",
+    codes:[],reasoning_text:"PRIVATE_ANSWER_KEY: option C",summary:"PRIVATE_ANSWER_KEY: median=30"}]};
+  return <AgentPracticeDialog owner="project-owner" goalId={q.goal_id} nodeId="project-node" title="响应时间清洗"
+    activity="project" conversation={conversation} ready busy={preparing} error="" execution={execution}
+    onClose={()=>{}} onRefresh={async()=>{}} onSend={async()=>{}}/>;
 }
 function TypedQuiz({kind}:{kind:string}) {
   const options=[{option_id:"a",text:"名单相加"},{option_id:"b",text:"保留重复"}];

@@ -52,6 +52,12 @@ class BusinessService:
         check_base(goal, body["base_goal_version"], body["base_graph_version"])
         if goal.status != "confirmed":
             raise ApiFailure("VALIDATION_FAILED", "请先确认目标边界")
+        if not initial and "working_patch_id" in body:
+            from skillsmap.services.agent_workspace import working_graph
+            _, actual_patch = working_graph(s, owner, goal)
+            if actual_patch != body["working_patch_id"]:
+                raise ApiFailure('VERSION_CONFLICT', '地图已更新，请刷新后再补充', 409)
+            working_patch_id = body["working_patch_id"]
         graph = current_graph(s, goal)
         formal_graph = deepcopy(graph)
         if working_patch_id:

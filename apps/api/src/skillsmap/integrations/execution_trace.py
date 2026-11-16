@@ -12,9 +12,11 @@ def public_codes(codes):
     return result[:8]
 
 
-def public_execution(value):
+def public_execution(value, *, include_reasoning=True):
     """Read-time compatibility for stored internal codes, without rewriting history."""
-    return {**value,'steps':[{**step,'codes':public_codes(step['codes'])} for step in value['steps']]}
+    hidden = set() if include_reasoning else {'reasoning_text', 'reasoning_truncated', 'summary'}
+    return {**value,'steps':[{**{k:v for k,v in step.items() if k not in hidden},
+                            'codes':public_codes(step['codes'])} for step in value['steps']]}
 
 
 def check_codes(problems):

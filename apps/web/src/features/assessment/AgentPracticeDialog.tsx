@@ -4,7 +4,7 @@ import type { AgentConversation, AgentPracticeRecord, AgentPracticeResponse, Age
 import PracticeFields from "./PracticeFields";
 import { completeResponses, responseLabel, responseMessage } from "./practice-forms";
 import Modal from "../../shared/components/Modal";
-import ExecutionProgress from "../tutor/ExecutionProgress";
+import { practiceInstructions } from "./practice-instructions";
 import "./agent-practice.css";
 const MarkdownAnswer = lazy(() => import("../tutor/MarkdownAnswer"));
 import { draftKey, readDraft, writeDraft, type PracticeDraft } from "./practice-draft";
@@ -41,6 +41,7 @@ export default function AgentPracticeDialog(p: {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const question = records.find(r => r.stage === "question" && r.question_id === questionId);
+  const instructions = question ? practiceInstructions(question, p.conversation, p.nodeId) : "";
   const feedback = [...records].reverse().find(r => r.stage === "feedback" && r.question_id === questionId);
   const stale=question?.validity?.status==="needs_recheck" || feedback?.validity?.status==="needs_recheck";
   useEffect(() => {
@@ -99,13 +100,15 @@ export default function AgentPracticeDialog(p: {
     ? {question_id:question.question_id,answer,help_used:helpUsed,...(question.items ? {responses} : {}),...(project?{activity:"project" as const}:{})} : undefined);
   return <Modal title={`${project?"项目实践":"小练习"} · ${p.title}`} onClose={close} className="agent-practice" wide>
     <div className="practice-heading"><PenLine size={17}/><span>{project ? feedback ? "作品反馈" : question ? "提交作品" : "动手实践" : feedback ? "作答反馈" : question ? "独立作答" : "练一小步"}</span></div>
-    <ExecutionProgress value={p.execution} active={working} compact/>
+    {working && <p className="practice-progress" role="status"><LoaderCircle size={15} className="spin"/>
+      {phase === "feedback" ? (project ? "正在检查作品…" : "正在检查答案…")
+        : (project ? "正在准备项目…" : "正在准备练习…")}</p>}
     {stale && <p className="practice-review-hint" role="status">知识点已更新，原题与作答仍可查看。换一道题继续练习。</p>}
     {(p.error || localError) && <div className="practice-notice" role="alert">
       <p>{p.error || localError}</p><button className="text-button" onClick={() => void p.onRefresh()}>刷新进度</button>
     </div>}
     {!question && <p className="practice-intro">{project?"做一个小作品，把这个知识点用起来。":"围绕这个知识点，做一道适合你的短练习。"}</p>}
-    {question && <section className="practice-question" aria-label="练习题目"><Suspense fallback={<p>{question.question}</p>}><MarkdownAnswer text={question.question}/></Suspense></section>}
+    {question && <section className="practice-question" aria-label="练习题目"><Suspense fallback={<p>{instructions}</p>}><MarkdownAnswer text={instructions}/></Suspense></section>}
     {question && !feedback && <form onSubmit={event => { event.preventDefault(); submit(); }}>
       {question.items ? <PracticeFields items={question.items} responses={responses} disabled={working} onChange={setResponses}/> : <>
       <label className="practice-answer-label" htmlFor="practice-answer">你的答案</label>

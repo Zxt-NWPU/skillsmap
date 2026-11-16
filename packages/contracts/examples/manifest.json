@@ -1,5 +1,10 @@
 [
   {
+    "file": "patch-request-working.json",
+    "definition": "PatchRequest",
+    "expected_valid": true
+  },
+  {
     "file": "normal-graph.json",
     "definition": "SkillGraph",
     "expected_valid": true

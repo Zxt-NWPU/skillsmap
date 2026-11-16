@@ -8,9 +8,9 @@ function RoundReasoning({ step, active }: { step: ExecutionTrace["steps"][number
   const [open, setOpen] = useState(running);
   useEffect(() => setOpen(running), [running]);
   if (!step.reasoning_text) return null;
-  return <details className="agent-round-reasoning" open={open}
-    onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{running ? "思考中" : "本轮思考"}<ChevronDown size={13}/></summary>
+  return <details className="agent-round-reasoning" open={open}>
+    <summary onClick={event => { event.preventDefault(); setOpen(value => !value); }}>
+      {running ? "思考中" : "本轮思考"}<ChevronDown size={13}/></summary>
     <p aria-label="模型返回的思考内容">{step.reasoning_text}</p>
     {step.reasoning_truncated && <small>内容较长，展示前一部分。</small>}
   </details>;

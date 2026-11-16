@@ -1,6 +1,7 @@
 .agent-practice {max-width:760px; color:var(--theme-text);}
 .practice-heading {display:flex;align-items:center;gap:9px;color:var(--theme-accent);font-size:13px;margin:12px 0 20px;}
 .practice-intro {color:var(--theme-muted);line-height:1.8;}
+.practice-progress {display:flex;align-items:center;gap:9px;color:var(--theme-muted);font-size:14px;line-height:1.8;}
 .practice-question {padding:8px 0 22px;border-bottom:1px solid var(--theme-stroke);margin-bottom:22px;}
 .agent-practice .markdown-answer p,.agent-practice .markdown-answer li {font-size:16px;line-height:1.85;}
 .practice-answer-label {display:block;font-size:14px;margin-bottom:12px;}

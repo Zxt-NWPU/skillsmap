@@ -1,0 +1,10 @@
+{
+  "base_goal_version": 2,
+  "base_graph_version": 0,
+  "working_patch_id": "synthetic-working-patch",
+  "kind": "manual",
+  "node_id": "synthetic-working-node",
+  "instruction": "新增比较填0与中位数的练习",
+  "source_goal_id": null,
+  "target_graph_version": null
+}

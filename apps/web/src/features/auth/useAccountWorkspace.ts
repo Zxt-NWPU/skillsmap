@@ -274,6 +274,7 @@ export default function useAccountWorkspace() {
             instruction,
             source_goal_id: null,
             target_graph_version: target,
+            working_patch_id: workingPatchId(treesRef.current.find(t => t.goal.goal_id === g.goal_id)),
           },
     );
     await load(g.goal_id);

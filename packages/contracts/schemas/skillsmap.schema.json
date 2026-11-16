@@ -1395,6 +1395,12 @@
     "PatchRequest": {
       "type": "object",
       "properties": {
+        "working_patch_id": {
+          "anyOf": [
+            { "$ref": "#/$defs/Id" },
+            { "type": "null" }
+          ]
+        },
         "base_goal_version": {
           "type": "integer",
           "minimum": 1
@@ -5685,6 +5691,12 @@
     "AgentPracticeRecord": {
       "type": "object",
       "properties": {
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000000,
+          "description": "Original complete task instructions, including supplied datasets and check criteria."
+        },
         "record_id": {
           "$ref": "#/$defs/Id"
         },
@@ -10506,5 +10518,5 @@
       "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.41"
+  "x-contract-version": "0.2.42"
 }

@@ -149,8 +149,29 @@ try{
   await page.getByText('部分资料检索未完成，已有内容已保留。',{exact:true}).waitFor();
   await page.evaluate(()=>window.searchCase('recovered'));
   await page.waitForFunction(()=>!document.querySelector('[role="status"]'));
+  await page.setViewportSize({width:1440,height:1000});
+  await page.evaluate(()=>{window.searchCase('');window.openTypedQuiz('project-preparing');});
+  await quiz.getByRole('status').getByText('正在准备项目…',{exact:true}).waitFor();
+  assert.equal(await quiz.locator('.agent-round-reasoning').count(),0,'A practice never renders the supplied answer-key trace');
+  assert.equal(await quiz.getByText(/PRIVATE_ANSWER_KEY/).count(),0);
+  await page.screenshot({path:out+'/practice-safe-progress-desktop.png'});
+  for(const mode of ['project-legacy','project-current']) {
+    await page.evaluate(mode=>window.openTypedQuiz(mode),mode);
+    await quiz.getByRole('heading',{name:'项目实践 · 响应时间清洗',exact:true}).waitFor();
+    const task=quiz.getByRole('region',{name:'练习题目',exact:true});
+    await task.getByRole('heading',{name:'样例数据',exact:true}).waitFor();
+    assert((await task.innerText()).includes('case_id,latency_ms'));
+    assert((await task.innerText()).includes('TC-02,'));
+    assert((await task.innerText()).includes('保留原列'));
+    assert.equal(await quiz.getByText('UNRELATED_LATER_ANSWER',{exact:true}).count(),0);
+    assert.equal(await quiz.locator('.markdown-code').count(),1,'CSV is a readable copyable code block');
+    await quiz.getByLabel('第 1 题答案',{exact:true}).fill('保持项目原题可见');
+    await quiz.getByRole('checkbox',{name:'我使用了提示或资料',exact:true}).check();
+    assert(await quiz.getByRole('button',{name:'提交作品',exact:true}).isEnabled());
+    await page.screenshot({path:out+'/'+mode+'-desktop.png'});
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','five themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry'],errors},null,2));
-  console.log('PASS round folding, output ordering, typed feedback, stale draft/feedback protection and wrong-question binding; 0 real model/search');
+  await writeFile(out+'/result.json',JSON.stringify({passed:true,model_calls:0,search_calls:0,checks:['single trace','live fold','manual fold survives chunks','per-round finish fold','independent history','work before answer','no empty status card','Markdown question','failed answer retained','no automatic retry','feedback bound to question','four question types','all parts required','false answer','five themes','typed failure retained','readable original answers','selection and code refresh','mobile form','canonical response binding','per-item feedback','actual misconception','weakness consolidation entry','practice progress hides answer keys','legacy project includes original dataset','persisted project includes full task'],errors},null,2));
+  console.log('PASS round folding, typed feedback, wrong-question binding, safe practice progress and complete project tasks; 0 real model/search');
 }catch(error){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({error:String(error),errors,unexpected},null,2));throw error;}
 finally{await browser.close();}

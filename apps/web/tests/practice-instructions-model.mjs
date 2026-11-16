@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {practiceInstructions} from '../src/features/assessment/practice-instructions.ts';
+const q={record_id:'r',question_id:'q',goal_id:'g',question:'简短摘要'};
+const full='## CSV\n```csv\nx,y\n1,\n```\n检查原列不变。';
+const message={role:'assistant',node_id:'n',content:full,actions:[{kind:'practice',status:'completed',data:{practice:q}}]};
+const conversation={goal_id:'g',messages:[message,{role:'assistant',node_id:'n',content:'后来的批改',actions:[]}]};
+assert.equal(practiceInstructions(q,conversation,'n'),full);
+assert.equal(practiceInstructions({...q,instructions:'持久化的完整题目'},conversation,'n'),'持久化的完整题目');
+assert.equal(practiceInstructions(q,{...conversation,goal_id:'other'},'n'),q.question);
+assert.equal(practiceInstructions(q,conversation,'other-node'),q.question);
+assert.equal(practiceInstructions({...q,record_id:'other-record'},conversation,'n'),q.question);
+assert.equal(practiceInstructions({...q,question_id:'other-question'},conversation,'n'),q.question);
+assert.equal(practiceInstructions(q,{goal_id:'g',messages:[{...message,content:'错误题目',actions:[{kind:'practice',status:'completed',data:{practice:{...q,goal_id:'other-goal'}}}]}]},'n'),q.question);
+assert.equal(practiceInstructions(q,null,'n'),q.question);
+assert.equal(practiceInstructions(q,{goal_id:'g',messages:[{...message,content:'   '}]},'n'),q.question);
+console.log('PASS complete task selection, legacy fallback and goal/node/question binding');

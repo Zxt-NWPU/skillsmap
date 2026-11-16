@@ -1,6 +1,8 @@
-当前版本v0.2.39，2026-10-15：LearningFootprintMap/Node/Record/Counts及只读learning-footprints接口；完整历史摘要、当前/部分/过期/历史状态和20条快照绑定分页。event与practice运行时互斥由allOf约束，TS形状不替代运行时规则。Web0.15.0，0009无迁移；下方为历史。
+当前版本v0.2.42，2026-11-16：PatchRequest新增可选working_patch_id，校验手动补充所基于的工作稿；AgentPracticeRecord新增可选instructions，保存原始完整任务、数据和检查标准，并随反馈保留。旧请求、旧记录保持兼容，无数据库迁移。练习公开进度不返回出题推理，普通对话保留原有展示。
 
-当前版本v0.2.41，Web0.17.0，2026-10-15：StudyConstraints/StudyRoute、LearningSprint/Studio、BlindSpotMap、KnowledgeBridgeMap及其接口；AgentSprintUpdate用当前原句保存约束，AgentBridgeContext用标识/快照而非整账号数据参与讨论。OpenAPI和生成类型同步，新增0010冲刺表，原证据/未知/帮助/撤销门槛不变；下方是历史。
+历史版本v0.2.39，2026-10-15：LearningFootprintMap/Node/Record/Counts及只读learning-footprints接口；完整历史摘要、当前/部分/过期/历史状态和20条快照绑定分页。event与practice运行时互斥由allOf约束，TS形状不替代运行时规则。Web0.15.0，0009无迁移；下方为历史。
+
+历史版本v0.2.41，Web0.17.0，2026-10-15：StudyConstraints/StudyRoute、LearningSprint/Studio、BlindSpotMap、KnowledgeBridgeMap及其接口；AgentSprintUpdate用当前原句保存约束，AgentBridgeContext用标识/快照而非整账号数据参与讨论。OpenAPI和生成类型同步，新增0010冲刺表，原证据/未知/帮助/撤销门槛不变；下方是历史。
 
 当前版本v0.2.38，2026-10-15：新增GoalMergeRequest和账号同领域地图结构合并接口；ApiError.reason新增unavailable，来源/能力证据原契约不放宽。Web0.14.1，0009无迁移。下方为历史。
 

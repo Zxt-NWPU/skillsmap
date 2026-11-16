@@ -46,12 +46,15 @@ class RunCancellation:
 
     def on_step(self, execution):
         from skillsmap.integrations.ai_provider import AIRequestCancelled
+        from skillsmap.integrations.execution_trace import public_execution
         with self.db.transaction() as s:
             row = s.scalar(select(AgentRun).where(AgentRun.id == self.run_id).with_for_update())
             if not self.valid(row):
                 raise AIRequestCancelled()
             public = {**row.data["public"]}
-            public["execution"] = {**execution, "model_calls": public["model_calls"]}
+            public["execution"] = public_execution(
+                {**execution, "model_calls": public["model_calls"]},
+                include_reasoning=not bool(row.data.get('body', {}).get('practice_turn')))
             row.data = {**row.data, "public": public}
 
 
@@ -66,7 +69,9 @@ def owned(s, owner, id, lock=False):
 def run_view(row):
     from skillsmap.integrations.execution_trace import public_execution
     value={**deepcopy(row.data["public"]),"status":row.status,"updated_at":row.updated_at}
-    if value.get('execution'):value['execution']=public_execution(value['execution'])
+    if value.get('execution'):
+        value['execution']=public_execution(value['execution'],
+            include_reasoning=not bool(row.data.get('body', {}).get('practice_turn')))
     return value
 
 
@@ -81,7 +86,9 @@ def view(s,row,before=None,limit=120,*,register=True):
     result['messages']=messages[start:end]
     from skillsmap.integrations.execution_trace import public_execution
     for message in result['messages']:
-        if message.get('execution'):message['execution']=public_execution(message['execution'])
+        if message.get('execution'):
+            practice = any(a.get('kind') == 'practice' for a in message.get('actions', []))
+            message['execution']=public_execution(message['execution'], include_reasoning=not practice)
     if start or before:
         result.update(history_before=messages[start]['message_id'] if start else None,message_count=len(messages))
     if row.data.get('_context'):
@@ -883,7 +890,7 @@ class AgentConversationService:
             from skillsmap.services.agent_workspace import save_practice
             goal=owned_goal(s,owner,row.goal_id,True)
             check_base(goal,snapshot['goal']['goal_version'],snapshot['goal']['graph_version'])
-            record=save_practice(proposal['practice'],snapshot)
+            record=save_practice(proposal['practice'],snapshot,instructions=plan['answer'])
             validate(record,'AgentPracticeRecord')
             action.update(title='练习' if record['stage']=='question' else '练习反馈',data={'automatic':True,'practice':record})
             if record['stage']=='question' and context_node:
@@ -979,7 +986,9 @@ class AgentConversationService:
             context_title=context_node["title"] if context_node else None,created_at=now,
             actions=[] if kind=="answer" and not (proposal.get('ability_observations') or proposal.get('memories') or proposal.get('learner_state') or output.get('wiki_state') or proposal.get('diagnostic_question_id') or proposal.get('diagnostic_resolution') or proposal.get('sprint_update')) else [action])
         if output.get("execution"):
-            message["execution"] = output["execution"]
+            from skillsmap.integrations.execution_trace import public_execution
+            message["execution"] = public_execution(output["execution"],
+                include_reasoning=not bool(snapshot['body'].get('practice_turn')))
         if snapshot["mode"]=="live":message["result"]=result
         row.data={**row.data,"messages":[*row.data["messages"],message]};row.version+=1;row.updated_at=now
         run.status="completed";run.updated_at=now
@@ -987,7 +996,7 @@ class AgentConversationService:
             "model_calls":max(run.data["public"]["model_calls"],output["model_calls"]),
             "search_calls":max(run.data["public"]["search_calls"],output["search_calls"])}}
         if output.get("execution"):
-            run.data={**run.data,"public":{**run.data["public"],"execution":output["execution"]}}
+            run.data={**run.data,"public":{**run.data["public"],"execution":message['execution']}}
         s.flush();return view(s,row)
 
     def terminate(self,s,owner,run_id,status="cancelled",error=None):

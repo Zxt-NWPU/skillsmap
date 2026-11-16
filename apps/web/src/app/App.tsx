@@ -2410,7 +2410,7 @@ export default function App() {
                       </button>
                       <button
                         className="text-button"
-                        onClick={() => setModal("manual")}
+                        onClick={() => { if (cloud) account.dismissFeedback(); setModal("manual"); }}
                       >
                         <Plus size={14} />
                         自己补充知识点
@@ -3128,6 +3128,7 @@ export default function App() {
               onChange={(e) => setManual(e.target.value)}
             />
           </label>
+          {cloud && account.error && <p className="practice-notice" role="alert">{account.error}</p>}
           <div className="modal-actions">
             <button
               className="primary"
