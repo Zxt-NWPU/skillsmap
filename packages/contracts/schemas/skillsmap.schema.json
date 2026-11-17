@@ -7101,6 +7101,23 @@
       ],
       "additionalProperties": false
     },
+    "AgentPracticeHistoryEntry": {
+      "type": "object",
+      "properties": {
+        "conversation_id": { "$ref": "#/$defs/Id" },
+        "message_id": { "$ref": "#/$defs/Id" },
+        "node_id": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
+        "context_title": { "type": ["string", "null"], "maxLength": 300 },
+        "goal_version": { "type": ["integer", "null"], "minimum": 1 },
+        "graph_version": { "type": ["integer", "null"], "minimum": 0 },
+        "working_patch_id": { "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }] },
+        "scope": { "anyOf": [{ "$ref": "#/$defs/Scope" }, { "type": "null" }] },
+        "practice": { "$ref": "#/$defs/AgentPracticeRecord" }
+      },
+      "required": ["conversation_id", "message_id", "node_id", "context_title", "goal_version",
+        "graph_version", "working_patch_id", "scope", "practice"],
+      "additionalProperties": false
+    },
     "LearningHistory": {
       "type": "object",
       "properties": {
@@ -7118,6 +7135,12 @@
         "exported_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "agent_practices": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentPracticeHistoryEntry" },
+          "maxItems": 10000,
+          "description": "All completed saved AI question/feedback records, including projects, archived conversations and historical nodes."
         },
         "records_included": {
           "type": "boolean"
@@ -7157,7 +7180,14 @@
         "formal_checks",
         "rule_practices"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [{
+        "if": { "properties": { "records_included": { "const": false } }, "required": ["records_included"] },
+        "then": { "properties": {
+          "learner_events": { "maxItems": 0 }, "formal_checks": { "maxItems": 0 },
+          "rule_practices": { "maxItems": 0 }, "agent_practices": { "maxItems": 0 }
+        } }
+      }]
     },
     "AlgorithmHumanReviewDecision": {
       "type": "object",
@@ -10518,5 +10548,5 @@
       "additionalProperties": false
     }
   },
-  "x-contract-version": "0.2.42"
+  "x-contract-version": "0.2.43"
 }

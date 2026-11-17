@@ -1,4 +1,6 @@
-当前版本v0.2.42，2026-11-16：PatchRequest新增可选working_patch_id，校验手动补充所基于的工作稿；AgentPracticeRecord新增可选instructions，保存原始完整任务、数据和检查标准，并随反馈保留。旧请求、旧记录保持兼容，无数据库迁移。练习公开进度不返回出题推理，普通对话保留原有展示。
+当前版本v0.2.43，2026-11-17：LearningHistory新增可选agent_practices及AgentPracticeHistoryEntry，导出全部已保存的AI题目、项目、原答与反馈，附来源会话/消息、原版本/范围和当前有效性。包含归档线程、旧节点与旧任务正文恢复；未知来源版本保持null，私有绑定和推理不出响应。records_included=false要求所有记录数组为空，旧响应仍可解析；新版前端在旧服务缺少AI数组时明确提示并禁用不完整下载。无迁移、不调用模型，不改变证据信任。
+
+历史版本v0.2.42，2026-11-16：PatchRequest新增可选working_patch_id，校验手动补充所基于的工作稿；AgentPracticeRecord新增可选instructions，保存原始完整任务、数据和检查标准，并随反馈保留。旧请求、旧记录保持兼容，无数据库迁移。练习公开进度不返回出题推理，普通对话保留原有展示。
 
 历史版本v0.2.39，2026-10-15：LearningFootprintMap/Node/Record/Counts及只读learning-footprints接口；完整历史摘要、当前/部分/过期/历史状态和20条快照绑定分页。event与practice运行时互斥由allOf约束，TS形状不替代运行时规则。Web0.15.0，0009无迁移；下方为历史。
 

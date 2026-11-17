@@ -3,6 +3,7 @@ import type { CapabilityTransfer, EvidenceNextStep, FormalCheckRecord, LearningH
 import type { AccountTree } from "../auth/account-workspace";
 import Modal from "../../shared/components/Modal";
 import { BusinessClient } from "../../shared/api/business-client";
+import LearningHistoryRecords from "./LearningHistoryRecords";
 import "./rule-practice.css";
 
 export default function EvidenceWorkspace({trees,goalId,nodeId,scope,onClose,onChanged}:{
@@ -19,6 +20,11 @@ export default function EvidenceWorkspace({trees,goalId,nodeId,scope,onClose,onC
   const [result,setResult]=useState("passed"),[observed,setObserved]=useState(false),[reason,setReason]=useState("");
   const [mappingReason,setMappingReason]=useState("");
   const [sourceGoal,setSourceGoal]=useState(""),[sourceNode,setSourceNode]=useState(""),[includeRecords,setIncludeRecords]=useState(true);
+  const historyRead=useRef(0);
+  useEffect(()=>{
+    historyRead.current+=1;setHistory(null);
+    return ()=>{historyRead.current+=1;};
+  },[goalId,includeRecords]);
   const locked=busy||writeCommitted;
   const reload=async()=>{
     const [checks,mappings,next]=await Promise.all([api.read<FormalCheckRecord[]>("/checks"),api.read<CapabilityTransfer[]>("/capability-transfers"),
@@ -86,9 +92,14 @@ export default function EvidenceWorkspace({trees,goalId,nodeId,scope,onClose,onC
       async(value)=>loadRecord(await api.read<FormalCheckRecord>("/checks/"+value.check_id)));
   };
   const readHistory=async()=>{
+    const ticket=++historyRead.current;
     setBusy(true);setError("");setHistory(null);
-    try{setHistory(await api.read<LearningHistory>(`/goals/${goalId}/learning-history?include_records=${includeRecords}`));}
-    catch(e){setError(e instanceof Error?e.message:"读取记录失败");}finally{setBusy(false);}
+    try{
+      const value=await api.read<LearningHistory>(`/goals/${encodeURIComponent(goalId)}/learning-history?include_records=${includeRecords}`);
+      if(ticket===historyRead.current)setHistory(value);
+    }
+    catch(e){if(ticket===historyRead.current)setError(e instanceof Error?e.message:"读取记录失败");}
+    finally{if(ticket===historyRead.current)setBusy(false);}
   };
   return <Modal title="检查、学习记录与能力复用" onClose={onClose} className="rule-practice">
     {error&&<p role="alert" className="rule-error">{error}</p>}
@@ -159,12 +170,11 @@ export default function EvidenceWorkspace({trees,goalId,nodeId,scope,onClose,onC
           })}>提交范围等价审核</button></>}
       </>}</div>)}
     <h3>完整学习记录与导出</h3>
-    <label><input type="checkbox" checked={includeRecords} onChange={e=>{setIncludeRecords(e.target.checked);setHistory(null);}}/>包含学习记录、练习答案与个人说明</label>
+    <label><input type="checkbox" checked={includeRecords} disabled={busy} onChange={e=>{setIncludeRecords(e.target.checked);setHistory(null);}}/>包含学习记录、练习答案与个人说明</label>
     <div className="modal-actions"><button className="secondary" disabled={busy||!goalId} onClick={()=>void readHistory()}>读取完整学习记录</button>
-      <button className="secondary" disabled={!history||busy} onClick={()=>{
+      <button className="secondary" disabled={!history||busy||history.goal_id!==goalId||history.records_included!==includeRecords||history.agent_practices===undefined} onClick={()=>{
         const blob=new Blob([JSON.stringify(history,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="skillsmap-learning-history.json";a.click();URL.revokeObjectURL(url);
       }}>下载学习记录 JSON</button></div>
-    {history&&<><p>自述/检查事件 {history.learner_events.length}，正式检查 {history.formal_checks.length}，规则练习 {history.rule_practices.length}。</p>
-      {history.rule_practices.map(p=><details key={p.practice_id}><summary>练习 · {p.check.question} · {p.check.status}</summary><p>{p.answer?.answer}；{p.outcome?.result}；{p.outcome?.independence}</p></details>)}</>}
+    {history&&<LearningHistoryRecords history={history}/>}
   </Modal>;
 }

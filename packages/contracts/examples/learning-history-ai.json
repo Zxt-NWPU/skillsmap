@@ -1,0 +1,44 @@
+{
+  "goal_id": "goal-demo",
+  "goal_version": 2,
+  "graph_version": 0,
+  "exported_at": "2026-11-17T00:00:00Z",
+  "records_included": true,
+  "learner_events": [],
+  "formal_checks": [],
+  "rule_practices": [],
+  "agent_practices": [
+    {
+      "conversation_id": "synthetic-conversation",
+      "message_id": "synthetic-feedback-message",
+      "node_id": "synthetic-list-node",
+      "context_title": "列表合并",
+      "goal_version": 2,
+      "graph_version": 0,
+      "working_patch_id": "synthetic-working-patch",
+      "scope": {
+        "capability_id": null,
+        "coverage": ["列表合并"],
+        "depth": "application",
+        "context": "Python入门"
+      },
+      "practice": {
+        "record_id": "synthetic-feedback-record",
+        "question_id": "synthetic-question",
+        "goal_id": "goal-demo",
+        "stage": "feedback",
+        "activity": "project",
+        "question": "合并两份名单，保留重复项并检查原名单。",
+        "instructions": "甲组为[小林, 小周]，乙组为[小周, 小吴]。提交合并代码、实际输出和原名单未变的检查结果。",
+        "coverage": ["列表合并"],
+        "created_at": "2026-11-16T23:00:00Z",
+        "feedback": "合成反馈：代码保留了重复项；需要再核对原名单。",
+        "outcome": "needs_work",
+        "answer": "combined = group_a + group_b\nprint(combined)",
+        "independence": "assisted",
+        "grading_mode": "ai_feedback",
+        "validity": { "status": "current", "reason": null, "method": "node-content-v1" }
+      }
+    }
+  ]
+}

@@ -287,6 +287,21 @@ class ContractTests(unittest.TestCase):
                 validate(mutation,'AccountGoalExport')
         validate({**value,'learning_records_included':False,'learner_events':[],'rule_practices':[]},'AccountGoalExport')
 
+    def test_learning_history_ai_records_privacy_and_private_fields(self):
+        value=fixture('learning-history-ai')
+        validate(value,'LearningHistory')
+        legacy={k:v for k,v in value.items() if k!='agent_practices'}
+        validate(legacy,'LearningHistory')
+        validate({**value,'records_included':False,'agent_practices':[]},'LearningHistory')
+        for kind in ('privacy','basis','trace','independence'):
+            invalid=copy.deepcopy(value)
+            if kind=='privacy':invalid['records_included']=False
+            if kind=='basis':invalid['agent_practices'][0]['content_proof']={'private':'not allowed'}
+            if kind=='trace':invalid['agent_practices'][0]['practice']['reasoning_text']='private'
+            if kind=='independence':invalid['agent_practices'][0]['practice']['independence']='independent'
+            with self.subTest(kind=kind),self.assertRaises(ValidationError):
+                validate(invalid,'LearningHistory')
+
     def test_autonomous_agent_fields_are_optional_and_typed(self):
         conversation=fixture('agent-conversation')
         validate({**conversation,'autonomous':True},'AgentConversation')

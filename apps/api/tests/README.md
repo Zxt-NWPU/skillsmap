@@ -1,5 +1,7 @@
 # apps/api/tests
 
+2026-11-17：`test_learning_history.py`使用临时SQLite与合成供应商，验证完整AI练习/项目/反馈导出、原答/帮助/原版本、旧题正文恢复、超过聊天窗口的归档历史、删除节点与失效状态、账号/目标隔离、隐私排除及超限明确失败；不读取日常库、不调用真实模型。
+
 2026-10-16：`test_execution_projection.py`以合成历史验证内部诊断码的只读投影、普通HTTP历史恢复、原记录不变与公开枚举保持；`test_agent_source_reader.py`增加当前消息明确链接、去重/公网限制和禁网保护；`test_agent_reasoning.py`覆盖新工具观察后的空正文恢复、重复观察不重试及全局上限。实际DeepSeek案例另存AIC就绪审查，不能把合成Transport说成供应商实测。
 
 `test_practice_turn.py`：专用练习原答案/帮助、旧题精确读取、错误范围、版本过期和迟到结果、写工具拦截及复查。临时SQLite、合成供应商，无真实模型或主库写入。

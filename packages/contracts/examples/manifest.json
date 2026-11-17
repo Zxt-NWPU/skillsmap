@@ -1,5 +1,10 @@
 [
   {
+    "file": "learning-history-ai.json",
+    "definition": "LearningHistory",
+    "expected_valid": true
+  },
+  {
     "file": "patch-request-working.json",
     "definition": "PatchRequest",
     "expected_valid": true

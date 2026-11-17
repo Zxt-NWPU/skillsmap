@@ -106,7 +106,7 @@ await p.route('**/*',async route=>{
    proposal_token:!releasePending&&!records.length?'a'.repeat(64):null,existing_check_id:records[0]?.check_id??null,
    evidence_status:events.length?'assessment_unknown_independence':'unknown',warnings:['独立性需要实际授权观察。'],proposal_only:true});
  if(path==='/capability-transfers')return json(links);
- if(path.endsWith('/learning-history')){const include=url.searchParams.get('include_records')==='true';return json({goal_id:goal.goal_id,goal_version:goal.goal_version,graph_version:goal.graph_version,exported_at:'2026-10-09T00:00:00Z',records_included:include,learner_events:include?events:[],formal_checks:include?records:[],rule_practices:[]});}
+ if(path.endsWith('/learning-history')){const include=url.searchParams.get('include_records')==='true';return json({goal_id:goal.goal_id,goal_version:goal.goal_version,graph_version:goal.graph_version,exported_at:'2026-10-09T00:00:00Z',records_included:include,learner_events:include?events:[],formal_checks:include?records:[],rule_practices:[],agent_practices:[]});}
  const id=path.split('/')[2],g=goals.find(g=>g.goal_id===id),map=graphs[id];
  if(g&&path.endsWith('/learning-advice'))return json(learningAdviceFixture(g,map,events));
  if(g&&path.endsWith('/graph'))return json(map);
@@ -142,7 +142,7 @@ try {
  await button('确认复用相同范围的自述').click();await button('撤销这项复用').click();await p.getByText(/revoked · 仅复用自述/).waitFor();
  await button('读取完整学习记录').click();assert.equal(events.length,1);
  await p.getByRole('checkbox',{name:'包含学习记录、练习答案与个人说明'}).uncheck();await button('读取完整学习记录').click();
- await p.getByText('自述/检查事件 0，正式检查 0，规则练习 0。',{exact:true}).waitFor();
+ await p.getByText('自述/检查事件 0，正式检查 0，规则练习 0，AI练习记录 0，项目实践记录 0。',{exact:true}).waitFor();
  const downloaded=p.waitForEvent('download');await button('下载学习记录 JSON').click();const d=await downloaded;assert.equal(d.suggestedFilename(),'skillsmap-learning-history.json');
  await button('关闭弹窗').click();await p.getByRole('button',{name:'账号空间',exact:true}).click();await p.locator('.advanced-tools summary').click();await button('记录与复用').click();
  await button('恢复当前节点检查').click();await p.getByText('本题通过 · 独立性尚未核验。结果仅覆盖题目范围。',{exact:true}).waitFor();
