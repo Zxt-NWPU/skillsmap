@@ -1,108 +1,184 @@
-# 学有所“程”——知识与能力协同演化引擎 · Zhituvia
+# 学有所“程” · Zhituvia
 
-一个以自然对话为入口、会随学习过程更新的个人技能地图。用户说明目标和基础，Agent逐步建立路线、寻找具体资料、生成短题与文本小作品，并结合实际作答和相关记忆调整下一步。
+**知识与能力协同演化引擎**
 
-当前版本：Web **0.17.1** / 共享契约 **0.2.41** / 数据库迁移 **0010**。技术标识继续使用`skillsmap`，页面名称使用学有所“程”。
+学有所“程”是一款面向自主学习的 Web 应用。用户通过对话说明学习目标、已有基础和可用时间，系统将目标组织成技能地图，并把节点答疑、资料阅读、短题、文本作品和学习记录连接起来。学习过程中，Agent 根据实际反馈补充知识、调整路线，帮助用户看清正在学什么、下一步做什么，以及过去的学习怎样支持当前任务。
 
-## 可以使用的功能
+例如，你可以告诉系统：“我会 Python 的变量和循环，想用两周学习 CSV 数据清洗，每天二十分钟。”随后补充基础、浏览地图、围绕节点练习，再根据遇到的困难调整安排。
 
-- 地图包含先修、知识组成、发展与应用三类关系；支持逐步增量修改、撤回、路径变化回放、领域归档与恢复。
-- 对话支持后台任务、流式回复、Markdown/代码/公式、图片输入、历史会话恢复和可调分屏。
-- 节点可关联具体学习资料及实际读取的正文依据；短题有独立答题界面，文本作品保存原任务、原提交和反馈。
-- 持久记忆按相关性筛选后进入上下文；原始对话保留，长会话摘要带出处，用户可删除记忆。
-- 路线沙盘按先修与时间预算分配时段；目标冲刺、作品集、能力盲区与多目标知识桥共用真实学习记录。
-- 五种主题共用同一套业务组件：游戏、浅绿、知识星空、粒子星系、**光迹 · 知识剧场**。光迹不是单独的演示页面；在右上角“界面主题”中选择。
+[测试展示网站](https://skillsmap-5ht.pages.dev/) · [本地启动](#本地启动) · [开启真实 AI](#开启真实-ai) · [服务器部署](#服务器部署)
 
-AI反馈和用户自述可用于个性化，但不自动视为独立测评通过。普通AI工作图可以使用；正式可信能力迁移/发布仍有独立审核门槛。文本作品不在服务器执行任意代码。真实学习收益仍需独立试用研究，不能用合成测试或角色自查代替。
+代码标识为 `skillsmap`。前端版本 **0.17.1**、共享契约版本 **0.2.41**、数据库迁移版本 **0010**。
 
-## 1. 环境要求
+## 功能与体验流程
 
-- Python 3.11；Node.js 24与npm（只有修改或重建前端时需要）。
-- Windows、Linux或macOS；推荐Chrome/Edge。SQLite由Python使用，**本地评审不需要Docker或Ollama**。
-- 首次安装Python/Node依赖需要联网。离线模式指不请求AI/搜索，不代表依赖能凭空离线安装。
+| 功能 | 用户可以做什么 |
+| --- | --- |
+| 目标交流 | 用自然语言说明目标、基础、困难和时间限制，继续回答 Agent 的追问，修正学习需求。 |
+| 技能地图 | 在地图与层级视图中浏览知识，区分知识组成、先修、发展与应用关系，查看当前学习位置。 |
+| 节点学习 | 打开具体节点，查看资料、围绕节点答疑，完成短题或提交文本小作品，保存原题、原答与反馈。 |
+| 局部调整 | 根据新发现的薄弱点细化地图，预览变化、撤回调整或恢复结构版本，保留原有学习记录。 |
+| 学习探索 | 在路线沙盘中按可用时间预览安排，使用目标冲刺、能力盲区和跨目标知识桥继续探索。 |
+| 记忆与知识整理 | 回看带原句和来源的个人记忆，整理私人 Wiki，让后续讲解接上之前的基础。 |
+| 历史与导出 | 恢复历史会话，查看学习足迹、作品与图版本，导出完整学习记录，包括 AI 练习和项目反馈。 |
+| 界面与任务 | 五种主题共用业务组件，支持可调分屏、手机适配、Markdown、代码、公式、图片输入及后台任务状态恢复。 |
 
-## 2. 最快启动：编译页面 + 独立演示库
+演示中的典型流程是，先查看“理解并应用大模型”的技能地图，打开 Transformer 节点与相关资料，展开层级知识，再进入对话、个人记忆和历史记录。实际使用时，可以从自己的学习目标开始，完成练习后继续反馈困难，观察下一步安排和局部图变化。
 
-在项目根目录打开终端。建议先创建并激活虚拟环境：
+主题包括游戏天赋图、浅绿水面、知识星空、粒子星系和光迹知识剧场，可在右上角切换。
 
-```text
+### 三种使用方式
+
+| 方式 | 使用入口与数据 |
+| --- | --- |
+| 测试展示网站 | 访问上方展示链接，游客示例用于浏览界面、地图和示例记录。网站模型能力受服务端配置与服务状态影响。 |
+| 本地离线体验 | 按下文启动 `--offline`，使用示例地图浏览界面。浏览器本地体验与注册账号的数据分别保存；离线模式下 AI 和搜索关闭。 |
+| 本地真实 AI | 配置自己的模型服务密钥后启动 `--ai`，注册账号，创建目标并进行真实对话、建图和学习操作。 |
+
+本地账号记录保存在 SQLite 中，重启后继续使用。用户自述、帮助下表现和 AI 反馈会保留各自的来源与条件；正式能力复用按对应证据范围和独立核验规则判断。
+
+## 核心机制
+
+| 环节 | 实现思路 | 代码位置 |
+| --- | --- | --- |
+| 主动诊断 | 比较候选问题的预期信息增益，结合重要性与预计回答耗时选择追问。 | `algorithms/src/skillsmap_algorithms/active_diagnosis/` |
+| 记忆检索 | 按当前目标与问题检索相关经历，保留原句、来源和记录身份，在上下文预算内选取。 | `apps/api/src/skillsmap/services/` |
+| 范围证据 | 结合授权范围、实际作答、帮助条件和内容指纹，判断历史记录的适用范围。 | `algorithms/src/skillsmap_algorithms/learner_modeling/`、`apps/api/src/skillsmap/services/` |
+| 增量建图 | 以已有节点为锚点细化局部结构，检查修改范围与版本，保留其余节点和历史关联。 | `algorithms/src/skillsmap_algorithms/graph_evolution/` |
+| 反馈重规划 | 检查必要先修、可替代分支与共享依赖，再结合时间预算形成后续安排。 | `algorithms/src/skillsmap_algorithms/planning/` |
+| 资料适配 | 根据目标范围、资料覆盖和难度等信号排序候选资料。 | `algorithms/src/skillsmap_algorithms/resource_ranking/` |
+
+Agent 的一次执行先读取学习状态，通过工具取得实际结果，再形成行动提案。图修改保存在工作副本，经另轮复查及服务端身份、版本和结构检查后提交。执行记录、检查点和新反馈继续供后续任务读取。
+
+算法模块计算建议与提案，业务后端管理授权、版本、事务和持久化。合成案例用于检查机制和边界，实际学习效果需要通过独立使用评价。
+
+## 技术架构
+
+```mermaid
+flowchart LR
+    U[浏览器] --> W[React / TypeScript]
+    W --> A[FastAPI 业务与 Agent 服务]
+    A --> B[Python 算法模块]
+    A --> M[模型与资料服务]
+    A --> D[(SQLite / SQLAlchemy)]
+    C[共享 JSON Schema 与 TypeScript 契约] -.-> W
+    C -.-> A
+    C -.-> B
+```
+
+| 目录或入口 | 用途 |
+| --- | --- |
+| `apps/web` | React、Vite、React Flow 前端，主题、Cloudflare Pages Functions 和浏览器测试。 |
+| `apps/api` | FastAPI 后端，身份、会话、Agent、学习记录、存储与 Alembic 迁移。 |
+| `algorithms` | 诊断、图修订、证据、规划、资料适配与离线评价。 |
+| `packages/contracts` | 前后端及算法共享的 Schema、示例和生成类型。 |
+| `content` | 提示模板、资料及私人 Wiki 的内容结构。 |
+| `deploy` | 本地启动器、容器、环境变量模板和生产入口。 |
+| `scripts`、`tests` | 开发、离线验证与发布工具。 |
+| `Dockerfile`、`railway.toml` | Railway 后端构建、启动与健康检查配置。 |
+
+## 本地启动
+
+环境要求为 **Python 3.11、Node.js 24 和 npm**。首次安装依赖需要联网。以下命令在仓库根目录执行。
+
+```sh
+git clone https://github.com/Zxt-NWPU/skillsmap.git
+cd skillsmap
 python -m venv .venv
 ```
 
-Windows PowerShell激活：`.venv\Scripts\Activate.ps1`；macOS/Linux：`source .venv/bin/activate`。然后运行：
+激活虚拟环境，按操作系统选择。
 
-```text
+```powershell
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+```sh
+# macOS / Linux
+source .venv/bin/activate
+```
+
+安装依赖、构建前端并启动。
+
+```sh
 python -m pip install -r apps/api/requirements.txt
 npm --prefix apps/web ci
 npm --prefix apps/web run build
 python deploy/local/start-review.py --offline --port 8000
 ```
 
-打开 **http://127.0.0.1:8000/**。若端口已被占用，改用`--port 8001`并打开对应地址。Ctrl+C停止。
+浏览器打开 **http://127.0.0.1:8000/**。端口被占用时可改为 `--port 8001`，按 Ctrl+C 停止服务。
 
-参赛代码包已包含`apps/web/dist`，首次运行可以跳过两条npm命令，只需Python依赖与启动命令。仓库不提交编译产物，因此从Git克隆时需构建。
+从 Git 克隆后需要执行前端构建。离线启动器使用 `runtime/storage/review-demo.db`，在新库上初始化结构，自动设置 Python 模块路径。已有库的迁移版本不匹配时，需要先备份并按迁移说明处理。
 
-启动器默认也是离线模式；只在全新文件上初始化`runtime/storage/review-demo.db`。已有评审库不会自动升级；版本不匹配时会拒绝启动，先备份再按迁移说明处理。离线模式不会读取本机私有模型配置，也不会使用原体验账号库。
+## 开启真实 AI
 
-首页可以进入本地体验查看合成地图；也可以注册一个自己的账号。注册不会自动获得模型能力。账号模式的领域、对话与记录保存在本次评审库，重启后保留；本地体验的数据仅在该浏览器保存，两种数据不会自动互相导入。
+把 [本地配置模板](deploy/local/.env.review.example) 复制为 `deploy/local/.env`，填写自己的 `SKILLSMAP_DEEPSEEK_API_KEY`。已有配置可直接核对并补充所需字段。
 
-## 3. 开启真实AI
+模板中的主要开关如下，其他配置沿用模板。
 
-1. 将`deploy/local/.env.review.example`复制为`deploy/local/.env`；只在本机填写自己的DeepSeek API key。不要覆盖已有配置，也不要把填好的文件放入分享包。
-2. 保持模板中的AI启用、允许调用、搜索和worker开关为true。`auto`搜索会根据配置选择已实现的提供者；DeepSeek模式使用已实现的原生搜索接入，实际权限和可用性取决于提供者。
-3. 运行：
+```dotenv
+SKILLSMAP_AI_PROVIDER=deepseek
+SKILLSMAP_AI_ENABLED=true
+SKILLSMAP_DEEPSEEK_API_KEY=YOUR_OWN_DEEPSEEK_API_KEY
+SKILLSMAP_DEEPSEEK_ALLOW_CALLS=true
+SKILLSMAP_ALGORITHM_ADAPTER=member_b_live
+SKILLSMAP_SEARCH_PROVIDER=auto
+SKILLSMAP_GRAPH_SEARCH_ENABLED=true
+SKILLSMAP_RUN_WORKER=true
+```
 
-```text
+```sh
 python deploy/local/start-review.py --ai --port 8000
 ```
 
-打开页面并注册账号，点击右上角对话入口，说出一个具体目标，例如：“我会变量和循环，想用两周学会用pandas清洗CSV，每天20分钟。”可以继续回答Agent的问题、点击节点学习和做短题、回到对话调整路线。切换主题不会更换数据；收起对话面板不停止后台任务，停止按钮可取消当前任务。
+打开 **http://127.0.0.1:8000/**，注册并登录自己的账号，从一个具体目标开始。真实 AI 使用独立的 `runtime/storage/review-ai.db`。发送消息、生成练习、建图和搜索会请求配置的服务，可能产生调用费用；启动阶段仅检查配置就绪情况。
 
-真实AI使用单独的`runtime/storage/review-ai.db`，不会使用离线库或日常体验库。启动时不主动调用模型；发起对话、练习、资料搜索等动作可能产生多轮模型请求及费用。未配置或服务不可用时会给出失败提示，不会伪造生成结果。不要把API key填到前端代码。
+密钥保存在本机或后端环境变量中。配置文件、账号数据库、上传内容和模型权重由使用者自行管理。图片和搜索能力以配置的提供者、权限和实际响应为准。
 
-若已有评审库需要迁移，先停止该实例并做备份，按照[数据库迁移说明](docs/部署运维/README.md)核对；启动器不会替你覆盖或自动升级旧库。
+## 开发与验证
 
-## 4. 开发与验证
+开发前端时，在上述后端运行期间另开终端。
 
-后端可使用上面的编译服务；开发前端另开终端运行：
-
-```text
+```sh
 npm --prefix apps/web run dev
 ```
 
-打开http://127.0.0.1:5173/，默认代理本机8000 API。正常模型配置由后端加载，前端不保存密钥。
+浏览器打开 **http://127.0.0.1:5173/**，开发服务器将 `/api` 代理到本机 8000 端口。
 
-```text
+现有验证入口如下。
+
+```sh
+# 后端、算法、契约和结构检查
 python scripts/release/check_delivery.py --suite core
+
+# 前端构建与云代理检查
+python scripts/release/check_delivery.py --suite web
+
+# 在运行 Vite 开发服务后，执行拦截式浏览器用例
 python scripts/release/check_delivery.py --suite web --browser
 ```
 
-第二条需要已运行的Vite开发服务，浏览器夹具拦截请求，不调用真实模型。Linux CI先安装Playwright Chromium，设置`SKILLSMAP_BROWSER_PATH`。可设置`SKILLSMAP_TEST_URL`指向隔离预览；需要源码导入的夹具可另设`SKILLSMAP_DEV_TEST_URL`。真实模型联测单独执行，不能把离线测试通过写成供应商可用或学习效果已证实。
+浏览器用例需要 Playwright Chromium；可在 `apps/web` 目录执行 `npx playwright install chromium`，或通过 `SKILLSMAP_BROWSER_PATH` 指向已有浏览器。使用隔离预览端口时设置 `SKILLSMAP_TEST_URL`，涉及源码导入的夹具另设 `SKILLSMAP_DEV_TEST_URL`。上述离线验证与真实模型联测分别执行。
 
-## 5. 部署与目录
+## 服务器部署
 
-公网部署采用Cloudflare Pages前端与Railway后端；根Dockerfile、railway.toml为后端发现入口。生产HTTPS、跨代理密钥、SQLite持久卷及实例限制见[部署操作说明](docs/部署运维/Cloudflare与Railway部署.md)。本地评审入口只监听回环地址，不直接作为公网生产服务。
+仓库提供 **Cloudflare Pages 前端 + Railway 后端 + SQLite 持久卷** 的部署入口。
 
-|位置|用途|
-|---|---|
-|`apps/web`|React/TypeScript前端、五主题与浏览器测试|
-|`apps/api`|FastAPI、存储、鉴权、Agent编排、迁移与API测试|
-|`algorithms`|规划、诊断、检索/资料排序及离线评价|
-|`packages/contracts`|共享Schema、示例与生成类型|
-|`content`|公开提示模板与内容接口|
-|`scripts`|开发、验收和白名单发布工具|
-|`deploy`|本地评审、容器和生产部署入口|
-|`docs`|需求、架构、算法、部署、测试和比赛文档|
-|`runtime` / `artifacts`|本机账号库、备份、模型权重和生成结果；不提交|
+| 项目 | 配置 |
+| --- | --- |
+| Cloudflare Pages 项目根目录 | `apps/web` |
+| 前端构建命令与输出 | `npm ci && npm run build`，输出 `dist` |
+| Node 版本 | `NODE_VERSION=24` |
+| Railway 服务根目录 | 仓库根目录 |
+| 后端构建与启动 | 根 `Dockerfile` 和 `railway.toml`，沿用镜像启动命令及平台 `PORT` |
+| 数据存储 | 持久卷挂载 `/data`，SQLite 保持单实例 |
+| Pages Functions 变量 | `SKILLSMAP_BACKEND_ORIGIN`、`SKILLSMAP_PROXY_SECRET` |
+| 后端模型配置 | `SKILLSMAP_DEEPSEEK_API_KEY` 及后端环境变量模板中的启用项 |
 
-[项目结构规范](docs/开发协作/项目结构与命名规范.md) · [主题接入规范](docs/前端设计/主题开发与接入规范.md) · [完整操作手册](docs/测试验收/测试成员从零完整操作手册.md) · [AIC材料](docs/AIC/README.md)
+Pages 与后端使用一致的代理共享密钥。前端构建依赖 `packages/contracts`，部署时保留仓库完整目录关系。模型密钥和共享密钥在服务端配置，使用环境变量模板填写。
 
-## 6. 参赛包与安全边界
+[完整部署步骤](docs/部署运维/Cloudflare与Railway部署.md) · [Railway 变量模板](deploy/environments/railway.env.example) · [Pages 变量模板](deploy/environments/cloudflare.env.example)
 
-参赛包用`scripts/release/build_contest_bundle.py`从Git索引白名单构建，再附加当次编译前端及哈希清单。请先将应发布的新源码纳入暂存区；不从整个工作目录递归打包。
-
-不包含：`.git`、实际`.env`、key/token/证书、个人数据库、账号密码、上传图片、原始模型过程、模型权重、node_modules、虚拟环境、本地其他成员原型和历史视频。填好密钥的配置文件与运行后的账号库均不可再次分享。
-
-`contest_Commit`为本地提交物目录，整体由Git忽略。演示视频仅放最新版；公开仓库只保存制作说明，避免把大视频或内部账号数据推上云。
-
-工程和合成测试记录见`docs/测试验收`。本轮实际回归、独立解压运行、模型实测及剩余事项以[参赛交付验收](docs/测试验收/参赛交付整理与独立包验收.md)为准。历史“尚未提交/未验证”等表述保留在各阶段验收文档，不能代替当前结论。
+其他服务器可沿用 Dockerfile 构建后端镜像，并配置反向代理、HTTPS 和持久存储。升级数据库前先备份，按 [部署与迁移说明](docs/部署运维/README.md) 核对版本。
